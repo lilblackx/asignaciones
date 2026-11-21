@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { causasDeAveria, CLIENTES_NAP_SOSPECHOSA } from '../../../utils/causasAveria';
 import { cifrasCausas, tablasCausas, textoNapSospechosa } from '../../../utils/modelosReporte';
 import Cifras from './Cifras';
+import { oracion } from '../../../utils/oracion';
 import ListaHallazgos from './ListaHallazgos';
 import BarrasReporte from './BarrasReporte';
 import TablaReporte from './TablaReporte';
@@ -19,7 +20,7 @@ export default function CausasAveriaView({ ordenes, rango, tecnico, historial })
       <BarrasReporte
         titulo="Averías por tipo de falla"
         subtitulo="Cada avería cuenta en el día en que se reportó"
-        filas={causas.porFalla.slice(0, 10).map((f) => ({ etiqueta: f.nombre, valor: f.total, texto: `${f.total} (${f.pct}%)` }))}
+        filas={causas.porFalla.slice(0, 10).map((f) => ({ etiqueta: oracion(f.nombre), valor: f.total, texto: `${f.total} (${f.pct}%)` }))}
       />
       <TablaReporte titulo="Detalle por falla" {...tablas.porFalla} vacio="Ninguna avería reportada en este periodo." />
       <TablaReporte
