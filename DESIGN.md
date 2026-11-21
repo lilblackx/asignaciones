@@ -162,6 +162,35 @@ En el árbol de trabajo, sin commit al escribir esto: la tarjeta de orden en cel
 
 26. **HECHO (2026-11-19):** lo escalado a infraestructura usa el patrón de devoluciones y consultas de cobro: en PC marca "En infraestructura ▾" bajo el nombre que despliega una franja con quién la escaló, el motivo y "Resolver"; en celular el aviso en la tarjeta (`MarcaInfraestructura`/`DetalleInfraestructura`).
 
+27. **HECHO (2026-11-21) — Cierre diario:** arriba "Lo que se archiva al cerrar" con cuatro cifras (finalizadas y canceladas que pasan al historial, por completar porque les falta el pago o las fotos, y abiertas que siguen para mañana; la regla está en `utils/resumenCierre` y la usa el cierre de `useReports`) y el botón "Hacer el cierre" (en el encabezado en PC, a todo el ancho en celular). El cierre automático muestra su estado en una línea ("Encendido · lun a sáb, 11:30 p. m."), los días en tono suave con check y se guarda al tocar, sin botón Guardar (si está encendido sin días, no guarda y dice qué falta). El historial es una lista de cierres en una tarjeta, con el buscador de órdenes archivadas a su lado. La confirmación dice "¿Hacer el cierre del día?" con los números reales y botón rojo; "¿Cerrar la sesión?" en minúscula normal. `CampoHora` no deja que la hora y los minutos se corten en celular (pasaba "1 : 3"). **Reportes:** las fallas en minúscula normal con siglas ("Sin señal", "LOS") en pantalla y documento; las tablas vacías usan `EstadoVacio` y las notas largas quedan plegadas en "Cómo se calcula".
+
+28. **Orden creada (`WhatsAppMessageModal`):**
+    - *Ahora:* caja chica con un cuadro de texto y dos botones.
+    - *Propuesta (maqueta celular 390 px):* pantalla de éxito con check verde, código, cliente y técnico. Mensaje en vista previa con "Ver todo el mensaje". Botón principal "Enviar por WhatsApp" (solo si la orden tiene teléfono; abre el chat directamente con el cliente); si no tiene teléfono, el botón principal pasa a ser "Copiar". Debajo, botones secundarios "Copiar" y "Listo".
+
+29. **Plantilla final (`WhatsAppMessageModal` / visualización de plantilla):**
+    - *Ahora:* etiqueta "PLANTILLA FINAL" en mayúsculas y texto monoespaciado en letra muy pequeña.
+    - *Propuesta (maqueta celular 390 px):* encabezado estándar con título "Plantilla final" en minúscula normal. Texto en letra normal de 14 px con mayor interlineado bajo el rótulo "Así se copia" (mostrando exactamente lo que se copia al portapapeles). Botones "Cerrar" y "Copiar plantilla" (más ancho).
+
+30. **Ruta del día (`RutaDelDiaModal`):**
+    - *Ahora:* párrafo largo explicativo superior, tarjetas con flechas de orden grandes y botón aparte "Volver al orden sugerido".
+    - *Propuesta (maqueta celular 390 px):* resumen conciso en una línea ("3 paradas · unos 4 km · desde donde estás"). Paradas en línea de tiempo numerada con la primera parada destacada en rojo, y flechas de reordenamiento más discretas al lado de cada parada. Abajo, botón "Abrir en Google Maps" y la regla del orden resumida en una sola línea. "Volver al orden sugerido" solo se muestra condicionalmente si se alteró el orden manual.
+
+31. **Mi cuenta en celular (`AccountMenu` / vista móvil para técnicos y demás roles):**
+    - *Ahora:* menú flotante con tres opciones.
+    - *Propuesta (maqueta celular 390 px):* panel tipo bottom sheet (sube desde abajo) con avatar, nombre y rol del usuario. Selector visual de tema ("Apariencia": Claro / Oscuro), seguido de accesos a Formas de pago y estado de las notificaciones. Al final, botón "Cerrar sesión" en rojo y pie con la versión de la app.
+
+32. **Instala la app (`InstalarAppModal`):**
+    - *Ahora:* tarjeta con texto largo explicativo; en iPhone los pasos se parten ("1. Toca el botón / Compartir / de Safari").
+    - *Propuesta (maqueta celular 390 px):* cabecera con el logo nuevo sin fondo sobre negro y una sola frase clara del beneficio de instalarla. Pasos numerados acompañados de su ícono correspondiente, y botón de acción "Ya la instalé, continuar".
+
+33. **Avisos de sistema (sin conexión y actualización):**
+    - **Sin conexión:** cambiar la franja roja actual (que parece error crítico) a tono ámbar (atención) con redacción concisa: "**Sin conexión.** Tus cambios se guardan aquí y se envían al volver internet."
+    - **Actualización disponible:** reemplazar la caja negra con borde rojo por una tarjeta integrada con el estilo y tokens de la app ("Hay una versión nueva") con botón "Actualizar".
+
+34. **Modales de corrección (`CorregirDetallesModal`, `CorregirPagoModal`, etc.):**
+    - Por dentro ya usan los formularios rediseñados. Ajuste pendiente: corregir el encabezado de "Corregir fotos" que tiene la raya en verde para unificarla con la línea roja de marca de todas las ventanas.
+
 **B. HECHO en gran parte (2026-11-19):** migrados 471 de ~570 usos de `zinc-*` a tokens (`text-muted-foreground`, `text-foreground`, `border-border`, `divide-border`, `bg-secondary`, `bg-accent`, `border-input`); quedan ~100 a propósito (grises sobre fondos de color, deshabilitados, banners oscuros). Los dos interruptores sueltos (Cierre automático y el de cada técnico) usan `Interruptor`. **Migrar a los tokens de la app (trabajo mecánico, por grupos de archivos)**
 
 **Repaso del 2026-11-21:** pasaron a tokens 24 usos más (textos y bordes de hover, placeholder, campo de solo lectura, tiras de aviso en Finanzas y Revisión, divisores, el selector de productividad y el número de la Ruta del día). Quedan 40 `zinc-*` a propósito: subtítulos `text-zinc-300/400` de los encabezados negros (los ajusta `.encabezado-d` en `index.css`), botones deshabilitados (`bg-zinc-400`, `disabled:bg-zinc-300`), los chips neutros de estado (`InsigniaConector`, `AlertaInventario`, `ticketDisplay`), la barra de "Finalizadas y canceladas", el fondo de arranque (`Root`) y los botones oscuros de copiar (`bg-zinc-800`).
