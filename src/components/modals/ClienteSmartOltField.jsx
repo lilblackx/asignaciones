@@ -72,7 +72,7 @@ export function ClienteSmartOltMensaje({ cliente, wrapperClassName }) {
               >
                 <span className="flex items-center gap-2">
                   {onu.zona && (
-                    <span className="shrink-0 text-etiqueta font-bold px-1.5 py-0.5 rounded bg-secondary group-hover:bg-white dark:group-hover:bg-zinc-700 text-muted-foreground">
+                    <span className="shrink-0 text-etiqueta font-bold px-1.5 py-0.5 rounded bg-secondary group-hover:bg-accent text-muted-foreground">
                       {onu.zona}
                     </span>
                   )}

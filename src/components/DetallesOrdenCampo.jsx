@@ -23,7 +23,7 @@ function MiniaturaGuardada({ ruta, numero }) {
     return () => { vigente = false; };
   }, [ruta]);
   if (estado.vencida) {
-    return <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-center p-1"><ImageOff className="w-5 h-5 text-zinc-500" aria-hidden="true" /><span className="text-etiqueta font-bold text-muted-foreground">Foto vencida</span></div>;
+    return <div className="w-full h-full flex flex-col items-center justify-center gap-1 text-center p-1"><ImageOff className="w-5 h-5 text-muted-foreground" aria-hidden="true" /><span className="text-etiqueta font-bold text-muted-foreground">Foto vencida</span></div>;
   }
   return estado.url ? <img src={estado.url} alt={`Foto ${numero} guardada`} className="w-full h-full object-cover" /> : <div className="w-full h-full animate-pulse" />;
 }

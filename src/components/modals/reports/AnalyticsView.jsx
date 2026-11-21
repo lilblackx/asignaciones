@@ -37,7 +37,7 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
                 type="button"
                 aria-pressed={tipoProductividad === clave}
                 onClick={() => setTipoProductividad(clave)}
-                className={`px-2.5 py-1 rounded-campo text-etiqueta font-bold transition-colors ${tipoProductividad === clave ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-600 hover:text-zinc-900 dark:text-muted-foreground dark:hover:text-white'}`}
+                className={`px-2.5 py-1 rounded-campo text-etiqueta font-bold transition-colors ${tipoProductividad === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 {texto}
               </button>

@@ -30,7 +30,7 @@ export default function Pasos({ pasos, actual, hecho = () => false, onElegir = n
               {razon ? (
                 <button type="button" disabled title={razon} aria-label={`Paso ${i + 1}: ${nombre}, bloqueado. ${razon}`} className="flex items-center gap-1.5 rounded-full -mx-1 px-1 py-0.5 cursor-not-allowed">{contenido}</button>
               ) : onElegir && !esActual ? (
-                <button type="button" onClick={() => onElegir(clave)} aria-label={`Ir al paso ${i + 1}: ${nombre}`} className="flex items-center gap-1.5 rounded-full -mx-1 px-1 py-0.5 hover:bg-zinc-200/70 dark:hover:bg-zinc-700/60 transition-colors">{contenido}</button>
+                <button type="button" onClick={() => onElegir(clave)} aria-label={`Ir al paso ${i + 1}: ${nombre}`} className="flex items-center gap-1.5 rounded-full -mx-1 px-1 py-0.5 hover:bg-accent/60 transition-colors">{contenido}</button>
               ) : (
                 <span className="flex items-center gap-1.5">{contenido}</span>
               )}

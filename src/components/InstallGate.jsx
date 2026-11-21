@@ -96,7 +96,7 @@ export default function InstallGate({ children }) {
             // Instalada o no, solo cuenta si esta ventana se abrió desde el ícono de la pantalla de inicio; si no, se explica qué hacer.
             setAviso(instalada ? '' : 'Todavía estás en el navegador, no en la app instalada. Cierra esta pestaña y abre la app desde su ícono en la pantalla de inicio. Si no hay ícono, instálala desde el menú del navegador.');
           }}
-          className="mt-4 text-xs font-bold text-muted-foreground hover:text-zinc-700 dark:hover:text-zinc-300 underline"
+          className="mt-4 text-xs font-bold text-muted-foreground hover:text-foreground underline"
         >
           Ya la instalé, continuar
         </button>

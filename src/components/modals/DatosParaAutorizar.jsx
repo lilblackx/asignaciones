@@ -49,7 +49,7 @@ function Bloque({ titulo, icono: Icono, datos, ticket, copiado, onCopiar, classN
       <h3 className="flex items-center gap-2 text-xs font-black text-foreground mb-0.5">
         <Icono className="w-4 h-4 shrink-0" aria-hidden="true" /> {titulo}
       </h3>
-      <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800">
+      <div className="divide-y divide-border">
         {datos.map((d) => <Fila key={d.clave} dato={d} ticket={ticket} copiado={copiado} onCopiar={onCopiar} />)}
       </div>
     </section>

@@ -43,7 +43,7 @@ export default function FotosDeOrden({ ticket }) {
           if (url === false) {
             return (
               <div key={f.ruta} className="aspect-square rounded-campo border border-border bg-secondary flex flex-col items-center justify-center gap-1 text-center p-2">
-                <ImageOff className="w-5 h-5 text-zinc-500" aria-hidden="true" />
+                <ImageOff className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
                 <span className="text-etiqueta font-bold text-muted-foreground">Foto vencida</span>
               </div>
             );
