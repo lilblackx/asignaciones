@@ -54,6 +54,8 @@ const preFinalizarInstalacion = [
   { id: 'pf-equipo-errores', preparar: siguiente, limpiar: seguir },
   // El escáner de serial (cámara de prueba del navegador: no lee nada, así que se ve la fase de "escaneando").
   { id: 'escaner', preparar: async (n) => { if (!(await n.clicEtiqueta('^escanear el serial con la cámara$'))) return false; await n.dormir(1500); return true; }, limpiar: async (n) => { await n.ev(() => document.querySelector('[role="dialog"][aria-label="Escanear serial"] button[aria-label="Cerrar"]')?.click()); await n.dormir(400); } },
+  // El escáner leyendo de verdad: solo si se indica un video para la cámara de prueba (AUDITORIA_VIDEO=ruta.mjpeg, con un QR a cuadro completo): con un serial válido sale "Código leído"; con otro código (la MAC), "Ese no es el PON S/N".
+  { id: 'escaner-camara', soloSi: () => Boolean(process.env.AUDITORIA_VIDEO), preparar: async (n) => { if (!(await n.clicEtiqueta('^escanear el serial con la cámara$'))) return false; await n.dormir(5000); return true; }, limpiar: async (n) => { await n.ev(() => document.querySelector('[role="dialog"][aria-label="Escanear serial"] button[aria-label="Cerrar"]')?.click()); await n.dormir(400); } },
   { id: 'pf-equipo-lleno', preparar: async (n) => { await llenar(n, { 'Ej. HWTC1A2B3C4D': 'HWTC1A2B3C4D', 'Ej. 100': '100', 'Ej. NAP 08': 'NAP 08', 'Ej. 3': '3' }); return true; }, limpiar: seguir },
   { id: 'pf-cable', preparar: siguiente, limpiar: seguir },
   { id: 'pf-cable-errores', preparar: siguiente, limpiar: seguir },
