@@ -169,7 +169,7 @@ export default [
     clave: 'Admin1234',
     pantallas: [
       { id: 'cierre', preparar: (n) => n.irAModulo('Cierre') },
-      { id: 'cierre-ejecutar', preparar: (n) => n.clic('ejecutar cierre') },
+      { id: 'cierre-ejecutar', preparar: (n) => n.clic('hacer el cierre') },
       { id: 'historial', preparar: (n) => n.irAModulo('Historial') },
       { id: 'historial-filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') },
       { id: 'historial-fila', preparar: (n) => n.ev(() => { const b = [...document.querySelectorAll('button[aria-expanded="false"]')].find((e) => e.className.includes('text-left')); if (!b) return false; b.click(); return true; }) },

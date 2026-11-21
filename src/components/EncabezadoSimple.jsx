@@ -67,9 +67,9 @@ export default function EncabezadoSimple({ titulo, tituloCorto = null, nombre, r
         <Suspense fallback={null}>
           <ConfirmModal
             color="red"
-            title="¿Cerrar Sesión?"
+            title="¿Cerrar la sesión?"
             description="Deberás volver a ingresar tu usuario y clave para continuar."
-            confirmLabel="Sí, Salir"
+            confirmLabel="Cerrar la sesión"
             zIndexClass="z-[70]"
             onCancel={() => setConfirmando(false)}
             onConfirm={handleLogout}

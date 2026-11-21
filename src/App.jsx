@@ -60,10 +60,11 @@ import { useTema } from './hooks/useTema';
 import Sidebar from './components/Sidebar';
 import PieVersion from './components/PieVersion';
 import PaginaMarco from './components/PaginaMarco';
-import { BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, Settings, ShieldCheck, Users } from 'lucide-react';
+import { Archive, BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, Settings, ShieldCheck, Users } from 'lucide-react';
 import { aplanarArchivados } from './utils/reincidencia';
 import { buscaEnCerradas } from './utils/ordenesCerradas';
 import { construirNapsConocidas } from './utils/napsConocidas';
+import { resumenCierre } from './utils/resumenCierre';
 import FiltersBar from './components/FiltersBar';
 import TechnicianWorkload from './components/TechnicianWorkload';
 import TicketsMobileList from './components/TicketsMobileList';
@@ -636,6 +637,10 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     setIsCreateModalOpen(true);
   };
 
+  // Lo que se llevaría el cierre si se hace ahora (se muestra en la pantalla y en la confirmación).
+  const resumenHoy = useMemo(() => resumenCierre(tickets), [tickets]);
+  const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
   const handleRequestCierre = (isoDate) => {
     setCierreDateInput(isoDate);
     setIsCierreConfirmOpen(true);
@@ -987,10 +992,11 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             onRequestCierre={handleRequestCierre}
             isAdmin={isAdmin}
             usuario={currentUser}
+            resumenHoy={resumenHoy}
             enPagina={isAdmin}
             onClose={cerrarVentana(setIsReportModalOpen)}
           />
-        ), reports[0]?.fechaCierre ? `Último cierre: ${reports[0].fechaCierre}` : 'Todavía no hay cierres')}
+        ), reports[0]?.fechaCierre ? `Último cierre: ${reports[0].fechaCierre}${reports[0].horaCierre ? ` · ${reports[0].horaCierre}` : ''}${reports[0].operador ? ` · por ${reports[0].operador}` : ''}` : 'Todavía no hay cierres')}
 
         {abierta('REPORTES', isReportesOpen) && enMarco('Reportes', ClipboardList, (
           <ReportesModal
@@ -1034,13 +1040,17 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {isCierreConfirmOpen && (
           <ConfirmModal
-            color="blue"
-            title="¿Confirmar Cierre?"
-            description='Se moverán los tickets "FINALIZADO" y "CANCELADO" al historial de reportes. Las finalizadas a las que todavía les falta el pago del cliente se quedan en la lista hasta que se registre.'
+            color="red"
+            icon={Archive}
+            title="¿Hacer el cierre del día?"
+            description={resumenHoy.finalizadas + resumenHoy.canceladas === 0
+              ? 'No hay órdenes finalizadas ni canceladas para pasar al historial.'
+              : <>Pasan al historial <strong>{contar(resumenHoy.finalizadas, 'finalizada', 'finalizadas')}</strong> y <strong>{contar(resumenHoy.canceladas, 'cancelada', 'canceladas')}</strong>.{resumenHoy.porCompletar > 0 && ` ${resumenHoy.porCompletar === 1 ? 'La finalizada a la que le falta el pago o las fotos se queda' : `Las ${resumenHoy.porCompletar} finalizadas a las que les falta el pago o las fotos se quedan`} en la lista hasta tenerlo.`}</>}
             dateInput={cierreDateInput}
             setDateInput={setCierreDateInput}
             isProcessing={isProcessing}
-            confirmLabel="Sí, Cerrar Día"
+            confirmLabel="Hacer el cierre"
+            processingLabel="Cerrando..."
             zIndexClass="z-[80]"
             onCancel={() => setIsCierreConfirmOpen(false)}
             onConfirm={handleConfirmCierre}
@@ -1050,9 +1060,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         {isLogoutConfirmOpen && (
           <ConfirmModal
             color="red"
-            title="¿Cerrar Sesión?"
+            title="¿Cerrar la sesión?"
             description="Deberás volver a ingresar tu usuario y clave para continuar."
-            confirmLabel="Sí, Salir"
+            confirmLabel="Cerrar la sesión"
             zIndexClass="z-[70]"
             onCancel={() => setIsLogoutConfirmOpen(false)}
             onConfirm={cerrarSesion}

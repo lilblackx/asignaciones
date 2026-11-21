@@ -20,6 +20,7 @@ export default function ReportsModal({
   onRequestCierre,
   isAdmin,
   usuario,
+  resumenHoy,
   onClose, enPagina = false }) {
   const closeModal = () => {
     setSelectedReportForDetails(null);
@@ -42,34 +43,36 @@ export default function ReportsModal({
             <EncabezadoModulo Icono={BarChart} titulo="Cierre diario" onClose={closeModal} enPagina={enPagina} />
 
             <div className={`p-6 overflow-y-auto flex-1 bg-fondo ${CENTRADO_AMPLIO}`}>
-                  <div className="relative mb-6">
+              <ReportsHistoryView
+                reports={reports}
+                hasMoreReports={hasMoreReports}
+                isLoadingReports={isLoadingReports}
+                onLoadMoreReports={onLoadMoreReports}
+                onRequestCierre={onRequestCierre}
+                onViewReport={setSelectedReportForDetails}
+                isAdmin={isAdmin}
+                usuario={usuario}
+                resumenHoy={resumenHoy}
+                buscador={(
+                  // Busca entre las órdenes ya archivadas (en los cierres), no en la lista de hoy.
+                  <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-                    <label htmlFor="report-search" className="sr-only">Buscar en el archivo</label>
-                    <input id="report-search" type="text" placeholder="Código, nombre o cédula..." className={BUSCADOR} value={reportSearchTerm} onChange={(e) => setReportSearchTerm(e.target.value)} />
+                    <label htmlFor="report-search" className="sr-only">Buscar una orden en los cierres</label>
+                    <input id="report-search" type="text" placeholder="Buscar una orden: código, nombre o cédula" className={BUSCADOR} value={reportSearchTerm} onChange={(e) => setReportSearchTerm(e.target.value)} />
                     {reportSearchTerm && (
-                      <button onClick={() => setReportSearchTerm('')} aria-label="Limpiar búsqueda" className="absolute right-3 top-1/2 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
+                      <button type="button" onClick={() => setReportSearchTerm('')} aria-label="Limpiar búsqueda" className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-5 h-5" aria-hidden="true" /></button>
                     )}
                   </div>
-
-                  {reportSearchTerm.trim() !== '' ? (
-                    <ArchivedSearchResults
-                      archivedSearchResults={archivedSearchResults}
-                      hasMoreReports={hasMoreReports}
-                      isLoadingReports={isLoadingReports}
-                      onLoadMoreReports={onLoadMoreReports}
-                    />
-                  ) : (
-                    <ReportsHistoryView
-                      reports={reports}
-                      hasMoreReports={hasMoreReports}
-                      isLoadingReports={isLoadingReports}
-                      onLoadMoreReports={onLoadMoreReports}
-                      onRequestCierre={onRequestCierre}
-                      onViewReport={setSelectedReportForDetails}
-                      isAdmin={isAdmin}
-                      usuario={usuario}
-                    />
-                  )}
+                )}
+                resultadosBusqueda={reportSearchTerm.trim() !== '' ? (
+                  <ArchivedSearchResults
+                    archivedSearchResults={archivedSearchResults}
+                    hasMoreReports={hasMoreReports}
+                    isLoadingReports={isLoadingReports}
+                    onLoadMoreReports={onLoadMoreReports}
+                  />
+                ) : null}
+              />
             </div>
           </>
         )}

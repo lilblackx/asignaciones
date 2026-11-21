@@ -1,4 +1,4 @@
-import { Calendar, Eye, FileText } from 'lucide-react';
+import { Archive, CalendarDays, Eye } from 'lucide-react';
 import BotonExportar from '../../BotonExportar';
 import AccionesEncabezado from '../../AccionesEncabezado';
 import { exportReportToCsv } from '../../../utils/exportReport';
@@ -6,6 +6,8 @@ import CierreAutomaticoConfig from './CierreAutomaticoConfig';
 import AvisoCargarAnteriores from '../../AvisoCargarAnteriores';
 import Boton from '../../Boton';
 import EstadoVacio from '../../EstadoVacio';
+import ResumenCifras from '../../finanzas/ResumenCifras';
+import { TITULO_SECCION } from '../../estilos';
 import { oracion } from '../../../utils/oracion';
 
 function todayIsoDate() {
@@ -16,83 +18,90 @@ function todayIsoDate() {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-export default function ReportsHistoryView({ reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onRequestCierre, onViewReport, isAdmin, usuario }) {
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+// Un cierre del historial en una fila: fecha y hora, quién lo hizo, cuántas finalizadas y canceladas, el total, ver las órdenes y bajar el CSV.
+function FilaCierre({ rep, onViewReport }) {
+  const desglose = Object.entries(rep.desglose || {});
+  return (
+    <li className="flex items-center gap-3 px-4 py-3 min-h-16">
+      <span aria-hidden="true" className="max-sm:hidden shrink-0 w-10 h-10 rounded-full bg-secondary inline-flex items-center justify-center text-foreground">
+        <CalendarDays className="w-5 h-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-black text-foreground">
+          {rep.fechaCierre}
+          {rep.horaCierre && <span className="font-bold text-muted-foreground"> · {rep.horaCierre}</span>}
+          {rep.tipoReporte === 'CANCELADOS' && <span className="ml-1.5 text-etiqueta font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300">Solo canceladas</span>}
+        </p>
+        <p className="text-xs font-bold text-muted-foreground">
+          {rep.operador ? `Por ${rep.operador}` : 'Cierre'}
+          {rep.canceladas !== undefined && (
+            <>
+              {' · '}<span className="text-emerald-700 dark:text-emerald-400">{plural(rep.finalizadas, 'finalizada', 'finalizadas')}</span>
+              {rep.canceladas > 0 && <>{' · '}<span className="text-red-700 dark:text-red-400">{plural(rep.canceladas, 'cancelada', 'canceladas')}</span></>}
+            </>
+          )}
+        </p>
+        {desglose.length > 0 && (
+          <p className="mt-0.5 text-etiqueta text-muted-foreground truncate">{desglose.map(([tipo, n]) => `${oracion(tipo)} ${n}`).join(' · ')}</p>
+        )}
+      </div>
+      <span className="shrink-0 text-xl font-black tabular-nums text-foreground" title="Órdenes en este cierre">{rep.total}</span>
+      <Boton icono={Eye} onClick={() => onViewReport(rep)} aria-label={`Ver las órdenes del cierre del ${rep.fechaCierre}`} className="max-sm:!px-0 max-sm:w-11 shrink-0">
+        <span className="max-sm:hidden">Ver órdenes</span>
+      </Boton>
+      <BotonExportar onClick={() => exportReportToCsv(rep)} title="Descargar CSV" ariaLabel={`Descargar el CSV del cierre del ${rep.fechaCierre}`} className="max-sm:hidden" />
+    </li>
+  );
+}
+
+// La pantalla de Cierre diario: lo que se archivaría ahora (y el botón), el cierre automático y el historial de cierres con su buscador.
+//   resumenHoy: { finalizadas, canceladas, porCompletar, abiertas } (utils/resumenCierre). buscador: el campo para buscar en el archivo;
+//   resultadosBusqueda: lo que encontró (si hay algo escrito), que ocupa el lugar de la lista de cierres.
+export default function ReportsHistoryView({ reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onRequestCierre, onViewReport, isAdmin, usuario, resumenHoy, buscador = null, resultadosBusqueda = null }) {
+  const hacerCierre = () => onRequestCierre(todayIsoDate());
+  const r = resumenHoy || { finalizadas: 0, canceladas: 0, porCompletar: 0, abiertas: 0 };
   return (
     <>
-      <div className="mb-4 p-6 bg-card border border-transparent rounded-card shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between shadow-card">
-        <div>
-          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-            <FileText className="w-5 h-5 text-red-700 dark:text-red-400" /> Cierre de Jornada
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Esta acción archiva todas las órdenes con estado <strong>Finalizado</strong> y <strong>Cancelado</strong> en el historial de reportes y limpia la tabla principal.
-          </p>
-        </div>
+      <section aria-labelledby="cierre-hoy" className="mb-8 space-y-3">
+        <h2 id="cierre-hoy" className={TITULO_SECCION}>Lo que se archiva al cerrar</h2>
+        <ResumenCifras
+          variante="tarjetas"
+          items={[
+            { etiqueta: 'Finalizadas', valor: r.finalizadas, detalle: 'pasan al historial' },
+            { etiqueta: 'Canceladas', valor: r.canceladas, detalle: 'pasan al historial' },
+            { etiqueta: 'Por completar', valor: r.porCompletar, detalle: 'falta el pago o las fotos: se quedan' },
+            { etiqueta: 'Abiertas', valor: r.abiertas, detalle: 'siguen para mañana' },
+          ]}
+        />
         {/* En PC el botón está en el encabezado; aquí queda en pantallas angostas. */}
         <AccionesEncabezado
-          className="w-full sm:w-auto shrink-0"
-          encabezado={<Boton variante="principal" onClick={() => onRequestCierre(todayIsoDate())}>Ejecutar cierre</Boton>}
+          className="w-full"
+          encabezado={<Boton variante="principal" icono={Archive} onClick={hacerCierre}>Hacer el cierre</Boton>}
         >
-          <Boton variante="principal" tamano="grande" onClick={() => onRequestCierre(todayIsoDate())} className="w-full sm:w-auto">Ejecutar cierre</Boton>
+          <Boton variante="principal" tamano="grande" icono={Archive} onClick={hacerCierre} className="w-full">Hacer el cierre</Boton>
         </AccionesEncabezado>
-      </div>
+      </section>
 
       <CierreAutomaticoConfig isAdmin={isAdmin} usuario={usuario} />
 
-      <h3 className="text-sm font-bold text-muted-foreground mb-4">Historial de Reportes</h3>
-
-      {reports.length === 0 ? (
-        <EstadoVacio titulo="Aún no hay reportes de cierre">Se generan cuando se hace el cierre del día.</EstadoVacio>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {reports.map((rep) => (
-            <div key={rep.id} className="bg-card border border-transparent rounded-card p-4 shadow-sm flex flex-col justify-between shadow-card">
-              <div>
-                <div className="flex justify-between items-start mb-3 border-b border-border pb-3">
-                  <div>
-                    <h4 className="font-black text-foreground flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-muted-foreground" /> {rep.fechaCierre}
-                      {rep.tipoReporte === 'CANCELADOS' && <span className="ml-1 text-etiqueta bg-red-600 text-white px-2 py-0.5 rounded">Cancelados</span>}
-                      {(!rep.tipoReporte || rep.tipoReporte === 'CIERRE') && <span className="ml-1 text-etiqueta bg-blue-600 text-white px-2 py-0.5 rounded">Cierre</span>}
-                    </h4>
-                    <span className="text-etiqueta text-muted-foreground font-bold">{rep.horaCierre} - OP: {rep.operador}</span>
-                    {rep.canceladas !== undefined && (
-                      <span className="block mt-1 text-etiqueta font-bold">
-                        <span className="text-emerald-600 dark:text-emerald-400">{rep.finalizadas} finalizadas</span>
-                        <span className="text-muted-foreground"> · </span>
-                        <span className="text-red-700 dark:text-red-400">{rep.canceladas} canceladas</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="bg-secondary text-card-foreground px-3 py-1 rounded-campo text-center">
-                    <span className="block text-xs font-bold leading-none">Total</span>
-                    <span className="block text-xl font-black leading-none mt-1">{rep.total}</span>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs font-medium mb-4">
-                  {Object.entries(rep.desglose || {}).map(([tipo, cantidad]) => (
-                     <div key={tipo} className="flex justify-between items-center bg-sunken p-2 rounded border border-border">
-                        <span className="text-muted-foreground truncate pr-2">{oracion(tipo)}</span>
-                        <span className="font-bold text-foreground text-sm bg-card px-2 rounded shadow-sm">{cantidad}</span>
-                     </div>
-                  ))}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => onViewReport(rep)}
-                  className="flex-1 py-2 bg-secondary hover:bg-accent text-foreground font-bold rounded-campo text-xs flex items-center justify-center gap-1.5 transition-colors border border-border"
-                >
-                  <Eye className="w-4 h-4 text-muted-foreground" /> Ver Órdenes
-                </button>
-                <BotonExportar onClick={() => exportReportToCsv(rep)} title="Descargar CSV" ariaLabel="Descargar CSV" />
-              </div>
-            </div>
-          ))}
+      <section aria-labelledby="cierre-historial" className="space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <h2 id="cierre-historial" className={TITULO_SECCION}>Historial de cierres</h2>
+          {buscador && <div className="w-full sm:max-w-sm">{buscador}</div>}
         </div>
-      )}
 
-      <AvisoCargarAnteriores variante="cierres" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} className="mt-4" />
+        {resultadosBusqueda || (reports.length === 0 ? (
+          <EstadoVacio titulo="Aún no hay cierres">Se guardan aquí cada vez que se hace el cierre del día.</EstadoVacio>
+        ) : (
+          <ul className="bg-card rounded-card shadow-card divide-y divide-border overflow-hidden">
+            {reports.map((rep) => <FilaCierre key={rep.id} rep={rep} onViewReport={onViewReport} />)}
+          </ul>
+        ))}
+
+        {!resultadosBusqueda && <AvisoCargarAnteriores variante="cierres" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} className="mt-4" />}
+      </section>
     </>
   );
 }
