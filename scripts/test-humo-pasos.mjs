@@ -32,7 +32,7 @@ try {
   check('pre-finalizar de una avería sin tipo elegido abre en el paso 1 de 2 y pide elegir el tipo de visita, con la nota de la oficina en el primer paso', [/Paso 1 de 2/.test(averia), averia.toUpperCase().includes('TIPO DE VISITA'), averia.includes('elige el tipo de visita'), averia.toUpperCase().includes('NOTA DE LA OFICINA'), averia.includes('Revisa el conector.')], [true, true, true, true, true]);
 
   const devuelta = textoPlano(dibujar(PreFinalizar, { ticket: { ...base, estado: 'PENDIENTE', tipoTrabajo: 'AVERÍA', falla: 'LOS', historialEdiciones: [{ fecha: '12/11/26', operador: 'admin', tipo: 'devuelto', detalle: 'Devuelta al técnico | Motivo: Falta la potencia.', motivo: 'Falta la potencia.' }] }, onConfirm: noop, onClose: noop }));
-  check('una orden devuelta muestra el motivo de la oficina en el primer paso', [devuelta.includes('Devuelta por admin'), devuelta.includes('Falta la potencia.')], [true, true]);
+  check('una orden devuelta muestra el motivo de la oficina en el primer paso', [devuelta.includes('Devuelta por Admin'), devuelta.includes('Falta la potencia.')], [true, true]);
 
   // --- Revisión de la oficina ---
   const Aprobar = await cargar('/src/components/modals/AprobarFinalizarModal.jsx');
