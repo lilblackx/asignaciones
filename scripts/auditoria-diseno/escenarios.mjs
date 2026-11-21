@@ -142,7 +142,7 @@ export default [
       // La consulta de cobro de un recableado (AR701 de la siembra).
       { id: 'consulta-cobro-orden', preparar: (n) => n.ev(() => { const m = [...document.querySelectorAll('button[aria-expanded]')].find((x) => x.getClientRects().length && /^consulta de cobro/i.test(x.innerText.trim())); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); const e = m || [...document.querySelectorAll('[role="alert"], [role="status"]')].find((x) => x.getClientRects().length && /consulta de cobro/i.test(x.innerText)); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }), espera: 1000 },
       { id: 'avisos-orden', preparar: (n) => n.ev(() => { const m = [...document.querySelectorAll('button[aria-expanded]')].find((x) => x.getClientRects().length && /^en infraestructura/i.test(x.innerText.trim())); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); const e = m || [...document.querySelectorAll('[role="status"], [role="alert"]')].find((x) => /en infraestructura/i.test(x.innerText)); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }), espera: 800 },
-      { id: 'tecnicos-lista', preparar: (n) => n.clic('técnicos ·'), limpiar: (n) => n.clic('técnicos ·') },
+      { id: 'tecnicos-lista', viewports: ['movil', '320'], preparar: (n) => n.clic('activos ·'), limpiar: (n) => n.clic('activos ·') },
       // La campana de la oficina con sus avisos (el pre-finalizado de la siembra y los que genera la app).
       { id: 'notificaciones', preparar: (n) => n.clicEtiqueta('^notificaciones'), limpiar: (n) => n.esc() },
       // El pegado manual de la ubicación (el ícono "Sin ubicación" de una orden): la ventana con su encabezado y esquinas.
