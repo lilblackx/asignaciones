@@ -94,11 +94,11 @@ export default function TicketsTable({
         <thead className="sticky z-[5] text-etiqueta text-muted-foreground bg-secondary" style={{ top: ALTO_ENCABEZADO_PAGINA }}>
           
           <tr>
-            <th className="px-3 py-3 w-[8%] min-[1440px]:w-[7%] align-middle text-center">Código</th>
-            <th className="px-3 py-3 w-[21%] min-[1440px]:w-[22%] align-middle text-center">Nombre</th>
-            <th className="px-3 py-3 w-[10%] align-middle text-center">Cédula</th>
-            <th className="px-3 py-3 w-[14%] align-middle text-center">Dirección</th>
-            <th className="px-3 py-3 w-[13%] align-middle text-center">Falla / trabajo</th>
+            <th className="px-3 py-3 w-[8%] min-[1440px]:w-[7%] align-middle text-left">Código</th>
+            <th className="px-3 py-3 w-[21%] min-[1440px]:w-[22%] align-middle text-left">Nombre</th>
+            <th className="px-3 py-3 w-[10%] align-middle text-left">Cédula</th>
+            <th className="px-3 py-3 w-[14%] align-middle text-left">Dirección</th>
+            <th className="px-3 py-3 w-[13%] align-middle text-left">Falla / trabajo</th>
             <th className="px-3 py-3 w-[11%] align-middle text-center">Técnico</th>
             <th className="px-3 py-3 w-[13%] min-[1440px]:w-[12%] align-middle text-center">Estado</th>
             <th className="px-2 py-3 align-middle text-center w-[10%]">Acciones</th>
