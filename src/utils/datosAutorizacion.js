@@ -3,7 +3,7 @@
 //   - equipo: serial, VLAN, NAP, puerto, drop (el metraje), posteadura y puertos disponibles (lo que
 //     el técnico llenó al instalar o al cambiar el equipo).
 //   - cliente: nombre, cédula, teléfonos, dirección, ubicación, servicio y plan.
-//   El plan sale de la plantilla de la promotora (ver parseDatosClienteTemplate).
+//   El plan es el elegido en la orden (planNombre); en las anteriores, el de la plantilla de la promotora (ver parseDatosClienteTemplate).
 // Cada dato es { clave, etiqueta, valor, copia?, tipo? }: `valor` es lo que se ve, `copia` lo que se copia si
 // es distinto (el drop se ve "120 m" y se copia "120"), `tipo` el aspecto especial ('cedula', 'ubicacion').
 import { formatCedula } from './cedula.js';
@@ -44,7 +44,6 @@ export function datosAutorizacion(ticket) {
   agregar(equipo, 'posteadura', 'Posteadura', (inst.posteadura || []).join(', '));
   agregar(equipo, 'puertosDisponibles', 'Puertos disponibles', inst.puertosDisponibles);
 
-  const extra = parseDatosClienteTemplate(t.plantillaOriginal);
   agregar(cliente, 'nombre', 'Nombre', t.nombre);
   agregar(cliente, 'cedula', 'Cédula', formatCedula(t.cedula, t.tipoDocumento), { tipo: 'cedula' });
   const telefonos = parseTelefonos(t.telefono);
@@ -55,7 +54,8 @@ export function datosAutorizacion(ticket) {
   // En una instalación `falla` guarda el servicio contratado (MR, SM...); en lo demás, la falla. Sin falla, la orden
   // guarda el tipo de trabajo como falla: no se repite.
   if (t.falla && t.falla !== t.tipoTrabajo) agregar(cliente, 'servicio', esInstalacion(t.tipoTrabajo) ? 'Servicio' : 'Falla', t.falla);
-  agregar(cliente, 'plan', 'Plan', extra.plan);
+  // Con plan elegido no se mira la plantilla: podría decir otro.
+  agregar(cliente, 'plan', 'Plan', t.planNombre || parseDatosClienteTemplate(t.plantillaOriginal).plan);
 
   const linea = (d) => `${d.etiqueta}: ${d.valor}`;
   const texto = [

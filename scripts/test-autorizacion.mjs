@@ -65,6 +65,12 @@ check('cada teléfono es un dato aparte, con su número', [porClave(d.cliente, '
 check('con un solo teléfono no se numera', datosAutorizacion({ ...orden, telefono: '04120000001' }).cliente.find(x => x.clave === 'telefono0').etiqueta, 'Teléfono');
 check('la cédula y la ubicación llevan su tipo para mostrarse como enlace', [porClave(d.cliente, 'cedula').tipo, porClave(d.cliente, 'ubicacion').tipo], ['cedula', 'ubicacion']);
 check('el plan sale de la plantilla', porClave(d.cliente, 'plan').valor, '200mg x 17$');
+const planDeAutorizacion = (extra) => porClave(datosAutorizacion({ ...orden, ...extra }).cliente, 'plan')?.valor;
+check('el plan elegido en la orden gana al de la plantilla', planDeAutorizacion({ planNombre: 'Hasta 1 GB' }), 'Hasta 1 GB');
+check('y es el que va en "Copiar todo"', ((t) => [t.includes('\nPlan: Hasta 1 GB\n'), t.includes('200mg')])(datosAutorizacion({ ...orden, planNombre: 'Hasta 1 GB' }).texto), [true, false]);
+check('una orden anterior, sin planNombre, usa la plantilla', [planDeAutorizacion({ planNombre: undefined }), planDeAutorizacion({ planNombre: '' })], ['200mg x 17$', '200mg x 17$']);
+check('un plan elegido sin velocidad reconocible se muestra tal cual, sin caer en la plantilla', planDeAutorizacion({ planNombre: 'Plan Hogar' }), 'Plan Hogar');
+check('con plan elegido y sin plantilla también sale', planDeAutorizacion({ planNombre: 'Plan Hogar', plantillaOriginal: '' }), 'Plan Hogar');
 check('"Copiar todo": la orden, el cliente y, aparte, el equipo', d.texto, [
   'Orden IO72',
   'Nombre: Luis Gerardo Scandela García',

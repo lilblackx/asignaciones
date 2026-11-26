@@ -2,7 +2,7 @@
 // paso que toca (indicador, número de paso, indicación y botones). No recorre los pasos siguientes (eso pide interacción); eso lo cubren las demás pruebas de pasos. No necesita el emulador.
 // Uso: `npm run test:humopasos`.
 import { createServer } from 'vite';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 
 let failures = 0;
@@ -64,9 +64,73 @@ try {
   const Editar = await cargar('/src/components/modals/EditTicketModal.jsx');
   const editar = (ticket) => textoPlano(dibujar(Editar, { editingTicket: ticket, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], onClose: noop }));
   const abierta = { ...base, estado: 'PENDIENTE', tipoTrabajo: 'INSTALACIÓN', falla: 'SM' };
-  check('la oficina abre el editor de una instalación anterior (sin costo): el costo es opcional', /Costo de la instalación \(opcional\)/.test(editar(abierta)), true);
-  check('si la instalación ya guarda su costo, es obligatorio', /Costo de la instalación \(obligatorio\)/.test(editar({ ...abierta, costoInstalacion: 30, costoMoneda: 'USD' })), true);
-  check('el editor de una avería abre y no pide costo', editar({ ...abierta, tipoTrabajo: 'AVERÍA', falla: 'LOS' }).includes('Costo de la instalación'), false);
+  check('la oficina abre el editor de una instalación anterior (sin costo): el plan es opcional y queda "Sin plan"', [/Plan \(opcional\)/.test(editar(abierta)), editar(abierta).includes('Sin plan'), editar(abierta).includes('Costo de la instalación:')], [true, true, false]);
+  check('si la instalación ya guarda su costo, el plan es obligatorio', /Plan \(obligatorio\)/.test(editar({ ...abierta, costoInstalacion: 30, costoMoneda: 'USD' })), true);
+  check('el editor de una avería abre y no pide plan', /Plan \((obligatorio|opcional)\)/.test(editar({ ...abierta, tipoTrabajo: 'AVERÍA', falla: 'LOS' })), false);
+
+  // --- El plan en los tres formularios de órdenes, con y sin planes ---
+  const planes = [{ id: 'p1', nombre: 'Hasta 1 GB', costo: 30, moneda: 'USD' }];
+  const catalogos = { con: { planes, cargado: true, error: false }, vacio: { planes: [], cargado: true, error: false }, cargando: { planes: [], cargado: false, error: false }, error: { planes: [], cargado: true, error: true } };
+  const motivos = (dibujo) => [dibujo(catalogos.vacio).includes('Todavía no hay planes'), dibujo(catalogos.cargando).includes('Cargando los planes'), dibujo(catalogos.error).includes('No se pudieron cargar los planes')];
+
+  const conPlanGuardado = { ...abierta, planId: 'borrado', planNombre: 'Plan viejo', costoInstalacion: 25, costoMoneda: 'USD' };
+  const editorConPlan = textoPlano(dibujar(Editar, { editingTicket: conPlanGuardado, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], catalogoPlanes: catalogos.con, onClose: noop }));
+  check('el editor conserva el plan y el precio guardados aunque ese plan ya no exista', [editorConPlan.includes('Mantener: Plan viejo'), editorConPlan.includes('Costo de la instalación: 25 $'), editorConPlan.includes('Todavía no hay planes')], [true, true, false]);
+  const editorConCostoSinPlan = textoPlano(dibujar(Editar, { editingTicket: { ...abierta, costoInstalacion: 1500, costoMoneda: 'BS' }, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], catalogoPlanes: catalogos.vacio, onClose: noop }));
+  check('una orden con costo y sin plan, sin tabulador: se mantiene como "Sin plan" con su precio y se avisa que no hay planes', [editorConCostoSinPlan.includes('Mantener: Sin plan'), editorConCostoSinPlan.includes('Costo de la instalación: 1.500 Bs'), editorConCostoSinPlan.includes('Todavía no hay planes')], [true, true, true]);
+
+  const NuevaVenta = await cargar('/src/components/modals/NuevaVentaModal.jsx');
+  const nuevaVenta = (catalogo) => textoPlano(dibujar(NuevaVenta, { perfil: { verTodas: true, promotoraNombres: [], promotoraClaves: [] }, tickets: [], catalogoPlanes: catalogo, onCrear: noop, onClose: noop }));
+  check('Nueva venta abre con planes: pide el plan y no tiene campo de monto', [nuevaVenta(catalogos.con).includes('Plan (obligatorio)'), nuevaVenta(catalogos.con).includes('Elige un plan'), dibujar(NuevaVenta, { perfil: { verTodas: false, promotoraNombres: ['Sariana'], promotoraClaves: ['sariana'] }, tickets: [], catalogoPlanes: catalogos.con, onCrear: noop, onClose: noop }).includes('inputMode="numeric" autoComplete="off" placeholder="0,00"')], [true, true, false]);
+  check('Nueva venta sin planes dice por qué (ninguno, cargando o con error)', motivos(nuevaVenta), [true, true, true]);
+
+  const Crear = await cargar('/src/components/modals/CreateTicketModal.jsx');
+  const formulario = { fecha: '12/11/2026', fechaProgramada: '', codigo: '', nombre: '', cedula: '', tipoDocumento: 'V', direccion: '', telefono: '', nap: '', napCoordenadas: '', ubicacion: '', tipoTrabajo: 'INSTALACIÓN', falla: '', tecnico: '', observacion: '', observacionInterna: false, estado: 'PENDIENTE', plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', planId: '', cobroSel: { modo: '', otro: '', moneda: 'BS', nota: '' } };
+  const crear = (catalogo, cambios = {}) => textoPlano(dibujar(Crear, { formData: { ...formulario, ...cambios }, handleCreateChange: noop, handleCreateSubmit: noop, verificarCodigoManual: noop, technicians: [], tickets: [], catalogoPlanes: catalogo, onClose: noop }));
+  check('Nueva asignación de instalación abre con planes y muestra el costo del plan elegido', [crear(catalogos.con).includes('Plan (obligatorio)'), crear(catalogos.con).includes('Costo de la instalación:'), crear(catalogos.con, { planId: 'p1' }).includes('Costo de la instalación: 30 $')], [true, false, true]);
+  check('Nueva asignación de instalación sin planes dice por qué', motivos(crear), [true, true, true]);
+  check('Nueva asignación de avería no pide plan', crear(catalogos.vacio, { tipoTrabajo: 'AVERÍA' }).includes('Todavía no hay planes'), false);
+
+  // --- El plan solo se elige a mano: pegar la plantilla en los dos formularios de órdenes no lo pone, no lo cambia ni lo quita ---
+  // El formulario se dibuja dentro de otro componente para llegar a sus elementos y llamar sus onChange: cada paso corre en un dibujado, ya con el estado que dejó el anterior.
+  const buscar = (nodo, id) => {
+    if (Array.isArray(nodo)) return nodo.reduce((hallado, hijo) => hallado || buscar(hijo, id), null);
+    if (!nodo?.props) return null;
+    return nodo.props.id === id ? nodo : buscar(nodo.props.children, id);
+  };
+  const recorrer = (Componente, props, pasos) => {
+    let siguiente = 0;
+    function Sonda() {
+      const [, redibujar] = useState(0);
+      const arbol = Componente(props);
+      if (siguiente < pasos.length) { pasos[siguiente++](arbol); redibujar(siguiente); }
+      return null;
+    }
+    dibujar(Sonda, {});
+  };
+  const dosPlanes = { planes: [...planes, { id: 'p2', nombre: 'Hasta 600 Mb', costo: 20, moneda: 'USD' }], cargado: true, error: false };
+  // Una plantilla que nombra un plan del tabulador y trae montos, y otra de otro cliente sin plan.
+  const conSuPlan = '*Nombres completos:* Ana Pérez\n*Plan a contratar:* Hasta 1 GB\n*Costo:* 30$\n*Observación:* cancela 25$ por la instalación';
+  const sinPlan = '*Nombres completos:* Luis Gil';
+  const pegar = (id, texto) => (arbol) => buscar(arbol, id).props.onChange({ target: { value: texto } });
+
+  const vistos = [];
+  const anotar = (arbol) => vistos.push([buscar(arbol, 'nv-nombre').props.value, buscar(arbol, 'nv-plan').props.value]);
+  recorrer(NuevaVenta, { perfil: { verTodas: true, promotoraNombres: [], promotoraClaves: [] }, tickets: [], catalogoPlanes: dosPlanes, onCrear: noop, onClose: noop }, [
+    pegar('nv-plantilla', conSuPlan), anotar,
+    (arbol) => buscar(arbol, 'nv-plan').props.onChange('p2'),
+    pegar('nv-plantilla', sinPlan), anotar,
+    pegar('nv-plantilla', conSuPlan), anotar,
+  ]);
+  check('Nueva venta: la plantilla llena los datos pero nunca elige el plan, y el elegido a mano se queda al pegar otras', vistos, [['Ana Pérez', ''], ['Luis Gil', 'p2'], ['Ana Pérez', 'p2']]);
+
+  // Lo que el formulario de la oficina cambia al pegar: [¿llenó el nombre?, cambios al plan o al costo].
+  const cambiosAlPegar = (planId, texto, antes = '') => {
+    const nombres = [];
+    recorrer(Crear, { formData: { ...formulario, planId, plantillaOriginal: antes }, handleCreateChange: (e) => nombres.push(e.target.name), handleCreateSubmit: noop, verificarCodigoManual: noop, technicians: [], tickets: [], catalogoPlanes: dosPlanes, onClose: noop }, [pegar('tk-plantilla', texto)]);
+    return [nombres.includes('nombre'), nombres.filter((n) => /^(plan(Id|Nombre)?|costo.*)$/.test(n))];
+  };
+  check('Nueva asignación: la plantilla llena los datos y nunca toca el plan ni el costo (sin plan elegido, con uno elegido y al cambiar de plantilla)', [cambiosAlPegar('', conSuPlan), cambiosAlPegar('p2', conSuPlan), cambiosAlPegar('p1', sinPlan, conSuPlan)], [[true, []], [true, []], [true, []]]);
 } finally {
   await servidor.close();
 }

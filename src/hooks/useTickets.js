@@ -25,7 +25,8 @@ import { devolucionPendiente } from '../utils/devolucion';
 import { ESTADO_CANCELADO, camposCancelacion, cancelaAhora, comoCancelada, lineaMotivoCancelacion, motivoCancelacion, parseMotivoCancelacion } from '../utils/cancelacion';
 import { ORIGEN_OFICINA, ORIGEN_TECNICO, RESULTADO_CERRADA, RESULTADO_DEVUELTA, cambiosInfraestructura, construirEscalada, construirResolucion, enInfraestructura, infraestructuraDe, mapaInfraestructura, parseMotivo, puedeEscalar, textoEscaladaOficina, textoEscaladaTecnico, textoResueltaTecnico } from '../utils/infraestructura';
 import { construirConsulta, construirRespuesta, consultasNuevas, mapaConsultas, textoAvisoConsulta, textoAvisoRespuesta, textoRespuesta } from '../utils/consultaCobro';
-import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, llevaCobro, monedaDe, parseMontoBs, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
+import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, llevaCobro, monedaDe, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
+import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, planValido } from '../utils/planes';
 import { detalleValoresCliente, exigeValoresCliente, ofreceValoresCliente, parseValoresCliente, valoresGuardados } from '../utils/valoresCliente';
 import { detalleInstalacion, esInstalacion, instalacionCompleta, validarInstalacion } from '../utils/instalacion';
 import { calcularMetraje } from '../utils/metraje';
@@ -790,7 +791,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   const creandoRef = useRef(false);
 
   // Devuelve false si falta el teléfono (el llamador deja el formulario abierto para no perder lo escrito).
-  // `extra.pagada`: el pago de un cobro acordado "Pagada" (lo entrega el formulario de pago del modal al guardar).
+  // `extra.pagada`: el pago de un cobro acordado "Pagada" (lo entrega el formulario de pago del modal al guardar). `extra.plan`: el plan del tabulador elegido en una instalación.
   const createTicket = async (formData, extra = null) => {
     if (!firebaseUser || creandoRef.current) return;
     // Toda orden lleva el teléfono del cliente: el formulario lo exige y aquí se vuelve a comprobar.
@@ -808,6 +809,11 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       setToastMsg({ type: 'error', text: MENSAJE_UBICACION_OBLIGATORIA });
       return false;
     }
+    // Toda instalación nueva lleva un plan del tabulador: de ahí sale su costo.
+    if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL') && !planValido(extra?.plan)) {
+      setToastMsg({ type: 'error', text: MENSAJE_PLAN_OBLIGATORIO });
+      return false;
+    }
     // Garantía de otro técnico: con el check marcado hace falta la orden original, de un técnico distinto.
     const errorDeGarantia = errorGarantia(formData.garantiaDe, { tecnico: formData.tecnico });
     if (errorDeGarantia) {
@@ -822,13 +828,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     }
     creandoRef.current = true;
     try {
-      return await crearTicketSinGuardia(formData, cobroAcordado.valor);
+      return await crearTicketSinGuardia(formData, cobroAcordado.valor, extra?.plan);
     } finally {
       creandoRef.current = false;
     }
   };
 
-  const crearTicketSinGuardia = async (formData, cobroAcordado = null) => {
+  const crearTicketSinGuardia = async (formData, cobroAcordado = null, plan = null) => {
     const finalFalla = formData.falla.trim() === '' ? formData.tipoTrabajo : formData.falla;
     // Id automático de Firestore: con Date.now() dos órdenes creadas en el mismo
     // milisegundo compartían id y la segunda pisaba a la primera.
@@ -838,24 +844,18 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const codigoManual = codigoManualDeOrdenNueva(formData.tipoTrabajo, formData.codigo, formData.garantiaDe);
     const esInstalacion = formData.tipoTrabajo?.toUpperCase().includes('INSTAL');
     const tieneTecnico = Boolean(formData.tecnico && formData.tecnico.trim());
-    // `cobroSel` es el formulario del cobro acordado: se guarda ya convertido (cobroAcordado), no tal cual.
+    // `cobroSel` es el formulario del cobro acordado: se guarda ya convertido (cobroAcordado), no tal cual. `planId` es lo elegido en el formulario: la orden guarda la foto del plan.
     // eslint-disable-next-line no-unused-vars
-    const { ventaTecnico, garantiaDe, cobroSel, ...datosOrden } = formData;
+    const { ventaTecnico, garantiaDe, cobroSel, planId, ...datosOrden } = formData;
     // La promotora de una instalación (sale de la plantilla): se guarda con una clave para que cada promotora vea las suyas.
     const datosPromotora = esInstalacion ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
-    const costoParsed = esInstalacion ? parseMontoBs(formData.costoInstalacion) : null;
-    const costoNum = typeof formData.costoInstalacion === 'number' && formData.costoInstalacion > 0
-      ? Math.round(formData.costoInstalacion * 100) / 100
-      : costoParsed?.valor
-        ? Math.round(costoParsed.valor * 100) / 100
-        : null;
-    const datosCosto = esInstalacion && costoNum ? { costoInstalacion: costoNum, costoMoneda: formData.costoMoneda || 'USD' } : {};
+    const datosPlan = esInstalacion && plan ? fotoDePlan(plan) : {};
     const armarTicket = (codigo) => ({
       ...datosOrden,
       nombre: nombrePersona(formData.nombre),
       direccion: direccionCliente(formData.direccion),
       ...datosPromotora,
-      ...datosCosto,
+      ...datosPlan,
       ...(ventaTecnico ? { ventaTecnico } : {}),
       ...(garantiaDe?.id ? { garantiaDe } : {}),
       // Lo que se acordó con el cliente: quién lo anotó y cuándo van con él.
@@ -1008,16 +1008,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       if (role !== 'TECNICO' && esInstalacion(editingTicket.tipoTrabajo)) {
         ticketToSave.promotora = promotoraDeOrden(editingTicket);
         ticketToSave.promotoraClave = claveNombre(ticketToSave.promotora);
-        if ('costoInstalacion' in editingTicket) {
-          const cNum = typeof editingTicket.costoInstalacion === 'number'
-            ? editingTicket.costoInstalacion
-            : parseMontoBs(editingTicket.costoInstalacion)?.valor;
-          ticketToSave.costoInstalacion = cNum && cNum > 0 ? Math.round(cNum * 100) / 100 : null;
-        }
-        if ('costoMoneda' in editingTicket) {
-          ticketToSave.costoMoneda = editingTicket.costoMoneda === 'BS' ? 'BS' : 'USD';
-        }
       }
+      // El plan y el costo de la instalación (planId, planNombre, costoInstalacion, costoMoneda) van tal como vienen: solo cambian si en Editar se eligió otro plan, que trae su foto.
       // Si la oficina corrige una instalación ya finalizada, la plantilla guardada se rehace con lo corregido.
       if (ticketToSave.estado === 'FINALIZADO') Object.assign(ticketToSave, plantillaFinalDe(ticketToSave));
       // Cobro acordado con el cliente (solo lo toca la oficina): si cambió, queda con quién y cuándo; si no, se conserva tal cual.

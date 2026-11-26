@@ -36,7 +36,7 @@ for (const d of pendientes) {
 
 console.log(`Pagos "paga después" pendientes: ${pendientes.length}`);
 console.log(`  - pasarían a Administración: ${aMigrar.length}`);
-for (const c of aMigrar) console.log(`      ${c.codigo || 'S/C'} · ${c.nombre} · ${c.esInstalacion ? 'instalación (monto por definir)' : `${c.monto} ${c.moneda}`} · ${c.tecnico}`);
+for (const c of aMigrar) console.log(`      ${c.codigo || 'S/C'} · ${c.nombre} · ${c.monto ? `${c.monto} ${c.moneda}` : 'instalación'} · ${c.tecnico}`);
 console.log(`  - ya tienen su cobro (se saltan): ${yaExisten.length}`);
 console.log(`  - sin monto que cobrar (no pasan): ${sinMonto.length}`);
 for (const p of sinMonto) console.log(`      ${p.codigo || 'S/C'} · ${p.nombre} · ${p.tipoTrabajo}`);

@@ -4,7 +4,7 @@
 import { documentoRegistroEstadisticas } from '../src/utils/modelosReporte.js';
 import { csvDeDocumento } from '../src/utils/csvReporte.js';
 import {
-  armarHoja, columnasVisitas, culminadaEn, equipoDe, estadisticaAverias, estadisticaInstalaciones, filasEstadisticaAverias, estadisticaVisitas, filaInstalacion, filaVisita, filasEstadisticaVisitas, hojaDe,
+  armarHoja, columnasVisitas, culminadaEn, equipoDe, estadisticaAverias, estadisticaInstalaciones, filasEstadisticaAverias, estadisticaVisitas, filaInstalacion, filaInstalacionCompacta, filaVisita, filasEstadisticaVisitas, hojaDe,
   horasMinSeg, observacionDeAveria, ordenesDeHoja, planDe, procesoDeInstalacion, tipoDeAveria, tipoDeVisita,
 } from '../src/utils/reporteMensual.js';
 
@@ -133,6 +133,14 @@ check('low signal: 3 exoneradas, 1 cobrada, 1 no realizada; pagadas 4 y total 5'
 const plantilla = (plan) => `*Cliente:* x\n*Plan a contratar:* ${plan}`;
 const instalacion = (extra) => orden({ tipoTrabajo: 'INSTALACIÓN', falla: 'MR', plantillaOriginal: plantilla('200 Mbps'), instalacion: { metraje: 120, conectores: { externo: { verde: 1 }, interno: { verde: 1, azul: 1 } } }, ...extra });
 check('el plan sale de la plantilla de la promotora', [planDe(instalacion()), planDe(instalacion({ plantillaOriginal: plantilla('PLAN 1GB') })), planDe(instalacion({ plantillaOriginal: plantilla('400 mbps') })), planDe(instalacion({ plantillaOriginal: '' }))], ['200 Mbps', '1 GB', '400 Mbps', '']);
+// El plan elegido en la orden (planNombre) manda sobre la plantilla; las órdenes anteriores, sin planNombre, siguen leyendo la plantilla.
+const conPlan = (planNombre, extra) => instalacion({ planNombre, plantillaOriginal: plantilla('200 Mbps'), ...extra });
+check('el plan elegido gana a uno distinto de la plantilla, con la misma normalización', [planDe(conPlan('Hasta 1 GB')), planDe(conPlan('Plan 400 megas')), planDe(conPlan('100mb')), planDe(conPlan('1000 Mbps')), planDe(conPlan('Hasta 600 Mb'))], ['1 GB', '400 Mbps', '100 Mbps', '1 GB', '600 Mbps']);
+check('una orden anterior, sin planNombre, usa la plantilla', [planDe(instalacion({ planNombre: undefined })), planDe(instalacion({ planNombre: '' }))], ['200 Mbps', '200 Mbps']);
+check('un plan elegido que no se reconoce sale tal cual (como en la plantilla), sin caer en la plantilla', [planDe(conPlan('Plan Hogar')), planDe(instalacion({ plantillaOriginal: plantilla('Plan Hogar') }))], ['Plan Hogar', 'Plan Hogar']);
+const ePlanes = estadisticaInstalaciones([conPlan('Hasta 1 GB'), conPlan('Plan Hogar'), conPlan('Hasta 400 Mb', { plantillaOriginal: '' }), instalacion()]);
+check('la estadística cuenta el plan elegido; el que no se reconoce va a "otros"', ePlanes.planes, { '200 Mbps': 1, '1 GB': 1, '400 Mbps': 1, '100 Mbps': 0, otros: 1 });
+check('las filas de la hoja (completa y resumida) muestran el plan elegido', [filaInstalacion(conPlan('Hasta 1 GB'), 1)[16], filaInstalacionCompacta(conPlan('Plan Hogar'))[6]], ['1 GB', 'Plan Hogar']);
 check('PROCESO: F si se finalizó, NR si se canceló', [procesoDeInstalacion(instalacion()), procesoDeInstalacion(instalacion({ estado: 'CANCELADO' })), procesoDeInstalacion(instalacion({ estado: 'PRE-FINALIZADO' }))], ['F', 'NR', '']);
 const listaInst = [instalacion(), instalacion({ falla: 'SM' }), instalacion({ plantillaOriginal: plantilla('1 GB'), falla: 'MTV' }), instalacion({ plantillaOriginal: '' }), instalacion({ estado: 'CANCELADO', motivoCancelacion: 'No hay cobertura' })];
 const eI = estadisticaInstalaciones(listaInst);

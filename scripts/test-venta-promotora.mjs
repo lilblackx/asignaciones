@@ -15,7 +15,7 @@ function check(name, actual, esperado) {
   else { failures++; console.log(`FAIL  ${name}\n      esperado ${e}\n      llegó    ${a}`); }
 }
 
-const datos = { cedula: '12.345.678', tipoDocumento: 'V', nombre: 'ana pérez', telefono: '0414-1234567', direccion: 'Av. 5', falla: 'MRTV', promotora: 'sariana', ubicacion: 'https://maps.app.goo.gl/abc', nap: '', plantillaOriginal: 'texto', costo: '30,00', costoMoneda: 'USD' };
+const datos = { cedula: '12.345.678', tipoDocumento: 'V', nombre: 'ana pérez', telefono: '0414-1234567', direccion: 'Av. 5', falla: 'MRTV', promotora: 'sariana', ubicacion: 'https://maps.app.goo.gl/abc', nap: '', plantillaOriginal: 'texto', plan: { id: 'plan1', nombre: 'Hasta 1 GB', costo: 30, moneda: 'USD' } };
 const propia = { verTodas: false, promotoraClaves: ['sariana'] };
 
 const ahora = new Date('2026-10-19T10:00:00-04:00');
@@ -23,7 +23,7 @@ const venta = armarVentaPromotora(datos, { username: 'sariana', nombre: 'Sariana
 check('la venta es una instalación pendiente y sin técnico', [venta.tipoTrabajo, venta.estado, venta.tecnico, venta.isAsignado], ['INSTALACIÓN', 'PENDIENTE', '', false]);
 check('el código queda sin número (la oficina lo numera al asignar técnico)', /^I[A-Z]{1,2}$/.test(venta.codigo), true);
 check('guarda el promotor con su clave y quién la creó', [venta.promotora, venta.promotoraClave, venta.creado, venta.creadoNombre], ['Sariana', 'sariana', 'sariana', 'Sariana Gómez']);
-check('guarda el costo de la instalación y su moneda', [venta.costoInstalacion, venta.costoMoneda], [30, 'USD']);
+check('guarda el plan elegido con el costo de la instalación y su moneda', [venta.planId, venta.planNombre, venta.costoInstalacion, venta.costoMoneda], ['plan1', 'Hasta 1 GB', 30, 'USD']);
 check('guarda la plantilla pegada para poder copiarla después', venta.plantillaOriginal, 'texto');
 check('no trae campos de cobro, instalación ni viaje (las reglas no los dejan pasar)', ['cobroBs', 'instalacion', 'enCamino', 'serialEquipo'].filter((c) => c in venta), []);
 check('el historial arranca vacío', venta.historialEdiciones, []);
@@ -57,12 +57,12 @@ check('sin promotor no se guarda', errorVentaPromotora({ ...datos, promotora: 'N
 check('el promotor de otra persona no vale (no la vería después)', errorVentaPromotora({ ...datos, promotora: 'María' }, propia) !== '', true);
 check('ventas (ve todas) puede poner cualquier promotor', errorVentaPromotora({ ...datos, promotora: 'María' }, { verTodas: true, promotoraClaves: [] }), '');
 check('el nombre con otra mayúscula o tilde sigue siendo el suyo', errorVentaPromotora({ ...datos, promotora: 'ALEXIS AÑEZ' }, { verTodas: false, promotoraClaves: ['alexis anez'] }), '');
-check('sin costo de instalación no se guarda', [errorVentaPromotora({ ...datos, costo: '' }, propia), errorVentaPromotora({ ...datos, costo: '0' }, propia) !== ''], ['Escribe el costo de la instalación.', true]);
+check('sin plan no se guarda', errorVentaPromotora({ ...datos, plan: null }, propia), 'Elige el plan de la instalación.');
 
 // --- Plantilla ---
 const plantilla = 'Nombre: Ana Pérez\nC.I: V-12345678\nTeléfono: 0414-1234567\nDirección: Av. 5\nServicio a contratar: MRTV\nPromotor: Sariana\nInstalador: Gerardo Molero\nCosto de instalación: 30$';
 const campos = camposDePlantillaVenta(plantilla);
-check('la plantilla rellena los datos del cliente y el costo', [campos.nombre, campos.telefono, campos.falla, campos.promotora, campos.costo, campos.costoMoneda], ['Ana Pérez', '0414-1234567', 'MRTV', 'Sariana', '30,00', 'USD']);
+check('la plantilla rellena los datos del cliente y ningún costo', [campos.nombre, campos.telefono, campos.falla, campos.promotora, 'costo' in campos, 'costoMoneda' in campos], ['Ana Pérez', '0414-1234567', 'MRTV', 'Sariana', false, false]);
 check('el instalador de la plantilla no se aplica (la oficina asigna el técnico)', 'instalador' in campos, false);
 
 // --- Técnico: solo el de la plantilla ---

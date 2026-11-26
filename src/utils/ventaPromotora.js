@@ -6,7 +6,7 @@ import { tieneTelefono } from './telefono.js';
 import { parseInstalacionTemplate } from './whatsapp.js';
 import { buscarTecnicoPorNombre } from './tecnicoVenta.js';
 import { esInstalacion } from './instalacion.js';
-import { parseMontoBs } from './cobro.js';
+import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, planValido } from './planes.js';
 
 // Venta = instalación nueva que una promotora con permiso de crear ventas (puedeCrearVentas) carga ella misma. Es siempre
 // una INSTALACIÓN pendiente y sin técnico: la oficina la ve en su lista y le asigna el técnico, como cualquier otra.
@@ -16,7 +16,7 @@ export const TIPO_VENTA = 'INSTALACIÓN';
 export const MAX_OBSERVACION = 500;
 
 // Los campos de la plantilla que el formulario de la venta aplica (el resto de lo que lee el parser no lo pide).
-const CAMPOS_PLANTILLA = ['cedula', 'tipoDocumento', 'nombre', 'direccion', 'telefono', 'falla', 'ubicacion', 'nap', 'promotora', 'costo', 'costoMoneda'];
+const CAMPOS_PLANTILLA = ['cedula', 'tipoDocumento', 'nombre', 'direccion', 'telefono', 'falla', 'ubicacion', 'nap', 'promotora'];
 
 export function camposDePlantillaVenta(texto) {
   const campos = parseInstalacionTemplate(texto);
@@ -50,8 +50,8 @@ export function errorVentaPromotora(datos, { verTodas, promotoraClaves }) {
   if (!String(datos.cedula || '').trim()) return 'Escribe la cédula o RIF del cliente.';
   if (!String(datos.direccion || '').trim()) return 'Escribe la dirección del cliente.';
   if (!String(datos.falla || '').trim()) return 'Selecciona el tipo de instalación.';
-  const monto = parseMontoBs(datos.costo ?? datos.costoInstalacion);
-  if (monto.error || !(monto.valor > 0)) return 'Escribe el costo de la instalación.';
+  // El costo sale del plan elegido del tabulador (utils/planes): nadie lo escribe.
+  if (!planValido(datos.plan)) return MENSAJE_PLAN_OBLIGATORIO;
   const clave = claveNombre(datos.promotora);
   if (!clave) return 'Escribe el nombre del promotor.';
   if (!verTodas && !promotoraClaves.includes(clave)) return 'El promotor tiene que ser uno de los nombres de tu usuario.';
@@ -65,15 +65,8 @@ export function errorVentaPromotora(datos, { verTodas, promotoraClaves }) {
 }
 
 // La orden que se guarda: los mismos campos que arma la oficina al crear una instalación sin técnico ("IS", sin número).
-// Las reglas de Firestore aceptan exactamente estos campos (ver `creaVentaPromotora`).
+// Las reglas de Firestore aceptan exactamente estos campos (ver `creaVentaPromotora`). `datos.plan`: el plan elegido, ya comprobado con errorVentaPromotora.
 export function armarVentaPromotora(datos, { username, nombre }, ahora = new Date()) {
-  const montoParsed = parseMontoBs(datos.costo ?? datos.costoInstalacion);
-  const costoInstalacion = typeof datos.costoInstalacion === 'number' && datos.costoInstalacion > 0
-    ? Math.round(datos.costoInstalacion * 100) / 100
-    : montoParsed.valor
-      ? Math.round(montoParsed.valor * 100) / 100
-      : null;
-  const costoMoneda = datos.costoMoneda === 'BS' ? 'BS' : 'USD';
   return {
     fecha: ahora.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
     fechaProgramada: '',
@@ -89,8 +82,7 @@ export function armarVentaPromotora(datos, { username, nombre }, ahora = new Dat
     tipoTrabajo: TIPO_VENTA,
     falla: datos.falla,
     tecnico: datos.tecnico || '',
-    costoInstalacion,
-    costoMoneda,
+    ...fotoDePlan(datos.plan),
     // `ventaTecnicoId`: el documento del técnico registrado; las reglas comprueban con él que existe y que el nombre es el suyo.
     ...(datos.tecnico ? { ventaTecnico: datos.tecnico, ventaTecnicoId: datos.tecnicoId } : {}),
     // Nota de la promotora para la oficina y el técnico (opcional). Va como observación interna: se ve en el dashboard y en el detalle,

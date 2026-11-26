@@ -26,8 +26,9 @@ import { CAMPO_FECHA_ORDEN, CAMPO_ORDEN, SELECTOR_ORDEN, SELECTOR_ORDEN_NORMAL, 
 import CampoFecha from '../CampoFecha';
 import CobroAcordadoField from './CobroAcordadoField';
 import { COBRO_PAGADA, formularioCobroAcordado, resolverCobroAcordado } from '../../utils/cobroAcordado';
-import { llevaCobro, parseMontoBs } from '../../utils/cobro';
-import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
+import { llevaCobro } from '../../utils/cobro';
+import PlanField from './PlanField';
+import { CATALOGO_VACIO, fotoDePlan, precioDePlan } from '../../utils/planes';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 
@@ -40,7 +41,7 @@ function Seccion({ primera = false, children }) {
   return <h3 className={`col-span-2 text-sm font-black text-foreground ${primera ? '' : 'pt-3 mt-1 border-t border-border'}`}>{children}</h3>;
 }
 
-export default function EditTicketModal({ editingTicket, handleEditChange, handleEditSubmit, verificarCodigoManual, technicians, tickets = [], reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], onClose, isTecnico = false, esAdmin = false }) {
+export default function EditTicketModal({ editingTicket, handleEditChange, handleEditSubmit, verificarCodigoManual, technicians, tickets = [], reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], catalogoPlanes = CATALOGO_VACIO, onClose, isTecnico = false, esAdmin = false }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Lo obligatorio lo exige el navegador (`required`), pero su burbuja no se parece al resto de la app: se cancela, el cursor va al primer campo con falta,
   // cada campo dice su falta en texto y abajo queda un aviso general (igual que en Nueva asignación).
@@ -62,10 +63,13 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   const faltaCodigo = !isTecnico && !String(editingTicket.codigo || '').trim();
   const faltaTelefono = !isTecnico && !String(editingTicket.telefono || '').trim();
   const esInstalacion = editingTicket.tipoTrabajo?.toUpperCase().includes('INSTAL');
-  const montoCosto = parseMontoBs(editingTicket.costoInstalacion);
-  // El costo es obligatorio solo si la orden ya lo traía (toda instalación creada desde que se pide el costo lo guarda). En las anteriores es opcional.
-  const [exigeCosto] = useState(() => Number(editingTicket.costoInstalacion) > 0);
-  const faltaCosto = !isTecnico && esInstalacion && exigeCosto && (montoCosto.error || !(montoCosto.valor > 0));
+  // El plan es obligatorio solo si la orden ya guardaba un costo; en las anteriores es opcional. '' deja la orden como está: con su plan y su precio guardados, aunque ese plan haya
+  // cambiado o ya no exista. Solo elegir otro plan cambia el costo.
+  const [costoAlAbrir] = useState(() => (Number(editingTicket.costoInstalacion) > 0
+    ? { etiqueta: `Mantener: ${editingTicket.planNombre || 'Sin plan'}`, precio: precioDePlan({ costo: Number(editingTicket.costoInstalacion), moneda: editingTicket.costoMoneda === 'BS' ? 'BS' : 'USD' }) }
+    : null));
+  const [planElegido, setPlanElegido] = useState('');
+  const planNuevo = catalogoPlanes.planes.find((p) => p.id === planElegido) || null;
   // Los datos del pago cuando se elige el cobro acordado "Pagada" (el formulario de pago los entrega al guardar).
   const pagoRef = useRef(null);
   // Las órdenes entre las que se busca la original de una garantía (vivas y de los cierres cargados).
@@ -146,7 +150,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
         if (!r || r.tipo !== 'pago') return;
         cobro = resolverCobroAcordado(cobroSel, r.valor);
       }
-      const extra = { ...(datosAGuardar() || {}), ...(cobro && !cobro.error ? { cobroAcordado: cobro.valor } : {}) };
+      const extra = { ...(datosAGuardar() || {}), ...(cobro && !cobro.error ? { cobroAcordado: cobro.valor } : {}), ...(!isTecnico && esInstalacion && planNuevo ? fotoDePlan(planNuevo) : {}) };
       await handleEditSubmit({ preventDefault: () => {} }, Object.keys(extra).length > 0 ? extra : null);
     } finally {
       setIsSubmitting(false);
@@ -180,11 +184,6 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
         document.getElementById('ed-motivo-cancelacion')?.focus();
         return;
       }
-    }
-    if (faltaCosto) {
-      setIntentoGuardar(true);
-      document.getElementById('ed-costo-instalacion')?.focus();
-      return;
     }
     if (cobroResuelto?.error) {
       setIntentoCobro(true);
@@ -470,33 +469,15 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
                 />
               )}
               {esInstalacion && (
-                <div className="col-span-2 space-y-1">
-                  <label htmlFor="ed-costo-instalacion" className={ETIQUETA}>Costo de la instalación{exigeCosto ? OBLIGATORIO : OPCIONAL}</label>
-                  <div className="grid grid-cols-[1fr_auto] gap-2 items-center max-w-sm">
-                    <input
-                      id="ed-costo-instalacion"
-                      required={exigeCosto}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="0,00"
-                      name="costoInstalacion"
-                      value={editingTicket.costoInstalacion ? (typeof editingTicket.costoInstalacion === 'number' ? montoParaCampo(editingTicket.costoInstalacion) : editingTicket.costoInstalacion) : ''}
-                      onChange={(e) => handleEditChange({ target: { name: 'costoInstalacion', value: montoCalculadora(e.target.value), type: 'text' } })}
-                      aria-invalid={veFalta(faltaCosto) ? 'true' : undefined}
-                      className={`${claseCampo('compacto', veFalta(faltaCosto) ? 'error' : 'normal')} text-right font-bold tabular-nums`}
-                    />
-                    <SelectMenu
-                      id="ed-costo-moneda"
-                      ariaLabel="Moneda del costo"
-                      value={editingTicket.costoMoneda || 'USD'}
-                      onChange={(v) => handleEditChange({ target: { name: 'costoMoneda', value: v, type: 'text' } })}
-                      items={[{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }]}
-                      className="w-20 min-h-11 sm:min-h-9 text-xs font-bold"
-                    />
-                  </div>
-                  {veFalta(faltaCosto) && <p role="alert" className={AVISO}>Escribe el costo de la instalación.</p>}
-                </div>
+                <PlanField
+                  id="ed-plan"
+                  catalogo={catalogoPlanes}
+                  value={planElegido}
+                  onChange={setPlanElegido}
+                  actual={costoAlAbrir || { etiqueta: 'Sin plan', precio: '' }}
+                  obligatorio={Boolean(costoAlAbrir)}
+                  wrapperClassName="col-span-2"
+                />
               )}
               <ObservacionField
                 variant="create"

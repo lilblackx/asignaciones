@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownAZ, Building2, CalendarDays, ChevronDown, LayoutGrid, List, Megaphone, Search, SearchX } from 'lucide-react';
-import { etiquetaRol } from '../constants';
+import { ArrowDownAZ, Building2, CalendarDays, ChevronDown, LayoutGrid, List, Megaphone, Search, SearchX, Tag } from 'lucide-react';
+import { ROLES, etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
 import ListaInstalaciones from './ListaInstalaciones';
 import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
@@ -12,6 +12,7 @@ import { useEstadisticasMes } from '../hooks/useEstadisticasMes';
 import { useInstalacionesPromotora } from '../hooks/useInstalacionesPromotora';
 import { useHistorialInstalaciones } from '../hooks/useHistorialInstalaciones';
 import { useCrearVenta } from '../hooks/useCrearVenta';
+import { usePlanes } from '../hooks/usePlanes';
 import { DIRECCION_POR_DEFECTO, FILTROS_FECHA, OPCIONES_ORDEN_DIRECCION, ORDEN_ESTADOS_PROMOTORA, ORDEN_POR_DEFECTO, RETENCION_DIAS_HISTORIAL, RETENCION_DIAS_HISTORIAL_VENTAS, algunaOrdenSalio, atrasoOrden, categoriaOrden, claveFiltroFecha, enRangoFecha, etiquetaFiltroEstado, fechaOrden, ordenarOrdenes, resumenPorPromotor, textoPlantillaFinal, unirInstalaciones } from '../utils/estadoInstalacion';
 import { etiquetaMes, mesDe, mesesDeTotales, totalesDelMes } from '../utils/totalesMes';
 import { claveNombre } from '../utils/promotora';
@@ -38,6 +39,7 @@ import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 
 const NuevaVentaModal = lazy(() => import('./modals/NuevaVentaModal'));
+const PlanesModal = lazy(() => import('./modals/PlanesModal'));
 
 const nombreMes = (m) => etiquetaMes(m).replace(/^./, (c) => c.toUpperCase());
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -89,6 +91,10 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
   const [verResumen, setVerResumen] = useState(false);
   const [verFiltros, setVerFiltros] = useState(false);
   const [creandoVenta, setCreandoVenta] = useState(false);
+  // El tabulador de planes lo editan el ADMIN y la usuaria de ventas (la que ve todas). Se escucha solo con una de las dos ventanas abierta.
+  const puedeEditarPlanes = role === ROLES.ADMIN || (role === ROLES.PROMOTORA && verTodasInstalaciones);
+  const [verPlanes, setVerPlanes] = useState(false);
+  const catalogoPlanes = usePlanes(firebaseUser, creandoVenta || verPlanes, currentUser);
   const crearVenta = useCrearVenta(firebaseUser, { username: currentUser, nombre: currentUserName, verTodas: verTodasInstalaciones, promotoraClaves }, setToastMsg);
   const [mes, setMes] = useState(() => mesDe(ahora));
   // Con un día elegido en el calendario, se leen más cerradas (por páginas) hasta cubrir ese día: si no, el día elegido podría parecer vacío
@@ -255,6 +261,12 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
             </div>
           )}
 
+          {puedeEditarPlanes && (
+            <div className="flex justify-end">
+              <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11 max-lg:w-full" onClick={() => setVerPlanes(true)}>Planes y precios</Boton>
+            </div>
+          )}
+
           <Colapsable>{verFiltros && (
             <div className="rounded-card border border-transparent bg-card p-3 space-y-4 shadow-card">
               <div className="space-y-1.5">
@@ -348,7 +360,13 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
 
         {creandoVenta && (
           <Suspense fallback={null}>
-            <NuevaVentaModal perfil={{ verTodas: verTodasInstalaciones, promotoraNombres, promotoraClaves }} tickets={tickets} onCrear={crearVenta} onClose={() => setCreandoVenta(false)} />
+            <NuevaVentaModal perfil={{ verTodas: verTodasInstalaciones, promotoraNombres, promotoraClaves }} tickets={tickets} catalogoPlanes={catalogoPlanes} onCrear={crearVenta} onClose={() => setCreandoVenta(false)} />
+          </Suspense>
+        )}
+
+        {verPlanes && puedeEditarPlanes && (
+          <Suspense fallback={null}>
+            <PlanesModal catalogo={catalogoPlanes} onClose={() => setVerPlanes(false)} />
           </Suspense>
         )}
 

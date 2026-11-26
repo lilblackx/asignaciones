@@ -5,7 +5,6 @@ import { CODIGO_NAP, extraerCodigoNap } from './codigoNap.js';
 import { MAX_TELEFONOS, normalizarGuiones, telefonoInternacional, unirTelefonos } from './telefono.js';
 import { nombrePromotora } from './promotora.js';
 import { direccionCliente, nombrePersona } from './datosCliente.js';
-import { montoParaCampo } from './montoCalculadora.js';
 
 // La línea "Observaciones:" de la plantilla siempre lleva el aviso de cobro
 // (monto en Bs calculado según la tasa BCV del día). El campo "observacion" del
@@ -92,22 +91,6 @@ const ALIAS_CAMPOS = {
   'LINK UBICACION': 'ubicacion',
   'GOOGLE MAPS': 'ubicacion',
   'MAPS': 'ubicacion',
-  'COSTO DE INSTALACION': 'costo',
-  'COSTO DE LA INSTALACION': 'costo',
-  'COSTO INSTALACION': 'costo',
-  'COSTO': 'costo',
-  'PRECIO DE INSTALACION': 'costo',
-  'PRECIO DE LA INSTALACION': 'costo',
-  'PRECIO INSTALACION': 'costo',
-  'PRECIO': 'costo',
-  'VALOR DE INSTALACION': 'costo',
-  'VALOR DE LA INSTALACION': 'costo',
-  'VALOR INSTALACION': 'costo',
-  'VALOR': 'costo',
-  'MONTO DE INSTALACION': 'costo',
-  'MONTO DE LA INSTALACION': 'costo',
-  'MONTO INSTALACION': 'costo',
-  'MONTO': 'costo',
 };
 
 // Texto de etiqueta -> clave comparable. WhatsApp mete asteriscos/guiones bajos
@@ -253,61 +236,6 @@ export { extraerCodigoNap };
 // Etiquetas donde las promotoras escriben notas libres (a veces con el NAP).
 const ETIQUETAS_NOTA = new Set(['NOTA', 'NOTAS', 'OBSERVACION', 'OBSERVACIONES']);
 
-// Costo de instalación que viene en la plantilla ("Costo: 30$", "Precio: 30", "1.500 Bs"): número, monto y moneda.
-export function extraerCosto(valor) {
-  if (!valor || typeof valor !== 'string') return null;
-  const texto = valor.trim();
-  if (!texto) return null;
-  const esBs = /\b(bs|bs\.|bolivares|bolívares)\b/i.test(texto);
-  const moneda = esBs ? 'BS' : 'USD';
-  const limpio = texto
-    .replace(/\b(bs|bs\.|bolivares|bolívares|usd|dolares|dólares)\b/gi, '')
-    .replace(/[$]/g, '')
-    .trim();
-  let numero = null;
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(limpio)) {
-    numero = Number(limpio.replace(/\./g, '').replace(',', '.'));
-  } else if (/^\d+(,\d{1,2})?$/.test(limpio)) {
-    numero = Number(limpio.replace(',', '.'));
-  } else if (/^\d+(\.\d{1,2})?$/.test(limpio)) {
-    numero = Number(limpio);
-  }
-  if (!numero || !(numero > 0) || numero > 999999999) return null;
-  return {
-    numero: Math.round(numero * 100) / 100,
-    monto: montoParaCampo(numero),
-    moneda,
-  };
-}
-
-// Busca menciones del costo en texto libre o notas (ej. "Cancela 25$ por la Instalación", "25$ por instalación").
-// El monto tiene que traer su moneda ($, USD, Bs...) pegada: un número suelto junto a "instalación" ("instalación 2do piso",
-// "Instalación 14 de octubre", "instalación: 3 pm") no es un costo.
-const NUMERO_COSTO = String.raw`(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)`;
-const MONEDA_COSTO = String.raw`(\$|(?:usd|d[oó]lares|bs\.?|bol[ií]vares)(?![a-záéíóúñ]))`;
-const POR_INSTALACION = String.raw`(?:por(?:\s+la)?|de)\s*instalaci[oó]n`;
-const PATRONES_COSTO = [
-  // "25$ por la instalación" y "25$ o 21.919,75 bs por instalación" (manda el primer monto, en dólares).
-  new RegExp(String.raw`${NUMERO_COSTO}\s*(\$|usd(?![a-z]))(?:\s*(?:o|\/)\s*(?:\d[\d.,]*)\s*bs\.?)?\s*${POR_INSTALACION}`, 'i'),
-  // "1.500 Bs por la instalación".
-  new RegExp(String.raw`${NUMERO_COSTO}\s*${MONEDA_COSTO}\s*${POR_INSTALACION}`, 'i'),
-  // "Costo de instalación: 30$".
-  new RegExp(String.raw`instalaci[oó]n\s*[:=]?\s*${NUMERO_COSTO}\s*${MONEDA_COSTO}`, 'i'),
-];
-
-export function buscarCostoEnTexto(texto) {
-  if (!texto || typeof texto !== 'string') return null;
-  for (const patron of PATRONES_COSTO) {
-    const m = texto.match(patron);
-    if (!m) continue;
-    const [, numero, moneda] = m;
-    const conMiles = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(numero);
-    const n = Number((conMiles ? numero.replace(/\./g, '') : numero).replace(',', '.'));
-    if (n > 0 && n <= 999999999) return { numero: Math.round(n * 100) / 100, moneda: /^b/i.test(moneda) ? 'BS' : 'USD' };
-  }
-  return null;
-}
-
 // Rellena los campos que ya manejamos a partir de la plantilla cruda que pega
 // la promotora. Es "best effort": si una etiqueta no calza con el formato
 // esperado, simplemente no se autocompleta ese campo (queda para llenar a mano).
@@ -376,13 +304,6 @@ export function parseInstalacionTemplate(texto) {
     } else if (campo === 'telefono') {
       const telefono = extraerTelefonos(valor);
       if (telefono) campos.telefono = telefono;
-    } else if (campo === 'costo') {
-      const parsed = extraerCosto(valor);
-      if (parsed) {
-        campos.costo = parsed.monto;
-        campos.costoMoneda = parsed.moneda;
-        campos.costoInstalacion = parsed.numero;
-      }
     } else if (campo === 'nap') {
       // Solo se acepta si hay un único código; con varios no se elige uno.
       const codigos = codigosNap(valor);
@@ -415,15 +336,6 @@ export function parseInstalacionTemplate(texto) {
   if (campos.ubicacion === undefined) {
     const url = extraerUbicacionDeTexto(texto);
     if (url) campos.ubicacion = url;
-  }
-  // Si no vino la etiqueta explícita de costo, se busca si la nota u observación mencionan el costo de la instalación.
-  if (campos.costo === undefined) {
-    const costoDetectado = buscarCostoEnTexto(texto);
-    if (costoDetectado) {
-      campos.costo = montoParaCampo(costoDetectado.numero);
-      campos.costoMoneda = costoDetectado.moneda;
-      campos.costoInstalacion = costoDetectado.numero;
-    }
   }
   return campos;
 }

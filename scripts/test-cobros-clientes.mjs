@@ -30,7 +30,7 @@ const cobroInstalacionConCosto = armarCobro(instalacionConCosto, { por: 'o', aho
 check('la instalación con costo emite el cobro con el monto y moneda de la promotora', [cobroInstalacionConCosto.monto, cobroInstalacionConCosto.moneda, cobroInstalacionConCosto.esInstalacion], [30, 'USD', true]);
 check('una orden exonerada, sin cobro o ya cerrada sin monto no emite nada', [{ ...visita, cobroTipo: 'EXONERADO', cobroBs: null }, base, { ...visita, cobroBs: '' }, null].map((t) => armarCobro(t, { por: 'o', ahora: AHORA })), [null, null, null, null]);
 check('el historial arranca con quién lo emitió', [cobro.historial.length, cobro.historial[0].por, cobro.historial[0].detalle], [1, 'oficina', 'Cobro emitido: 5.696 Bs']);
-check('el texto del cobro: con monto, instalación con costo y sin él', [textoDeCobro(cobro), textoDeCobro(cobroInstalacionConCosto), textoDeCobro(armarCobro(instalacion, { por: 'o', ahora: AHORA }))], ['5.696 Bs', '30 $', 'Monto por definir']);
+check('el texto del cobro: con monto, instalación con costo y sin él', [textoDeCobro(cobro), textoDeCobro(cobroInstalacionConCosto), textoDeCobro(armarCobro(instalacion, { por: 'o', ahora: AHORA }))], ['5.696 Bs', '30 $', '']);
 check('el aviso a Administración trae la orden, el cliente y el monto', avisoDeCobro(cobro), { title: 'Cobro por cargar', body: 'AO7 · Ana Pérez · 5.696 Bs' });
 check('lo que se copia para subirlo al portal', textoParaCopiar(cobro).split('\n'), ['Orden: AO7', 'Cliente: Ana Pérez', 'Cédula: 12345678', 'Teléfono: 0414-1234567', 'Trabajo: AVERÍA - LOS', 'Monto: 5.696 Bs']);
 

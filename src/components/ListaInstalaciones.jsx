@@ -6,7 +6,7 @@ import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { legible } from '../utils/nombreTecnico';
-import { formatoMontoBs, textoMonto } from '../utils/cobro';
+import { textoCostoDeOrden } from '../utils/planes';
 
 // Las mismas órdenes que las tarjetas (TarjetaInstalacion), en modo lista: una fila por orden, más compacta, para ver muchas de un vistazo.
 // En pantallas anchas es una tabla; en el celular, filas apiladas con lo esencial. Solo lectura; "Ver plantilla" como en la tarjeta (el copiado está dentro de esa ventana).
@@ -90,7 +90,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
             <p className="text-xs text-muted-foreground line-clamp-1">{orden.direccion || '-'}</p>
             <p className="text-xs text-card-foreground break-words">
               {d.promotor || '-'} · <Tecnico orden={orden} programada={d.programada} />
-              {orden.costoInstalacion > 0 && <span className="font-bold text-foreground"> · {textoMonto(formatoMontoBs(orden.costoInstalacion), orden.costoMoneda || 'USD')}</span>}
+              {orden.costoInstalacion > 0 && <span className="font-bold text-foreground"> · {textoCostoDeOrden(orden)}</span>}
               {d.cuando && <span className="text-muted-foreground"> · {d.cuando}</span>}
             </p>
             {(d.atraso || d.programada) && <div className="flex flex-wrap gap-1.5"><Avisos d={d} /></div>}
@@ -125,7 +125,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
                   <p>{d.promotor || '-'}</p>
                   {orden.costoInstalacion > 0 && (
                     <p className="text-xs font-bold text-muted-foreground mt-0.5">
-                      {textoMonto(formatoMontoBs(orden.costoInstalacion), orden.costoMoneda || 'USD')}
+                      {textoCostoDeOrden(orden)}
                     </p>
                   )}
                 </td>

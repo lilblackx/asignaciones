@@ -68,6 +68,17 @@ await upsertUser({ username: 'infra', password: 'Infra1234', nombre: 'Infraestru
 await upsertUser({ username: 'promotora', password: 'Promotora1234', nombre: 'Promotora Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Sariana'] });
 await upsertUser({ username: 'promotora2', password: 'Promotora1234', nombre: 'Promotor Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Alexis Añez'] });
 
+// El tabulador de planes: sin planes no se puede crear ninguna instalación.
+const PLANES = [
+  { id: 'plan-600', nombre: 'Hasta 600 Mb', costo: 25, moneda: 'USD' },
+  { id: 'plan-1gb', nombre: 'Hasta 1 GB', costo: 30, moneda: 'USD' },
+  { id: 'plan-2gb', nombre: 'Hasta 2 GB', costo: 45, moneda: 'USD' },
+];
+for (const { id, ...plan } of PLANES) {
+  await base.collection('planes').doc(id).set({ ...plan, actualizadoPor: 'admin', actualizadoEn: Date.now() });
+}
+console.log(`OK  ${PLANES.length} planes creados`);
+
 await base.collection('tickets').doc('seed-ticket-gerardo').set({
   fecha: new Date().toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
   fechaProgramada: '', codigo: 'AS1', nombre: 'Cliente de Gerardo', cedula: 'V-11111111',
@@ -95,6 +106,6 @@ console.log('  tecnico1 / Tecnico1234          -> solo ve el ticket AS1 (GERARDO
 console.log('  tecnico2 / Tecnico1234          -> solo ve el ticket AS2 (REINEL BRAVO)');
 console.log('  almacen / Almacen1234           -> solo ve Materiales (solo lectura)');
 console.log('  finanzas / Finanzas1234         -> módulo de Finanzas');
-console.log('  promotora / Promotora1234       -> instalaciones de "Sariana" + puede crear ventas (con costo)');
-console.log('  promotora2 / Promotora1234      -> instalaciones de "Alexis Añez" + puede crear ventas (con costo)');
+console.log('  promotora / Promotora1234       -> instalaciones de "Sariana" + puede crear ventas (con plan)');
+console.log('  promotora2 / Promotora1234      -> instalaciones de "Alexis Añez" + puede crear ventas (con plan)');
 process.exit(0);

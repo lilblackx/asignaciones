@@ -6,7 +6,7 @@ import { atrasoOrden, esAveriaLos, fechaCorta, fechaOrden, textoPlantillaFinal }
 import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
-import { formatoMontoBs, textoMonto } from '../utils/cobro';
+import { textoCostoDeOrden } from '../utils/planes';
 import BotonCopiar from './BotonCopiar';
 import { useCopiado } from '../hooks/useCopiado';
 
@@ -109,7 +109,7 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
             <div className="min-w-0 col-span-2">
               <p className={ETIQUETA}>Costo de instalación</p>
               <p className={`${VALOR} font-bold text-emerald-800 dark:text-emerald-300`}>
-                {textoMonto(formatoMontoBs(orden.costoInstalacion), orden.costoMoneda || 'USD')}
+                {textoCostoDeOrden(orden)}
               </p>
             </div>
           )}

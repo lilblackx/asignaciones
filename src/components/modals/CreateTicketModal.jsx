@@ -21,14 +21,15 @@ import { CedulaField, GarantiaField, ObservacionField, TecnicoField, TipoTrabajo
 import Spinner from '../Spinner';
 import CobroAcordadoField from './CobroAcordadoField';
 import { COBRO_PAGADA, resolverCobroAcordado } from '../../utils/cobroAcordado';
-import { llevaCobro, parseMontoBs } from '../../utils/cobro';
+import { llevaCobro } from '../../utils/cobro';
 import { CAMPO_FECHA_ORDEN, CAMPO_ORDEN, claseCampo, claseSelector } from '../estilos';
 import { MENSAJE_PROMOTOR_CAMPO, claveNombre } from '../../utils/promotora';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
-import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
+import PlanField from './PlanField';
+import { CATALOGO_VACIO, avisoSinPlanes } from '../../utils/planes';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
@@ -39,7 +40,7 @@ function Seccion({ primera = false, children }) {
   return <h3 className={`col-span-2 sm:col-span-5 text-sm font-black text-foreground ${primera ? '' : 'pt-3 mt-1 border-t border-border'}`}>{children}</h3>;
 }
 
-export default function CreateTicketModal({ formData, handleCreateChange, handleCreateSubmit, verificarCodigoManual, technicians, tickets, reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], onClose }) {
+export default function CreateTicketModal({ formData, handleCreateChange, handleCreateSubmit, verificarCodigoManual, technicians, tickets, reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], catalogoPlanes = CATALOGO_VACIO, onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Los datos del pago cuando el cobro acordado es "Pagada" (el formulario de pago los entrega al guardar).
   const pagoRef = useRef(null);
@@ -114,6 +115,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
     });
   };
 
+  const plan = catalogoPlanes.planes.find((p) => p.id === formData.planId) || null;
+
   const archivados = useMemo(() => aplanarArchivados(reports), [reports]);
   const historial = useMemo(
     () => buscarHistorialCliente(formData.cedula, tickets, archivados),
@@ -152,7 +155,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
         if (!r || r.tipo !== 'pago') return;
         pagada = r.valor;
       }
-      await handleCreateSubmit({ preventDefault: () => {} }, { pagada });
+      await handleCreateSubmit({ preventDefault: () => {} }, { pagada, plan: esInstalacion ? plan : null });
     } finally {
       setIsSubmitting(false);
     }
@@ -206,15 +209,16 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
   const faltaTelefono = !formData.telefono?.trim();
   const faltaDireccion = !formData.direccion?.trim();
   const faltaPromotor = esInstalacion && !claveNombre(formData.promotora || '');
-  const montoCosto = parseMontoBs(formData.costoInstalacion ?? formData.costo);
-  const faltaCosto = esInstalacion && (montoCosto.error || !(montoCosto.valor > 0));
+  const faltaPlan = esInstalacion && !plan;
 
   const onSubmit = (e) => {
     e.preventDefault();
     setMensajeInvalido('');
-    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaCosto ? 'tk-costo-instalacion' : null;
+    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaPlan ? 'tk-plan' : null;
     if (sinDato) {
       setIntentoGuardar(true);
+      // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
+      if (sinDato === 'tk-plan') setMensajeInvalido(avisoSinPlanes(catalogoPlanes));
       document.getElementById(sinDato)?.focus();
       return;
     }
@@ -503,33 +507,14 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
             )}
 
             {esInstalacion && (
-              <div className="col-span-2 sm:col-span-5 space-y-1 pt-3 mt-1 border-t border-border">
-                <label htmlFor="tk-costo-instalacion" className={ETIQUETA}>Costo de la instalación{OBLIGATORIO}</label>
-                <div className="grid grid-cols-[1fr_auto] gap-2 items-center max-w-sm">
-                  <input
-                    id="tk-costo-instalacion"
-                    required
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="0,00"
-                    name="costoInstalacion"
-                    value={formData.costoInstalacion ? (typeof formData.costoInstalacion === 'number' ? montoParaCampo(formData.costoInstalacion) : formData.costoInstalacion) : ''}
-                    onChange={(e) => handleCreateChange({ target: { name: 'costoInstalacion', value: montoCalculadora(e.target.value), type: 'text' } })}
-                    aria-invalid={veFalta(faltaCosto) ? 'true' : undefined}
-                    className={`${claseCampo('compacto', veFalta(faltaCosto) ? 'error' : 'normal')} text-right font-bold tabular-nums`}
-                  />
-                  <SelectMenu
-                    id="tk-costo-moneda"
-                    ariaLabel="Moneda del costo"
-                    value={formData.costoMoneda || 'USD'}
-                    onChange={(v) => handleCreateChange({ target: { name: 'costoMoneda', value: v, type: 'text' } })}
-                    items={[{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }]}
-                    className="w-20 min-h-11 sm:min-h-9 text-xs font-bold"
-                  />
-                </div>
-                {veFalta(faltaCosto) && <p role="alert" className={AVISO}>Escribe el costo de la instalación.</p>}
-              </div>
+              <PlanField
+                id="tk-plan"
+                catalogo={catalogoPlanes}
+                value={formData.planId || ''}
+                onChange={(v) => handleCreateChange({ target: { name: 'planId', value: v, type: 'text' } })}
+                falta={veFalta(faltaPlan)}
+                wrapperClassName="col-span-2 sm:col-span-5 pt-3 mt-1 border-t border-border"
+              />
             )}
 
             <ObservacionField

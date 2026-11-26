@@ -293,6 +293,13 @@ service cloud.firestore {
     }
 
     match /artifacts/{appId}/public/data/tickets/{docId} {
+      // El precio de una venta sale del tabulador (planes, más abajo): el nombre, el costo y la moneda deben ser los del plan elegido, así nadie inventa un precio.
+      // Un plan que no existe se rechaza. Una sola lectura del plan.
+      function precioDelPlan(appId, orden) {
+        let plan = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/planes/$(orden.planId)).data;
+        return orden.planNombre == plan.nombre && orden.costoInstalacion == plan.costo && orden.costoMoneda == plan.moneda;
+      }
+
       // Venta que carga una PROMOTORA con permiso de crear ventas. Solo estos campos (nada de cobro ni de la instalación), el código
       // sin número ("IS") como lo arma la app, creada a su nombre, y con un promotor que ella pueda ver después: uno de sus nombres o,
       // con "ve todas" (ventas), cualquiera. El técnico solo puede ser el de la plantilla: uno registrado (ventaTecnicoId es su documento y su nombre debe ser el del técnico), y marcado como venta suya
@@ -301,11 +308,9 @@ service cloud.firestore {
         let orden = request.resource.data;
         return isPromotoraRole(appId)
           && get(profilePath(appId)).data.get('puedeCrearVentas', false) == true
-          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda'])
+          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda', 'planId', 'planNombre'])
           && orden.tipoTrabajo == 'INSTALACIÓN'
           && orden.estado == 'PENDIENTE'
-          && (!('costoInstalacion' in orden) || (orden.costoInstalacion is number && orden.costoInstalacion > 0 && orden.costoInstalacion <= 999999999))
-          && (!('costoMoneda' in orden) || orden.costoMoneda in ['USD', 'BS'])
           && orden.get('observacion', '') is string
           && orden.get('observacion', '').size() <= 500
           && orden.get('ventaTecnico', '') == orden.get('tecnico', '')
@@ -320,7 +325,10 @@ service cloud.firestore {
           && orden.get('codigo', '').matches('^I[A-Z]{1,2}$')
           && orden.get('creado', '') == get(profilePath(appId)).data.get('username', '')
           && orden.get('promotoraClave', '') != ''
-          && (promotoraVeTodas(appId) || orden.get('promotoraClave', '') in promotoraClaves(appId));
+          && (promotoraVeTodas(appId) || orden.get('promotoraClave', '') in promotoraClaves(appId))
+          // El id se revisa antes de leer el plan: sin "/" no puede apuntar a otro documento. Si falta cualquiera de los cuatro campos del plan, se rechaza.
+          && orden.planId.matches('[A-Za-z0-9_-]{1,100}')
+          && precioDelPlan(appId, orden);
       }
 
       // TECNICO solo ve/edita sus propios tickets (los que tienen su nombre en
@@ -400,6 +408,28 @@ service cloud.firestore {
       // El flujo normal da de baja una orden cancelándola (estado CANCELADO, con su motivo). El borrado
       // físico real solo lo usa el proceso de cierre (Reportes), reservado a canCerrar.
       allow delete: if canCerrar(appId);
+    }
+
+    // El tabulador de planes y precios: de aquí sale el costo de una instalación (la orden guarda una copia: planId, planNombre, costoInstalacion y costoMoneda).
+    // Lo llevan el ADMIN y ventas (la PROMOTORA con "ve todas"), a su nombre; lo leen además la oficina y las demás promotoras.
+    match /artifacts/{appId}/public/data/planes/{planId} {
+      function llevaPlanes(appId) {
+        return isAdminUser(appId) || (isPromotoraRole(appId) && promotoraVeTodas(appId));
+      }
+      // `matches` comprueba a la vez que el nombre sea texto y su largo.
+      function planValido(appId) {
+        let p = request.resource.data;
+        return p.keys().hasOnly(['nombre', 'costo', 'moneda', 'actualizadoPor', 'actualizadoEn'])
+          && p.keys().hasAll(['nombre', 'costo', 'moneda', 'actualizadoPor', 'actualizadoEn'])
+          && p.nombre.matches('(?s).{1,80}')
+          && p.costo is number && p.costo > 0 && p.costo <= 999999999
+          && p.moneda in ['USD', 'BS']
+          && p.actualizadoPor == usuarioFinanzas(appId) && p.actualizadoPor != ''
+          && p.actualizadoEn is int;
+      }
+      allow read: if isAdminUser(appId) || isUsuarioRole(appId) || isPromotoraRole(appId);
+      allow create, update: if llevaPlanes(appId) && planValido(appId);
+      allow delete: if llevaPlanes(appId);
     }
 
     // Aviso de "alguien está revisando esta orden": un documento por orden y persona ("<id de la orden>__<usuario>"), con vencimiento de pocos

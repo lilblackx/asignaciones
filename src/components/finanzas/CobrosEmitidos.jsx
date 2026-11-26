@@ -96,7 +96,7 @@ export default function CobrosEmitidos({ cobros, rango, tecnico, cargado, error 
                   </div>
                   {estadoChip(c)}
                 </div>
-                <p className="text-sm font-bold break-words">{textoDeCobro(c)}</p>
+                {textoDeCobro(c) && <p className="text-sm font-bold break-words">{textoDeCobro(c)}</p>}
                 <PagoDelCliente orden={c} paraFinanzas />
                 {alerta(c)}
                 {c.estado === ESTADO_COBRO.CARGADO && <p className="text-xs text-card-foreground">Cargado por {c.cargadoPor} · {fechaHora(c.cargadoEn)}</p>}

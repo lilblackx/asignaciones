@@ -82,6 +82,7 @@
     "test:documentos": "node scripts/test-documentos.mjs",
     "test:resumen": "node scripts/test-resumen-causas.mjs",
     "test:venta": "node scripts/test-venta-promotora.mjs",
+    "test:planes": "node scripts/test-planes.mjs",
     "test:productividad": "node scripts/test-productividad-tipo.mjs",
     "test:infraestructura": "node scripts/test-infraestructura.mjs",
     "test:instalacionesinfra": "node scripts/test-instalaciones-infra.mjs",

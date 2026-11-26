@@ -248,7 +248,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
                           </div>
                           {estadoChip(c)}
                         </div>
-                        <p className="text-sm font-bold break-words">{textoDeCobro(c)}</p>
+                        {textoDeCobro(c) && <p className="text-sm font-bold break-words">{textoDeCobro(c)}</p>}
                         <PagoDelCliente orden={c} tamano="grande" />
                         {faltaElPagoDelTecnico(c) && (esperaPago(c)
                           ? <Aviso nivel="atencion" compact titulo="Técnico sin registrar el pago">No marques este cobro como cargado todavía: no sabes si el cliente ya pagó.</Aviso>

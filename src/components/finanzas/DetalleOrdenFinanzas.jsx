@@ -4,6 +4,7 @@ import { BOTON } from './estilos';
 import { formatearCedula } from '../../utils/cedula';
 import { estaExonerado, monedaDe, textoMonto } from '../../utils/cobro';
 import { esInstalacion } from '../../utils/instalacion';
+import { textoCostoDeOrden } from '../../utils/planes';
 import { esCambioDeEquipo } from '../../utils/pagoCliente';
 import { etiquetaTipoVisita } from '../../utils/tipoVisita';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
@@ -36,10 +37,12 @@ function Dato({ etiqueta, children }) {
 // Qué tipo de avería fue, porque el precio cambia según el tipo (ver el tabulador de precios).
 const TIPO_DE_AVERIA = { MUDANZA_INTERNA: 'Mudanza interna', MUDANZA_EXTERNA: 'Mudanza externa', RECABLEADO: 'Recableado', LOW_SIGNAL: 'Low signal', CAMBIO_EQUIPO: 'Cambio de equipo' };
 
+// En una instalación el cobro es el costo que guarda la orden (con su plan); las anteriores no lo guardan y el dato no se muestra.
 function textoCobro(orden) {
+  if (esInstalacion(orden.tipoTrabajo)) return textoCostoDeOrden(orden);
   if (estaExonerado(orden)) return 'Exonerado';
   if (orden.cobroBs) return textoMonto(orden.cobroBs, monedaDe(orden));
-  return esInstalacion(orden.tipoTrabajo) ? 'Sin monto fijado por la oficina' : 'Sin cobro registrado';
+  return 'Sin cobro registrado';
 }
 
 // `item`: { orden, concepto, tecnico } de ordenesPagables; `tarifas`: el tabulador de precios. `verTodoPago`: Revisión (solo ADMIN) ve el pago del cliente de cualquier orden; Finanzas, solo el de las instalaciones y los cambios de equipo.
@@ -81,7 +84,7 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
             <Dato etiqueta="Terminada">{terminada ? fechaHoraLegible(terminada) : ''}</Dato>
             <Dato etiqueta="Trabajo">{trabajo}</Dato>
             <Dato etiqueta="Tipo de visita">{etiquetaTipoVisita(orden.tipoVisita)}</Dato>
-            <Dato etiqueta="Cobro al cliente">{textoCobro(orden)}</Dato>
+            {textoCobro(orden) && <Dato etiqueta="Cobro al cliente">{textoCobro(orden)}</Dato>}
             <Dato etiqueta="Dirección">{orden.direccion}</Dato>
           </div>
           )}

@@ -62,7 +62,7 @@ export default function PagoRegistradoModal({ pago, onClose }) {
             </div>
             <Dato etiqueta="Técnico">{legible(pago.tecnico)}</Dato>
             <Dato etiqueta="Trabajo">{[oracion(pago.tipoTrabajo), pago.falla].filter(Boolean).join(' · ')}</Dato>
-            <Dato etiqueta="Cobro de la orden">{cobro ? textoMonto(formatoMontoBs(cobro.monto), cobro.moneda) : 'Sin cobro (instalación)'}</Dato>
+            <Dato etiqueta="Cobro de la orden">{cobro ? textoMonto(formatoMontoBs(cobro.monto), cobro.moneda) : ''}</Dato>
             <Dato etiqueta="Registrado">{fechaHora(pago.creadoEn)}</Dato>
           </div>
 

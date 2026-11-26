@@ -19,8 +19,8 @@ import { CAMPO_ORDEN, SELECTOR_ORDEN, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
-import { montoCalculadora } from '../../utils/montoCalculadora';
-import { parseMontoBs } from '../../utils/cobro';
+import PlanField from './PlanField';
+import { CATALOGO_VACIO, avisoSinPlanes } from '../../utils/planes';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
@@ -36,11 +36,11 @@ const TIPOS_ITEMS = [{ value: '', label: 'Seleccione...' }, ...(TIPOS_POR_TRABAJ
 const nombreBonito = (nombre) => nombre.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 const ACTIVAS = new Set(['PENDIENTE', 'PRE-FINALIZADO']);
 
-const FORM_VACIO = (promotora) => ({ plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', costo: '', costoMoneda: 'USD' });
+const FORM_VACIO = (promotora) => ({ plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', planId: '' });
 
 // Nueva venta de una PROMOTORA con permiso de crear ventas: solo instalaciones. La plantilla pegada rellena el resto; la oficina
 // asigna el técnico después. Con "ve todas" (ventas) el promotor se escribe; si no, se elige entre los nombres de su usuario.
-export default function NuevaVentaModal({ perfil, tickets, onCrear, onClose }) {
+export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATALOGO_VACIO, onCrear, onClose }) {
   const { verTodas, promotoraNombres } = perfil;
   const [form, setForm] = useState(() => FORM_VACIO(verTodas ? '' : promotoraNombres[0] || ''));
   const [guardando, setGuardando] = useState(false);
@@ -94,8 +94,8 @@ export default function NuevaVentaModal({ perfil, tickets, onCrear, onClose }) {
   const faltaTelefono = intento && !String(form.telefono || '').trim();
   const faltaPromotor = intento && verTodas && !claveNombre(form.promotora);
   const faltaCedula = intento && !String(form.cedula || '').trim();
-  const montoCosto = parseMontoBs(form.costo);
-  const faltaCosto = intento && (montoCosto.error || !(montoCosto.valor > 0));
+  const plan = catalogoPlanes.planes.find((p) => p.id === form.planId) || null;
+  const faltaPlan = intento && !plan;
 
   const napCoordenadas = normalizarCoordenadasNap(form.napCoordenadas);
   // Con NAP escrita pero sin coordenadas, avisa y deja que decida (igual que al crear la orden en la oficina).
@@ -106,7 +106,8 @@ export default function NuevaVentaModal({ perfil, tickets, onCrear, onClose }) {
     setIntento(true);
     setMensajeInvalido('');
     if (!form.falla) { document.getElementById('nv-falla')?.focus(); return; }
-    if (montoCosto.error || !(montoCosto.valor > 0)) { document.getElementById('nv-costo')?.focus(); return; }
+    // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
+    if (!plan) { setMensajeInvalido(avisoSinPlanes(catalogoPlanes)); document.getElementById('nv-plan')?.focus(); return; }
     if (napCoordenadas.error) { document.getElementById('nv-nap-coords')?.focus(); return; }
     if (ubicacion.error || ubicacion.vacio) { document.getElementById('nv-ubicacion')?.focus(); return; }
     if (faltanNapCoordenadas) { setSinCoordenadas(true); return; }
@@ -116,7 +117,7 @@ export default function NuevaVentaModal({ perfil, tickets, onCrear, onClose }) {
   const guardar = async () => {
     setSinCoordenadas(false);
     setGuardando(true);
-    const creada = await onCrear({ ...form, tecnico, tecnicoId: registrado?.id || '' });
+    const creada = await onCrear({ ...form, plan, tecnico, tecnicoId: registrado?.id || '' });
     setGuardando(false);
     if (creada) onClose();
   };
@@ -208,33 +209,7 @@ export default function NuevaVentaModal({ perfil, tickets, onCrear, onClose }) {
             </div>
           )}
 
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-costo" className={ETIQUETA}>Costo de la instalación{OBLIGATORIO}</label>
-            <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
-              <input
-                id="nv-costo"
-                required
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="0,00"
-                name="costo"
-                value={form.costo}
-                onChange={(e) => poner('costo', montoCalculadora(e.target.value))}
-                aria-invalid={faltaCosto ? 'true' : undefined}
-                className={`${claseCampo('compacto', faltaCosto ? 'error' : 'normal')} text-right font-bold tabular-nums`}
-              />
-              <SelectMenu
-                id="nv-costo-moneda"
-                ariaLabel="Moneda del costo"
-                value={form.costoMoneda || 'USD'}
-                onChange={(v) => poner('costoMoneda', v)}
-                items={[{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }]}
-                className="w-20 min-h-11 sm:min-h-9 text-xs font-bold"
-              />
-            </div>
-            {faltaCosto && <p role="alert" className={AVISO}>Escribe el costo de la instalación.</p>}
-          </div>
+          <PlanField id="nv-plan" catalogo={catalogoPlanes} value={form.planId} onChange={(v) => poner('planId', v)} falta={faltaPlan} wrapperClassName="col-span-2" />
 
           <Seccion>Ubicación y red</Seccion>
           <div className="col-span-2 space-y-0.5">

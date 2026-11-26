@@ -20,6 +20,7 @@ import { useLogTecnicos } from './hooks/useLogTecnicos';
 import { useTotalesMensuales } from './hooks/useTotalesMensuales';
 import { useUsers } from './hooks/useUsers';
 import { useTickets } from './hooks/useTickets';
+import { usePlanes } from './hooks/usePlanes';
 import { useAhora } from './hooks/useAhora';
 import { useFilasCambiadas } from './hooks/useFilasCambiadas';
 import { useBloqueosOrden } from './hooks/useBloqueosOrden';
@@ -106,7 +107,7 @@ const EMPTY_FORM = () => ({
   fechaProgramada: '',
   codigo: '', nombre: '', cedula: '', tipoDocumento: 'V', direccion: '', telefono: '', nap: '', napCoordenadas: '', ubicacion: '',
   tipoTrabajo: 'AVERÍA', falla: '', tecnico: '', observacion: '', observacionInterna: false, estado: 'PENDIENTE',
-  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '',
+  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', planId: '',
   // Cobro acordado con el cliente (formulario; se guarda como `cobroAcordado`, ver utils/cobroAcordado).
   cobroSel: { modo: '', otro: '', moneda: 'BS', nota: '' }
 });
@@ -319,6 +320,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const [newTech, setNewTech] = useState({ name: '', color: null });
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingTicket, setEditingTicket] = useState(null);
+  // El tabulador de planes: solo la oficina (el técnico no puede leerlo) y solo mientras hay un formulario de orden abierto.
+  const catalogoPlanes = usePlanes(firebaseUser, canEditTickets && (isCreateModalOpen || Boolean(editingTicket)), currentUser);
   // La orden tal como estaba al abrir Editar: al guardar solo se escribe lo que
   // cambió respecto a ella, sin pisar lo que otro usuario guardó mientras tanto.
   const [edicionBase, setEdicionBase] = useState(null);
@@ -899,6 +902,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             napsConocidas={napsConocidas}
             turnoSugerido={tecnicoSugerido}
             cuentasEmpresa={normalizarFormasPago(formasPago)}
+            catalogoPlanes={catalogoPlanes}
             onClose={() => setIsCreateModalOpen(false)}
           />
         )}
@@ -917,6 +921,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             napsConocidas={napsConocidas}
             turnoSugerido={tecnicoSugerido}
             cuentasEmpresa={normalizarFormasPago(formasPago)}
+            catalogoPlanes={catalogoPlanes}
             onClose={() => setEditingTicket(null)}
           />
         )}

@@ -28,8 +28,8 @@ export const FILTROS_ESTADO_COBRO = [
 const redondear = (n) => Math.round(n * 100) / 100;
 const entrada = (por, en, detalle) => ({ en, por, detalle });
 
-// "30 $" / "5.696 Bs" o, si todavía no hay monto (una instalación), "Monto por definir".
-export const textoDeCobro = (c) => (c?.monto > 0 ? textoMonto(formatoMontoBs(Number(c.monto)), c.moneda) : 'Monto por definir');
+// "30 $" / "5.696 Bs"; '' si el cobro no trae monto (instalaciones anteriores): las pantallas no muestran nada en su lugar.
+export const textoDeCobro = (c) => (c?.monto > 0 ? textoMonto(formatoMontoBs(Number(c.monto)), c.moneda) : '');
 
 // ¿El técnico todavía no registró el pago del cliente de esta orden? Los cobros emitidos desde FECHA_INICIO_PAGO_CLIENTE lo esperan (el cobro nace al finalizarse la orden y el técnico registra el pago después).
 // Mientras falte, Administración ve el cobro pero no puede marcarlo como cargado: no sabe si el cliente ya pagó (p. ej. en efectivo) o si hay que cargarle la deuda en el portal. `pagoCliente` es la copia del pago en el cobro
@@ -73,7 +73,7 @@ export function armarCobro(ticket, { por, ahora }) {
     actualizadoEn: ahora,
     ...(pagoClienteDe(ticket) && { pagoCliente: pagoClienteDe(ticket) }),
   };
-  return { ...cobro, historial: [entrada(por, ahora, `Cobro emitido: ${textoDeCobro(cobro)}`)] };
+  return { ...cobro, historial: [entrada(por, ahora, ['Cobro emitido', textoDeCobro(cobro)].filter(Boolean).join(': '))] };
 }
 
 // El cobro que reemplaza a un pago "paga después" que quedó pendiente en el flujo anterior (lo usa el script de una sola vez que los pasa a Administración). Conserva cuándo se emitió, el monto y los datos
@@ -106,7 +106,7 @@ export function cobroDesdePagoPendiente(pago, { ahora, por = 'migración' }) {
     actualizadoEn: ahora,
   };
   const nota = String(pago.nota || '').trim();
-  return { ...cobro, historial: [entrada(por, ahora, `Pasó del flujo anterior: el técnico dijo que el cliente paga después${nota ? ` (${nota})` : ''}. ${textoDeCobro(cobro)}`)] };
+  return { ...cobro, historial: [entrada(por, ahora, [`Pasó del flujo anterior: el técnico dijo que el cliente paga después${nota ? ` (${nota})` : ''}.`, textoDeCobro(cobro)].filter(Boolean).join(' '))] };
 }
 
 // --- Cuando la orden cambia después de emitido el cobro ---
@@ -136,7 +136,7 @@ export function sincronizarCobro(actual, ticket, { por, ahora }) {
     if (igual) return { cambios: { montoCambio: null, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden volvió al monto cargado')] } };
     if (actual.montoCambio && JSON.stringify(actual.montoCambio.nuevo) === JSON.stringify(nuevo)) return null;
     const anterior = actual.montoCambio?.anterior || actualMonto;
-    return { cambios: { montoCambio: { anterior, nuevo }, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, nuevo ? `El monto de la orden cambió a ${textoMonto(formatoMontoBs(nuevo.monto), nuevo.moneda)} (estaba cargado ${anterior ? textoMonto(formatoMontoBs(anterior.monto), anterior.moneda) : 'sin monto'})` : 'La orden se canceló o dejó de tener cobro (ya estaba cargado)')] } };
+    return { cambios: { montoCambio: { anterior, nuevo }, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, nuevo ? `El monto de la orden cambió a ${textoMonto(formatoMontoBs(nuevo.monto), nuevo.moneda)} (estaba cargado${anterior ? ` ${textoMonto(formatoMontoBs(anterior.monto), anterior.moneda)}` : ''})` : 'La orden se canceló o dejó de tener cobro (ya estaba cargado)')] } };
   }
 
   // Pendiente
@@ -231,7 +231,7 @@ export function textoParaCopiar(c) {
     c.cedula && `Cédula: ${c.cedula}`,
     c.telefono && `Teléfono: ${c.telefono}`,
     `Trabajo: ${[c.tipoTrabajo, c.falla].filter(Boolean).join(' - ') || '-'}`,
-    `Monto: ${textoDeCobro(c)}`,
+    textoDeCobro(c) && `Monto: ${textoDeCobro(c)}`,
   ].filter(Boolean).join('\n');
 }
 
@@ -312,7 +312,7 @@ export const diasEsperando = (c, ahora = Date.now()) => Math.max(0, Math.floor((
 // Las columnas de la tabla del reporte de Finanzas y su fila.
 export const columnasCobros = () => [{ titulo: 'Emitido' }, { titulo: 'Código' }, { titulo: 'Cliente' }, { titulo: 'Técnico' }, { titulo: 'Trabajo' }, { titulo: 'Monto', derecha: true }, { titulo: 'Estado' }, { titulo: 'Cargado por' }, { titulo: 'Cargado el' }, { titulo: 'Pago del cliente' }];
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
-export const filaCobro = (c) => [fechaHora(c.creadoEn), c.codigo || '', c.nombre || '', c.tecnico || '', c.esInstalacion ? 'Instalación' : [c.tipoTrabajo, c.falla].filter(Boolean).join(' - '), c.monto > 0 ? textoDeCobro(c) : '', ETIQUETA_ESTADO_COBRO[c.estado] || c.estado, c.cargadoPor || '', c.estado === ESTADO_COBRO.CARGADO ? fechaHora(c.cargadoEn) : '', pagoVisibleEnFinanzas(c) ? textoDelPago(c) : ''];
+export const filaCobro = (c) => [fechaHora(c.creadoEn), c.codigo || '', c.nombre || '', c.tecnico || '', c.esInstalacion ? 'Instalación' : [c.tipoTrabajo, c.falla].filter(Boolean).join(' - '), textoDeCobro(c), ETIQUETA_ESTADO_COBRO[c.estado] || c.estado, c.cargadoPor || '', c.estado === ESTADO_COBRO.CARGADO ? fechaHora(c.cargadoEn) : '', pagoVisibleEnFinanzas(c) ? textoDelPago(c) : ''];
 
 // Los cobros creados en el rango (días de Caracas "AAAA-MM-DD"), de un técnico si se pide; los más nuevos primero (para Finanzas).
 export function cobrosDelPeriodo(cobros, rango, { tecnico = '' } = {}) {

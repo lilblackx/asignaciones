@@ -10,8 +10,8 @@
 //   SC  finalizada sin cobro registrado: no existe en la hoja; se muestra aparte para que no se pierda en silencio
 // TIPO de una orden en la hoja de averías: NR (se canceló), EX (exonerada) o AC (cobrada al cliente); SC si se finalizó sin cobro registrado.
 // PROCESO de una instalación en la hoja de instalaciones: F (finalizada) o NR (no realizada: se canceló).
-// Estadística de instalaciones: TOTAL = F + NR; los planes (200 Mbps, 1 GB, 400 Mbps, 100 Mbps) salen de la línea "Plan a contratar" de la
-// plantilla de la promotora; los equipos, del tipo de equipo de la orden; el drop, del metraje que registró el técnico; los conectores, de los
+// Estadística de instalaciones: TOTAL = F + NR; los planes (200 Mbps, 1 GB, 400 Mbps, 100 Mbps) salen del plan elegido en la orden (en las
+// anteriores, de la línea "Plan a contratar" de la plantilla de la promotora); los equipos, del tipo de equipo de la orden; el drop, del metraje que registró el técnico; los conectores, de los
 // que usó por color.
 // Estadística de averías: TOTAL = EX + AC + NR; PAGADAS A TÉCNICO = EX + AC; LOW SIGNAL cuenta las órdenes de ese tipo y SIEMPRE son exoneradas (EX), tengan
 // o no cobro registrado, así que también entran en pagadas a técnico (una low signal cancelada es NR);
@@ -76,10 +76,11 @@ export function tipoDeAveria(t) {
   return t?.cobroBs ? 'AC' : 'SC';
 }
 
-// El plan contratado de una instalación, de la línea "Plan a contratar" de la plantilla de la promotora: '100 Mbps', '200 Mbps', '400 Mbps',
-// '1 GB', o el texto tal cual si no se reconoce; '' si la plantilla no lo trae.
+// El plan contratado de una instalación: el elegido en la orden (planNombre) y, en las anteriores, que no lo guardan, la línea "Plan a contratar"
+// de la plantilla de la promotora. Devuelve '100 Mbps', '200 Mbps', '400 Mbps', '1 GB', o el texto tal cual si no se reconoce; '' si no hay plan.
+// Con plan elegido nunca se mira la plantilla, aunque el nombre no se reconozca: podría decir otro plan.
 export function planDe(t) {
-  const texto = String(parseDatosClienteTemplate(t?.plantillaOriginal).plan || '').trim();
+  const texto = String(t?.planNombre || parseDatosClienteTemplate(t?.plantillaOriginal).plan || '').trim();
   if (!texto) return '';
   const giga = /(\d+)\s*(?:g\b|gb|gbps|giga)/i.exec(texto);
   if (giga) return `${Number(giga[1])} GB`;
@@ -389,7 +390,7 @@ export const cifrasInstalaciones = (e) => [
   { id: 'DROP', etiqueta: 'Drop', valor: `${e.materiales.drop} m`, detalle: 'metraje de las finalizadas' },
 ];
 
-export const NOTA_INSTALACIONES = 'Una fila por instalación: las finalizadas (F) cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. El plan sale de la línea "Plan a contratar" de la plantilla de la promotora; el drop, del metraje que registró el técnico.';
+export const NOTA_INSTALACIONES = 'Una fila por instalación: las finalizadas (F) cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. El plan es el elegido en la orden (en las anteriores, la línea "Plan a contratar" de la plantilla de la promotora); el drop, del metraje que registró el técnico.';
 
 // --- Las hojas del registro, listas para la pantalla y el documento ---
 export const HOJAS = [
