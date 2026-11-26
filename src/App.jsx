@@ -352,6 +352,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [whatsappMessage, setWhatsappMessage] = useState(null);
+  const [ordenCreada, setOrdenCreada] = useState(null);
   const [preFinalizarTarget, setPreFinalizarTarget] = useState(null);
   // Pago del cliente que el técnico debe registrar: las que dejó para después (solo esta sesión) y la que abrió a mano desde su orden.
   const [pagoPospuesto, setPagoPospuesto] = useState(() => new Set());
@@ -516,7 +517,12 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         setToastMsg({ type: 'aviso', duration: 9000, text: 'Orden creada sin la plantilla de la promotora: no se podrá copiar la plantilla hasta que la pegues desde Editar.' });
       }
       // Una instalación sin técnico aún no tiene número ("IS"): el mensaje al cliente sale cuando lo tenga.
-      if (!esCodigoSinNumero(nuevoTicket.codigo)) setWhatsappMessage(generarMensajeClienteOrden(nuevoTicket));
+      if (!esCodigoSinNumero(nuevoTicket.codigo)) {
+        // La ventana "Orden creada" ya lo dice: el aviso flotante de éxito le tapaba el botón.
+        if (!ordenSinPlantilla(nuevoTicket)) setToastMsg(null);
+        setOrdenCreada(nuevoTicket);
+        setWhatsappMessage(generarMensajeClienteOrden(nuevoTicket));
+      }
     }
   }, 'No se pudo crear la orden.');
 
@@ -776,7 +782,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         <AvisoSinConexion />
 
-        <div className="p-4 max-w-[1400px] mx-auto w-full flex-1">
+        <div className="p-4 sm:px-6 max-w-[1400px] mx-auto w-full flex-1">
           <TituloLista titulo={isTecnico ? 'Mis órdenes' : 'Órdenes'} ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} />
           {verInventario && <AvisoInventario cantidad={enviosInventario.length} pendientes={enviosPendientes.length} onAbrir={abrirVentana('INVENTARIO', setIsInventarioOpen)} />}
           {(isTecnico || canEditTickets) && <AvisoNotificaciones permiso={push.permiso} registro={push.registro} detalleError={push.detalleError} brave={push.brave} onActivar={push.activar} avisarFallo={isTecnico} />}
@@ -1084,6 +1090,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         {whatsappMessage && (
           <WhatsAppMessageModal
             mensaje={whatsappMessage}
+            orden={ordenCreada}
             onCopy={() => copyToClipboard(whatsappMessage, 'Mensaje para el cliente copiado.', 'success', 'No se pudo copiar el mensaje.')}
             onClose={() => setWhatsappMessage(null)}
           />

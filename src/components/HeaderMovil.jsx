@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { BarChart, ClipboardList, History, Landmark, LogOut, Menu, Moon, PackageCheck, Plus, Sun } from 'lucide-react';
+import { Menu, Plus } from 'lucide-react';
+import MenuCuenta from './MenuCuenta';
+import { legible } from '../utils/nombreTecnico';
 import { ROLES } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import NotificationBell from './NotificationBell';
 
 // El encabezado del celular (estilo D): sin barra negra. A la izquierda el logo y un saludo con el rol, a la derecha la campana, "Nuevo" (oficina) y
-// la persona: un círculo con sus iniciales que abre el menú con el tema, las formas de pago, los módulos del menú y cerrar sesión.
+// la persona: un círculo con sus iniciales que abre "Mi cuenta" (MenuCuenta): en el celular, un panel desde abajo.
 // El administrador no lleva ese círculo: tiene todo eso en el menú lateral. En PC se usa el Header de siempre.
 const ETIQUETA_ROL = { ADMIN: 'Administrador', USUARIO: 'Oficina', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Promotora', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
 
@@ -14,8 +16,6 @@ const primerNombre = (nombre) => {
   return palabra ? palabra[0].toUpperCase() + palabra.slice(1).toLowerCase() : '';
 };
 const iniciales = (nombre) => String(nombre || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || '?';
-
-const ITEM = 'w-full flex items-center gap-3 px-4 min-h-12 text-sm font-bold text-foreground hover:bg-secondary transition-colors';
 
 export default function HeaderMovil({
   currentUser, currentUserName, role, canEditTickets, isDarkMode, setIsDarkMode,
@@ -38,10 +38,10 @@ export default function HeaderMovil({
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla); };
   }, [abierto]);
 
-  const y = (fn) => () => { setAbierto(false); fn(); };
-
   return (
-    <header className="sticky top-0 z-10 bg-background px-4 sm:px-6 pt-3 lg:pt-6 pb-3 lg:pb-4 flex items-center gap-3 lg:gap-4">
+    <header className={`sticky top-0 bg-background ${abierto ? 'z-40' : 'z-10'}`}>
+    {/* El mismo ancho y relleno que el contenido de la página: en pantallas anchas el título empieza donde empieza la tabla. */}
+    <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 pt-3 lg:pt-6 pb-3 lg:pb-4 flex items-center gap-3 lg:gap-4">
       {isAdmin && (
         <button onClick={onOpenSidebar} aria-label="Abrir menú" className="lg:hidden relative shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-boton bg-card text-foreground shadow-card">
           <Menu className="w-5 h-5" aria-hidden="true" />
@@ -95,33 +95,25 @@ export default function HeaderMovil({
             {veInventario && alertasInventario > 0 && <span className="absolute top-0 right-0 w-3 h-3 rounded-full bg-primary border-2 border-background" aria-hidden="true" />}
           </button>
           {abierto && (
-            <div className="absolute right-0 mt-2 w-64 bg-card rounded-card shadow-card border border-border overflow-hidden z-20 py-1.5">
-              <button onClick={() => setIsDarkMode(!isDarkMode)} className={ITEM}>
-                {isDarkMode ? <Sun className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> : <Moon className="w-5 h-5 text-muted-foreground" aria-hidden="true" />}
-                {isDarkMode ? 'Tema claro' : 'Tema oscuro'}
-              </button>
-              {isTecnico && onOpenFormasPago && (
-                <button onClick={y(onOpenFormasPago)} className={ITEM}><Landmark className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> Formas de pago</button>
-              )}
-              {canCerrar && (
-                <>
-                  <button onClick={y(onOpenReports)} className={ITEM}><BarChart className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> Cierre</button>
-                  <button onClick={y(onOpenReportes)} className={ITEM}><ClipboardList className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> Reportes</button>
-                  <button onClick={y(onOpenHistory)} className={ITEM}><History className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> Historial</button>
-                </>
-              )}
-              {veInventario && (
-                <button onClick={y(onOpenInventario)} className={ITEM}>
-                  <PackageCheck className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> Envíos al inventario
-                  {alertasInventario > 0 && <span className="ml-auto min-w-[1.25rem] text-center rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-xs font-black">{alertasInventario}</span>}
-                </button>
-              )}
-              <div className="my-1 border-t border-border" />
-              <button onClick={y(handleLogout)} className={`${ITEM} text-destructive`}><LogOut className="w-5 h-5" aria-hidden="true" /> Cerrar sesión</button>
-            </div>
+            <MenuCuenta
+              iniciales={iniciales(nombre)}
+              nombre={legible(nombre || '')}
+              detalle={[ETIQUETA_ROL[role] || role, currentUser].filter(Boolean).join(' · ')}
+              isDarkMode={isDarkMode}
+              setIsDarkMode={setIsDarkMode}
+              cerrar={() => setAbierto(false)}
+              onFormasPago={isTecnico ? onOpenFormasPago : null}
+              onCierre={canCerrar ? onOpenReports : null}
+              onReportes={canCerrar ? onOpenReportes : null}
+              onHistorial={canCerrar ? onOpenHistory : null}
+              onInventario={veInventario ? onOpenInventario : null}
+              alertasInventario={alertasInventario}
+              onCerrarSesion={handleLogout}
+            />
           )}
         </div>
       )}
+    </div>
     </header>
   );
 }

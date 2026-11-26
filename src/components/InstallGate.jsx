@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Download, Share, SquarePlus } from 'lucide-react';
+import { Download, EllipsisVertical, Share, Smartphone, SquarePlus } from 'lucide-react';
 import PieVersion from './PieVersion';
+import Boton from './Boton';
+import { logosDeTemporada } from '../utils/temporada';
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -55,53 +57,53 @@ export default function InstallGate({ children }) {
     setDeferredPrompt(null);
   };
 
+  const logos = logosDeTemporada();
+  // Los pasos para instalarla a mano: en iPhone, desde Safari; en Android sin el botón de instalar, desde el menú del navegador.
+  const pasos = isIos()
+    ? { donde: 'En iPhone (Safari)', lista: [[Share, <>Toca <strong>Compartir</strong></>], [SquarePlus, <>Elige <strong>"Agregar a inicio"</strong></>], [Smartphone, 'Abre la app desde el ícono nuevo, no desde Safari']] }
+    : { donde: 'Desde el navegador', lista: [[EllipsisVertical, 'Abre el menú del navegador'], [SquarePlus, <>Elige <strong>"Instalar app"</strong> o <strong>"Agregar a pantalla de inicio"</strong></>], [Smartphone, 'Abre la app desde el ícono nuevo']] };
+
   return (
     <div className="min-h-dvh bg-fondo flex flex-col font-sans">
-      <div className="flex-1 flex items-center justify-center p-4">
-      <div className="bg-card p-6 sm:p-8 rounded-card shadow-xl max-w-md w-full border border-border text-center">
-        <div className="flex justify-center mb-5">
-          <div className="bg-red-100 dark:bg-red-900/30 p-4 rounded-full">
-            <Download className="w-10 h-10 text-red-600 dark:text-red-500" />
-          </div>
-        </div>
-        <h2 className="text-xl font-black text-foreground mb-2">Instala la app para continuar</h2>
-        <p className="text-muted-foreground text-sm mb-6">
-          En el teléfono, las notificaciones de nuevas órdenes y cambios de estado solo llegan con la app instalada en la pantalla de inicio - así funcionan con la pantalla bloqueada.
-        </p>
-
-        {isIos() ? (
-          <div className="text-left bg-sunken border border-border rounded-campo p-4 space-y-3 text-sm text-card-foreground">
-            <p className="flex items-center gap-2"><Share className="w-4 h-4 text-red-600 shrink-0" /> 1. Toca el botón <strong>Compartir</strong> de Safari.</p>
-            <p className="flex items-center gap-2"><SquarePlus className="w-4 h-4 text-red-600 shrink-0" /> 2. Elige <strong>"Agregar a inicio"</strong>.</p>
-            <p>3. Abre la app desde el ícono nuevo, no desde Safari.</p>
-          </div>
-        ) : deferredPrompt ? (
-          <button
-            onClick={handleInstallClick}
-            disabled={installing}
-            className={`w-full text-white font-bold py-3 rounded-boton shadow-md transition-colors ${installing ? 'bg-zinc-400 cursor-not-allowed' : 'bg-primary hover:bg-primary-hover'} shadow-boton`}
-          >
+      <div className="bg-black px-6 pt-10 pb-8 text-center rounded-b-[32px]">
+        <img src={logos.login512} width={logos.login512Ancho} height={logos.login512Alto} alt="Network Speed" className="mx-auto w-44 h-auto" />
+        <h1 className="mt-3 text-lg font-black text-white">Instala la app para continuar</h1>
+        <p className="mt-1 text-sm text-zinc-300 max-w-sm mx-auto">Así te llegan las órdenes nuevas aunque el teléfono esté bloqueado.</p>
+      </div>
+      <div className="flex-1 w-full max-w-md mx-auto p-5 space-y-4">
+        {!isIos() && deferredPrompt ? (
+          <Boton variante="principal" tamano="grande" icono={Download} className="w-full h-12" onClick={handleInstallClick} disabled={installing}>
             {installing ? 'Instalando...' : 'Instalar app'}
-          </button>
+          </Boton>
         ) : (
-          <div className="text-left bg-sunken border border-border rounded-campo p-4 text-sm text-card-foreground">
-            Abre el menú del navegador y elige <strong>"Instalar app"</strong> o <strong>"Agregar a pantalla de inicio"</strong>.
+          <div className="bg-card rounded-card shadow-card p-5">
+            <p className="text-xs font-bold text-muted-foreground mb-3">{pasos.donde}</p>
+            <ol className="space-y-3">
+              {pasos.lista.map(([Icono, texto], i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="shrink-0 w-8 h-8 rounded-full bg-secondary text-foreground text-sm font-black inline-flex items-center justify-center">{i + 1}</span>
+                  <p className="flex-1 min-w-0 text-sm text-foreground">{texto}</p>
+                  <Icono className="shrink-0 w-5 h-5 text-red-700 dark:text-red-400" aria-hidden="true" />
+                </li>
+              ))}
+            </ol>
           </div>
         )}
 
-        <button
+        <Boton
+          variante="secundario"
+          tamano="grande"
+          className="w-full h-12"
           onClick={() => {
             const instalada = isStandalone();
             setStandalone(instalada);
             // Instalada o no, solo cuenta si esta ventana se abrió desde el ícono de la pantalla de inicio; si no, se explica qué hacer.
             setAviso(instalada ? '' : 'Todavía estás en el navegador, no en la app instalada. Cierra esta pestaña y abre la app desde su ícono en la pantalla de inicio. Si no hay ícono, instálala desde el menú del navegador.');
           }}
-          className="mt-4 text-xs font-bold text-muted-foreground hover:text-foreground underline"
         >
           Ya la instalé, continuar
-        </button>
-        {aviso && <p role="alert" className="mt-3 text-xs font-bold text-amber-800 dark:text-amber-300 leading-snug">{aviso}</p>}
-      </div>
+        </Boton>
+        {aviso && <p role="alert" className="text-sm font-bold text-amber-800 dark:text-amber-300 leading-snug text-center">{aviso}</p>}
       </div>
       <PieVersion />
     </div>

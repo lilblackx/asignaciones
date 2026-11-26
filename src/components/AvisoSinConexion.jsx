@@ -22,10 +22,11 @@ export default function AvisoSinConexion() {
   return (
     <Colapsable>
       {!enLinea && (
-        <div role="status" className="bg-red-700 text-white">
-          <div className="max-w-[1400px] mx-auto w-full px-4 py-2 flex items-center gap-2.5 text-xs max-lg:text-sm font-bold leading-snug">
+        // En tono de atención, no de error: la app sigue funcionando y nada se pierde.
+        <div role="status" className="bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100 border-b border-amber-300 dark:border-amber-800">
+          <div className="max-w-[1400px] mx-auto w-full px-4 sm:px-6 py-2 flex items-center gap-2.5 text-xs max-lg:text-sm leading-snug">
             <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <p>Sin conexión. Ves los últimos datos guardados y tus cambios se envían cuando vuelva internet.</p>
+            <p><span className="font-black">Sin conexión.</span> Tus cambios se guardan aquí y se envían al volver internet.</p>
           </div>
         </div>
       )}
