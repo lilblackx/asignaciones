@@ -20,7 +20,8 @@ import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import PlanField from './PlanField';
-import { CATALOGO_VACIO, avisoSinPlanes } from '../../utils/planes';
+import CostoInstalacionField from './CostoInstalacionField';
+import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
@@ -36,7 +37,7 @@ const TIPOS_ITEMS = [{ value: '', label: 'Seleccione...' }, ...(TIPOS_POR_TRABAJ
 const nombreBonito = (nombre) => nombre.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 const ACTIVAS = new Set(['PENDIENTE', 'PRE-FINALIZADO']);
 
-const FORM_VACIO = (promotora) => ({ plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', planId: '' });
+const FORM_VACIO = (promotora) => ({ plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '' });
 
 // Nueva venta de una PROMOTORA con permiso de crear ventas: solo instalaciones. La plantilla pegada rellena el resto; la oficina
 // asigna el técnico después. Con "ve todas" (ventas) el promotor se escribe; si no, se elige entre los nombres de su usuario.
@@ -96,6 +97,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
   const faltaCedula = intento && !String(form.cedula || '').trim();
   const plan = catalogoPlanes.planes.find((p) => p.id === form.planId) || null;
   const faltaPlan = intento && !plan;
+  const montoLeido = parseCostoInstalacion(form.costo, form.costoMoneda);
 
   const napCoordenadas = normalizarCoordenadasNap(form.napCoordenadas);
   // Con NAP escrita pero sin coordenadas, avisa y deja que decida (igual que al crear la orden en la oficina).
@@ -108,6 +110,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
     if (!form.falla) { document.getElementById('nv-falla')?.focus(); return; }
     // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
     if (!plan) { setMensajeInvalido(avisoSinPlanes(catalogoPlanes)); document.getElementById('nv-plan')?.focus(); return; }
+    if (montoLeido.error) { document.getElementById('nv-costo')?.focus(); return; }
     if (napCoordenadas.error) { document.getElementById('nv-nap-coords')?.focus(); return; }
     if (ubicacion.error || ubicacion.vacio) { document.getElementById('nv-ubicacion')?.focus(); return; }
     if (faltanNapCoordenadas) { setSinCoordenadas(true); return; }
@@ -210,6 +213,17 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
           )}
 
           <PlanField id="nv-plan" catalogo={catalogoPlanes} value={form.planId} onChange={(v) => poner('planId', v)} falta={faltaPlan} wrapperClassName="col-span-2" />
+          <CostoInstalacionField
+            idPrefix="nv"
+            monto={form.costo}
+            moneda={form.costoMoneda}
+            nota={form.costoNota}
+            onMonto={(v) => poner('costo', v)}
+            onMoneda={(v) => poner('costoMoneda', v)}
+            onNota={(v) => poner('costoNota', v)}
+            error={intento ? montoLeido.error || '' : ''}
+            wrapperClassName="col-span-2"
+          />
 
           <Seccion>Ubicación y red</Seccion>
           <div className="col-span-2 space-y-0.5">

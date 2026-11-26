@@ -107,7 +107,7 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
           </div>
           {orden.costoInstalacion > 0 && (
             <div className="min-w-0 col-span-2">
-              <p className={ETIQUETA}>Costo de instalación</p>
+              <p className={ETIQUETA}>Monto de la instalación</p>
               <p className={`${VALOR} font-bold text-emerald-800 dark:text-emerald-300`}>
                 {textoCostoDeOrden(orden)}
               </p>

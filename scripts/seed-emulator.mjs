@@ -70,9 +70,9 @@ await upsertUser({ username: 'promotora2', password: 'Promotora1234', nombre: 'P
 
 // El tabulador de planes: sin planes no se puede crear ninguna instalación.
 const PLANES = [
-  { id: 'plan-600', nombre: 'Hasta 600 Mb', costo: 25, moneda: 'USD' },
-  { id: 'plan-1gb', nombre: 'Hasta 1 GB', costo: 30, moneda: 'USD' },
-  { id: 'plan-2gb', nombre: 'Hasta 2 GB', costo: 45, moneda: 'USD' },
+  { id: 'plan-600', nombre: 'Hasta 600 Mb' },
+  { id: 'plan-1gb', nombre: 'Hasta 1 GB' },
+  { id: 'plan-2gb', nombre: 'Hasta 2 GB' },
 ];
 for (const { id, ...plan } of PLANES) {
   await base.collection('planes').doc(id).set({ ...plan, actualizadoPor: 'admin', actualizadoEn: Date.now() });

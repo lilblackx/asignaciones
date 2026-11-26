@@ -39,6 +39,7 @@ export default function CobroClienteDetalle({ ticketId, paraFinanzas = false }) 
       <div className="space-y-1.5">
         <span className={`${CHIP} ${CLASE_COBRO[cobro.estado] || ''}`}>{ETIQUETA_ESTADO_COBRO[cobro.estado] || cobro.estado}</span>
         {textoDeCobro(cobro) && <p className="text-sm font-bold text-foreground break-words">{textoDeCobro(cobro)}</p>}
+        {cobro.costoNota && <p className="text-xs text-card-foreground break-words">Nota del monto: {cobro.costoNota}</p>}
         {cobro.estado === 'CARGADO' && <p className="text-xs text-muted-foreground">Cargado en el portal por {cobro.cargadoPor} · {fechaHora(cobro.cargadoEn)}</p>}
         {cobro.estado === 'PENDIENTE' && <p className="text-xs text-muted-foreground">Emitido el {fechaHora(cobro.creadoEn)}: Administración todavía no lo sube al portal.</p>}
         {cobro.montoCambio && <p className="text-xs font-bold text-amber-800 dark:text-amber-300">El monto de la orden cambió: Administración debe corregirlo en el portal.</p>}

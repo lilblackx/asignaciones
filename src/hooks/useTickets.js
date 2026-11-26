@@ -25,8 +25,8 @@ import { devolucionPendiente } from '../utils/devolucion';
 import { ESTADO_CANCELADO, camposCancelacion, cancelaAhora, comoCancelada, lineaMotivoCancelacion, motivoCancelacion, parseMotivoCancelacion } from '../utils/cancelacion';
 import { ORIGEN_OFICINA, ORIGEN_TECNICO, RESULTADO_CERRADA, RESULTADO_DEVUELTA, cambiosInfraestructura, construirEscalada, construirResolucion, enInfraestructura, infraestructuraDe, mapaInfraestructura, parseMotivo, puedeEscalar, textoEscaladaOficina, textoEscaladaTecnico, textoResueltaTecnico } from '../utils/infraestructura';
 import { construirConsulta, construirRespuesta, consultasNuevas, mapaConsultas, textoAvisoConsulta, textoAvisoRespuesta, textoRespuesta } from '../utils/consultaCobro';
-import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, llevaCobro, monedaDe, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
-import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, planValido } from '../utils/planes';
+import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, formatoMontoBs, llevaCobro, monedaDe, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
+import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, limpiarNotaCosto, parseCostoInstalacion, planValido } from '../utils/planes';
 import { detalleValoresCliente, exigeValoresCliente, ofreceValoresCliente, parseValoresCliente, valoresGuardados } from '../utils/valoresCliente';
 import { detalleInstalacion, esInstalacion, instalacionCompleta, validarInstalacion } from '../utils/instalacion';
 import { calcularMetraje } from '../utils/metraje';
@@ -809,10 +809,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       setToastMsg({ type: 'error', text: MENSAJE_UBICACION_OBLIGATORIA });
       return false;
     }
-    // Toda instalación nueva lleva un plan del tabulador: de ahí sale su costo.
-    if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL') && !planValido(extra?.plan)) {
-      setToastMsg({ type: 'error', text: MENSAJE_PLAN_OBLIGATORIO });
-      return false;
+    // Toda instalación nueva lleva su plan y el monto que se le cobra al cliente (el que le llega a Administración).
+    if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL')) {
+      const errorPlanOMonto = !planValido(extra?.plan) ? MENSAJE_PLAN_OBLIGATORIO : parseCostoInstalacion(formData.costo, formData.costoMoneda).error;
+      if (errorPlanOMonto) {
+        setToastMsg({ type: 'error', text: errorPlanOMonto });
+        return false;
+      }
     }
     // Garantía de otro técnico: con el check marcado hace falta la orden original, de un técnico distinto.
     const errorDeGarantia = errorGarantia(formData.garantiaDe, { tecnico: formData.tecnico });
@@ -844,12 +847,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const codigoManual = codigoManualDeOrdenNueva(formData.tipoTrabajo, formData.codigo, formData.garantiaDe);
     const esInstalacion = formData.tipoTrabajo?.toUpperCase().includes('INSTAL');
     const tieneTecnico = Boolean(formData.tecnico && formData.tecnico.trim());
-    // `cobroSel` es el formulario del cobro acordado: se guarda ya convertido (cobroAcordado), no tal cual. `planId` es lo elegido en el formulario: la orden guarda la foto del plan.
+    // `cobroSel` es el formulario del cobro acordado: se guarda ya convertido (cobroAcordado), no tal cual. `planId` es lo elegido en el formulario: la orden guarda la foto del plan. El monto y su nota (`costo`, `costoMoneda`, `costoNota`) solo se guardan, ya convertidos, en una instalación.
     // eslint-disable-next-line no-unused-vars
-    const { ventaTecnico, garantiaDe, cobroSel, planId, ...datosOrden } = formData;
+    const { ventaTecnico, garantiaDe, cobroSel, planId, costo, costoMoneda, costoNota, ...datosOrden } = formData;
     // La promotora de una instalación (sale de la plantilla): se guarda con una clave para que cada promotora vea las suyas.
     const datosPromotora = esInstalacion ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
-    const datosPlan = esInstalacion && plan ? fotoDePlan(plan) : {};
+    const nota = limpiarNotaCosto(costoNota);
+    const datosPlan = esInstalacion && plan ? { ...fotoDePlan(plan), ...parseCostoInstalacion(costo, costoMoneda).valor, ...(nota ? { costoNota: nota } : {}) } : {};
     const armarTicket = (codigo) => ({
       ...datosOrden,
       nombre: nombrePersona(formData.nombre),
@@ -1009,7 +1013,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         ticketToSave.promotora = promotoraDeOrden(editingTicket);
         ticketToSave.promotoraClave = claveNombre(ticketToSave.promotora);
       }
-      // El plan y el costo de la instalación (planId, planNombre, costoInstalacion, costoMoneda) van tal como vienen: solo cambian si en Editar se eligió otro plan, que trae su foto.
+      // El plan (planId, planNombre) y el monto de la instalación (costoInstalacion, costoMoneda, costoNota) van tal como vienen: Editar solo los manda si la oficina los cambió.
       // Si la oficina corrige una instalación ya finalizada, la plantilla guardada se rehace con lo corregido.
       if (ticketToSave.estado === 'FINALIZADO') Object.assign(ticketToSave, plantillaFinalDe(ticketToSave));
       // Cobro acordado con el cliente (solo lo toca la oficina): si cambió, queda con quién y cuándo; si no, se conserva tal cual.
@@ -1032,6 +1036,9 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         if (!String(originalTicket.plantillaOriginal || '').trim() && String(editingTicket.plantillaOriginal || '').trim()) cambios.push('Plantilla de la promotora pegada');
         if (esInstalacion(editingTicket.tipoTrabajo) && promotoraDeOrden(originalTicket) !== ticketToSave.promotora) cambios.push(`Promotor: ${ticketToSave.promotora || 'Vacío'}`);
         if (originalTicket.nap !== editingTicket.nap) cambios.push(`NAP: ${editingTicket.nap || 'Vacío'}`);
+        if ((originalTicket.planNombre || '') !== (ticketToSave.planNombre || '')) cambios.push(`Plan: ${ticketToSave.planNombre || 'Sin plan'}`);
+        if ((originalTicket.costoInstalacion || 0) !== (ticketToSave.costoInstalacion || 0) || (originalTicket.costoMoneda || '') !== (ticketToSave.costoMoneda || '')) cambios.push(`Monto de la instalación: ${textoMonto(formatoMontoBs(ticketToSave.costoInstalacion), ticketToSave.costoMoneda)}`);
+        if ((originalTicket.costoNota || '') !== (ticketToSave.costoNota || '')) cambios.push(`Nota del monto: ${ticketToSave.costoNota || 'Vacía'}`);
         if ((originalTicket.garantiaDe?.id || '') !== (ticketToSave.garantiaDe?.id || '')) cambios.push(ticketToSave.garantiaDe?.id ? `Garantía de otro técnico: ${ticketToSave.garantiaDe.codigo} (${ticketToSave.garantiaDe.tecnico})` : 'Garantía de otro técnico quitada');
         // Lo que cargó el técnico y la oficina corrigió (serial, VLAN, metraje, conectores, tipo de visita...).
         cambios.push(...cambiosDatosTecnico(originalTicket, ticketToSave));

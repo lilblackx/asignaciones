@@ -28,7 +28,9 @@ import CobroAcordadoField from './CobroAcordadoField';
 import { COBRO_PAGADA, formularioCobroAcordado, resolverCobroAcordado } from '../../utils/cobroAcordado';
 import { llevaCobro } from '../../utils/cobro';
 import PlanField from './PlanField';
-import { CATALOGO_VACIO, fotoDePlan, precioDePlan } from '../../utils/planes';
+import CostoInstalacionField from './CostoInstalacionField';
+import { CATALOGO_VACIO, fotoDePlan, limpiarNotaCosto, parseCostoInstalacion } from '../../utils/planes';
+import { montoParaCampo } from '../../utils/montoCalculadora';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 
@@ -63,13 +65,17 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   const faltaCodigo = !isTecnico && !String(editingTicket.codigo || '').trim();
   const faltaTelefono = !isTecnico && !String(editingTicket.telefono || '').trim();
   const esInstalacion = editingTicket.tipoTrabajo?.toUpperCase().includes('INSTAL');
-  // El plan es obligatorio solo si la orden ya guardaba un costo; en las anteriores es opcional. '' deja la orden como está: con su plan y su precio guardados, aunque ese plan haya
-  // cambiado o ya no exista. Solo elegir otro plan cambia el costo.
-  const [costoAlAbrir] = useState(() => (Number(editingTicket.costoInstalacion) > 0
-    ? { etiqueta: `Mantener: ${editingTicket.planNombre || 'Sin plan'}`, precio: precioDePlan({ costo: Number(editingTicket.costoInstalacion), moneda: editingTicket.costoMoneda === 'BS' ? 'BS' : 'USD' }) }
-    : null));
+  // El plan es obligatorio solo si la orden ya guardaba uno; en las anteriores es opcional. '' deja la orden como está: con su plan guardado, aunque ese plan haya cambiado o ya no exista.
+  const [planAlAbrir] = useState(() => (editingTicket.planNombre ? { etiqueta: `Mantener: ${editingTicket.planNombre}` } : null));
   const [planElegido, setPlanElegido] = useState('');
   const planNuevo = catalogoPlanes.planes.find((p) => p.id === planElegido) || null;
+  // El monto de la instalación y su nota. El monto es obligatorio solo si la orden ya lo guardaba; solo se escribe en la orden lo que se cambió aquí.
+  const [montoAlAbrir] = useState(() => ({
+    monto: Number(editingTicket.costoInstalacion) > 0 ? montoParaCampo(Number(editingTicket.costoInstalacion)) : '',
+    moneda: editingTicket.costoMoneda === 'BS' ? 'BS' : 'USD',
+    nota: editingTicket.costoNota || '',
+  }));
+  const [costo, setCosto] = useState(montoAlAbrir);
   // Los datos del pago cuando se elige el cobro acordado "Pagada" (el formulario de pago los entrega al guardar).
   const pagoRef = useRef(null);
   // Las órdenes entre las que se busca la original de una garantía (vivas y de los cierres cargados).
@@ -83,6 +89,19 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   const [intentoCobro, setIntentoCobro] = useState(false);
   const pideCobroAcordado = !isTecnico && llevaCobro(editingTicket) && editingTicket.estado !== 'FINALIZADO' && editingTicket.estado !== 'CANCELADO';
   const cobroResuelto = pideCobroAcordado ? resolverCobroAcordado(cobroSel) : null;
+
+  const montoLeido = parseCostoInstalacion(costo.monto, costo.moneda);
+  const errorMonto = !isTecnico && esInstalacion && (montoAlAbrir.monto || costo.monto) ? montoLeido.error || '' : '';
+  // Lo del plan y el monto que se guarda junto con el resto de la orden.
+  const datosPlanYMonto = () => {
+    if (isTecnico || !esInstalacion) return {};
+    const cambioMonto = costo.monto !== montoAlAbrir.monto || costo.moneda !== montoAlAbrir.moneda;
+    return {
+      ...(planNuevo ? fotoDePlan(planNuevo) : {}),
+      ...(cambioMonto && montoLeido.valor ? montoLeido.valor : {}),
+      ...(costo.nota !== montoAlAbrir.nota ? { costoNota: limpiarNotaCosto(costo.nota) } : {}),
+    };
+  };
 
   const faltaPromotor = !isTecnico && esInstalacion && !claveNombre(editingTicket.promotora ?? promotoraDeOrden(editingTicket) ?? '');
   // Instalación o reconexión que se creó sin la plantilla de la promotora: aquí se puede pegar. Si ya la tiene, no se
@@ -150,7 +169,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
         if (!r || r.tipo !== 'pago') return;
         cobro = resolverCobroAcordado(cobroSel, r.valor);
       }
-      const extra = { ...(datosAGuardar() || {}), ...(cobro && !cobro.error ? { cobroAcordado: cobro.valor } : {}), ...(!isTecnico && esInstalacion && planNuevo ? fotoDePlan(planNuevo) : {}) };
+      const extra = { ...(datosAGuardar() || {}), ...(cobro && !cobro.error ? { cobroAcordado: cobro.valor } : {}), ...datosPlanYMonto() };
       await handleEditSubmit({ preventDefault: () => {} }, Object.keys(extra).length > 0 ? extra : null);
     } finally {
       setIsSubmitting(false);
@@ -184,6 +203,11 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
         document.getElementById('ed-motivo-cancelacion')?.focus();
         return;
       }
+    }
+    if (errorMonto) {
+      setIntentoGuardar(true);
+      document.getElementById('ed-costo')?.focus();
+      return;
     }
     if (cobroResuelto?.error) {
       setIntentoCobro(true);
@@ -474,8 +498,22 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
                   catalogo={catalogoPlanes}
                   value={planElegido}
                   onChange={setPlanElegido}
-                  actual={costoAlAbrir || { etiqueta: 'Sin plan', precio: '' }}
-                  obligatorio={Boolean(costoAlAbrir)}
+                  actual={planAlAbrir || { etiqueta: 'Sin plan' }}
+                  obligatorio={Boolean(planAlAbrir)}
+                  wrapperClassName="col-span-2"
+                />
+              )}
+              {esInstalacion && (
+                <CostoInstalacionField
+                  idPrefix="ed"
+                  monto={costo.monto}
+                  moneda={costo.moneda}
+                  nota={costo.nota}
+                  onMonto={(v) => setCosto((c) => ({ ...c, monto: v }))}
+                  onMoneda={(v) => setCosto((c) => ({ ...c, moneda: v }))}
+                  onNota={(v) => setCosto((c) => ({ ...c, nota: v }))}
+                  obligatorio={Boolean(montoAlAbrir.monto)}
+                  error={intentoGuardar ? errorMonto : ''}
                   wrapperClassName="col-span-2"
                 />
               )}

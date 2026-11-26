@@ -15,7 +15,7 @@ function check(name, actual, esperado) {
   else { failures++; console.log(`FAIL  ${name}\n      esperado ${e}\n      llegó    ${a}`); }
 }
 
-const datos = { cedula: '12.345.678', tipoDocumento: 'V', nombre: 'ana pérez', telefono: '0414-1234567', direccion: 'Av. 5', falla: 'MRTV', promotora: 'sariana', ubicacion: 'https://maps.app.goo.gl/abc', nap: '', plantillaOriginal: 'texto', plan: { id: 'plan1', nombre: 'Hasta 1 GB', costo: 30, moneda: 'USD' } };
+const datos = { cedula: '12.345.678', tipoDocumento: 'V', nombre: 'ana pérez', telefono: '0414-1234567', direccion: 'Av. 5', falla: 'MRTV', promotora: 'sariana', ubicacion: 'https://maps.app.goo.gl/abc', nap: '', plantillaOriginal: 'texto', plan: { id: 'plan1', nombre: 'Hasta 1 GB' }, costo: '30,00', costoMoneda: 'USD' };
 const propia = { verTodas: false, promotoraClaves: ['sariana'] };
 
 const ahora = new Date('2026-10-19T10:00:00-04:00');
@@ -23,7 +23,7 @@ const venta = armarVentaPromotora(datos, { username: 'sariana', nombre: 'Sariana
 check('la venta es una instalación pendiente y sin técnico', [venta.tipoTrabajo, venta.estado, venta.tecnico, venta.isAsignado], ['INSTALACIÓN', 'PENDIENTE', '', false]);
 check('el código queda sin número (la oficina lo numera al asignar técnico)', /^I[A-Z]{1,2}$/.test(venta.codigo), true);
 check('guarda el promotor con su clave y quién la creó', [venta.promotora, venta.promotoraClave, venta.creado, venta.creadoNombre], ['Sariana', 'sariana', 'sariana', 'Sariana Gómez']);
-check('guarda el plan elegido con el costo de la instalación y su moneda', [venta.planId, venta.planNombre, venta.costoInstalacion, venta.costoMoneda], ['plan1', 'Hasta 1 GB', 30, 'USD']);
+check('guarda el plan elegido y el monto escrito de la instalación con su moneda', [venta.planId, venta.planNombre, venta.costoInstalacion, venta.costoMoneda], ['plan1', 'Hasta 1 GB', 30, 'USD']);
 check('guarda la plantilla pegada para poder copiarla después', venta.plantillaOriginal, 'texto');
 check('no trae campos de cobro, instalación ni viaje (las reglas no los dejan pasar)', ['cobroBs', 'instalacion', 'enCamino', 'serialEquipo'].filter((c) => c in venta), []);
 check('el historial arranca vacío', venta.historialEdiciones, []);

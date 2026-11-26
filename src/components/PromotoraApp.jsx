@@ -263,7 +263,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
 
           {puedeEditarPlanes && (
             <div className="flex justify-end">
-              <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11 max-lg:w-full" onClick={() => setVerPlanes(true)}>Planes y precios</Boton>
+              <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11 max-lg:w-full" onClick={() => setVerPlanes(true)}>Planes</Boton>
             </div>
           )}
 

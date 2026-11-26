@@ -58,10 +58,12 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await base.collection('users').doc('ventas-uid').set({ role: 'PROMOTORA', disabled: false, verTodasInstalaciones: true, promotoraNombres: [], promotoraClaves: [] });
   await base.collection('users').doc('ventas-planes-uid').set({ role: 'PROMOTORA', disabled: false, username: 'ventas-planes', verTodasInstalaciones: true, promotoraNombres: [], promotoraClaves: [] });
   await base.collection('users').doc('ventas-off-uid').set({ role: 'PROMOTORA', disabled: true, username: 'ventas-off', verTodasInstalaciones: true, promotoraNombres: [], promotoraClaves: [] });
-  await base.collection('planes').doc('plan-usd').set({ nombre: 'Plan 100 megas', costo: 30, moneda: 'USD', actualizadoPor: 'admin', actualizadoEn: 1 });
-  await base.collection('planes').doc('plan-bs').set({ nombre: 'Plan en bolívares', costo: 1500.5, moneda: 'BS', actualizadoPor: 'admin', actualizadoEn: 1 });
-  // Un documento más abajo de un plan, con otro precio: un planId con "/" no debe poder llegar a él.
-  await base.collection('planes').doc('plan-usd').collection('otros').doc('barato').set({ nombre: 'Plan inventado', costo: 1, moneda: 'USD' });
+  await base.collection('planes').doc('plan-100').set({ nombre: 'Plan 100 megas', actualizadoPor: 'admin', actualizadoEn: 1 });
+  await base.collection('planes').doc('plan-600').set({ nombre: 'Plan 600 megas', actualizadoPor: 'admin', actualizadoEn: 1 });
+  // Un plan guardado cuando todavía tenían precio.
+  await base.collection('planes').doc('plan-viejo').set({ nombre: 'Plan viejo', costo: 20, moneda: 'USD', actualizadoPor: 'admin', actualizadoEn: 1 });
+  // Un documento más abajo de un plan: un planId con "/" no debe poder llegar a él.
+  await base.collection('planes').doc('plan-100').collection('otros').doc('escondido').set({ nombre: 'Plan inventado' });
   await base.collection('users').doc('creadora-uid').set({ role: 'PROMOTORA', disabled: false, username: 'sariana', puedeCrearVentas: true, promotoraNombres: ['Sariana'], promotoraClaves: ['sariana'] });
   await base.collection('users').doc('ventas-crea-uid').set({ role: 'PROMOTORA', disabled: false, username: 'ventas', puedeCrearVentas: true, verTodasInstalaciones: true, promotoraNombres: [], promotoraClaves: [] });
   await base.collection('users').doc('finanzas-uid').set({ role: 'FINANZAS', disabled: false, username: 'fina' });
@@ -873,7 +875,7 @@ const ventaValida = (extra = {}) => ({
   telefono: '0414-1234567', nap: '', napCoordenadas: '', ubicacion: '', tipoTrabajo: 'INSTALACIÓN', falla: 'MRTV', tecnico: '', observacion: '',
   observacionInterna: false, estado: 'PENDIENTE', plantillaOriginal: 'texto', promotora: 'Sariana', promotoraClave: 'sariana', creado: 'sariana',
   creadoNombre: 'Sariana', createdAt: 1, historialEdiciones: [], isAsignado: false, ventaPromotora: true,
-  planId: 'plan-usd', planNombre: 'Plan 100 megas', costoInstalacion: 30, costoMoneda: 'USD', ...extra,
+  planId: 'plan-100', planNombre: 'Plan 100 megas', costoInstalacion: 30, costoMoneda: 'USD', ...extra,
 });
 const ventaSin = (campo) => {
   const venta = ventaValida();
@@ -909,34 +911,57 @@ await check('PROMOTORA con permiso crea la venta con una observación (interna),
   await assertFails(nuevaVenta(asCreadora(), 'vo4').set(ventaValida({ observacion: 123 })));
   await assertFails(nuevaVenta(asCreadora(), 'vo5').set(ventaValida({ observacion: ['a'] })));
 });
-await check('PROMOTORA con permiso crea la venta con el nombre, el costo y la moneda de un plan del tabulador (USD o BS)', async () => {
+await check('PROMOTORA con permiso crea la venta con un plan del tabulador y el monto que ella escribe, en USD o BS', async () => {
   await assertSucceeds(nuevaVenta(asCreadora(), 'vc1').set(ventaValida()));
-  await assertSucceeds(nuevaVenta(asCreadora(), 'vc2').set(ventaValida({ planId: 'plan-bs', planNombre: 'Plan en bolívares', costoInstalacion: 1500.5, costoMoneda: 'BS' })));
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vc2').set(ventaValida({ planId: 'plan-600', planNombre: 'Plan 600 megas', costoInstalacion: 1500.5, costoMoneda: 'BS' })));
   await assertSucceeds(nuevaVenta(asVentasCrea(), 'vc3').set(ventaValida({ creado: 'ventas' })));
+  let n = 0;
+  for (const extra of [{ costoInstalacion: 0.01 }, { costoInstalacion: 1 }, { costoInstalacion: 45.75, costoMoneda: 'BS' }, { costoInstalacion: 999999999, costoMoneda: 'BS' }]) {
+    await assertSucceeds(nuevaVenta(asCreadora(), `vc-monto-${n++}`).set(ventaValida(extra)));
+  }
 });
-await check('PROMOTORA con permiso NO crea la venta sin plan o sin alguno de sus datos', async () => {
+await check('PROMOTORA con permiso NO crea la venta sin plan, sin monto o sin moneda', async () => {
   let n = 0;
   for (const campo of ['planId', 'planNombre', 'costoInstalacion', 'costoMoneda']) {
     await assertFails(nuevaVenta(asCreadora(), `vp-falta-${n++}`).set(ventaSin(campo)));
   }
 });
-await check('PROMOTORA con permiso NO inventa el precio: costo, moneda o nombre distintos a los del plan', async () => {
-  await assertFails(nuevaVenta(asCreadora(), 'vp1').set(ventaValida({ costoInstalacion: 1 })));
-  await assertFails(nuevaVenta(asCreadora(), 'vp2').set(ventaValida({ costoInstalacion: -10 })));
-  await assertFails(nuevaVenta(asCreadora(), 'vp3').set(ventaValida({ costoInstalacion: '30' })));
-  await assertFails(nuevaVenta(asCreadora(), 'vp4').set(ventaValida({ costoMoneda: 'BS' })));
-  await assertFails(nuevaVenta(asCreadora(), 'vp5').set(ventaValida({ costoMoneda: 'EUR' })));
-  await assertFails(nuevaVenta(asCreadora(), 'vp6').set(ventaValida({ planNombre: 'Otro nombre' })));
-  // El precio de un plan con el id de otro tampoco vale.
-  await assertFails(nuevaVenta(asCreadora(), 'vp7').set(ventaValida({ planId: 'plan-bs' })));
+await check('PROMOTORA con permiso NO crea la venta con un monto en cero, negativo, que no es número o pasado del tope', async () => {
+  let n = 0;
+  for (const costoInstalacion of [0, -10, '30', '', null, true, [30], { monto: 30 }, 999999999.5, 1000000000, NaN, Infinity]) {
+    await assertFails(nuevaVenta(asCreadora(), `vp-monto-${n++}`).set(ventaValida({ costoInstalacion })));
+  }
+});
+await check('PROMOTORA con permiso NO crea la venta con otra moneda ni con un nombre que no es el del plan', async () => {
+  let n = 0;
+  for (const extra of [{ costoMoneda: 'EUR' }, { costoMoneda: 'usd' }, { costoMoneda: '' }, { costoMoneda: null }, { costoMoneda: ['USD'] },
+    { planNombre: 'Otro nombre' }, { planNombre: '' }, { planNombre: null },
+    // El nombre de un plan con el id de otro tampoco vale.
+    { planId: 'plan-600' }]) {
+    await assertFails(nuevaVenta(asCreadora(), `vp-otro-${n++}`).set(ventaValida(extra)));
+  }
 });
 await check('PROMOTORA con permiso NO crea la venta con un plan que no existe o con un planId raro', async () => {
   await assertFails(nuevaVenta(asCreadora(), 'vi1').set(ventaValida({ planId: 'no-existe' })));
   await assertFails(nuevaVenta(asCreadora(), 'vi2').set(ventaValida({ planId: '' })));
   await assertFails(nuevaVenta(asCreadora(), 'vi3').set(ventaValida({ planId: 5 })));
   await assertFails(nuevaVenta(asCreadora(), 'vi4').set(ventaValida({ planId: 'x'.repeat(101) })));
-  await assertFails(nuevaVenta(asCreadora(), 'vi5').set(ventaValida({ planId: 'plan-usd/otros/barato', planNombre: 'Plan inventado', costoInstalacion: 1 })));
-  await assertFails(nuevaVenta(asCreadora(), 'vi6').set(ventaValida({ planId: '../planes/plan-usd' })));
+  await assertFails(nuevaVenta(asCreadora(), 'vi5').set(ventaValida({ planId: 'plan-100/otros/escondido', planNombre: 'Plan inventado' })));
+  await assertFails(nuevaVenta(asCreadora(), 'vi6').set(ventaValida({ planId: '../planes/plan-100' })));
+});
+await check('PROMOTORA con permiso crea la venta con un plan viejo que todavía trae precio, con cualquier monto', async () => {
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vl1').set(ventaValida({ planId: 'plan-viejo', planNombre: 'Plan viejo', costoInstalacion: 55, costoMoneda: 'BS' })));
+});
+await check('PROMOTORA con permiso crea la venta sin nota del monto o con una de hasta 300 letras (junto a la observación y el técnico)', async () => {
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vn1').set(ventaValida({ costoNota: 'Paga la mitad al instalar' })));
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vn2').set(ventaValida({ costoNota: 'x'.repeat(300), observacion: 'x'.repeat(500), observacionInterna: true, tecnico: 'EDGAR MONTERO', ventaTecnico: 'EDGAR MONTERO', ventaTecnicoId: 'EDGAR MONTERO' })));
+  await assertSucceeds(nuevaVenta(asVentasCrea(), 'vn3').set(ventaValida({ creado: 'ventas', costoNota: '' })));
+});
+await check('PROMOTORA con permiso NO crea la venta con una nota del monto de más de 300 letras o que no es texto', async () => {
+  let n = 0;
+  for (const costoNota of ['x'.repeat(301), 123, true, null, ['a'], { a: 1 }]) {
+    await assertFails(nuevaVenta(asCreadora(), `vn-mala-${n++}`).set(ventaValida({ costoNota })));
+  }
 });
 await check('PROMOTORA con permiso crea la venta con el técnico de la plantilla, marcada como venta suya', async () => {
   await assertSucceeds(nuevaVenta(asCreadora(), 'venta-con-tecnico').set(ventaValida({ tecnico: 'EDGAR MONTERO', ventaTecnico: 'EDGAR MONTERO', ventaTecnicoId: 'EDGAR MONTERO' })));
@@ -973,44 +998,44 @@ await check('El permiso de crear ventas no se lo puede dar nadie a sí mismo', a
   await assertFails(datos(asPromotora()).collection('users').doc('promotora-uid').update({ puedeCrearVentas: true }));
 });
 
-// --- Tabulador de planes y precios: lo llevan el ADMIN y ventas (PROMOTORA que ve todas) ---
+// --- Tabulador de planes (solo el nombre): lo llevan el ADMIN y ventas (PROMOTORA que ve todas) ---
 const asVentasPlanes = () => testEnv.authenticatedContext('ventas-planes-uid').firestore();
 const asVentasOff = () => testEnv.authenticatedContext('ventas-off-uid').firestore();
 const planDoc = (db, id) => datos(db).collection('planes').doc(id);
-const planDe = (actualizadoPor, extra = {}) => ({ nombre: 'Plan 200 megas', costo: 45, moneda: 'USD', actualizadoPor, actualizadoEn: 1, ...extra });
+const planDe = (actualizadoPor, extra = {}) => ({ nombre: 'Plan 200 megas', actualizadoPor, actualizadoEn: 1, ...extra });
 
 await check('Planes: ventas y el ADMIN crean, cambian y borran, a su nombre', async () => {
   for (const [db, usuario, id] of [[asVentasPlanes(), 'ventas-planes', 'nuevo-ventas'], [asAdmin(), 'admin', 'nuevo-admin']]) {
     await assertSucceeds(planDoc(db, id).set(planDe(usuario)));
-    await assertSucceeds(planDoc(db, id).update({ costo: 50.5, moneda: 'BS', actualizadoEn: 2 }));
-    await assertSucceeds(planDoc(db, id).set(planDe(usuario, { nombre: 'x'.repeat(80), costo: 999999999 })));
+    await assertSucceeds(planDoc(db, id).update({ nombre: 'Plan 300 megas', actualizadoEn: 2 }));
+    await assertSucceeds(planDoc(db, id).set(planDe(usuario, { nombre: 'x'.repeat(80) })));
     await assertSucceeds(planDoc(db, id).delete());
   }
 });
 await check('Planes: una PROMOTORA que no ve todas, USUARIO, TECNICO y ventas deshabilitada no escriben ni borran', async () => {
   for (const [db, usuario] of [[asCreadora(), 'sariana'], [asUsuario(), 'usuario'], [asTecnico(), 'gerardo'], [asVentasOff(), 'ventas-off']]) {
     await assertFails(planDoc(db, 'ajeno').set(planDe(usuario)));
-    await assertFails(planDoc(db, 'plan-usd').update({ costo: 1, actualizadoPor: usuario }));
-    await assertFails(planDoc(db, 'plan-usd').delete());
+    await assertFails(planDoc(db, 'plan-100').update({ nombre: 'Cambiado', actualizadoPor: usuario }));
+    await assertFails(planDoc(db, 'plan-100').delete());
   }
 });
 await check('Planes: los leen (uno y la lista) el ADMIN, USUARIO y cualquier PROMOTORA; TECNICO, ALMACEN y los deshabilitados no', async () => {
   for (const db of [asAdmin(), asUsuario(), asPromotora(), asVentasPlanes()]) {
-    await assertSucceeds(planDoc(db, 'plan-usd').get());
+    await assertSucceeds(planDoc(db, 'plan-100').get());
     await assertSucceeds(datos(db).collection('planes').get());
   }
   for (const db of [asTecnico(), asAlmacen(), asVentasOff(), asPromotoraOff()]) {
-    await assertFails(planDoc(db, 'plan-usd').get());
+    await assertFails(planDoc(db, 'plan-100').get());
     await assertFails(datos(db).collection('planes').get());
   }
 });
-await check('Planes: nombre, costo, moneda, campos o autor mal puestos se rechazan al crear y al cambiar', async () => {
+await check('Planes: nombre, campos (también el costo y la moneda de antes) o autor mal puestos se rechazan al crear y al cambiar', async () => {
   const malos = [
     { nombre: '' }, { nombre: 'x'.repeat(81) }, { nombre: 5 },
-    { costo: 0 }, { costo: -5 }, { costo: '45' }, { costo: 1000000000 },
-    { moneda: 'EUR' }, { extra: 1 }, { actualizadoPor: 'admin' }, { actualizadoPor: 5 }, { actualizadoEn: 'ayer' },
+    { costo: 45 }, { moneda: 'USD' }, { costo: 45, moneda: 'USD' }, { costo: null },
+    { extra: 1 }, { actualizadoPor: 'admin' }, { actualizadoPor: 5 }, { actualizadoEn: 'ayer' },
   ].map((extra) => planDe('ventas-planes', extra));
-  for (const campo of ['nombre', 'costo', 'moneda', 'actualizadoPor', 'actualizadoEn']) {
+  for (const campo of ['nombre', 'actualizadoPor', 'actualizadoEn']) {
     const plan = planDe('ventas-planes');
     delete plan[campo];
     malos.push(plan);
@@ -1020,14 +1045,19 @@ await check('Planes: nombre, costo, moneda, campos o autor mal puestos se rechaz
   await assertSucceeds(planDoc(asVentasPlanes(), 'para-cambiar').set(planDe('ventas-planes')));
   for (const plan of malos) await assertFails(planDoc(asVentasPlanes(), 'para-cambiar').set(plan));
   // El cambio parcial de otro autor deja el nombre del anterior: se rechaza.
-  await assertFails(planDoc(asAdmin(), 'para-cambiar').update({ costo: 60 }));
+  await assertFails(planDoc(asAdmin(), 'para-cambiar').update({ nombre: 'Plan 60 megas' }));
 });
-await check('El plan y el costo de una instalación no los cambia ni la PROMOTORA que la vendió ni el TECNICO que la tiene', async () => {
+await check('Planes: uno viejo con costo y moneda no admite un cambio parcial y sí reemplazarlo entero con la forma nueva', async () => {
+  await assertFails(planDoc(asVentasPlanes(), 'plan-viejo').update({ nombre: 'Plan renovado', actualizadoPor: 'ventas-planes', actualizadoEn: 2 }));
+  await assertSucceeds(planDoc(asVentasPlanes(), 'plan-viejo').set(planDe('ventas-planes', { nombre: 'Plan renovado', actualizadoEn: 2 })));
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vl2').set(ventaValida({ planId: 'plan-viejo', planNombre: 'Plan renovado' })));
+});
+await check('El plan, el monto y su nota de una instalación no los cambia ni la PROMOTORA que la vendió ni el TECNICO que la tiene', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     await ticketPath(ctx.firestore(), 'venta-con-plan').set(ventaValida({ tecnico: 'GERARDO MOLERO', ventaTecnico: 'GERARDO MOLERO', isAsignado: true }));
   });
   await assertSucceeds(ticketPath(asTecnico(), 'venta-con-plan').update({ observacionTecnico: 'ok' }));
-  for (const cambio of [{ planId: 'plan-bs' }, { planNombre: 'Plan inventado' }, { costoInstalacion: 1 }, { costoMoneda: 'BS' }]) {
+  for (const cambio of [{ planId: 'plan-600' }, { planNombre: 'Plan inventado' }, { costoInstalacion: 1 }, { costoMoneda: 'BS' }, { costoNota: 'otra' }]) {
     await assertFails(ticketPath(asTecnico(), 'venta-con-plan').update(cambio));
     await assertFails(ticketPath(asCreadora(), 'venta-con-plan').update(cambio));
     await assertFails(ticketPath(asVentasCrea(), 'venta-con-plan').update(cambio));
@@ -1993,6 +2023,56 @@ await check('config/inactividadTecnicos: USUARIO y TECNICO no la escriben, el TE
   await assertSucceeds(inactividadCfg(asTecnico()).get());
   await assertFails(inactividadCfg(asAdmin()).delete());
   await assertFails(inactividadCfg(asTecnico()).delete());
+});
+
+// --- La nota del monto de la instalación copiada en el cobro (cobrosClientes.costoNota) ---
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await datos(ctx.firestore()).collection('users').doc('admon-nota-uid').set({ role: 'ADMINISTRACION', disabled: false, username: 'admon-nota' });
+});
+const asAdmonNota = () => testEnv.authenticatedContext('admon-nota-uid').firestore();
+const cobroNota = (db, id) => datos(db).collection('cobrosClientes').doc(id);
+const emitido = { que: 'Emitido', por: 'usuario', en: 1 };
+const cobroDe = (id, extra = {}) => ({
+  ticketId: id, codigo: 'IO20', nombre: 'Ana Pérez', cedula: '12.345.678', telefono: '0414-1234567', tecnico: 'GERARDO MOLERO', tipoTrabajo: 'INSTALACIÓN', tipoVisita: '', falla: 'MRTV',
+  esInstalacion: true, monto: 30, moneda: 'USD', estado: 'PENDIENTE', montoCambio: null, anulado: false, creadoEn: 1, creadoPor: 'usuario', cargadoPor: '', cargadoEn: 0, actualizadoEn: 1,
+  historial: [emitido], ...extra,
+});
+// Un cambio con su entrada: `n` es el largo que queda en el historial.
+const conEntrada = (cambios, n = 2) => ({ ...cambios, actualizadoEn: n, historial: [emitido, ...Array.from({ length: n - 1 }, (_, i) => ({ que: 'Cambio', por: 'oficina', en: i + 2 }))] });
+const sinNota = () => firebase.firestore.FieldValue.delete();
+
+await check('Cobro: la oficina lo emite sin nota del monto o con una de hasta 300 letras; más larga o que no es texto, no', async () => {
+  await assertSucceeds(cobroNota(asUsuario(), 'nota-sin').set(cobroDe('nota-sin')));
+  await assertSucceeds(cobroNota(asUsuario(), 'nota-con').set(cobroDe('nota-con', { costoNota: 'Paga la mitad al instalar' })));
+  await assertSucceeds(cobroNota(asUsuario(), 'nota-tope').set(cobroDe('nota-tope', { costoNota: 'x'.repeat(300) })));
+  let n = 0;
+  for (const costoNota of ['x'.repeat(301), 123, true, null, ['a'], { a: 1 }]) {
+    const id = `nota-mala-${n++}`;
+    await assertFails(cobroNota(asUsuario(), id).set(cobroDe(id, { costoNota })));
+  }
+});
+await check('Cobro: la oficina (USUARIO, ADMIN o quien cierra) pone, cambia y quita la nota al seguir a la orden, con su entrada en el historial', async () => {
+  await assertSucceeds(cobroNota(asUsuario(), 'nota-sin').update(conEntrada({ costoNota: 'Nota nueva' })));
+  await assertSucceeds(cobroNota(asAdmin(), 'nota-sin').update(conEntrada({ costoNota: 'x'.repeat(300), monto: 35 }, 3)));
+  await assertSucceeds(cobroNota(asCierra(), 'nota-sin').update(conEntrada({ costoNota: sinNota() }, 4)));
+});
+await check('Cobro: al cambiarlo, la oficina NO deja una nota de más de 300 letras o que no es texto, ni la cambia sin entrada en el historial', async () => {
+  for (const costoNota of ['x'.repeat(301), 123, null, ['a']]) {
+    await assertFails(cobroNota(asUsuario(), 'nota-con').update(conEntrada({ costoNota })));
+  }
+  await assertFails(cobroNota(asUsuario(), 'nota-con').update({ costoNota: 'Sin historial' }));
+});
+await check('Cobro: Administración NO pone, cambia ni quita la nota, y el técnico de la orden tampoco', async () => {
+  await assertFails(cobroNota(asAdmonNota(), 'nota-con').update(conEntrada({ costoNota: 'Cambiada' })));
+  await assertFails(cobroNota(asAdmonNota(), 'nota-con').update(conEntrada({ costoNota: sinNota() })));
+  await assertFails(cobroNota(asAdmonNota(), 'nota-con').update(conEntrada({ estado: 'CARGADO', cargadoPor: 'admon-nota', cargadoEn: 2, costoNota: 'Cambiada' })));
+  await assertFails(cobroNota(asAdmonNota(), 'nota-sin').update(conEntrada({ costoNota: 'Agregada' }, 5)));
+  await assertFails(cobroNota(asTecnico(), 'nota-con').update({ costoNota: 'Del técnico' }));
+});
+await check('Cobro: Administración carga y devuelve a pendiente un cobro que ya trae la nota', async () => {
+  await assertSucceeds(cobroNota(asAdmonNota(), 'nota-con').update(conEntrada({ estado: 'CARGADO', cargadoPor: 'admon-nota', cargadoEn: 2 })));
+  await assertSucceeds(cobroNota(asAdmonNota(), 'nota-con').update(conEntrada({ estado: 'PENDIENTE', cargadoPor: '', cargadoEn: 0 }, 3)));
+  await assertSucceeds(cobroNota(asAdmonNota(), 'nota-tope').update(conEntrada({ estado: 'CARGADO', cargadoPor: 'admon-nota', cargadoEn: 2 })));
 });
 
 await testEnv.cleanup();

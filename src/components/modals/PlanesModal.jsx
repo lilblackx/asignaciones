@@ -3,22 +3,20 @@ import { Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import Modal from '../Modal';
 import Boton from '../Boton';
 import BotonCerrar from '../BotonCerrar';
-import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import Aviso from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 import Cargando from '../Cargando';
 import DialogoConfirmacion from './DialogoConfirmacion';
-import { ETIQUETA_CAMPO, claseCampo, claseSelector } from '../estilos';
-import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
+import { ETIQUETA_CAMPO, claseCampo } from '../estilos';
 import { stripEmojis } from '../../utils/sanitizeInput';
-import { MAX_NOMBRE_PLAN, precioDePlan, validarPlan } from '../../utils/planes';
+import { MAX_NOMBRE_PLAN, validarPlan } from '../../utils/planes';
 
-const PLAN_NUEVO = { id: '', nombre: '', costo: 0, moneda: 'USD' };
+const PLAN_NUEVO = { id: '', nombre: '' };
 const BOTON_FILA = 'shrink-0 inline-flex items-center justify-center w-11 h-11 lg:w-9 lg:h-9 rounded-boton border border-input bg-card hover:bg-secondary transition-colors';
 const ERROR = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 
-// "Planes y precios": el tabulador de planes de las instalaciones (ADMIN y ventas, desde el módulo Ventas). `catalogo`: lo que da usePlanes ({ planes, cargado, error, guardarPlan, borrarPlan }).
+// "Planes": la lista de planes de las instalaciones (ADMIN y ventas, desde el módulo Ventas). Un plan es solo su nombre. `catalogo`: lo que da usePlanes ({ planes, cargado, error, guardarPlan, borrarPlan }).
 export default function PlanesModal({ catalogo, onClose }) {
   const { planes, cargado, error, guardarPlan, borrarPlan } = catalogo;
   // null = la lista; si no, lo que se está escribiendo en el formulario (con `id` vacío es un plan nuevo).
@@ -29,7 +27,7 @@ export default function PlanesModal({ catalogo, onClose }) {
 
   const abrirForm = (plan) => {
     setFalla(null);
-    setForm({ id: plan.id, nombre: plan.nombre, costo: montoParaCampo(plan.costo), moneda: plan.moneda });
+    setForm({ id: plan.id, nombre: plan.nombre });
   };
   const poner = (campo, valor) => { setFalla(null); setForm((f) => ({ ...f, [campo]: valor })); };
 
@@ -68,7 +66,7 @@ export default function PlanesModal({ catalogo, onClose }) {
       <Modal onClose={onClose} onVolver={volver} zIndexClass="z-50">
         <div className="bg-card rounded-card shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden border border-border">
           <div className="encabezado-d bg-black px-4 py-3 border-b-2 border-red-600 flex justify-between items-center gap-3 shrink-0">
-            <h2 className="text-sm font-black text-white">{form ? (form.id ? 'Editar plan' : 'Nuevo plan') : 'Planes y precios'}</h2>
+            <h2 className="text-sm font-black text-white">{form ? (form.id ? 'Editar plan' : 'Nuevo plan') : 'Planes'}</h2>
             <BotonCerrar onClick={onClose} />
           </div>
 
@@ -79,15 +77,7 @@ export default function PlanesModal({ catalogo, onClose }) {
                   <label htmlFor="plan-nombre" className={`${ETIQUETA_CAMPO} ml-1`}>Nombre del plan</label>
                   <input id="plan-nombre" type="text" autoComplete="off" maxLength={MAX_NOMBRE_PLAN} value={form.nombre} onChange={(e) => poner('nombre', stripEmojis(e.target.value))} aria-invalid={falla?.campo === 'nombre' ? 'true' : undefined} placeholder="Ej. Hasta 1 GB" className={claseCampo('grande', falla?.campo === 'nombre' ? 'error' : 'normal')} />
                 </div>
-                <div className="space-y-1">
-                  <label htmlFor="plan-costo" className={`${ETIQUETA_CAMPO} ml-1`}>Costo de la instalación</label>
-                  <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
-                    <input id="plan-costo" type="text" inputMode="numeric" autoComplete="off" placeholder="0,00" value={form.costo} onChange={(e) => poner('costo', montoCalculadora(e.target.value))} aria-invalid={falla?.campo === 'costo' ? 'true' : undefined} className={`${claseCampo('grande', falla?.campo === 'costo' ? 'error' : 'normal')} text-right font-bold tabular-nums`} />
-                    <SelectMenu id="plan-moneda" ariaLabel="Moneda del costo" value={form.moneda} onChange={(v) => poner('moneda', v)} items={[{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }]} className={`${claseSelector('grande').replace('w-full', 'w-20')}`} />
-                  </div>
-                  <p className="text-xs text-muted-foreground ml-1">Solo los números: los dos últimos son los decimales (3000 se ve 30,00).</p>
-                </div>
-                {form.id && <p className="text-xs text-muted-foreground ml-1">Las órdenes que ya usan este plan conservan el precio que guardaron.</p>}
+                {form.id && <p className="text-xs text-muted-foreground ml-1">Las órdenes que ya usan este plan conservan el nombre que guardaron.</p>}
                 {falla && <p role="alert" className={ERROR}>{falla.error}</p>}
               </div>
               <div className="shrink-0 border-t border-border px-4 py-3 flex justify-end gap-2">
@@ -110,7 +100,6 @@ export default function PlanesModal({ catalogo, onClose }) {
                       <li key={p.id} className="flex items-center gap-2 py-2.5">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-bold text-foreground break-words">{p.nombre}</p>
-                          <p className="text-sm text-muted-foreground tabular-nums">{precioDePlan(p)}</p>
                         </div>
                         <button type="button" onClick={() => abrirForm(p)} aria-label={`Editar el plan ${p.nombre}`} title="Editar" className={`${BOTON_FILA} text-foreground`}><Pencil className="w-4 h-4" aria-hidden="true" /></button>
                         <button type="button" onClick={() => { setFalla(null); setPorBorrar(p); }} aria-label={`Borrar el plan ${p.nombre}`} title="Borrar" className={`${BOTON_FILA} text-red-700 dark:text-red-400`}><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
@@ -129,8 +118,8 @@ export default function PlanesModal({ catalogo, onClose }) {
       </Modal>
 
       {porBorrar && (
-        <DialogoConfirmacion nivel="error" icono={Trash2} titulo="¿Borrar el plan?" subtitulo={`${porBorrar.nombre} · ${precioDePlan(porBorrar)}`} confirmLabel="Sí, borrar" procesando={trabajando} procesandoLabel="Borrando..." onCancel={() => setPorBorrar(null)} onConfirm={borrar}>
-          <p>Ya no se podrá elegir. Las órdenes que ya lo usan conservan el precio que guardaron.</p>
+        <DialogoConfirmacion nivel="error" icono={Trash2} titulo="¿Borrar el plan?" subtitulo={porBorrar.nombre} confirmLabel="Sí, borrar" procesando={trabajando} procesandoLabel="Borrando..." onCancel={() => setPorBorrar(null)} onConfirm={borrar}>
+          <p>Ya no se podrá elegir. Las órdenes que ya lo usan conservan el nombre que guardaron.</p>
         </DialogoConfirmacion>
       )}
     </>

@@ -145,7 +145,9 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             <Dato etiqueta="Programada para">{fechaProgramada(ticket.fechaProgramada)}</Dato>
             <Dato etiqueta="Finalizada">{fechaHora(ticket.finalizadoEn)}</Dato>
             <Dato etiqueta="Prioridad">{ticket.prioridadAlta && 'Alta'}</Dato>
-            {instalacion && ticket.costoInstalacion > 0 && <Dato etiqueta="Costo de instalación">{textoCostoDeOrden(ticket)}</Dato>}
+            {instalacion && ticket.costoInstalacion > 0 && <Dato etiqueta="Monto de la instalación">{textoCostoDeOrden(ticket)}</Dato>}
+            {instalacion && ticket.planNombre && !(ticket.costoInstalacion > 0) && <Dato etiqueta="Plan">{ticket.planNombre}</Dato>}
+            {instalacion && <Dato etiqueta="Nota del monto">{ticket.costoNota}</Dato>}
             <Dato etiqueta="Cobro resultante">{cobro}</Dato>
             {/* Sin datos del técnico todavía, la NAP que dice la plantilla se ve aquí. */}
             {!hayDatosTecnico && <Dato etiqueta="NAP">{ticket.nap}</Dato>}

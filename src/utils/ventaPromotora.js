@@ -6,7 +6,7 @@ import { tieneTelefono } from './telefono.js';
 import { parseInstalacionTemplate } from './whatsapp.js';
 import { buscarTecnicoPorNombre } from './tecnicoVenta.js';
 import { esInstalacion } from './instalacion.js';
-import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, planValido } from './planes.js';
+import { MENSAJE_PLAN_OBLIGATORIO, fotoDePlan, limpiarNotaCosto, parseCostoInstalacion, planValido } from './planes.js';
 
 // Venta = instalación nueva que una promotora con permiso de crear ventas (puedeCrearVentas) carga ella misma. Es siempre
 // una INSTALACIÓN pendiente y sin técnico: la oficina la ve en su lista y le asigna el técnico, como cualquier otra.
@@ -50,8 +50,10 @@ export function errorVentaPromotora(datos, { verTodas, promotoraClaves }) {
   if (!String(datos.cedula || '').trim()) return 'Escribe la cédula o RIF del cliente.';
   if (!String(datos.direccion || '').trim()) return 'Escribe la dirección del cliente.';
   if (!String(datos.falla || '').trim()) return 'Selecciona el tipo de instalación.';
-  // El costo sale del plan elegido del tabulador (utils/planes): nadie lo escribe.
+  // El plan se elige de la lista (utils/planes); el monto de la instalación lo escribe quien crea la venta.
   if (!planValido(datos.plan)) return MENSAJE_PLAN_OBLIGATORIO;
+  const costo = parseCostoInstalacion(datos.costo, datos.costoMoneda);
+  if (costo.error) return costo.error;
   const clave = claveNombre(datos.promotora);
   if (!clave) return 'Escribe el nombre del promotor.';
   if (!verTodas && !promotoraClaves.includes(clave)) return 'El promotor tiene que ser uno de los nombres de tu usuario.';
@@ -65,8 +67,9 @@ export function errorVentaPromotora(datos, { verTodas, promotoraClaves }) {
 }
 
 // La orden que se guarda: los mismos campos que arma la oficina al crear una instalación sin técnico ("IS", sin número).
-// Las reglas de Firestore aceptan exactamente estos campos (ver `creaVentaPromotora`). `datos.plan`: el plan elegido, ya comprobado con errorVentaPromotora.
+// Las reglas de Firestore aceptan exactamente estos campos (ver `creaVentaPromotora`). `datos.plan`, `datos.costo` y `datos.costoMoneda`: el plan elegido y el monto escrito, ya comprobados con errorVentaPromotora.
 export function armarVentaPromotora(datos, { username, nombre }, ahora = new Date()) {
+  const costoNota = limpiarNotaCosto(datos.costoNota);
   return {
     fecha: ahora.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
     fechaProgramada: '',
@@ -83,6 +86,8 @@ export function armarVentaPromotora(datos, { username, nombre }, ahora = new Dat
     falla: datos.falla,
     tecnico: datos.tecnico || '',
     ...fotoDePlan(datos.plan),
+    ...parseCostoInstalacion(datos.costo, datos.costoMoneda).valor,
+    ...(costoNota ? { costoNota } : {}),
     // `ventaTecnicoId`: el documento del técnico registrado; las reglas comprueban con él que existe y que el nombre es el suyo.
     ...(datos.tecnico ? { ventaTecnico: datos.tecnico, ventaTecnicoId: datos.tecnicoId } : {}),
     // Nota de la promotora para la oficina y el técnico (opcional). Va como observación interna: se ve en el dashboard y en el detalle,

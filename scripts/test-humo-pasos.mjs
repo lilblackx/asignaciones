@@ -65,7 +65,8 @@ try {
   const editar = (ticket) => textoPlano(dibujar(Editar, { editingTicket: ticket, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], onClose: noop }));
   const abierta = { ...base, estado: 'PENDIENTE', tipoTrabajo: 'INSTALACIÓN', falla: 'SM' };
   check('la oficina abre el editor de una instalación anterior (sin costo): el plan es opcional y queda "Sin plan"', [/Plan \(opcional\)/.test(editar(abierta)), editar(abierta).includes('Sin plan'), editar(abierta).includes('Costo de la instalación:')], [true, true, false]);
-  check('si la instalación ya guarda su costo, el plan es obligatorio', /Plan \(obligatorio\)/.test(editar({ ...abierta, costoInstalacion: 30, costoMoneda: 'USD' })), true);
+  const conMonto = textoPlano(dibujar(Editar, { editingTicket: { ...abierta, costoInstalacion: 30, costoMoneda: 'USD', costoNota: 'Cancela aparte el MR' }, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], onClose: noop }));
+  check('si la instalación ya guarda su monto, es obligatorio y viene con su nota; el plan que no tenía sigue opcional', [/Monto de la instalación \(obligatorio\)/.test(conMonto), conMonto.includes('Nota del monto'), /Plan \(opcional\)/.test(conMonto)], [true, true, true]);
   check('el editor de una avería abre y no pide plan', /Plan \((obligatorio|opcional)\)/.test(editar({ ...abierta, tipoTrabajo: 'AVERÍA', falla: 'LOS' })), false);
 
   // --- El plan en los tres formularios de órdenes, con y sin planes ---
@@ -75,19 +76,19 @@ try {
 
   const conPlanGuardado = { ...abierta, planId: 'borrado', planNombre: 'Plan viejo', costoInstalacion: 25, costoMoneda: 'USD' };
   const editorConPlan = textoPlano(dibujar(Editar, { editingTicket: conPlanGuardado, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], catalogoPlanes: catalogos.con, onClose: noop }));
-  check('el editor conserva el plan y el precio guardados aunque ese plan ya no exista', [editorConPlan.includes('Mantener: Plan viejo'), editorConPlan.includes('Costo de la instalación: 25 $'), editorConPlan.includes('Todavía no hay planes')], [true, true, false]);
+  check('el editor conserva el plan guardado aunque ese plan ya no exista, sin mostrar el monto', [editorConPlan.includes('Mantener: Plan viejo'), editorConPlan.includes('25 $'), editorConPlan.includes('Todavía no hay planes')], [true, false, false]);
   const editorConCostoSinPlan = textoPlano(dibujar(Editar, { editingTicket: { ...abierta, costoInstalacion: 1500, costoMoneda: 'BS' }, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], catalogoPlanes: catalogos.vacio, onClose: noop }));
-  check('una orden con costo y sin plan, sin tabulador: se mantiene como "Sin plan" con su precio y se avisa que no hay planes', [editorConCostoSinPlan.includes('Mantener: Sin plan'), editorConCostoSinPlan.includes('Costo de la instalación: 1.500 Bs'), editorConCostoSinPlan.includes('Todavía no hay planes')], [true, true, true]);
+  check('una orden con monto y sin plan, sin planes cargados: queda "Sin plan" y se avisa que no hay planes', [editorConCostoSinPlan.includes('Sin plan'), editorConCostoSinPlan.includes('Mantener:'), editorConCostoSinPlan.includes('Todavía no hay planes')], [true, false, true]);
 
   const NuevaVenta = await cargar('/src/components/modals/NuevaVentaModal.jsx');
   const nuevaVenta = (catalogo) => textoPlano(dibujar(NuevaVenta, { perfil: { verTodas: true, promotoraNombres: [], promotoraClaves: [] }, tickets: [], catalogoPlanes: catalogo, onCrear: noop, onClose: noop }));
-  check('Nueva venta abre con planes: pide el plan y no tiene campo de monto', [nuevaVenta(catalogos.con).includes('Plan (obligatorio)'), nuevaVenta(catalogos.con).includes('Elige un plan'), dibujar(NuevaVenta, { perfil: { verTodas: false, promotoraNombres: ['Sariana'], promotoraClaves: ['sariana'] }, tickets: [], catalogoPlanes: catalogos.con, onCrear: noop, onClose: noop }).includes('inputMode="numeric" autoComplete="off" placeholder="0,00"')], [true, true, false]);
+  check('Nueva venta abre con planes: pide el plan, el monto y ofrece la nota', [nuevaVenta(catalogos.con).includes('Elige un plan'), /Plan \(obligatorio\)/.test(nuevaVenta(catalogos.con)), /Monto de la instalación \(obligatorio\)/.test(nuevaVenta(catalogos.con)), /Nota del monto \(opcional\)/.test(nuevaVenta(catalogos.con))], [true, true, true, true]);
   check('Nueva venta sin planes dice por qué (ninguno, cargando o con error)', motivos(nuevaVenta), [true, true, true]);
 
   const Crear = await cargar('/src/components/modals/CreateTicketModal.jsx');
   const formulario = { fecha: '12/11/2026', fechaProgramada: '', codigo: '', nombre: '', cedula: '', tipoDocumento: 'V', direccion: '', telefono: '', nap: '', napCoordenadas: '', ubicacion: '', tipoTrabajo: 'INSTALACIÓN', falla: '', tecnico: '', observacion: '', observacionInterna: false, estado: 'PENDIENTE', plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', planId: '', cobroSel: { modo: '', otro: '', moneda: 'BS', nota: '' } };
   const crear = (catalogo, cambios = {}) => textoPlano(dibujar(Crear, { formData: { ...formulario, ...cambios }, handleCreateChange: noop, handleCreateSubmit: noop, verificarCodigoManual: noop, technicians: [], tickets: [], catalogoPlanes: catalogo, onClose: noop }));
-  check('Nueva asignación de instalación abre con planes y muestra el costo del plan elegido', [crear(catalogos.con).includes('Plan (obligatorio)'), crear(catalogos.con).includes('Costo de la instalación:'), crear(catalogos.con, { planId: 'p1' }).includes('Costo de la instalación: 30 $')], [true, false, true]);
+  check('Nueva asignación de instalación pide el plan (solo su nombre) y el monto', [crear(catalogos.con).includes('Plan (obligatorio)'), crear(catalogos.con, { planId: 'p1' }).includes('Hasta 1 GB'), crear(catalogos.con, { planId: 'p1' }).includes('30 $'), /Monto de la instalación \(obligatorio\)/.test(crear(catalogos.con))], [true, true, false, true]);
   check('Nueva asignación de instalación sin planes dice por qué', motivos(crear), [true, true, true]);
   check('Nueva asignación de avería no pide plan', crear(catalogos.vacio, { tipoTrabajo: 'AVERÍA' }).includes('Todavía no hay planes'), false);
 

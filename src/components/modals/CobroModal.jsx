@@ -112,6 +112,7 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
           <div className="grid grid-cols-2 gap-3">
             <Dato copiado={copiado} onCopiar={copiar} clave="orden" etiqueta="Orden" valor={cobro.codigo || 'S/C'} />
             <Dato copiado={copiado} onCopiar={copiar} clave="monto" etiqueta="Monto a cobrar" valor={Number(cobro.monto) > 0 ? textoDeCobro(cobro) : ''} />
+            {cobro.costoNota && <div className="col-span-2"><Dato copiado={copiado} onCopiar={copiar} clave="costoNota" etiqueta="Nota del monto" valor={cobro.costoNota} /></div>}
             <div className="col-span-2"><Dato copiado={copiado} onCopiar={copiar} clave="cliente" etiqueta="Cliente" valor={cobro.nombre} /></div>
             <Dato copiado={copiado} onCopiar={copiar} clave="cedula" etiqueta="Cédula" valor={cobro.cedula ? formatCedula(cobro.cedula) : ''} />
             <div className="col-span-2">

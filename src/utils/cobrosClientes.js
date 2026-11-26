@@ -10,6 +10,7 @@
 import { MONEDA_BS, MONEDA_USD, formatoMontoBs, parseMontoBs, textoMonto } from './cobro.js';
 import { FECHA_INICIO_PAGO_CLIENTE, cobroEsperadoDe } from './pagoCliente.js';
 import { esInstalacion } from './instalacion.js';
+import { limpiarNotaCosto } from './planes.js';
 import { pagoClienteDe, pagoVisibleEnFinanzas, textoDelPago } from './pagoEnOrden.js';
 import { diaDe } from './totalesMes.js';
 import { generarMensajeDesdePlantilla, generarMensajeWhatsApp, generarMensajeWhatsAppInstalacion } from './whatsapp.js';
@@ -44,6 +45,9 @@ export const MENSAJE_SIN_PAGO_DEL_TECNICO = 'El técnico todavía no registró e
 
 // --- Emitir ---
 
+// La nota que escribió quien definió el monto de la instalación ("cancela 25$ por la instalación + 20$ por un MR"): viaja con el cobro para que Administración la vea.
+const notaDelMonto = (ticket) => (esInstalacion(ticket?.tipoTrabajo) ? limpiarNotaCosto(ticket.costoNota) : '');
+
 // El cobro de la orden finalizada, o null si no lleva cobro (una orden exonerada o sin monto no lo emite). Las instalaciones traen su costo si se definió (p. ej. en la venta); si no lo traen, se emiten sin monto y lo escribe Administración al cargarlo.
 // Si la orden ya trae el pago que registró el técnico (una instalación lo registra al pre-finalizar), el cobro nace con su copia (`pagoCliente`); si el técnico lo registra después, la copia él mismo al cobro (ver registrarPagoCliente).
 export function armarCobro(ticket, { por, ahora }) {
@@ -63,6 +67,7 @@ export function armarCobro(ticket, { por, ahora }) {
     esInstalacion: instalacion,
     monto: esperado ? esperado.monto : null,
     moneda: esperado ? esperado.moneda : '',
+    ...(notaDelMonto(ticket) && { costoNota: notaDelMonto(ticket) }),
     estado: ESTADO_COBRO.PENDIENTE,
     montoCambio: null,
     anulado: false,
@@ -116,6 +121,15 @@ export function cobroDesdePagoPendiente(pago, { ahora, por = 'migración' }) {
 //   - Cargado: no se toca lo que Administración subió: queda `montoCambio` con el monto anterior y el nuevo (nuevo null = la orden se canceló o dejó de tener cobro).
 export function sincronizarCobro(actual, ticket, { por, ahora }) {
   if (!actual) return null;
+  const r = sincronizarMonto(actual, ticket, { por, ahora });
+  // La nota del monto sigue a la orden aunque el monto no cambie. En una orden cancelada se deja como estaba.
+  const nota = notaDelMonto(ticket);
+  if (!actual.esInstalacion || ticket?.estado === 'CANCELADO' || nota === (actual.costoNota || '')) return r;
+  const base = r?.cambios || { actualizadoEn: ahora, historial: actual.historial || [] };
+  return { cambios: { ...base, costoNota: nota, historial: [...base.historial, entrada(por, ahora, nota ? `Nota del monto: ${nota}` : 'Se quitó la nota del monto')] } };
+}
+
+function sincronizarMonto(actual, ticket, { por, ahora }) {
   const esperado = cobroEsperadoDe(ticket);
   const sinCobro = ticket?.estado === 'CANCELADO' || (!actual.esInstalacion && !esperado);
   const nuevo = sinCobro ? null : esperado;
@@ -232,6 +246,7 @@ export function textoParaCopiar(c) {
     c.telefono && `Teléfono: ${c.telefono}`,
     `Trabajo: ${[c.tipoTrabajo, c.falla].filter(Boolean).join(' - ') || '-'}`,
     textoDeCobro(c) && `Monto: ${textoDeCobro(c)}`,
+    c.costoNota && `Nota del monto: ${c.costoNota}`,
   ].filter(Boolean).join('\n');
 }
 

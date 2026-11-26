@@ -29,7 +29,8 @@ import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
 import PlanField from './PlanField';
-import { CATALOGO_VACIO, avisoSinPlanes } from '../../utils/planes';
+import CostoInstalacionField from './CostoInstalacionField';
+import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
@@ -210,11 +211,13 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
   const faltaDireccion = !formData.direccion?.trim();
   const faltaPromotor = esInstalacion && !claveNombre(formData.promotora || '');
   const faltaPlan = esInstalacion && !plan;
+  const montoLeido = parseCostoInstalacion(formData.costo, formData.costoMoneda);
+  const errorMonto = esInstalacion ? montoLeido.error || '' : '';
 
   const onSubmit = (e) => {
     e.preventDefault();
     setMensajeInvalido('');
-    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaPlan ? 'tk-plan' : null;
+    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaPlan ? 'tk-plan' : errorMonto ? 'tk-costo' : null;
     if (sinDato) {
       setIntentoGuardar(true);
       // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
@@ -514,6 +517,19 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
                 onChange={(v) => handleCreateChange({ target: { name: 'planId', value: v, type: 'text' } })}
                 falta={veFalta(faltaPlan)}
                 wrapperClassName="col-span-2 sm:col-span-5 pt-3 mt-1 border-t border-border"
+              />
+            )}
+            {esInstalacion && (
+              <CostoInstalacionField
+                idPrefix="tk"
+                monto={formData.costo || ''}
+                moneda={formData.costoMoneda || 'USD'}
+                nota={formData.costoNota || ''}
+                onMonto={(v) => handleCreateChange({ target: { name: 'costo', value: v, type: 'text' } })}
+                onMoneda={(v) => handleCreateChange({ target: { name: 'costoMoneda', value: v, type: 'text' } })}
+                onNota={(v) => handleCreateChange({ target: { name: 'costoNota', value: v, type: 'text' } })}
+                error={intentoGuardar ? errorMonto : ''}
+                wrapperClassName="col-span-2 sm:col-span-5"
               />
             )}
 

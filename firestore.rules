@@ -293,11 +293,13 @@ service cloud.firestore {
     }
 
     match /artifacts/{appId}/public/data/tickets/{docId} {
-      // El precio de una venta sale del tabulador (planes, más abajo): el nombre, el costo y la moneda deben ser los del plan elegido, así nadie inventa un precio.
-      // Un plan que no existe se rechaza. Una sola lectura del plan.
-      function precioDelPlan(appId, orden) {
+      // El plan de una venta sale del tabulador (planes, más abajo): debe existir y llamarse como dice la orden. El plan no tiene precio: el monto de la
+      // instalación lo escribe quien carga la venta (un número mayor que cero, en dólares o bolívares). Una sola lectura del plan.
+      function planYCostoValidos(appId, orden) {
         let plan = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/planes/$(orden.planId)).data;
-        return orden.planNombre == plan.nombre && orden.costoInstalacion == plan.costo && orden.costoMoneda == plan.moneda;
+        return orden.planNombre == plan.nombre
+          && orden.costoInstalacion is number && orden.costoInstalacion > 0 && orden.costoInstalacion <= 999999999
+          && orden.costoMoneda in ['USD', 'BS'];
       }
 
       // Venta que carga una PROMOTORA con permiso de crear ventas. Solo estos campos (nada de cobro ni de la instalación), el código
@@ -308,11 +310,14 @@ service cloud.firestore {
         let orden = request.resource.data;
         return isPromotoraRole(appId)
           && get(profilePath(appId)).data.get('puedeCrearVentas', false) == true
-          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda', 'planId', 'planNombre'])
+          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda', 'costoNota', 'planId', 'planNombre'])
           && orden.tipoTrabajo == 'INSTALACIÓN'
           && orden.estado == 'PENDIENTE'
           && orden.get('observacion', '') is string
           && orden.get('observacion', '').size() <= 500
+          // La nota sobre el monto de la instalación es opcional (sin nota, la app no manda el campo).
+          && orden.get('costoNota', '') is string
+          && orden.get('costoNota', '').size() <= 300
           && orden.get('ventaTecnico', '') == orden.get('tecnico', '')
           && (
             (orden.get('tecnico', '') == '' && orden.get('ventaTecnicoId', '') == '')
@@ -326,9 +331,9 @@ service cloud.firestore {
           && orden.get('creado', '') == get(profilePath(appId)).data.get('username', '')
           && orden.get('promotoraClave', '') != ''
           && (promotoraVeTodas(appId) || orden.get('promotoraClave', '') in promotoraClaves(appId))
-          // El id se revisa antes de leer el plan: sin "/" no puede apuntar a otro documento. Si falta cualquiera de los cuatro campos del plan, se rechaza.
+          // El id se revisa antes de leer el plan: sin "/" no puede apuntar a otro documento. Si falta el plan (planId, planNombre) o el monto (costoInstalacion, costoMoneda), se rechaza.
           && orden.planId.matches('[A-Za-z0-9_-]{1,100}')
-          && precioDelPlan(appId, orden);
+          && planYCostoValidos(appId, orden);
       }
 
       // TECNICO solo ve/edita sus propios tickets (los que tienen su nombre en
@@ -410,7 +415,8 @@ service cloud.firestore {
       allow delete: if canCerrar(appId);
     }
 
-    // El tabulador de planes y precios: de aquí sale el costo de una instalación (la orden guarda una copia: planId, planNombre, costoInstalacion y costoMoneda).
+    // El tabulador de planes: cada plan es solo un nombre, sin precio. La orden guarda una copia (planId y planNombre); el monto de la instalación
+    // (costoInstalacion y costoMoneda) lo escribe quien carga la venta.
     // Lo llevan el ADMIN y ventas (la PROMOTORA con "ve todas"), a su nombre; lo leen además la oficina y las demás promotoras.
     match /artifacts/{appId}/public/data/planes/{planId} {
       function llevaPlanes(appId) {
@@ -419,11 +425,9 @@ service cloud.firestore {
       // `matches` comprueba a la vez que el nombre sea texto y su largo.
       function planValido(appId) {
         let p = request.resource.data;
-        return p.keys().hasOnly(['nombre', 'costo', 'moneda', 'actualizadoPor', 'actualizadoEn'])
-          && p.keys().hasAll(['nombre', 'costo', 'moneda', 'actualizadoPor', 'actualizadoEn'])
+        return p.keys().hasOnly(['nombre', 'actualizadoPor', 'actualizadoEn'])
+          && p.keys().hasAll(['nombre', 'actualizadoPor', 'actualizadoEn'])
           && p.nombre.matches('(?s).{1,80}')
-          && p.costo is number && p.costo > 0 && p.costo <= 999999999
-          && p.moneda in ['USD', 'BS']
           && p.actualizadoPor == usuarioFinanzas(appId) && p.actualizadoPor != ''
           && p.actualizadoEn is int;
       }
@@ -1008,7 +1012,7 @@ service cloud.firestore {
 
       function cobroValido() {
         let c = request.resource.data;
-        return c.keys().hasOnly(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'tipoVisita', 'falla', 'esInstalacion', 'monto', 'moneda', 'estado', 'montoCambio', 'anulado', 'creadoEn', 'creadoPor', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial', 'pagoCliente'])
+        return c.keys().hasOnly(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'tipoVisita', 'falla', 'esInstalacion', 'monto', 'moneda', 'estado', 'montoCambio', 'anulado', 'creadoEn', 'creadoPor', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial', 'pagoCliente', 'costoNota'])
           && c.keys().hasAll(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'tipoVisita', 'falla', 'esInstalacion', 'monto', 'moneda', 'estado', 'montoCambio', 'anulado', 'creadoEn', 'creadoPor', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial'])
           && c.ticketId == ticketId
           && c.codigo is string && c.codigo.size() <= 40
@@ -1019,6 +1023,8 @@ service cloud.firestore {
           && c.tipoTrabajo is string && c.tipoTrabajo.size() <= 60
           && c.tipoVisita is string && c.tipoVisita.size() <= 60
           && c.falla is string && c.falla.size() <= 100
+          // Copia de la nota sobre el monto de la instalación (opcional), para que Administración la vea con el cobro.
+          && c.get('costoNota', '') is string && c.get('costoNota', '').size() <= 300
           && c.esInstalacion is bool
           && (c.monto == null || ((c.monto is int || c.monto is float) && c.monto > 0 && c.monto <= 999999999))
           && c.moneda in ['', 'BS', 'USD']
@@ -1068,9 +1074,9 @@ service cloud.firestore {
           || (isAdminUser(appId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
             && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
-          // La oficina: el cobro sigue a la orden (se actualiza el monto, se retira o queda el aviso de cambio), sin cambiar su estado.
+          // La oficina: el cobro sigue a la orden (se actualiza el monto o su nota, se retira o queda el aviso de cambio), sin cambiar su estado.
           || (oficinaCierra(appId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monto', 'moneda', 'montoCambio', 'anulado', 'actualizadoEn', 'historial'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monto', 'moneda', 'montoCambio', 'anulado', 'actualizadoEn', 'historial', 'costoNota'])
             && request.resource.data.estado == resource.data.estado)
         ));
       allow delete: if false;
