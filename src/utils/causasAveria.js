@@ -1,8 +1,9 @@
-// Causas de avería: qué fallas se reportan, cuánto tardan en resolverse y en qué NAPs se concentran. Sale de las órdenes de tipo AVERÍA
+// Causas de avería: qué fallas se reportan, cuánto tardan en resolverse y en qué zonas y NAPs se concentran. Sale de las órdenes de tipo AVERÍA
 // (vivas y ya archivadas en los cierres cargados). Cada avería cuenta en el día en que se reportó (se creó la orden).
 import { diaDe, mesDe } from './totalesMes.js';
 import { enRango } from './periodoReporte.js';
 import { napSinPuerto } from './codigoNap.js';
+import { SIN_ZONA, zonaDeOlt } from './olt.js';
 import { duracionAtencion, porcentaje } from './gestionTecnicos.js';
 
 // Una NAP con averías de tantos clientes distintos en el periodo apunta a un problema de la NAP, no de cada cliente.
@@ -26,6 +27,28 @@ export function napDeOrden(t) {
 
 const media = (lista) => (lista.length ? lista.reduce((s, n) => s + n, 0) / lista.length : null);
 
+// Averías agrupadas por `claveDe(orden)` (las sin clave no cuentan): cuántas, de cuántos clientes, sus dos fallas principales y la última.
+function agrupar(averias, claveDe) {
+  const grupos = new Map();
+  for (const t of averias) {
+    const clave = claveDe(t);
+    if (!clave) continue;
+    if (!grupos.has(clave)) grupos.set(clave, { total: 0, clientes: new Set(), fallas: new Map(), ultima: 0, ordenes: [] });
+    const g = grupos.get(clave);
+    const falla = nombreDeFalla(t);
+    g.total += 1;
+    g.clientes.add(soloDigitos(t.cedula) || `orden-${t.id ?? t.codigo}`);
+    g.fallas.set(falla, (g.fallas.get(falla) || 0) + 1);
+    g.ultima = Math.max(g.ultima, Number(t.createdAt));
+    g.ordenes.push({ orden: t, dato: falla });
+  }
+  return new Map([...grupos].map(([clave, { clientes, fallas, ...g }]) => [clave, {
+    ...g,
+    clientes: clientes.size,
+    principales: [...fallas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([nombre]) => nombre),
+  }]));
+}
+
 export function causasDeAveria(ordenes, rango, { tecnico } = {}) {
   const averias = ordenes.filter((t) => t.tipoTrabajo === 'AVERÍA' && Number(t.createdAt) > 0 && delTecnico(t, tecnico));
   const delPeriodo = averias.filter((t) => enRango(diaDe(Number(t.createdAt)), rango));
@@ -45,30 +68,16 @@ export function causasDeAveria(ordenes, rango, { tecnico } = {}) {
     .map(({ duraciones, ...f }) => ({ ...f, pct: porcentaje(f.total, delPeriodo.length), resolucionMedia: media(duraciones) }))
     .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre));
 
-  const naps = new Map();
-  for (const t of delPeriodo) {
-    const nap = napDeOrden(t);
-    if (!nap) continue;
-    if (!naps.has(nap)) naps.set(nap, { nap, total: 0, clientes: new Set(), fallas: new Map(), ultima: 0, ordenes: [] });
-    const n = naps.get(nap);
-    n.total += 1;
-    n.clientes.add(soloDigitos(t.cedula) || `orden-${t.id ?? t.codigo}`);
-    n.fallas.set(nombreDeFalla(t), (n.fallas.get(nombreDeFalla(t)) || 0) + 1);
-    n.ultima = Math.max(n.ultima, Number(t.createdAt));
-    n.ordenes.push({ orden: t, dato: nombreDeFalla(t) });
-  }
-  const porNap = [...naps.values()]
-    .map((n) => ({
-      nap: n.nap,
-      total: n.total,
-      clientes: n.clientes.size,
-      principales: [...n.fallas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([nombre]) => nombre),
-      ultima: n.ultima,
-      ordenes: n.ordenes,
-      sospechosa: n.clientes.size >= CLIENTES_NAP_SOSPECHOSA,
-    }))
+  const naps = agrupar(delPeriodo, napDeOrden);
+  const porNap = [...naps]
+    .map(([nap, n]) => ({ nap, ...n, sospechosa: n.clientes >= CLIENTES_NAP_SOSPECHOSA }))
     .sort((a, b) => b.total - a.total || a.nap.localeCompare(b.nap))
     .slice(0, 10);
+
+  // Por zona van todas (suman el total del periodo) y "Sin zona" queda de última, tenga las que tenga.
+  const porZona = [...agrupar(delPeriodo, (t) => zonaDeOlt(t.olt))]
+    .map(([zona, n]) => ({ zona, ...n, pct: porcentaje(n.total, delPeriodo.length) }))
+    .sort((a, b) => (a.zona === SIN_ZONA) - (b.zona === SIN_ZONA) || b.total - a.total || a.zona.localeCompare(b.zona));
 
   // Evolución: las fallas más frecuentes de todo lo cargado, mes a mes (los últimos meses con averías, sin importar el periodo elegido).
   const porMes = new Map();
@@ -93,6 +102,7 @@ export function causasDeAveria(ordenes, rango, { tecnico } = {}) {
     napsAfectadas: naps.size,
     porFalla,
     porNap,
+    porZona,
     evolucion,
     napsSospechosas: porNap.filter((n) => n.sospechosa),
   };

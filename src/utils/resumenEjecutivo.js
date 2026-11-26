@@ -94,7 +94,7 @@ export function hallazgos({ atencion, cal, pendientesViejas, filasMes, causas, o
   return [...alertas, ...lista.filter((h) => h.nivel === 'ok')];
 }
 
-// Todo lo que muestra el resumen: cifras (dos filas), meses de la tendencia, comparativo por técnico y puntos de atención.
+// Todo lo que muestra el resumen: cifras (dos filas), meses de la tendencia, causas de avería (para la tabla por zona), comparativo por técnico y puntos de atención.
 export function resumenEjecutivo({ ordenes, eventos, contadores, tickets, rango, tecnico, ahora }) {
   const atencion = tiempoDeAtencion(ordenes, rango, { tecnico, metaMs: META_HORAS_RESUMEN * HORA_MS });
   const prod = productividad(ordenes, eventos, rango, ahora, { tecnico });
@@ -137,5 +137,5 @@ export function resumenEjecutivo({ ordenes, eventos, contadores, tickets, rango,
     { etiqueta: 'Pendientes de más de 3 días', valor: pendientesViejas.length, detalle: 'órdenes abiertas hoy' },
   ];
 
-  return { cifras, cifrasMes, filasMes, tecnicos, hallazgos: hallazgos({ atencion, cal, pendientesViejas, filasMes, causas, ordenes, rango, tecnico }) };
+  return { cifras, cifrasMes, filasMes, tecnicos, causas, hallazgos: hallazgos({ atencion, cal, pendientesViejas, filasMes, causas, ordenes, rango, tecnico }) };
 }

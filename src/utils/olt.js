@@ -6,6 +6,18 @@ const normalizar = (texto) => String(texto ?? '').trim().replace(/\s+/g, ' ').to
 
 export const esOltJM = (olt) => normalizar(olt) === OLT_JM;
 
+// La zona del cliente es la de su OLT (cada OLT atiende una zona). Una OLT que no esté aquí sale con su nombre de SmartOLT, para que no se pierda.
+export const SIN_ZONA = 'Sin zona';
+const ZONAS = {
+  'OLT01-GPON-PSOL': 'Piedras del Sol',
+  'OLT02-GPON-PAZ': 'La Paz',
+  'OLT03-GPON-ROTARIA': 'La Rotaria',
+  'OLT04-GPON-TIERRA-NEGRA': 'Tierra Negra',
+  'OLT05-GPON-MARA': 'Mara',
+  [OLT_JM]: 'JM',
+};
+export const zonaDeOlt = (olt) => ZONAS[normalizar(olt)] || String(olt ?? '').trim() || SIN_ZONA;
+
 // Las OLT que traen las ONU de una cédula (lista que devuelve el Worker). Si todas están en la misma, esa; si no hay ninguna con OLT o
 // están en OLT distintas, '' (no se adivina: el cliente puede tener otra ONU de antes en otra OLT).
 export function oltUnica(onus) {

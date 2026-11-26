@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import NombreTecnico from '../../NombreTecnico';
 import { resumenEjecutivo } from '../../../utils/resumenEjecutivo';
+import { NOTA_ZONAS, tablasCausas } from '../../../utils/modelosReporte';
 import { formatoTiempo, textoPorcentaje } from '../../../utils/gestionTecnicos';
 import { useAhora } from '../../../hooks/useAhora';
 import { CifrasDestacadas, CifrasLista } from './Cifras';
@@ -34,6 +35,7 @@ export default function ResumenEjecutivoView({ ordenes, eventos, contadores, tic
         series={[INSTALACIONES, AVERIAS_LOS]}
         meses={r.filasMes.map((f) => ({ mes: f.mes, etiqueta: f.etiqueta, enCurso: f.enCurso, valores: [f.instalaciones.finalizadas, f.los.finalizadas] }))}
       />
+      <TablaReporte titulo="Averías por zona" nota={NOTA_ZONAS} {...tablasCausas(r.causas).porZona} vacio="Ninguna avería reportada en este periodo." />
       <TablaReporte
         titulo="Comparativo por técnico"
         nota="Del periodo elegido. Reincidencia, señal débil y devueltas: menos es mejor."

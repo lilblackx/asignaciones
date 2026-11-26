@@ -2,11 +2,13 @@
 // desde el corte de Finanzas, más las de ORDENES_FUERA_DEL_CORTE), con la OLT que SmartOLT tiene para la cédula del cliente. Desde que se despliega la
 // app, las órdenes nuevas la traen solas; esto es solo para las anteriores. No toca las que ya tienen `olt`.
 //
+// Con --averias llena en su lugar TODAS las averías sin OLT (de cualquier fecha y estado), para el reporte de averías por zona.
+//
 // Por defecto NO escribe nada: cuenta y lista (cuántas son JM, cuántas no, las que SmartOLT no encontró y las dudosas). Con --aplicar escribe.
 // Se puede repetir: lo ya llenado no cambia. Una consulta a SmartOLT por cédula distinta, con pausa entre una y otra.
 //
 // Uso (las llaves van en tu consola, nunca dentro del repo):
-//   PowerShell:  $env:SMARTOLT_API_KEY="..."; node scripts/llenar-olt-ordenes.mjs C:\ruta\a\llave-firebase.json [--aplicar]
+//   PowerShell:  $env:SMARTOLT_API_KEY="..."; node scripts/llenar-olt-ordenes.mjs C:\ruta\a\llave-firebase.json [--averias] [--aplicar]
 //   o con GOOGLE_APPLICATION_CREDENTIALS=C:\ruta\a\llave-firebase.json en lugar de pasar la ruta.
 // Opcionales: APP_ID (por defecto "default-app-id"), SMARTOLT_BASE_URL (por defecto el de la empresa), PAUSA_MS (por defecto 800).
 // Con el emulador: FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 (no hace falta llave de Firebase) y SMARTOLT_BASE_URL apuntando a un SmartOLT de mentira.
@@ -21,6 +23,7 @@ import { clasificarOlt, esOltJM } from '../src/utils/olt.js';
 import { MIN_DIGITOS_CEDULA, soloDigitos } from '../src/utils/clienteSmartolt.js';
 
 const aplicar = process.argv.includes('--aplicar');
+const soloAverias = process.argv.includes('--averias');
 const llave = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const env = { SMARTOLT_API_KEY: process.env.SMARTOLT_API_KEY, SMARTOLT_BASE_URL: process.env.SMARTOLT_BASE_URL || 'https://networkspeed.smartolt.com' };
 if (!env.SMARTOLT_API_KEY) { console.error('Falta la llave de SmartOLT: $env:SMARTOLT_API_KEY="..." (no se guarda en ningún archivo).'); process.exit(1); }
@@ -43,9 +46,11 @@ const ordenes = todasLasOrdenes(tickets, reportes);
 // Las mismas que revisa Finanzas: lo pagable desde el corte y las de la excepción (el periodo elegido es "todo").
 const TODO = { desde: '0000-01-01', hasta: '9999-12-31' };
 const items = itemsParaRevisar({ ordenes, rango: rangoPagable(TODO), rangoElegido: TODO });
-const deFinanzas = items.filter((i) => !i.registro);
+const deFinanzas = soloAverias
+  ? ordenes.filter((t) => t.tipoTrabajo === 'AVERÍA').map((orden) => ({ clave: claveOrden(orden), orden, tecnico: orden.tecnico || 'sin técnico' }))
+  : items.filter((i) => !i.registro);
 const sinOlt = deFinanzas.filter((i) => !String(i.orden.olt || '').trim());
-console.log(`Órdenes que ven Finanzas y la Revisión: ${deFinanzas.length}. Ya con OLT: ${deFinanzas.length - sinOlt.length}. Sin OLT: ${sinOlt.length}.`);
+console.log(`${soloAverias ? 'Averías' : 'Órdenes que ven Finanzas y la Revisión'}: ${deFinanzas.length}. Ya con OLT: ${deFinanzas.length - sinOlt.length}. Sin OLT: ${sinOlt.length}.`);
 
 // --- Una consulta a SmartOLT por cédula distinta ---
 const cedulaDe = (i) => soloDigitos(i.orden.cedula);

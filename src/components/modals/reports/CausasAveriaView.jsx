@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { causasDeAveria, CLIENTES_NAP_SOSPECHOSA } from '../../../utils/causasAveria';
-import { cifrasCausas, tablasCausas, textoNapSospechosa } from '../../../utils/modelosReporte';
+import { NOTA_ZONAS, cifrasCausas, tablasCausas, textoNapSospechosa } from '../../../utils/modelosReporte';
 import Cifras from './Cifras';
 import ListaHallazgos from './ListaHallazgos';
 import BarrasReporte from './BarrasReporte';
 import TablaReporte from './TablaReporte';
 import AvisoHistorial from './AvisoHistorial';
 
-// Qué fallas se reportan, cuánto tardan en resolverse y en qué NAPs se concentran.
+// Qué fallas se reportan, cuánto tardan en resolverse y en qué zonas y NAPs se concentran.
 export default function CausasAveriaView({ ordenes, rango, tecnico, historial }) {
   const causas = useMemo(() => causasDeAveria(ordenes, rango, { tecnico }), [ordenes, rango, tecnico]);
   const tablas = useMemo(() => tablasCausas(causas), [causas]);
@@ -28,6 +28,7 @@ export default function CausasAveriaView({ ordenes, rango, tecnico, historial })
         {...tablas.evolucion}
         vacio="Sin averías en el historial cargado."
       />
+      <TablaReporte titulo="Averías por zona" nota={NOTA_ZONAS} {...tablas.porZona} vacio="Ninguna avería reportada en este periodo." />
       <TablaReporte
         titulo="NAPs con más averías"
         nota={`Una NAP con averías de ${CLIENTES_NAP_SOSPECHOSA} o más clientes distintos apunta a un problema de la NAP, no de cada cliente.`}

@@ -35,6 +35,11 @@ check('cuenta solo averías del periodo, sin otros tipos', [c.total, c.resueltas
 check('por falla: total, porcentaje, resueltas, canceladas y tiempo medio de resolución', c.porFalla.map((f) => [f.nombre, f.total, f.pct, f.resueltas, f.canceladas, f.resolucionMedia]), [['LOS', 3, 60, 3, 0, 3 * HORA], ['SIN SEÑAL', 2, 40, 0, 1, null]]);
 check('tiempo medio de resolución total y NAPs afectadas', [c.resolucionMedia, c.napsAfectadas], [3 * HORA, 2]);
 check('por NAP: averías, clientes distintos y fallas principales', c.porNap.map((n) => [n.nap, n.total, n.clientes, n.principales, n.sospechosa]), [['N10D14', 3, 3, ['LOS'], true], ['O07D05', 2, 2, ['SIN SEÑAL'], false]]);
+const conZona = causasDeAveria([
+  averia('1', { olt: 'OLT02-GPON-PAZ' }), averia('2', { olt: ' jmtv  conexiones ' }), averia('3', { olt: 'JMTV CONEXIONES' }),
+  averia('4'), averia('5'), averia('6'), averia('7', { olt: 'OLT09-NUEVA' }),
+], RANGO);
+check('por zona: sale de la OLT, una OLT nueva conserva su nombre y "Sin zona" va de última; suman el total', conZona.porZona.map((z) => [z.zona, z.total, z.pct, z.clientes]), [['JM', 2, 29, 2], ['La Paz', 1, 14, 1], ['OLT09-NUEVA', 1, 14, 1], ['Sin zona', 3, 43, 3]]);
 check('las NAPs con averías de 3 o más clientes se marcan sospechosas', c.napsSospechosas.map((n) => n.nap), ['N10D14']);
 check('la evolución trae las fallas principales y los meses con averías', [c.evolucion.fallas, c.evolucion.filas.map((f) => [f.mes, f.valores, f.total])], [['LOS', 'SIN SEÑAL'], [['2026-09', [1, 0], 1], ['2026-10', [3, 2], 5]]]);
 check('el filtro de técnico recorta todo', causasDeAveria(ordenes, RANGO, { tecnico: 'otro' }).total, 0);

@@ -206,12 +206,15 @@ export function cifrasCausas(c) {
 const fechaCorta = (ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(ms));
 export const textoNapSospechosa = (n) => `La NAP ${n.nap} tuvo ${n.total} averías de ${n.clientes} clientes distintos: posible problema en la NAP.`;
 
-// Las tablas de causas (las comparten la pantalla y el documento): por falla, evolución por mes y NAPs.
+export const NOTA_ZONAS = 'La zona es la de la OLT de la que depende el cliente. "Sin zona": órdenes que no tienen la OLT guardada.';
+
+// Las tablas de causas (las comparten la pantalla y el documento): por falla, evolución por mes, zonas y NAPs.
 export function tablasCausas(c) {
   const evolucion = c.evolucion;
   return {
     porFalla: { columnas: [{ titulo: 'Falla' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Resueltas', derecha: true }, { titulo: 'Canceladas', derecha: true }, { titulo: 'Resolución media', derecha: true }], filas: c.porFalla.map((f) => [f.nombre, String(f.total), `${f.pct}%`, String(f.resueltas), String(f.canceladas), f.resolucionMedia === null ? '-' : formatoTiempo(f.resolucionMedia)]) },
     evolucion: { columnas: [{ titulo: 'Mes' }, ...evolucion.fallas.map((f) => ({ titulo: f, derecha: true })), { titulo: 'Total', derecha: true }], filas: evolucion.filas.map((f) => [etiquetaMes(f.mes), ...f.valores.map(String), String(f.total)]) },
+    porZona: { columnas: [{ titulo: 'Zona' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porZona.map((z) => [z.zona, String(z.total), `${z.pct}%`, String(z.clientes), z.principales.join(', '), fechaCorta(z.ultima)]) },
     porNap: { columnas: [{ titulo: 'NAP' }, { titulo: 'Averías', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porNap.map((n) => [n.nap, String(n.total), String(n.clientes), n.principales.join(', '), fechaCorta(n.ultima)]) },
   };
 }
@@ -226,6 +229,7 @@ export function documentoCausasAveria(ctx) {
     ...(c.porFalla.length ? [{ tipo: 'grafico', variante: 'barras', titulo: 'Averías por tipo de falla', series: [{ nombre: 'Averías', color: AZUL }], categorias: c.porFalla.slice(0, 10).map((f) => ({ etiqueta: f.nombre, valores: [f.total], textos: [`${f.total} (${f.pct}%)`] })) }] : []),
     { tipo: 'tabla', titulo: 'Detalle por falla', ...t.porFalla, vacio: 'Ninguna avería reportada en este periodo.' },
     { tipo: 'tabla', titulo: 'Evolución mensual de las fallas más frecuentes', nota: 'Averías reportadas cada mes (todo el historial cargado, sin importar el periodo elegido).', ...t.evolucion, vacio: 'Sin averías en el historial cargado.' },
+    { tipo: 'tabla', titulo: 'Averías por zona', nota: NOTA_ZONAS, ...t.porZona, vacio: 'Ninguna avería reportada en este periodo.' },
     { tipo: 'tabla', titulo: 'NAPs con más averías', ...t.porNap, vacio: 'Ninguna avería tiene NAP registrada.' },
     { tipo: 'texto', texto: `Cada avería cuenta en el día en que se reportó. Una NAP con averías de ${CLIENTES_NAP_SOSPECHOSA} o más clientes distintos en el periodo apunta a un problema de la NAP, no de cada cliente.` },
   ]);
@@ -240,6 +244,7 @@ export function documentoResumenEjecutivo(ctx) {
     { tipo: 'cifras', items: r.cifrasMes },
     { tipo: 'lista', titulo: 'Puntos de atención', items: r.hallazgos },
     { tipo: 'grafico', variante: 'columnas', titulo: 'Finalizadas por mes', subtitulo: 'Instalaciones y averías LOS terminadas (todo el negocio)', series: [{ nombre: 'Instalaciones', color: AZUL }, { nombre: 'Averías LOS', color: NARANJA }], categorias: r.filasMes.map((f) => ({ etiqueta: `${f.etiqueta}${f.enCurso ? '*' : ''}`, valores: [f.instalaciones.finalizadas, f.los.finalizadas] })) },
+    { tipo: 'tabla', titulo: 'Averías por zona', nota: NOTA_ZONAS, ...tablasCausas(r.causas).porZona, vacio: 'Ninguna avería reportada en este periodo.' },
     { tipo: 'tabla', titulo: 'Comparativo por técnico', nota: 'Del periodo elegido. Reincidencia, señal débil y devueltas: menos es mejor.', columnas: [{ titulo: 'Técnico' }, { titulo: 'Finalizadas', derecha: true }, { titulo: 'Atención media', derecha: true }, { titulo: 'Por hora activa', derecha: true }, { titulo: 'Reincidencia', derecha: true }, { titulo: 'Señal débil', derecha: true }, { titulo: 'Devueltas', derecha: true }], filas: r.tecnicos.map((f) => [f.tecnico, String(f.finalizadas), f.atencionMedia === null ? '-' : formatoTiempo(f.atencionMedia), f.porHora === null ? '-' : decimalHora(f.porHora), textoPorcentaje(f.pctReincidencia), textoPorcentaje(f.pctDebil), textoPorcentaje(f.pctDevueltas)]), vacio: 'Sin órdenes finalizadas ni actividad en este periodo.' },
     { tipo: 'texto', texto: '* Mes en curso: incompleto, no es comparable con un mes terminado. Las alertas se activan con estos umbrales: menos de 80% de órdenes resueltas en 48 h, pendientes de más de 3 días, reincidencia mayor a 10%, señal débil mayor a 20%, devoluciones mayores a 15%, caída de finalizadas de 20% o más entre meses completos y aumento de 5 puntos en la tasa de cancelación.' },
   ]);
