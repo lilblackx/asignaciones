@@ -125,7 +125,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {item.descuento > 0 && item.descuentoDe && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Descuento de {dolares(item.descuento)} de la orden {item.descuentoDe.codigo || 's/c'} ({item.descuentoDe.tecnico}) por esta garantía: se le suma a {legible(item.tecnico)}.</p>}
           {item.corregida && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Corregida: {[item.revision?.tecnicoCorregido && `técnico ${item.revision.tecnicoCorregido} (era ${item.tecnicoOriginal})`, item.revision?.conceptoCorregido && `concepto ${nombreConcepto(item.revision.conceptoCorregido)}${item.conceptoOriginal ? ` (era ${nombreConcepto(item.conceptoOriginal)})` : ''}`].filter(Boolean).join(' · ')}</p>}
           {item.cambioDespues && <p className="text-xs font-bold text-amber-800 dark:text-amber-300">La orden cambió después de revisarse: hay que revisarla otra vez.</p>}
-          {sinPago && <Aviso nivel="atencion" compact titulo="Falta el pago del cliente">Lo registra el técnico{item.orden.tecnico ? ` (${item.orden.tecnico})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</Aviso>}
+          {sinPago && <Aviso nivel="atencion" compact titulo="Falta el pago del cliente">Lo registra el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</Aviso>}
           {sinDetalles && !sinPago && <Aviso nivel="atencion" compact>{sinDetalles}</Aviso>}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
           <VerFotosOrden orden={item.orden} className="mt-0.5" />

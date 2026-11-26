@@ -93,8 +93,8 @@ export const TIPOS_POR_TRABAJO = {
 // FINANZAS: ve los cobros y los reportes de las órdenes (sin tocarlas) y lleva la conciliación de cobros y el pago a técnicos.
 // INFRAESTRUCTURA: ve las instalaciones realizadas con la NAP y el puerto de cada cliente nuevo (solo lectura).
 // ADMINISTRACION: concilia los pagos que los clientes hacen por las órdenes (ve las órdenes en solo lectura y escribe solo esos pagos).
-// Cómo se muestra cada rol. El valor guardado en el perfil (y que usan las reglas) no cambia: PROMOTORA se ve "VENTAS".
-const ETIQUETAS_ROL = { PROMOTORA: 'VENTAS', TECNICO: 'TÉCNICO', ALMACEN: 'ALMACÉN', ADMINISTRACION: 'ADMINISTRACIÓN' };
+// Cómo se muestra cada rol, con mayúscula inicial. El valor guardado en el perfil (y que usan las reglas) no cambia: PROMOTORA se ve "Ventas".
+const ETIQUETAS_ROL = { ADMIN: 'Admin', USUARIO: 'Usuario', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Ventas', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
 export const etiquetaRol = (rol) => ETIQUETAS_ROL[rol] || rol;
 
 // El módulo y el rol ADMINISTRACION (conciliar los pagos de los clientes). En false no hay menú, ni cuenta que crear, ni avisos; el técnico igual registra el pago de cada orden y

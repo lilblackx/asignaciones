@@ -38,7 +38,7 @@ const pendiente = orden({ estado: 'PENDIENTE', finalizadoEn: null });
 const todas = [instalacion, averiaCobrada, averiaExonerada, lowSignal, averiaSinCobro, averiaGarantia, averiaCancelada, mudanza, garantiaVisita, otroTecnico, sinTecnico, fueraDeRango, pendiente];
 
 // --- El rol ---
-check('el rol existe y se muestra tal cual', [ROLES.FINANZAS, etiquetaRol('FINANZAS')], ['FINANZAS', 'FINANZAS']);
+check('el rol existe y se muestra tal cual', [ROLES.FINANZAS, etiquetaRol('FINANZAS')], ['FINANZAS', 'Finanzas']);
 
 // --- Qué se le paga al técnico ---
 check('instalación finalizada: se paga', conceptoDePago(instalacion, 'INSTALACIONES'), 'INSTALACION');

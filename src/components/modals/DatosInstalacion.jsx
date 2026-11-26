@@ -33,7 +33,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
 
       <div className="space-y-1">
         <label htmlFor="pf-serial" className={claseEtiqueta}>
-          SERIAL <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
+          Serial <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
         </label>
         <div className="flex items-stretch gap-2">
         <input

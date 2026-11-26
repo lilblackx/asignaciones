@@ -17,6 +17,7 @@ import { TIPO_PAGO, pagoClienteDe } from '../../utils/pagoEnOrden';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
+import { legible } from '../../utils/nombreTecnico';
 
 const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
@@ -123,7 +124,7 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
               </Dato>
             </div>
             <Dato copiado={copiado} onCopiar={copiar} clave="trabajo" etiqueta="Trabajo" valor={[oracion(cobro.tipoTrabajo), cobro.falla].filter(Boolean).join(' · ')} copiable={false} />
-            <Dato copiado={copiado} onCopiar={copiar} clave="tecnico" etiqueta="Técnico" valor={cobro.tecnico} copiable={false} />
+            <Dato copiado={copiado} onCopiar={copiar} clave="tecnico" etiqueta="Técnico" valor={legible(cobro.tecnico || '')} copiable={false} />
             <Dato copiado={copiado} onCopiar={copiar} clave="emitido" etiqueta="Emitido" valor={`${fechaHora(cobro.creadoEn)}${pendiente ? ` · ${diasEsperando(cobro)} d esperando` : ''}`} copiable={false} />
             {!pendiente && <Dato copiado={copiado} onCopiar={copiar} clave="cargado" etiqueta="Cargado en el portal" valor={`${cobro.cargadoPor} · ${fechaHora(cobro.cargadoEn)}`} copiable={false} />}
           </div>

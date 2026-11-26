@@ -9,6 +9,7 @@ import AvisoCambioDeOrden from '../AvisoCambioDeOrden';
 import AvisoRevision from '../AvisoRevision';
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
+import { legible } from '../../utils/nombreTecnico';
 
 // El técnico (o la oficina) deja la orden esperando a infraestructura, con el motivo (ver utils/infraestructura).
 // `onConfirmar(ticket, motivo)` guarda y avisa; devuelve true si se pudo. `esTecnico` solo cambia lo que se explica.
@@ -66,7 +67,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
             <p className="text-etiqueta text-muted-foreground ml-1">
               {esTecnico
                 ? 'La orden sale de tu lista y la oficina recibe un aviso. Cuando infraestructura termine, la oficina decide cómo sigue.'
-                : `La orden sale de la lista del técnico${ticket.tecnico ? ` (${ticket.tecnico})` : ''} y queda esperando en "En infraestructura". Tú decides cómo sigue.`}
+                : `La orden sale de la lista del técnico${ticket.tecnico ? ` (${legible(ticket.tecnico)})` : ''} y queda esperando en "En infraestructura". Tú decides cómo sigue.`}
             </p>
           </div>
           <AccionesConfirmacion

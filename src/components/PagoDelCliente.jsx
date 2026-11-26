@@ -5,6 +5,7 @@ import { formatoMontoBs, textoMonto } from '../utils/cobro';
 import { faltaElPago, partesDePago, textoMontosPago } from '../utils/pagoCliente';
 import { TIPO_PAGO, avisosDePago, lineaDePago, pagoClienteDe, pagoVisibleEnFinanzas } from '../utils/pagoEnOrden';
 import { EtiquetaFalta } from './FaltaPorCompletar';
+import { legible } from '../utils/nombreTecnico';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -117,7 +118,7 @@ export default function PagoDelCliente({ orden, bloque = false, tamano = 'normal
   if (bloque) {
     return (
       <div className={`rounded-campo border px-3 py-2.5 ${tono.caja} ${className}`}>
-        <p className="text-sm font-black text-foreground">Pago del cliente <span className="font-bold text-card-foreground">({p.aNombreDelTecnico ? `registrado por la oficina (${p.registradoPor || 'administrador'}) a nombre de ${orden.tecnico || 'el técnico'}` : `registrado por ${orden.tecnico || p.registradoPor || 'el técnico'}`})</span></p>
+        <p className="text-sm font-black text-foreground">Pago del cliente <span className="font-bold text-card-foreground">({p.aNombreDelTecnico ? `registrado por la oficina (${p.registradoPor || 'administrador'}) a nombre de ${legible(orden.tecnico || '') || 'el técnico'}` : `registrado por ${legible(orden.tecnico || '') || p.registradoPor || 'el técnico'}`})</span></p>
         <div className="mt-2"><FichaDelPago pago={p} copiable /></div>
         <p className="mt-2 text-xs text-card-foreground">
           {p.registradoEn ? `Registrado el ${fechaHora(p.registradoEn)}` : ''}

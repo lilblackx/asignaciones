@@ -22,14 +22,14 @@ const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9
 const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ...(ADMINISTRACION_ACTIVA ? [ROLES.ADMINISTRACION] : []), ROLES.ADMIN].map(r => ({ value: r, label: etiquetaRol(r) }));
 // El nombre del rol va en el campo y su explicación en la lista (antes todo en una línea, que se cortaba con "...").
 const ROL_NUEVO_ITEMS = [
-  { value: ROLES.USUARIO, label: 'USUARIO', descripcion: 'Sin Técnicos, Usuarios ni Tasa y pagos' },
-  { value: ROLES.TECNICO, label: 'TÉCNICO', descripcion: 'Sus asignaciones y pre-finalizar' },
-  { value: ROLES.ALMACEN, label: 'ALMACÉN', descripcion: 'Solo ve Materiales' },
-  { value: ROLES.PROMOTORA, label: 'VENTAS', descripcion: 'Ve sus instalaciones, o todas con "Ver todas"' },
-  { value: ROLES.FINANZAS, label: 'FINANZAS', descripcion: 'Cobros, pago a técnicos y reportes; no toca las órdenes' },
-  { value: ROLES.INFRAESTRUCTURA, label: 'INFRAESTRUCTURA', descripcion: 'Ve las instalaciones con su NAP y puerto' },
-  ...(ADMINISTRACION_ACTIVA ? [{ value: ROLES.ADMINISTRACION, label: 'ADMINISTRACIÓN', descripcion: 'Concilia los pagos de los clientes; no toca las órdenes' }] : []),
-  { value: ROLES.ADMIN, label: 'ADMIN', descripcion: 'Acceso total' }
+  { value: ROLES.USUARIO, label: etiquetaRol(ROLES.USUARIO), descripcion: 'Sin Técnicos, Usuarios ni Tasa y pagos' },
+  { value: ROLES.TECNICO, label: etiquetaRol(ROLES.TECNICO), descripcion: 'Sus asignaciones y pre-finalizar' },
+  { value: ROLES.ALMACEN, label: etiquetaRol(ROLES.ALMACEN), descripcion: 'Solo ve Materiales' },
+  { value: ROLES.PROMOTORA, label: etiquetaRol(ROLES.PROMOTORA), descripcion: 'Ve sus instalaciones, o todas con "Ver todas"' },
+  { value: ROLES.FINANZAS, label: etiquetaRol(ROLES.FINANZAS), descripcion: 'Cobros, pago a técnicos y reportes; no toca las órdenes' },
+  { value: ROLES.INFRAESTRUCTURA, label: etiquetaRol(ROLES.INFRAESTRUCTURA), descripcion: 'Ve las instalaciones con su NAP y puerto' },
+  ...(ADMINISTRACION_ACTIVA ? [{ value: ROLES.ADMINISTRACION, label: etiquetaRol(ROLES.ADMINISTRACION), descripcion: 'Concilia los pagos de los clientes; no toca las órdenes' }] : []),
+  { value: ROLES.ADMIN, label: etiquetaRol(ROLES.ADMIN), descripcion: 'Acceso total' }
 ];
 const SELECT_FORM_CLASS = claseSelector('grande');
 

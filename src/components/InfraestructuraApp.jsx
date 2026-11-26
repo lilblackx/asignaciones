@@ -25,6 +25,7 @@ import { FilaDeslizable } from './BarraFiltros';
 import HistorialInfra from './HistorialInfra';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
+import { legible } from '../utils/nombreTecnico';
 
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const dato = (valor) => valor || '-';
@@ -226,7 +227,7 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
                           <div className="min-w-0"><p className={ETIQUETA}>Puerto</p><p className="text-sm font-black">{dato(f.puerto)}</p></div>
                         </div>
                         {f.direccion && <p className="text-xs text-card-foreground break-words">{f.direccion}</p>}
-                        <p className="text-xs text-muted-foreground">Técnico: {dato(f.tecnico)} · Puertos libres: {dato(f.puertosDisponibles)}</p>
+                        <p className="text-xs text-muted-foreground">Técnico: {dato(legible(f.tecnico || ''))} · Puertos libres: {dato(f.puertosDisponibles)}</p>
                         {botonPlantilla(f, 'w-full')}
                         <div className="border-t border-border pt-1">{checkAnotada(f, true)}</div>
                       </li>
@@ -248,7 +249,7 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
                             <td className="px-3 py-2.5 whitespace-nowrap font-bold">{dato(f.codigo)}</td>
                             <td className="px-3 py-2.5 min-w-[8rem]">{dato(f.cliente)}</td>
                             <td className="px-3 py-2.5 min-w-[10rem] text-card-foreground">{dato(f.direccion)}</td>
-                            <td className="px-3 py-2.5 min-w-[7rem]">{dato(f.tecnico)}</td>
+                            <td className="px-3 py-2.5 min-w-[7rem]">{dato(legible(f.tecnico || ''))}</td>
                             <td className="px-3 py-2.5 whitespace-nowrap font-black">{dato(f.nap)}</td>
                             <td className="px-3 py-2.5 whitespace-nowrap font-black">{dato(f.puerto)}</td>
                             <td className="px-3 py-2.5 whitespace-nowrap">{dato(f.puertosDisponibles)}</td>

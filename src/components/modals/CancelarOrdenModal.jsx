@@ -8,6 +8,7 @@ import { MAX_LARGO_MOTIVO_CANCELACION, parseMotivoCancelacion } from '../../util
 import { cambioMientrasAbierta } from '../../utils/concurrencia';
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
+import { legible } from '../../utils/nombreTecnico';
 
 // Cancelar una orden (el único estado de "baja" que existe: ya no hay eliminadas). Pide el motivo, que se ve en la lista, el historial, ventas y los
 // reportes. `ticket` es la orden en vivo: si otra persona la cancela o la finaliza mientras se escribe el motivo, se avisa y no se deja cancelar.
@@ -62,7 +63,7 @@ export default function CancelarOrdenModal({ ticket, onConfirmar, onClose }) {
             />
             {error && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{error}</p>}
             <p className="text-etiqueta text-muted-foreground ml-1">
-              La orden queda CANCELADA y se ve en la lista, el historial, ventas y los reportes.{ticket.tecnico ? ` ${ticket.tecnico} recibe un aviso con el motivo.` : ''}
+              La orden queda cancelada y se ve en la lista, el historial, ventas y los reportes.{ticket.tecnico ? ` ${legible(ticket.tecnico)} recibe un aviso con el motivo.` : ''}
             </p>
           </div>
           <AccionesConfirmacion

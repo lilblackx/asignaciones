@@ -3,6 +3,7 @@ import FormularioPagoCliente from '../FormularioPagoCliente';
 import { cobroEsperadoDe } from '../../utils/pagoCliente';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
+import { legible } from '../../utils/nombreTecnico';
 
 // Solo el ADMIN, desde Revisión: registra el pago del cliente de una orden a nombre del técnico, cuando el técnico no lo ha registrado y la orden está esperando para aprobarse. Pide escribir por qué lo registra
 // la oficina y queda marcado en la orden, en el pago y en el historial ("registrado por la oficina a nombre del técnico"). Si el cliente todavía no pagó, también puede dejarlo como "paga después".
@@ -24,7 +25,7 @@ export default function RegistrarPagoOficinaModal({ orden, cuentasEmpresa = [], 
         </div>
         <div className="p-4 space-y-4">
           <p className="text-xs text-muted-foreground">
-            {orden.tecnico ? `${orden.tecnico} todavía no registró el pago de esta orden. ` : ''}Anota el pago que el cliente hizo y escribe por qué lo registras tú. Queda en el historial con tu nombre y la hora, marcado como
+            {orden.tecnico ? `${legible(orden.tecnico)} todavía no registró el pago de esta orden. ` : ''}Anota el pago que el cliente hizo y escribe por qué lo registras tú. Queda en el historial con tu nombre y la hora, marcado como
             registrado por la oficina; el técnico ya no tendrá que registrarlo.
           </p>
           {pagoAcordado && <Aviso nivel="exito" compact>Al crear la orden se anotó que el cliente ya pagó: el formulario trae esos datos. Revísalos y regístralos.</Aviso>}

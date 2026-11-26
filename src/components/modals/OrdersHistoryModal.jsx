@@ -22,6 +22,7 @@ import Chip from '../Chip';
 import { BUSCADOR, CAMPO_FECHA, SELECTOR } from '../estilos';
 import { fallaVisible } from '../../utils/fallaVisible';
 import { oracion } from '../../utils/oracion';
+import { FilaDeslizable } from '../BarraFiltros';
 
 const PAGE_SIZE = 25;
 const ESTADOS = ['PENDIENTE', 'PRE-FINALIZADO', 'FINALIZADO', 'CANCELADO'];
@@ -151,15 +152,15 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
           </div>
 
           {/* Atajos por estado, siempre a la vista (antes solo estaban dentro del panel de Filtros). */}
-          <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+          <FilaDeslizable ariaLabel="Filtrar por estado">
             <Chip activo={estado === ''} tamano="compacto" type="button" onClick={() => withResetValue(setEstado)('')}>Todas <span className="font-medium">({allOrders.length})</span></Chip>
             {ESTADOS.map((s) => {
               const n = allOrders.filter((o) => o.estado === s).length;
               return n > 0 ? (
-                <Chip key={s} activo={estado === s} tamano="compacto" type="button" onClick={() => withResetValue(setEstado)(estado === s ? '' : s)}>{s} <span className="font-medium">({n})</span></Chip>
+                <Chip key={s} activo={estado === s} tamano="compacto" type="button" onClick={() => withResetValue(setEstado)(estado === s ? '' : s)}>{oracion(s)} <span className="font-medium">({n})</span></Chip>
               ) : null;
             })}
-          </div>
+          </FilaDeslizable>
 
           <Colapsable>{filtersOpen && (
             <div className="rounded-card border border-transparent bg-card p-3 space-y-3 shadow-card">

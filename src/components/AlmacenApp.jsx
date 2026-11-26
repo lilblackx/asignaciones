@@ -1,3 +1,4 @@
+import { etiquetaRol } from '../constants';
 import { Cable, RefreshCw } from 'lucide-react';
 import { useToast } from '../hooks/useToast';
 import { useTema } from '../hooks/useTema';
@@ -39,7 +40,7 @@ export default function AlmacenApp({ auth }) {
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-dvh bg-fondo text-foreground flex flex-col font-sans transition-colors duration-200">
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
-        <EncabezadoSimple contexto={cargado ? (error ? 'No se pudo actualizar.' : `Actualizado ${tiempoTranscurrido(actualizadoEn, ahora)}.`) : ''} titulo="Almacén" icono={Cable} nombre={currentUserName || currentUser} rol={role} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
+        <EncabezadoSimple contexto={cargado ? (error ? 'No se pudo actualizar.' : `Actualizado ${tiempoTranscurrido(actualizadoEn, ahora)}.`) : ''} titulo="Almacén" icono={Cable} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
 
         <main className="flex-1 w-full">
           {cargado && (

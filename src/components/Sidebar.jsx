@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BarChart, Cable, ChevronsLeft, ChevronsRight, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, Settings, ShieldCheck, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
-import { ADMINISTRACION_ACTIVA } from '../constants';
+import { ADMINISTRACION_ACTIVA, etiquetaRol } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import { iniciales } from '../utils/nombreTecnico';
 import { usePresencia } from '../hooks/usePresencia';
@@ -146,7 +146,7 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
             </span>
             <div className={`min-w-0 flex-1 leading-tight ${colapsado ? 'lg:hidden' : ''}`} title={`${nombre} · conectado`}>
               <p className="truncate text-sm font-black text-foreground">{nombre}</p>
-              <p className="truncate text-etiqueta font-bold text-muted-foreground">{rol}</p>
+              <p className="truncate text-etiqueta font-bold text-muted-foreground">{etiquetaRol(rol)}</p>
             </div>
             <button type="button" onClick={onCambiarTema} aria-label="Cambiar tema" title="Cambiar tema" className={BOTON_PIE}>
               {isDarkMode ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}

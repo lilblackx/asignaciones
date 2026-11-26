@@ -28,6 +28,7 @@ import BarraFiltros from '../BarraFiltros';
 import Boton from '../Boton';
 import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
+import { legible } from '../../utils/nombreTecnico';
 
 // `enPagina`: el mismo contenido como página dentro del marco del administrador (sin ventana ni barra negra propia: el título y el menú los pone la pantalla que la contiene).
 // Revisión de órdenes (solo ADMIN): la barrera entre las órdenes y Finanzas. Aquí un administrador revisa lo que se va a pagar y solo lo que aprueba llega a Finanzas. Lo ya pagado no
@@ -278,10 +279,10 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           ) : secciones.map(([nombre, lista]) => {
             const pendientes = lista.filter((i) => i.estadoRevision === 'PENDIENTE');
             return (
-              <section key={nombre} aria-label={nombre} className={`${TARJETA} p-4 space-y-3`}>
+              <section key={nombre} aria-label={legible(nombre)} className={`${TARJETA} p-4 space-y-3`}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-lg font-bold text-foreground">{nombre === SIN_TECNICO ? 'Sin técnico en la ficha' : nombre}</h3>
+                    <h3 className="text-lg font-bold text-foreground">{nombre === SIN_TECNICO ? 'Sin técnico en la ficha' : legible(nombre)}</h3>
                     <span className={`${CHIP} bg-card border border-border dark:bg-secondary text-foreground`}>{lista.length} {lista.length === 1 ? 'orden' : 'órdenes'} · {dolares(lista.reduce((s, i) => s + precio(i), 0))}</span>
                   </div>
                   {pendientes.length > 0 && nombre !== SIN_TECNICO && (
