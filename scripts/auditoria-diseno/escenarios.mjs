@@ -54,6 +54,8 @@ const preFinalizarInstalacion = [
   { id: 'pf-equipo-errores', preparar: siguiente, limpiar: seguir },
   // El escáner de serial (cámara de prueba del navegador: no lee nada, así que se ve la fase de "escaneando").
   { id: 'escaner', preparar: async (n) => { if (!(await n.clicEtiqueta('^escanear el serial con la cámara$'))) return false; await n.dormir(1500); return true; }, limpiar: async (n) => { await n.ev(() => document.querySelector('[role="dialog"][aria-label="Escanear serial"] button[aria-label="Cerrar"]')?.click()); await n.dormir(400); } },
+  // El escáner leyendo de verdad: solo si se indica un video para la cámara de prueba (AUDITORIA_VIDEO=ruta.mjpeg, con un QR a cuadro completo): con un serial válido sale "Código leído"; con otro código (la MAC), "Ese no es el PON S/N".
+  { id: 'escaner-camara', soloSi: () => Boolean(process.env.AUDITORIA_VIDEO), preparar: async (n) => { if (!(await n.clicEtiqueta('^escanear el serial con la cámara$'))) return false; await n.dormir(5000); return true; }, limpiar: async (n) => { await n.ev(() => document.querySelector('[role="dialog"][aria-label="Escanear serial"] button[aria-label="Cerrar"]')?.click()); await n.dormir(400); } },
   { id: 'pf-equipo-lleno', preparar: async (n) => { await llenar(n, { 'Ej. HWTC1A2B3C4D': 'HWTC1A2B3C4D', 'Ej. 100': '100', 'Ej. NAP 08': 'NAP 08', 'Ej. 3': '3' }); return true; }, limpiar: seguir },
   { id: 'pf-cable', preparar: siguiente, limpiar: seguir },
   { id: 'pf-cable-errores', preparar: siguiente, limpiar: seguir },
@@ -140,7 +142,7 @@ export default [
       // La consulta de cobro de un recableado (AR701 de la siembra).
       { id: 'consulta-cobro-orden', preparar: (n) => n.ev(() => { const m = [...document.querySelectorAll('button[aria-expanded]')].find((x) => x.getClientRects().length && /^consulta de cobro/i.test(x.innerText.trim())); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); const e = m || [...document.querySelectorAll('[role="alert"], [role="status"]')].find((x) => x.getClientRects().length && /consulta de cobro/i.test(x.innerText)); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }), espera: 1000 },
       { id: 'avisos-orden', preparar: (n) => n.ev(() => { const m = [...document.querySelectorAll('button[aria-expanded]')].find((x) => x.getClientRects().length && /^en infraestructura/i.test(x.innerText.trim())); if (m && m.getAttribute('aria-expanded') === 'false') m.click(); const e = m || [...document.querySelectorAll('[role="status"], [role="alert"]')].find((x) => /en infraestructura/i.test(x.innerText)); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }), espera: 800 },
-      { id: 'tecnicos-lista', preparar: (n) => n.clic('técnicos ·'), limpiar: (n) => n.clic('técnicos ·') },
+      { id: 'tecnicos-lista', viewports: ['movil', '320'], preparar: (n) => n.clic('activos ·'), limpiar: (n) => n.clic('activos ·') },
       // La campana de la oficina con sus avisos (el pre-finalizado de la siembra y los que genera la app).
       { id: 'notificaciones', preparar: (n) => n.clicEtiqueta('^notificaciones'), limpiar: (n) => n.esc() },
       // El pegado manual de la ubicación (el ícono "Sin ubicación" de una orden): la ventana con su encabezado y esquinas.
@@ -167,7 +169,7 @@ export default [
     clave: 'Admin1234',
     pantallas: [
       { id: 'cierre', preparar: (n) => n.irAModulo('Cierre') },
-      { id: 'cierre-ejecutar', preparar: (n) => n.clic('ejecutar cierre') },
+      { id: 'cierre-ejecutar', preparar: (n) => n.clic('hacer el cierre') },
       { id: 'historial', preparar: (n) => n.irAModulo('Historial') },
       { id: 'historial-filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') },
       { id: 'historial-fila', preparar: (n) => n.ev(() => { const b = [...document.querySelectorAll('button[aria-expanded="false"]')].find((e) => e.className.includes('text-left')); if (!b) return false; b.click(); return true; }) },

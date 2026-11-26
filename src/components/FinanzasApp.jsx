@@ -216,7 +216,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   role="tab"
                   aria-selected={seccion === id}
                   onClick={() => elegirSeccion(id)}
-                  className={`flex-1 lg:flex-none min-w-0 h-11 px-1 sm:px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${seccion === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-zinc-300 dark:hover:border-zinc-600'}`}
+                  className={`flex-1 lg:flex-none min-w-0 h-11 px-1 sm:px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${seccion === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}
                 >
                   <span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{nombre}</span>
                 </button>
@@ -264,7 +264,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
               {finanzas.error && <Aviso nivel="error">No se pudieron leer los datos de Finanzas (tarifas o pagos). Recarga la página.</Aviso>}
 
               {seccion === 'PAGOS' && corteTodaviaNoLlega() && (
-                <p role="status" className="text-sm text-foreground bg-zinc-200/70 dark:bg-zinc-900 border border-input rounded-campo px-4 py-3">
+                <p role="status" className="text-sm text-foreground bg-muted border border-input rounded-campo px-4 py-3">
                   Comienza a contar a partir del {textoFechaCorte()}: lo anterior de este periodo no se muestra.
                 </p>
               )}

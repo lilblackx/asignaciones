@@ -94,11 +94,11 @@ export default function TicketsTable({
         <thead className="sticky z-[5] text-etiqueta text-muted-foreground bg-secondary" style={{ top: ALTO_ENCABEZADO_PAGINA }}>
           
           <tr>
-            <th className="px-3 py-3 w-[8%] min-[1440px]:w-[7%] align-middle text-center">Código</th>
-            <th className="px-3 py-3 w-[21%] min-[1440px]:w-[22%] align-middle text-center">Nombre</th>
-            <th className="px-3 py-3 w-[10%] align-middle text-center">Cédula</th>
-            <th className="px-3 py-3 w-[14%] align-middle text-center">Dirección</th>
-            <th className="px-3 py-3 w-[13%] align-middle text-center">Falla / trabajo</th>
+            <th className="px-3 py-3 w-[8%] min-[1440px]:w-[7%] align-middle text-left">Código</th>
+            <th className="px-3 py-3 w-[21%] min-[1440px]:w-[22%] align-middle text-left">Nombre</th>
+            <th className="px-3 py-3 w-[10%] align-middle text-left">Cédula</th>
+            <th className="px-3 py-3 w-[14%] align-middle text-left">Dirección</th>
+            <th className="px-3 py-3 w-[13%] align-middle text-left">Falla / trabajo</th>
             <th className="px-3 py-3 w-[11%] align-middle text-center">Técnico</th>
             <th className="px-3 py-3 w-[13%] min-[1440px]:w-[12%] align-middle text-center">Estado</th>
             <th className="px-2 py-3 align-middle text-center w-[10%]">Acciones</th>
@@ -126,7 +126,7 @@ export default function TicketsTable({
                   </td>
                 </tr>
               ),
-              <tr key={ticket._clave || ticket.id} data-fila={ticket.id} className={`border-b border-border ${devolucionAbierta(ticket) || consultaAbierta(ticket) || infraAbierta(ticket) ? 'border-b-transparent' : ''} hover:bg-secondary/50 transition-colors ${cerrada ? 'bg-secondary' : prioritaria ? 'bg-red-50 dark:bg-red-950/25' : enViaje ? 'bg-sky-50 dark:bg-sky-950/25' : index % 2 === 0 ? 'bg-card' : 'bg-zinc-100/70 dark:bg-zinc-900/50'} ${esProgramadaFutura(ticket) ? 'opacity-60 hover:opacity-100' : ''}${filasCambiadas?.has(ticket.id) ? ' animate-destello-fila' : ''}`}>
+              <tr key={ticket._clave || ticket.id} data-fila={ticket.id} className={`border-b border-border ${devolucionAbierta(ticket) || consultaAbierta(ticket) || infraAbierta(ticket) ? 'border-b-transparent' : ''} hover:bg-secondary/50 transition-colors ${cerrada ? 'bg-secondary' : prioritaria ? 'bg-red-50 dark:bg-red-950/25' : enViaje ? 'bg-sky-50 dark:bg-sky-950/25' : index % 2 === 0 ? 'bg-card' : 'bg-muted/50'} ${esProgramadaFutura(ticket) ? 'opacity-60 hover:opacity-100' : ''}${filasCambiadas?.has(ticket.id) ? ' animate-destello-fila' : ''}`}>
                 <td className={`px-3 py-3 border-l-4 ${cerrada ? (ticket.estado === 'CANCELADO' ? 'border-l-red-700' : 'border-l-emerald-700') : ''} font-bold text-foreground whitespace-normal break-words align-middle`} title={ticket.creado ? `Creada por ${ticket.creado}` : undefined}>
                   <div className="min-h-[2rem] flex flex-col justify-center gap-1">
                     <div className="flex items-center gap-1.5">

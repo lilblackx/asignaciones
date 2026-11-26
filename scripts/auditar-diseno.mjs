@@ -64,6 +64,7 @@ try {
         for (const pan of esc.pantallas) {
           if (soloPantallas && !soloPantallas.includes(pan.id)) continue;
           if (pan.viewports && !pan.viewports.includes(vp)) continue;
+          if (pan.soloSi && !pan.soloSi()) continue;
           const etiqueta = `${vp}/${tema} ${esc.id}/${pan.id}`;
           let r;
           try {

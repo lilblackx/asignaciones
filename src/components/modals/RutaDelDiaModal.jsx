@@ -71,7 +71,7 @@ export default function RutaDelDiaModal({ paradas, sinPunto, onClose }) {
               <ol className="space-y-2">
                 {orden.map((p, i) => (
                   <li key={p.id} className="flex items-center gap-2 rounded-campo border border-border p-2">
-                    <span className="shrink-0 w-7 h-7 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-black flex items-center justify-center tabular-nums">{i + 1}</span>
+                    <span className="shrink-0 w-7 h-7 rounded-full bg-foreground text-background text-xs font-black flex items-center justify-center tabular-nums">{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-black text-foreground"><span>{p.codigo}</span>{p.tipoTrabajo && <span className={`text-etiqueta font-black px-1.5 py-0.5 rounded ${TIPO[p.tipoTrabajo] || 'bg-accent text-foreground'}`}>{oracion(p.tipoTrabajo)}</span>}</p>
                       {p.nombre && <p className="text-xs font-bold text-card-foreground truncate">{p.nombre}</p>}

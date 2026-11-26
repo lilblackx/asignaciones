@@ -214,7 +214,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           </div>
 
           {periodo === 'POR_REVISAR' && (
-            <p role="status" className={`${TEXTO_SUAVE} max-sm:hidden rounded-campo border border-input bg-zinc-200/70 dark:bg-zinc-900 px-4 py-3`}>
+            <p role="status" className={`${TEXTO_SUAVE} max-sm:hidden rounded-campo border border-input bg-muted px-4 py-3`}>
               Pendientes muestra las órdenes de los últimos {DIAS_POR_PAGAR} días (del {diaLegible(rango.desde)} al {diaLegible(rango.hasta)}). Para algo anterior, elige un Rango.
             </p>
           )}

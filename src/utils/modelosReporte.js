@@ -24,6 +24,7 @@ import { cobrosDelPeriodo, columnasCobros, filaCobro, resumenCobros as resumenCo
 import { NOTA_PAGOS, adelantosDelPeriodo, columnasAdelantos, filaAdelanto, descuentosDelPeriodo, columnasDescuentos, filaDescuento, cifrasPagos, cifrasResumenPagado, columnasPagosRegistrados, columnasPagosTecnico, columnasResumenPagado, filaPagoRegistrado, filaPagoTecnico, filaResumenPagado, pagosDelPeriodo, resumenPagado, sumaPagado, textoGrupos, bolivares, dolares } from './finanzas.js';
 import { columnasCuentaDelPago, columnasMovimientos, columnasOrdenesDePago, filaMovimiento, filaOrdenDePago, textoFormaDePago } from './detallePagos.js';
 import { etiquetaMes } from './totalesMes.js';
+import { oracion } from './oracion.js';
 import { mesesDeLaTendencia, tendenciaMensual, textoVariacion } from './tendenciaMensual.js';
 
 const HORA_MS = 3600000;
@@ -197,7 +198,7 @@ export function cifrasCausas(c) {
   const top = c.porFalla[0];
   return [
     { etiqueta: 'Averías reportadas', valor: c.total, detalle: `${c.resueltas} resueltas en el periodo` },
-    { etiqueta: 'Falla más frecuente', valor: top ? top.nombre : '-', detalle: top ? `${top.total} averías (${top.pct}%)` : 'Sin averías' },
+    { etiqueta: 'Falla más frecuente', valor: top ? oracion(top.nombre) : '-', detalle: top ? `${top.total} averías (${top.pct}%)` : 'Sin averías' },
     { etiqueta: 'Tiempo medio de resolución', valor: c.resolucionMedia === null ? '-' : formatoTiempo(c.resolucionMedia), detalle: 'de las averías resueltas' },
     { etiqueta: 'NAPs afectadas', valor: c.napsAfectadas, detalle: `${c.napsSospechosas.length} con averías de varios clientes` },
   ];
@@ -212,10 +213,10 @@ export const NOTA_ZONAS = 'La zona es la de la OLT de la que depende el cliente.
 export function tablasCausas(c) {
   const evolucion = c.evolucion;
   return {
-    porFalla: { columnas: [{ titulo: 'Falla' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Resueltas', derecha: true }, { titulo: 'Canceladas', derecha: true }, { titulo: 'Resolución media', derecha: true }], filas: c.porFalla.map((f) => [f.nombre, String(f.total), `${f.pct}%`, String(f.resueltas), String(f.canceladas), f.resolucionMedia === null ? '-' : formatoTiempo(f.resolucionMedia)]) },
-    evolucion: { columnas: [{ titulo: 'Mes' }, ...evolucion.fallas.map((f) => ({ titulo: f, derecha: true })), { titulo: 'Total', derecha: true }], filas: evolucion.filas.map((f) => [etiquetaMes(f.mes), ...f.valores.map(String), String(f.total)]) },
-    porZona: { columnas: [{ titulo: 'Zona' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porZona.map((z) => [z.zona, String(z.total), `${z.pct}%`, String(z.clientes), z.principales.join(', '), fechaCorta(z.ultima)]) },
-    porNap: { columnas: [{ titulo: 'NAP' }, { titulo: 'Averías', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porNap.map((n) => [n.nap, String(n.total), String(n.clientes), n.principales.join(', '), fechaCorta(n.ultima)]) },
+    porFalla: { columnas: [{ titulo: 'Falla' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Resueltas', derecha: true }, { titulo: 'Canceladas', derecha: true }, { titulo: 'Resolución media', derecha: true }], filas: c.porFalla.map((f) => [oracion(f.nombre), String(f.total), `${f.pct}%`, String(f.resueltas), String(f.canceladas), f.resolucionMedia === null ? '-' : formatoTiempo(f.resolucionMedia)]) },
+    evolucion: { columnas: [{ titulo: 'Mes' }, ...evolucion.fallas.map((f) => ({ titulo: oracion(f), derecha: true })), { titulo: 'Total', derecha: true }], filas: evolucion.filas.map((f) => [etiquetaMes(f.mes), ...f.valores.map(String), String(f.total)]) },
+    porZona: { columnas: [{ titulo: 'Zona' }, { titulo: 'Averías', derecha: true }, { titulo: '% del total', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porZona.map((z) => [z.zona, String(z.total), `${z.pct}%`, String(z.clientes), z.principales.map(oracion).join(', '), fechaCorta(z.ultima)]) },
+    porNap: { columnas: [{ titulo: 'NAP' }, { titulo: 'Averías', derecha: true }, { titulo: 'Clientes', derecha: true }, { titulo: 'Fallas principales' }, { titulo: 'Última avería', derecha: true }], filas: c.porNap.map((n) => [n.nap, String(n.total), String(n.clientes), n.principales.map(oracion).join(', '), fechaCorta(n.ultima)]) },
   };
 }
 
@@ -226,7 +227,7 @@ export function documentoCausasAveria(ctx) {
   return encabezado('Causas de avería', rango, tecnico, ctx, [
     { tipo: 'cifras', items: cifrasCausas(c) },
     ...(c.napsSospechosas.length ? [{ tipo: 'lista', titulo: 'Puntos de atención', items: c.napsSospechosas.map((n) => ({ nivel: 'aviso', texto: textoNapSospechosa(n) })) }] : []),
-    ...(c.porFalla.length ? [{ tipo: 'grafico', variante: 'barras', titulo: 'Averías por tipo de falla', series: [{ nombre: 'Averías', color: AZUL }], categorias: c.porFalla.slice(0, 10).map((f) => ({ etiqueta: f.nombre, valores: [f.total], textos: [`${f.total} (${f.pct}%)`] })) }] : []),
+    ...(c.porFalla.length ? [{ tipo: 'grafico', variante: 'barras', titulo: 'Averías por tipo de falla', series: [{ nombre: 'Averías', color: AZUL }], categorias: c.porFalla.slice(0, 10).map((f) => ({ etiqueta: oracion(f.nombre), valores: [f.total], textos: [`${f.total} (${f.pct}%)`] })) }] : []),
     { tipo: 'tabla', titulo: 'Detalle por falla', ...t.porFalla, vacio: 'Ninguna avería reportada en este periodo.' },
     { tipo: 'tabla', titulo: 'Evolución mensual de las fallas más frecuentes', nota: 'Averías reportadas cada mes (todo el historial cargado, sin importar el periodo elegido).', ...t.evolucion, vacio: 'Sin averías en el historial cargado.' },
     { tipo: 'tabla', titulo: 'Averías por zona', nota: NOTA_ZONAS, ...t.porZona, vacio: 'Ninguna avería reportada en este periodo.' },

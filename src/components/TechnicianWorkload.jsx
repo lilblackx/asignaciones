@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { Car, ChevronDown, HardHat, MapPin } from 'lucide-react';
+import { Car, ChevronDown, HardHat, MapPin, UserX } from 'lucide-react';
 import { estaEnCamino, estaEnSitio } from '../utils/enCamino';
 import { enInfraestructura } from '../utils/infraestructura';
 import NumeroPulso from './NumeroPulso';
@@ -55,9 +55,17 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
   const agrupar = counts.length > 1;
   const activos = counts.filter((t) => t.activo).length;
   const pendientes = counts.reduce((a, t) => a + t.count, 0);
+  // En celular, con el desplegable, los estados van dentro de él (una fila con su número y "Ver"); en PC siguen siendo las píldoras de arriba.
+  const estadosLista = [
+    { clave: 'SIN_TECNICO', cantidad: sinTecnico, etiqueta: 'Sin técnico', Icono: UserX, tono: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40', abrir: () => onOpenSinTecnico?.() },
+    { clave: 'EN_CAMINO', cantidad: viajes.enCamino, etiqueta: 'En camino', Icono: Car, tono: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/40', abrir: () => onOpenViaje?.('EN_CAMINO') },
+    { clave: 'EN_SITIO', cantidad: viajes.enSitio, etiqueta: 'En sitio', Icono: MapPin, tono: 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/40', abrir: () => onOpenViaje?.('EN_SITIO') },
+    { clave: 'EN_INFRAESTRUCTURA', cantidad: enInfra, etiqueta: 'Infraestructura', Icono: HardHat, tono: 'bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40', abrir: () => onOpenViaje?.('EN_INFRAESTRUCTURA') },
+  ].filter((e) => e.cantidad > 0);
 
   return (
     <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Técnicos y sus asignaciones activas">
+      <div className={agrupar ? 'hidden lg:contents' : 'contents'}>
       {sinTecnico > 0 && (
         <button
           type="button"
@@ -88,6 +96,7 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
           <span className={CONTADOR_ESTADO}><NumeroPulso valor={cantidad} /></span>
         </button>
       ))}
+      </div>
       {agrupar && (
         <div className="basis-full lg:hidden">
           <button
@@ -95,13 +104,29 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
             aria-expanded={abierto}
             aria-controls={idLista}
             onClick={() => setAbierto((a) => !a)}
-            className="w-full min-h-11 px-4 rounded-boton border border-input bg-card hover:bg-secondary flex items-center justify-between gap-2 text-sm font-black text-foreground transition-colors"
+            className="w-full min-h-11 px-4 py-2 rounded-boton border border-input bg-card hover:bg-secondary flex items-center justify-between gap-2 text-left text-foreground transition-colors"
           >
-            <span>Técnicos <span className="font-bold text-muted-foreground text-xs">· {activos} {activos === 1 ? 'activo' : 'activos'} · {pendientes} {pendientes === 1 ? 'pendiente' : 'pendientes'}</span></span>
+            <span className="min-w-0 flex flex-col gap-0.5">
+              <span className="text-sm font-black">Técnicos</span>
+              <span className="text-xs font-bold text-muted-foreground">
+                {activos} {activos === 1 ? 'activo' : 'activos'} · {pendientes} {pendientes === 1 ? 'pendiente' : 'pendientes'}
+                {sinTecnico > 0 && <> · <span className="text-amber-800 dark:text-amber-300">{sinTecnico} sin técnico</span></>}
+              </span>
+            </span>
             <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
           {abierto && (
             <ul id={idLista} className="mt-1.5 rounded-card bg-card shadow-card divide-y divide-border overflow-hidden">
+              {estadosLista.map(({ clave, cantidad, etiqueta, Icono, tono, abrir }) => (
+                <li key={clave}>
+                  <button type="button" onClick={abrir} aria-label={`${etiqueta}: ${cantidad}. Ver lista`} className="w-full flex items-center gap-3 px-3 min-h-14 text-left hover:bg-secondary transition-colors">
+                    <span aria-hidden="true" className={`shrink-0 w-8 h-8 rounded-full border inline-flex items-center justify-center ${tono}`}><Icono className="w-4 h-4" /></span>
+                    <span className="min-w-0 flex-1 text-sm font-bold text-foreground">{etiqueta}</span>
+                    <span className="rounded-full bg-secondary text-foreground px-2 py-0.5 text-xs font-black leading-none"><NumeroPulso valor={cantidad} /></span>
+                    <span className="w-11 shrink-0 text-center text-xs font-black text-red-700 dark:text-red-400">Ver</span>
+                  </button>
+                </li>
+              ))}
               {counts.map(({ id, name, activo, count }) => (
                 <li key={name} className="flex items-center gap-3 px-3 min-h-14">
                   <span aria-hidden="true" className={`relative shrink-0 w-8 h-8 rounded-full border inline-flex items-center justify-center text-xs font-black leading-none ${activo ? getTecnicoColor(name) : 'border-dashed border-input text-muted-foreground'}`}>

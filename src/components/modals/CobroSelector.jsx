@@ -35,7 +35,7 @@ export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion
         aria-checked={activa}
         onClick={() => onChange({ ...seleccion, modo })}
         className={`w-full flex items-center gap-3 text-left px-3 py-3 rounded-campo border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-          activa ? 'border-red-600 bg-red-50 dark:bg-red-950/30' : 'border-input bg-card hover:border-zinc-500'
+          activa ? 'border-red-600 bg-red-50 dark:bg-red-950/30' : 'border-input bg-card hover:border-muted-foreground'
         }`}
       >
         <span className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${activa ? 'bg-red-600 border-red-600 text-white' : 'border-input'}`} aria-hidden="true">

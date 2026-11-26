@@ -24,7 +24,7 @@ export default function BuscadorOrden({ id, etiqueta, valor, onElegir, buscar, d
   return (
     <div className={className}>
       <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input id={id} type="search" aria-label={etiqueta} value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" placeholder="Buscar orden..." className={claseCampo('normal').replace('px-3', 'pl-9 pr-3')} />
       </div>
       {resultados.length > 0 ? (

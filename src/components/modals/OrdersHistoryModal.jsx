@@ -191,7 +191,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
             <span>
               {filtered.length} {filtered.length === 1 ? 'orden' : 'órdenes'}
             </span>
-            {hasFilters && <button type="button" onClick={clearFilters} className="font-bold underline hover:text-zinc-800 dark:hover:text-zinc-200">Limpiar filtros</button>}
+            {hasFilters && <button type="button" onClick={clearFilters} className="font-bold underline hover:text-foreground">Limpiar filtros</button>}
           </div>
         </div>
 
@@ -216,7 +216,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
                       <span className="text-etiqueta font-bold text-muted-foreground">{o.fecha}</span>
                     </div>
                     <div className="min-w-0 mt-1 lg:mt-0">
-                      <h5 className="font-bold text-zinc-950 dark:text-white text-sm leading-tight truncate">{o.nombre}</h5>
+                      <h5 className="font-bold text-foreground text-sm leading-tight truncate">{o.nombre}</h5>
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                         <span className={`text-etiqueta font-black px-1.5 py-0.5 rounded ${getTipoTrabajoEstilo(o.tipoTrabajo || 'AVERÍA').badge}`}>{oracion(o.tipoTrabajo || 'AVERÍA')}</span>
                         {fallaVisible(o) && <span className="font-medium text-card-foreground">{fallaVisible(o)}</span>}
