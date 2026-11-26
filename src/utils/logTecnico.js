@@ -10,6 +10,9 @@ const MIN_MS = 60 * 1000;
 const HORA_MS = 60 * MIN_MS;
 const DIA_MS = 24 * HORA_MS;
 
+// Así se muestra quién hizo el cambio cuando fue el Worker, por pasar demasiado tiempo sin usar la app (ver cf-worker/src/inactividad.js).
+export const AUTOR_INACTIVIDAD = 'Automático (inactividad)';
+
 // El documento que se guarda junto al cambio de `activo` en el técnico. Nunca se edita ni se borra.
 export function eventoActivacion({ tecnicoId, tecnico, activo, por, rol }, ahora = Date.now()) {
   return { tecnicoId, tecnico, activo: Boolean(activo), en: ahora, dia: diaDe(ahora), por: por || null, rol: rol || null };
@@ -111,7 +114,7 @@ export function filasLogTecnico(eventos, { desde, hasta, tecnico } = {}) {
       accion: e.activo ? 'ACTIVADO' : 'DESACTIVADO',
       fechaHora: formatoFechaHora(e.en),
       dia: e.dia,
-      por: e.por || '',
+      por: e.rol === 'SISTEMA' ? AUTOR_INACTIVIDAD : e.por || '',
       rol: e.rol || '',
     }));
 }

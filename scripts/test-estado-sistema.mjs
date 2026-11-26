@@ -42,7 +42,7 @@ check('escucha solo config/app y solo con Configuración abierta', [/'config', '
 check('guarda con merge (no pisa recargarAntesDe ni pausarEstaciones)', /setDoc\(ref\(\), cambioDePausa\(valor, usuario\), \{ merge: true \}\)/.test(hookInterruptor), true);
 check('pasa por el medidor de Estaciones', /from '\.\.\/lib\/medidorFirestore\.js'/.test(hookInterruptor), true);
 check('App lo activa solo con Configuración abierta y se lo pasa a la pantalla', [/useInterruptorRemoto\(firebaseUser, configuracionAbierta,/.test(leer('../src/App.jsx')), /<ConfiguracionView[^>]*interruptor=\{interruptorRemoto\}/.test(leer('../src/App.jsx'))], [true, true]);
-check('las reglas dejan escribir config/app solo al ADMIN y leerlo a todo usuario activo (config/{docId})', /match \/artifacts\/\{appId\}\/public\/data\/config\/\{docId\} \{\s*allow read: if isActiveUser\(appId\);\s*allow write: if isAdminUser\(appId\);/.test(leer('../firestore.rules')), true);
+check('las reglas dejan escribir config/app solo al ADMIN y leerlo a todo usuario activo (config/{docId})', /match \/artifacts\/\{appId\}\/public\/data\/config\/\{docId\} \{\s*allow read: if isActiveUser\(appId\);\s*(?:\/\/[^\n]*\s*)*allow write: if (?:docId != 'inactividadTecnicos' && )?isAdminUser\(appId\);/.test(leer('../firestore.rules')), true);
 
 // --- El estado del sistema no lee Firestore ---
 const hookEstado = sinComentarios(leer('../src/hooks/useEstadoSistema.js'));

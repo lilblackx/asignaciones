@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import NombreTecnico from '../../NombreTecnico';
-import { activacionPorTecnico, formatoDuracion, fraccionDelDia } from '../../../utils/logTecnico';
+import { AUTOR_INACTIVIDAD, activacionPorTecnico, formatoDuracion, fraccionDelDia } from '../../../utils/logTecnico';
 import { diaLegible } from '../../../utils/periodoReporte';
 import { cifrasActivacion } from '../../../utils/modelosReporte';
 import { useAhora } from '../../../hooks/useAhora';
@@ -100,7 +100,7 @@ export default function ActivacionTecnicosView({ eventos, cargando, error, trunc
                   <span className={`text-etiqueta font-black px-1.5 py-0.5 rounded ${m.accion === 'ACTIVADO' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>{m.accion}</span>
                   <span className="font-bold">{legible(m.tecnico)}</span>
                   <span className="text-muted-foreground">{m.fechaHora}</span>
-                  {m.por && <span className="text-muted-foreground ml-auto">por {m.por}</span>}
+                  {m.por && <span className="text-muted-foreground ml-auto">{m.por === AUTOR_INACTIVIDAD ? m.por : `por ${m.por}`}</span>}
                 </li>
               ))}
             </ul>

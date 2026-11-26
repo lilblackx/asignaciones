@@ -212,19 +212,66 @@ await check('TECNICO NO puede leer directo el técnico de otro', async () => {
 });
 
 await check('TECNICO puede togglear "activo" de SU PROPIO técnico', async () => {
-  await assertSucceeds(techPathGerardo(asTecnico()).update({ activo: false, activoUpdatedBy: 'tecnico1', activoUpdatedByRole: 'TECNICO', activoUpdatedAt: Date.now() }));
+  await assertSucceeds(techPathGerardo(asTecnico()).update({ activo: false, activoUpdatedBy: 'gerardo', activoUpdatedByRole: 'TECNICO', activoUpdatedAt: Date.now() }));
 });
 
 await check('TECNICO NO puede togglear "activo" del técnico de otro', async () => {
-  await assertFails(techPathReinel(asTecnico()).update({ activo: false, activoUpdatedBy: 'tecnico1', activoUpdatedByRole: 'TECNICO', activoUpdatedAt: Date.now() }));
+  await assertFails(techPathReinel(asTecnico()).update({ activo: false, activoUpdatedBy: 'gerardo', activoUpdatedByRole: 'TECNICO', activoUpdatedAt: Date.now() }));
 });
 
 await check('TECNICO NO puede cambiar el color aunque sea su propio técnico', async () => {
   await assertFails(techPathGerardo(asTecnico()).update({ color: 'bg-red-500 text-white' }));
 });
 
+// Lo que manda la app al alternar (useTechnicians), cambiando un solo dato en cada caso.
+const alternar = (por, rol, extra = {}) => ({ activo: true, activoUpdatedBy: por, activoUpdatedByRole: rol, activoUpdatedAt: Date.now(), ...extra });
+const quienesAlternan = () => [[asTecnico(), 'gerardo', 'TECNICO'], [asUsuario(), 'usuario', 'USUARIO']];
+
+await check('alternar técnico: un "activo" que no es sí/no y una hora que no es entera se rechazan (TECNICO y USUARIO)', async () => {
+  for (const [db, por, rol] of quienesAlternan()) {
+    await assertFails(techPathGerardo(db).update(alternar(por, rol, { activo: 'x' })));
+    await assertFails(techPathGerardo(db).update(alternar(por, rol, { activoUpdatedAt: 'ahora' })));
+    await assertSucceeds(techPathGerardo(db).update(alternar(por, rol)));
+  }
+});
+
+await check('alternar técnico: desde la app no se firma como SISTEMA ni con un rol ajeno (TECNICO y USUARIO)', async () => {
+  for (const [db, por, rol] of quienesAlternan()) {
+    await assertFails(techPathGerardo(db).update(alternar(por, 'SISTEMA', { activo: false })));
+    await assertFails(techPathGerardo(db).update(alternar(por, rol === 'TECNICO' ? 'USUARIO' : 'TECNICO', { activo: false })));
+  }
+});
+
+await check('alternar técnico: no se firma con el usuario de otra persona', async () => {
+  await assertFails(techPathGerardo(asTecnico()).update(alternar('usuario', 'TECNICO', { activo: false })));
+  await assertFails(techPathGerardo(asUsuario()).update(alternar('admin', 'USUARIO', { activo: false })));
+});
+
+await check('alternar técnico: tras el apagado del Worker (SISTEMA) no basta cambiar "activo"; con la firma completa el técnico se reactiva', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => techPathGerardo(ctx.firestore()).update(alternar('Sistema', 'SISTEMA', { activo: false })));
+  await assertFails(techPathGerardo(asTecnico()).update({ activo: true }));
+  await assertSucceeds(techPathGerardo(asTecnico()).update(alternar('gerardo', 'TECNICO')));
+});
+
 await check('ADMIN puede cambiar cualquier campo de un técnico', async () => {
   await assertSucceeds(techPathGerardo(asAdmin()).update({ activo: true, color: 'bg-blue-500 text-white' }));
+});
+
+await check('técnico: el ADMIN tampoco pone SISTEMA, ni al crear ni al cambiar', async () => {
+  const nuevo = techsCol(asAdmin()).doc('NUEVO SISTEMA');
+  await assertFails(nuevo.set({ name: 'NUEVO SISTEMA', color: 'bg-red-500 text-white', ...alternar('admin', 'SISTEMA') }));
+  await assertSucceeds(nuevo.set({ name: 'NUEVO SISTEMA', color: 'bg-red-500 text-white', activo: true }));
+  await assertFails(nuevo.update({ activoUpdatedByRole: 'SISTEMA' }));
+  await assertFails(techPathGerardo(asAdmin()).update(alternar('admin', 'SISTEMA', { activo: false })));
+  await assertSucceeds(nuevo.delete());
+});
+
+await check('técnico: con SISTEMA ya guardado por el Worker, el ADMIN edita otros campos y alterna firmando como ADMIN', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => techPathGerardo(ctx.firestore()).update(alternar('sistema', 'SISTEMA', { activo: false })));
+  await assertSucceeds(techPathGerardo(asAdmin()).update({ color: 'bg-red-500 text-white' }));
+  await assertSucceeds(techPathGerardo(asAdmin()).update({ activo: true }));
+  await assertSucceeds(techPathGerardo(asAdmin()).update(alternar('admin', 'ADMIN')));
+  await assertFails(techPathGerardo(asAdmin()).update({ activoUpdatedByRole: 'SISTEMA' }));
 });
 
 const turnoPath = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('config').doc('turnoInstalaciones');
@@ -1732,6 +1779,126 @@ await check('sesión: un token sin hora de inicio de sesión se rechaza', async 
 });
 await check('sesión: al volver a iniciar sesión (hora nueva) vuelve a funcionar', async () => {
   await assertSucceeds(formasPagoPath(conInicioDeSesion('usuario-uid', horasAtras(0))).get());
+});
+
+// --- Actividad de los técnicos (actividadTecnicos): la escribe solo el propio TECNICO con la hora del servidor; la lee y la borra solo el ADMIN ---
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await datos(ctx.firestore()).collection('users').doc('tecnico-off-uid').set({ role: 'TECNICO', tecnicoAsociado: 'GERARDO MOLERO', disabled: true, username: 'gerardo-off' });
+});
+const actividad = (db, id = 'GERARDO MOLERO') => datos(db).collection('actividadTecnicos').doc(id);
+const horaDelServidor = () => firebase.firestore.FieldValue.serverTimestamp();
+const actividadDe = (extra = {}) => ({ tecnico: 'GERARDO MOLERO', en: horaDelServidor(), uid: 'tecnico-uid', ...extra });
+const sinActividad = () => testEnv.withSecurityRulesDisabled(async (ctx) => actividad(ctx.firestore()).delete());
+const sinCampo = (datosDoc, campo) => Object.fromEntries(Object.entries(datosDoc).filter(([k]) => k !== campo));
+// Cada caso tiene un solo dato mal.
+const actividadesMalas = () => [
+  actividadDe({ uid: 'otro-tecnico-uid' }), actividadDe({ extra: 1 }), actividadDe({ tecnico: 'REINEL BRAVO' }), actividadDe({ en: String(Date.now()) }),
+  sinCampo(actividadDe(), 'tecnico'), sinCampo(actividadDe(), 'en'), sinCampo(actividadDe(), 'uid')
+];
+
+await check('actividad: el TECNICO crea y actualiza la suya con la hora del servidor', async () => {
+  await sinActividad();
+  await assertSucceeds(actividad(asTecnico()).set(actividadDe()));
+  await assertSucceeds(actividad(asTecnico()).set(actividadDe()));
+  await assertSucceeds(actividad(asTecnico()).update({ en: horaDelServidor() }));
+});
+
+await check('actividad: una hora elegida por el teléfono (número o fecha: de ahora, adelantada o atrasada) se rechaza al crear y al actualizar, y también dejar la anterior', async () => {
+  const elegidas = () => [Date.now(), new Date(), new Date(Date.now() + 600000), new Date(Date.now() - 600000)];
+  await sinActividad();
+  for (const en of elegidas()) await assertFails(actividad(asTecnico()).set(actividadDe({ en })));
+  await assertSucceeds(actividad(asTecnico()).set(actividadDe()));
+  for (const en of elegidas()) await assertFails(actividad(asTecnico()).set(actividadDe({ en })));
+  await assertFails(actividad(asTecnico()).update({ uid: 'tecnico-uid', tecnico: 'GERARDO MOLERO' }));
+});
+
+await check('actividad: otro uid, un campo de más o de menos, o un nombre distinto al del documento se rechazan al crear y al actualizar', async () => {
+  await sinActividad();
+  for (const caso of actividadesMalas()) await assertFails(actividad(asTecnico()).set(caso));
+  await assertSucceeds(actividad(asTecnico()).set(actividadDe()));
+  for (const caso of actividadesMalas()) await assertFails(actividad(asTecnico()).set(caso));
+});
+
+await check('actividad: el TECNICO no escribe en el documento de otro técnico, ni otro técnico en el suyo', async () => {
+  await sinActividad();
+  await assertFails(actividad(asTecnico(), 'REINEL BRAVO').set(actividadDe({ tecnico: 'REINEL BRAVO' })));
+  await assertFails(actividad(asTecnico(), 'REINEL BRAVO').set(actividadDe()));
+  await assertFails(actividad(asOtroTecnico()).set(actividadDe({ uid: 'otro-tecnico-uid' })));
+});
+
+await check('actividad: no la crean USUARIO, ADMIN, un TECNICO desactivado ni una sesión de técnico vencida', async () => {
+  await sinActividad();
+  await assertFails(actividad(asUsuario()).set(actividadDe({ uid: 'usuario-uid' })));
+  await assertFails(actividad(asAdmin()).set(actividadDe({ uid: 'admin-uid' })));
+  await assertFails(actividad(testEnv.authenticatedContext('tecnico-off-uid').firestore()).set(actividadDe({ uid: 'tecnico-off-uid' })));
+  await assertFails(actividad(conInicioDeSesion('tecnico-uid', diasAtras(7, 15))).set(actividadDe()));
+});
+
+await check('actividad: solo el ADMIN la lee (una y la lista); TECNICO y USUARIO no', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => actividad(ctx.firestore()).set(actividadDe()));
+  await assertSucceeds(actividad(asAdmin()).get());
+  await assertSucceeds(datos(asAdmin()).collection('actividadTecnicos').get());
+  for (const db of [asTecnico(), asUsuario()]) {
+    await assertFails(actividad(db).get());
+    await assertFails(datos(db).collection('actividadTecnicos').get());
+  }
+});
+
+await check('actividad: solo el ADMIN la borra', async () => {
+  await assertFails(actividad(asTecnico()).delete());
+  await assertFails(actividad(asUsuario()).delete());
+  await assertSucceeds(actividad(asAdmin()).delete());
+});
+
+await check('sesión técnico: con 6 días registra su actividad y alterna su técnico con su asiento en un mismo lote, como la app (sin pasar las 1.000 expresiones)', async () => {
+  await sinActividad();
+  const db = conInicioDeSesion('tecnico-uid', diasAtras(6));
+  await assertSucceeds(actividad(db).set(actividadDe()));
+  await assertSucceeds(actividad(db).set(actividadDe()));
+  const lote = db.batch();
+  lote.update(techPathGerardo(db), alternar('gerardo', 'TECNICO', { activo: false }));
+  lote.set(logCol(db).doc(), evento('GERARDO MOLERO', 'TECNICO', { activo: false, por: 'gerardo' }));
+  await assertSucceeds(lote.commit());
+});
+
+await check('Registro de técnicos: desde la app nadie anota un movimiento como SISTEMA', async () => {
+  for (const db of [asAdmin(), asUsuario(), asTecnico()]) await assertFails(logCol(db).doc().set(evento('GERARDO MOLERO', 'SISTEMA')));
+});
+
+// --- Apagado automático por inactividad (config/inactividadTecnicos): lo guarda solo el ADMIN, a su nombre y validado ---
+const inactividadCfg = (db) => datos(db).collection('config').doc('inactividadTecnicos');
+const inactividadDe = (extra = {}) => ({ activa: true, minutos: 120, activadaEn: 1000, actualizadoPor: 'admin', actualizadoEn: 1000, ...extra });
+const configsMalas = () => [
+  ...[
+    { minutos: 29 }, { minutos: 1441 }, { minutos: '120' }, { minutos: 120.5 }, { otro: 1 }, { actualizadoPor: 'usuario' }, { actualizadoPor: '' },
+    { activa: 'si' }, { activadaEn: 'ayer' }, { actualizadoEn: 'hoy' }
+  ].map((extra) => inactividadDe(extra)),
+  ...Object.keys(inactividadDe()).map((campo) => sinCampo(inactividadDe(), campo))
+];
+
+await check('config/inactividadTecnicos: el ADMIN la crea y la cambia (de 30 a 1440 minutos)', async () => {
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe({ minutos: 30 })));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe({ minutos: 1440 })));
+  await assertSucceeds(inactividadCfg(asAdmin()).update({ activa: false }));
+});
+
+await check('config/inactividadTecnicos: minutos fuera de rango o mal escritos, campos de más o de menos y el usuario de otro se rechazan al cambiar y al crear', async () => {
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+  for (const caso of configsMalas()) await assertFails(inactividadCfg(asAdmin()).set(caso));
+  await assertFails(inactividadCfg(asAdmin()).set({ minutos: 5 }, { merge: true }));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => inactividadCfg(ctx.firestore()).delete());
+  for (const caso of configsMalas()) await assertFails(inactividadCfg(asAdmin()).set(caso));
+});
+
+await check('config/inactividadTecnicos: USUARIO y TECNICO no la escriben, el TECNICO la lee y nadie la borra', async () => {
+  await assertFails(inactividadCfg(asUsuario()).set(inactividadDe({ actualizadoPor: 'usuario' })));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+  await assertFails(inactividadCfg(asUsuario()).update({ activa: false }));
+  await assertFails(inactividadCfg(asTecnico()).set(inactividadDe({ actualizadoPor: 'gerardo' })));
+  await assertSucceeds(inactividadCfg(asTecnico()).get());
+  await assertFails(inactividadCfg(asAdmin()).delete());
+  await assertFails(inactividadCfg(asTecnico()).delete());
 });
 
 await testEnv.cleanup();

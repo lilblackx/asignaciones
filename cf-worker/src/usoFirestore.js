@@ -40,7 +40,7 @@ async function serie(env, token, filtro, desde, hasta, alineacionS, { alineador 
 }
 
 // JS -> valor de Firestore (REST).
-function aValor(v) {
+export function aValor(v) {
   if (v === null || v === undefined) return { nullValue: null };
   if (typeof v === 'boolean') return { booleanValue: v };
   if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };

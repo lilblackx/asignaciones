@@ -33,6 +33,8 @@ import EstacionesView from './components/EstacionesView';
 import BotonRuta from './components/BotonRuta';
 import { useFunciones } from './hooks/useFunciones';
 import { useCompartirUbicacion } from './hooks/useCompartirUbicacion';
+import { useActividadTecnico } from './hooks/useActividadTecnico';
+import { useInactividadTecnicos } from './hooks/useInactividadTecnicos';
 import { useInterruptorRemoto } from './hooks/useInterruptorRemoto';
 import { paradasDeRuta } from './utils/rutaDelDia';
 import { listarTecnicosInventario } from './lib/inventario';
@@ -128,7 +130,10 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const isAdmin = role === ROLES.ADMIN;
   const canEditTickets = role === ROLES.ADMIN || role === ROLES.USUARIO;
 
-  const { technicians, getTecnicoColor, handleAddTech, handleDeleteTech, toggleTechnicoActivo, vincularTecnicoInventario } = useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, notifications.addNotification);
+  // Técnicos inactivos automáticamente: la oficina la lee para el aviso (y el ADMIN la cambia en Configuración).
+  const inactividad = useInactividadTecnicos(firebaseUser, canEditTickets, currentUser);
+  const minutosInactividad = inactividad.cargado && !inactividad.error && inactividad.config.activa ? inactividad.config.minutos : null;
+  const { technicians, getTecnicoColor, handleAddTech, handleDeleteTech, toggleTechnicoActivo, vincularTecnicoInventario } = useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, notifications.addNotification, minutosInactividad);
   const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
   const { tickets, ticketsCargados, cobrosPendientes, mostrarCobro, mostrarCobroInmediato, cerrarCobro, createTicket, verificarCodigoManual, updateTicket, cancelarTicket, asegurarNumero, guardarUbicacion, preFinalizarTicket, cobrosPorRegistrar, registrarPagoDeOrden, registrarPagoPendienteDeOrden, subirDetallesDeLaOrden, consultarCobroRecableado, responderConsultaCobro, aprobarFinalizarTicket, guardarValoresCliente, devolverTicket, finalizarTicket, togglePrioridad, escalarAInfraestructura, resolverInfraestructura, iniciarEnCamino, marcarLlegada, cancelarViaje } = useTickets(firebaseUser, currentUser, setToastMsg, role, tecnicoAsociado, notifications.addNotification, currentUserName);
   // Un aviso de una orden que ya se atendió se quita solo (y el contador baja). Corre también cuando entra un aviso o se cargan los guardados,
@@ -269,6 +274,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const [rutaAbierta, setRutaAbierta] = useState(null);
   // Ubicación de un técnico en la calle (ver utils/ubicacionTecnico.js), con la función encendida en Configuración: el ADMIN la pide desde el módulo Ubicación del menú y el teléfono del técnico la envía en silencio (sin avisos) mientras la solicitud esté vigente.
   const { registrarPunto } = useCompartirUbicacion({ firebaseUser, tecnico: tecnicoAsociado, activo: isTecnico && funciones.ubicacionActiva, ahora });
+  // El teléfono del técnico anota cuándo usa la app (para los inactivos automáticos).
+  useActividadTecnico({ firebaseUser, tecnico: tecnicoAsociado, activo: isTecnico });
 
   // Las órdenes de los cierres ya cargados: la búsqueda del dashboard también las encuentra (debajo de las activas, marcadas como archivadas).
   const archivados = useMemo(() => aplanarArchivados(reports), [reports]);
@@ -698,7 +705,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {isAdmin && abierta('CONFIGURACION', false) && enMarco('Configuración', Settings, (
           <Suspense fallback={null}>
-            <ConfiguracionView enPagina funciones={funciones} cargado={funcionesCargadas} error={funcionesError} onCambiar={cambiarFuncion} interruptor={interruptorRemoto} onClose={() => onAbrirModulo(null)} />
+            <ConfiguracionView enPagina funciones={funciones} cargado={funcionesCargadas} error={funcionesError} onCambiar={cambiarFuncion} interruptor={interruptorRemoto} inactividad={inactividad} onClose={() => onAbrirModulo(null)} />
           </Suspense>
         ))}
 

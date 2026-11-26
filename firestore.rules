@@ -239,12 +239,25 @@ service cloud.firestore {
       // cada TECNICO sobre su propio técnico vinculado, nunca sobre otro.
       // "Nombre en el inventario" (tecnicoInventario: con qué nombre conoce al técnico el inventario del almacén) solo lo
       // escribe quien vincula técnicos con el inventario (vinculaInventario, más abajo): ningún otro ADMIN lo pone ni lo cambia.
-      allow create: if isAdminUser(appId) && (!('tecnicoInventario' in request.resource.data) || vinculaInventario(appId));
+      // El rol 'SISTEMA' en activoUpdatedByRole es solo del Worker: desde la app nadie lo pone, tampoco el ADMIN (sí puede editar un técnico que ya lo tiene).
+      allow create: if isAdminUser(appId) && (!('tecnicoInventario' in request.resource.data) || vinculaInventario(appId))
+        && request.resource.data.get('activoUpdatedByRole', '') != 'SISTEMA';
       allow delete: if isAdminUser(appId);
-      allow update: if (isAdminUser(appId) && (vinculaInventario(appId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tecnicoInventario'])))
+      // El cambio de USUARIO y TECNICO va firmado con su usuario y su rol reales: así no se hacen pasar por el apagado automático del Worker (rol 'SISTEMA').
+      function cambioDeActivoValido() {
+        let nuevo = request.resource.data;
+        let perfil = get(profilePath(appId)).data;
+        return nuevo.diff(resource.data).affectedKeys().hasOnly(['activo', 'activoUpdatedBy', 'activoUpdatedByRole', 'activoUpdatedAt'])
+          && nuevo.activo is bool
+          && nuevo.activoUpdatedAt is int
+          && nuevo.activoUpdatedByRole == perfil.role
+          && nuevo.activoUpdatedBy == perfil.get('username', '');
+      }
+      allow update: if (isAdminUser(appId) && (vinculaInventario(appId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tecnicoInventario']))
+          && (request.resource.data.get('activoUpdatedByRole', '') != 'SISTEMA' || resource.data.get('activoUpdatedByRole', '') == 'SISTEMA'))
         || (
           (isUsuarioRole(appId) || (isTecnicoRole(appId) && resource.data.name == tecnicoAsociado(appId)))
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activo', 'activoUpdatedBy', 'activoUpdatedByRole', 'activoUpdatedAt'])
+          && cambioDeActivoValido()
         );
     }
 
@@ -259,6 +272,24 @@ service cloud.firestore {
         && request.resource.data.en is int && request.resource.data.dia is string
         && request.resource.data.rol == get(profilePath(appId)).data.role;
       allow update, delete: if false;
+    }
+
+    // Última vez que cada técnico usó la app (un documento por técnico; el id es su nombre, como en tecnicoAsociado de su perfil). Con esto el Worker (cuenta de
+    // servicio: no pasa por las reglas) pone inactivo al que lleva rato sin usarla. Solo la escribe el propio TECNICO. La hora la pone el servidor (serverTimestamp):
+    // un teléfono con el reloj mal, o que envía tarde lo anotado sin conexión, no queda rechazado, y nadie puede elegirla. Solo el ADMIN la lee y la borra.
+    match /artifacts/{appId}/public/data/actividadTecnicos/{docId} {
+      function actividadValida() {
+        let perfil = get(profilePath(appId)).data;
+        let a = request.resource.data;
+        return perfil.role == 'TECNICO' && sesionConPerfil(perfil) && perfil.tecnicoAsociado == docId
+          && a.keys().hasOnly(['tecnico', 'en', 'uid'])
+          && a.keys().hasAll(['tecnico', 'en', 'uid'])
+          && a.tecnico == docId
+          && a.uid == request.auth.uid
+          && a.en == request.time;
+      }
+      allow read, delete: if isAdminUser(appId);
+      allow create, update: if actividadValida();
     }
 
     match /artifacts/{appId}/public/data/tickets/{docId} {
@@ -1234,7 +1265,25 @@ service cloud.firestore {
 
     match /artifacts/{appId}/public/data/config/{docId} {
       allow read: if isActiveUser(appId);
-      allow write: if isAdminUser(appId);
+      // inactividadTecnicos queda fuera: los permisos de los bloques que coinciden se suman, y con este su validación (más abajo) no se aplicaría.
+      allow write: if docId != 'inactividadTecnicos' && isAdminUser(appId);
+    }
+
+    // El apagado automático de los técnicos sin actividad (lo hace el Worker): si está activo y tras cuántos minutos (de 30 a 1440). Lo lee todo usuario activo
+    // (config/{docId}) y lo guarda solo el ADMIN, a su nombre. No se borra: se apaga con "activa" y queda quién lo hizo.
+    match /artifacts/{appId}/public/data/config/inactividadTecnicos {
+      function inactividadValida() {
+        let c = request.resource.data;
+        return c.keys().hasOnly(['activa', 'minutos', 'activadaEn', 'actualizadoPor', 'actualizadoEn'])
+          && c.keys().hasAll(['activa', 'minutos', 'activadaEn', 'actualizadoPor', 'actualizadoEn'])
+          && c.activa is bool
+          && c.minutos is int && c.minutos >= 30 && c.minutos <= 1440
+          && c.activadaEn is int
+          && c.actualizadoPor is string && c.actualizadoPor.size() >= 1 && c.actualizadoPor.size() <= 100
+          && c.actualizadoPor == usuarioFinanzas(appId)
+          && c.actualizadoEn is int;
+      }
+      allow create, update: if isAdminUser(appId) && inactividadValida();
     }
 
     // El cierre manual deja en config/cierreAutomatico la fecha de hoy (cierreManualFecha) para que el cierre automático de ese día

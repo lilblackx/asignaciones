@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LocateFixed, PauseCircle, Route, Settings } from 'lucide-react';
+import { LocateFixed, PauseCircle, Route, Settings, UserX } from 'lucide-react';
 import Modal, { IZQUIERDA_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
@@ -8,6 +8,8 @@ import { TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { FUNCIONES } from '../utils/funciones';
 import Aviso from './Aviso';
 import Interruptor from './Interruptor';
+import SelectMenu from './SelectMenu';
+import { opcionesDeTiempo } from '../utils/inactividadTecnicos';
 
 // Configuración (solo ADMIN): las funciones que se encienden o se apagan para toda la app, el interruptor remoto de emergencia y el estado del sistema. Cada
 // función es un interruptor con su explicación y nace desactivada (ver utils/funciones.js). Aquí irán sumándose más ajustes. Los cambios se guardan al mover el interruptor
@@ -30,7 +32,7 @@ const OPCIONES = [
 const fechaCaracas = (ms) => new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Caracas' });
 
 // Una función con su título, su estado y su explicación, y a la derecha su interruptor. `etiquetas`: lo que dice la insignia encendida y apagada; `marcada` null: aún sin leer.
-function TarjetaFuncion({ id, Icono, titulo, detalle, marcada, cargado, ocupada, etiquetas, avisoCuandoMarcada = false, onCambiar, pie = null }) {
+function TarjetaFuncion({ id, Icono, titulo, detalle, marcada, cargado, ocupada, etiquetas, avisoCuandoMarcada = false, onCambiar, pie = null, children = null }) {
   const sinDato = marcada === null;
   const insignia = !cargado ? 'Cargando' : sinDato ? 'Sin dato' : marcada ? etiquetas.marcada : etiquetas.desmarcada;
   const resaltada = marcada === true && avisoCuandoMarcada;
@@ -52,6 +54,7 @@ function TarjetaFuncion({ id, Icono, titulo, detalle, marcada, cargado, ocupada,
         </div>
         <p id={`${id}-detalle`} className="text-xs text-muted-foreground">{detalle}</p>
         {pie && <p className="text-xs text-muted-foreground">{pie}</p>}
+        {children}
       </div>
       <Interruptor
         id={id}
@@ -68,7 +71,8 @@ function TarjetaFuncion({ id, Icono, titulo, detalle, marcada, cargado, ocupada,
 }
 
 // `interruptor`: { pausarAutomaticas (null: sin leer), cargado, error, actualizadoPor, actualizadoEn, cambiarPausa } de hooks/useInterruptorRemoto.
-export default function ConfiguracionView({ funciones, cargado, error, onCambiar, interruptor, enPagina = false, onClose }) {
+// `inactividad`: { config, cargado, error, cambiar } de hooks/useInactividadTecnicos.
+export default function ConfiguracionView({ funciones, cargado, error, onCambiar, interruptor, inactividad, enPagina = false, onClose }) {
   const [guardando, setGuardando] = useState(null);
   const [fallo, setFallo] = useState('');
 
@@ -91,7 +95,7 @@ export default function ConfiguracionView({ funciones, cargado, error, onCambiar
         <div className={`p-4 space-y-4 ${IZQUIERDA_ESTRECHO}`}>
           <p className={TEXTO_SUAVE}>Funciones de la app que se encienden o se apagan para todos. Los cambios se guardan al mover el interruptor.</p>
 
-          {(error || interruptorError) && (
+          {(error || interruptorError || inactividad.error) && (
             <Aviso nivel="error" compact>No se pudo leer la configuración. Lo que ves puede no ser lo guardado.</Aviso>
           )}
 
@@ -111,6 +115,29 @@ export default function ConfiguracionView({ funciones, cargado, error, onCambiar
                 onCambiar={(valor) => cambiar(clave, valor)}
               />
             ))}
+            <TarjetaFuncion
+              id="config-inactividadTecnicos"
+              Icono={UserX}
+              titulo="Técnicos inactivos automáticamente"
+              detalle="Si un técnico pasa este tiempo sin usar la app, se marca como inactivo (deja de recibir el turno). Él mismo puede volver a activarse."
+              marcada={inactividad.error ? null : inactividad.config.activa}
+              cargado={inactividad.cargado}
+              ocupada={guardando === 'inactividadTecnicos'}
+              etiquetas={{ marcada: 'Activada', desmarcada: 'Desactivada' }}
+              onCambiar={(activa) => guardar('inactividadTecnicos', () => inactividad.cambiar({ activa }))}
+            >
+              <div className="max-w-[12rem] space-y-1 pt-1">
+                <label htmlFor="config-inactividadTecnicos-tiempo" className="block text-xs font-bold text-foreground">Tiempo sin usar la app</label>
+                <SelectMenu
+                  id="config-inactividadTecnicos-tiempo"
+                  ariaLabel="Tiempo sin usar la app"
+                  value={inactividad.config.minutos}
+                  items={opcionesDeTiempo(inactividad.config.minutos)}
+                  disabled={!inactividad.cargado || inactividad.error || guardando === 'inactividadTecnicos'}
+                  onChange={(minutos) => { if (minutos !== inactividad.config.minutos) guardar('inactividadTecnicos', () => inactividad.cambiar({ minutos })); }}
+                />
+              </div>
+            </TarjetaFuncion>
           </section>
 
           <section aria-labelledby="config-interruptor" className="space-y-3">

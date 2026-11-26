@@ -5,17 +5,19 @@ import { db, appId } from '../lib/firebase';
 import { playTecnicoStatusSound } from '../utils/notificationSound';
 import { estiloTecnico } from '../constants';
 import { eventoActivacion } from '../utils/logTecnico';
+import { etiquetaTiempo } from '../utils/inactividadTecnicos';
 
 // Registro de cuándo se activa o desactiva cada técnico (para el reporte de actividad).
 const logRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'technicianLog');
 
-export function useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, onNotify) {
+export function useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, onNotify, minutosInactividad = null) {
   const [technicians, setTechnicians] = useState([]);
   const estadoAnteriorRef = useRef(null);
   // El escuchador no depende de setToastMsg ni de onNotify (si cambiaran en cada render se volvería a suscribir y releería todo): van por referencias.
   const setToastRef = useRef(setToastMsg);
   const onNotifyRef = useRef(onNotify);
-  useEffect(() => { setToastRef.current = setToastMsg; onNotifyRef.current = onNotify; });
+  const minutosInactividadRef = useRef(minutosInactividad);
+  useEffect(() => { setToastRef.current = setToastMsg; onNotifyRef.current = onNotify; minutosInactividadRef.current = minutosInactividad; });
 
   useEffect(() => {
     if (!firebaseUser) return;
@@ -31,13 +33,17 @@ export function useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado,
       const loaded = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setTechnicians(loaded);
 
-      // Avisa a ADMIN/USUARIO cuando un TECNICO activa/desactiva su propio badge.
+      // Avisa a ADMIN/USUARIO cuando un TECNICO activa/desactiva su propio badge, o el sistema lo pasa a inactivo por no usar la app.
       if (estadoAnteriorRef.current && (role === 'ADMIN' || role === 'USUARIO')) {
         for (const t of loaded) {
           const prevActivo = estadoAnteriorRef.current.get(t.id);
           const activoAhora = t.activo !== false;
-          if (t.activoUpdatedByRole === 'TECNICO' && prevActivo !== undefined && prevActivo !== activoAhora) {
-            const texto = `${t.name} se marcó como ${activoAhora ? 'ACTIVO' : 'INACTIVO'}.`;
+          const porSistema = t.activoUpdatedByRole === 'SISTEMA';
+          if ((porSistema || t.activoUpdatedByRole === 'TECNICO') && prevActivo !== undefined && prevActivo !== activoAhora) {
+            const minutos = minutosInactividadRef.current;
+            const texto = porSistema
+              ? `${t.name} pasó a INACTIVO ${minutos ? `por ${etiquetaTiempo(minutos)} sin usar la app` : 'por inactividad'}.`
+              : `${t.name} se marcó como ${activoAhora ? 'ACTIVO' : 'INACTIVO'}.`;
             setToastMsg({ type: 'tecnicoStatus', text: texto, duration: 6000 });
             onNotify?.({ type: 'tecnicoStatus', text: texto });
             playTecnicoStatusSound();
