@@ -1,4 +1,5 @@
 import { useImperativeHandle, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CheckCircle2, Clock, Link2, Plus, Trash2 } from 'lucide-react';
 import Colapsable from './Colapsable';
 import { useMostrarAlAparecer } from '../hooks/useMostrarAlAparecer';
@@ -86,6 +87,11 @@ export default function FormularioPagoCliente({
   const [repetida, setRepetida] = useState(null);
   const [pagaDespues, setPagaDespues] = useState(false);
   const [notaPendiente, setNotaPendiente] = useState('');
+  // Elegir "paga después": la nota se pinta ya y recibe el cursor dentro del mismo toque. En el celular, un foco que llega después (al terminar la animación) no abre el teclado.
+  const elegirPagaDespues = (abre) => {
+    flushSync(() => { setPagaDespues(abre); setError(null); });
+    if (abre) document.getElementById(`${idPrefijo}-nota-pendiente`)?.focus({ preventScroll: true });
+  };
   const [otraElegida, setOtraElegida] = useState('');
   // Solo incrustado: la otra orden con la que se dijo que pagó junto (se envía al confirmar el Pre-finalizar).
   const [compartidoCon, setCompartidoCon] = useState(null);
@@ -274,7 +280,7 @@ export default function FormularioPagoCliente({
       {incrustado && permitirPagarDespues && (
         <div role="group" aria-label="¿El cliente ya pagó?" className="flex gap-2">
           {[[false, 'El cliente ya pagó'], [true, 'Paga después']].map(([valor, etiqueta]) => (
-            <button key={String(valor)} type="button" aria-pressed={pagaDespues === valor} onClick={() => { setPagaDespues(valor); limpiarAvisos(); }}
+            <button key={String(valor)} type="button" aria-pressed={pagaDespues === valor} onClick={() => { limpiarAvisos(); elegirPagaDespues(valor); }}
               className={`flex-1 h-11 rounded-lg text-sm font-bold border transition-colors ${pagaDespues === valor ? 'bg-red-600 border-red-600 text-white' : 'bg-card dark:bg-background border-input text-foreground hover:border-muted-foreground'}`}
             >{etiqueta}</button>
           ))}
@@ -434,7 +440,7 @@ export default function FormularioPagoCliente({
 
           {onPagaDespues && permitirPagarDespues && (
             <>
-              <button type="button" onClick={() => { setPagaDespues((v) => !v); setError(null); }} aria-expanded={pagaDespues} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
+              <button type="button" onClick={() => elegirPagaDespues(!pagaDespues)} aria-expanded={pagaDespues} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
                 <Clock className="w-4 h-4" aria-hidden="true" /> El cliente paga después
               </button>
               <Colapsable>{pagaDespues && (
