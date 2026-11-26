@@ -4,7 +4,7 @@ import Modal from '../Modal';
 import CobroSelector from './CobroSelector';
 import CobroAcordadoAviso from './CobroAcordadoAviso';
 import { cobroInicialDeOrden } from '../../utils/cobroAcordado';
-import { COBRO_EXONERADO, COBRO_OTRO, COBRO_VISITA, MONEDA_BS, parseMontoBs } from '../../utils/cobro';
+import { COBRO_EXONERADO, COBRO_INICIAL, COBRO_OTRO, COBRO_VISITA, MENSAJE_ELEGIR_COBRO, parseMontoBs } from '../../utils/cobro';
 import { consultaCobroDe, respuestaVigente, textoRespuesta } from '../../utils/consultaCobro';
 import { AccionesConfirmacion } from './DialogoConfirmacion';
 import { legible } from '../../utils/nombreTecnico';
@@ -18,12 +18,13 @@ export default function ResponderCobroModal({ ticket, onResponder, onClose }) {
   // Si al crear la orden se acordó un monto o la exoneración, el selector viene con eso ("Visita técnica" no aplica aquí).
   const [seleccion, setSeleccion] = useState(() => {
     const acordado = cobroInicialDeOrden(ticket);
-    return acordado.modo === COBRO_VISITA ? { modo: COBRO_OTRO, otro: '', moneda: MONEDA_BS } : acordado;
+    return acordado.modo === COBRO_VISITA ? { ...COBRO_INICIAL } : acordado;
   });
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
   const confirmar = async () => {
+    if (!seleccion.modo) { setError(MENSAJE_ELEGIR_COBRO); return; }
     const exonerado = seleccion.modo === COBRO_EXONERADO;
     if (!exonerado) {
       const monto = parseMontoBs(seleccion.otro);

@@ -68,8 +68,9 @@ check('texto del cobro acordado', [
 ], ['Exonerada · revisión de equipos', '30 $', 'Visita técnica', 'preguntar al cliente', '']);
 
 // --- Al finalizar: el selector viene con lo acordado ---
-check('sin lo acordado, el selector abre como siempre (visita técnica)', cobroInicialDeOrden(orden(undefined)), { modo: COBRO_VISITA, otro: '', moneda: 'BS' });
-check('con solo una nota, igual que siempre', cobroInicialDeOrden(orden({ modo: '', nota: 'algo' })).modo, COBRO_VISITA);
+check('sin lo acordado, el selector abre sin nada elegido', cobroInicialDeOrden(orden(undefined)), { modo: '', otro: '', moneda: 'BS' });
+check('con solo una nota, tampoco viene nada elegido', cobroInicialDeOrden(orden({ modo: '', nota: 'algo' })).modo, '');
+check('si se acordó la visita técnica, esa sí viene elegida', cobroInicialDeOrden(orden({ modo: COBRO_VISITA })).modo, COBRO_VISITA);
 check('exonerada viene elegida', cobroInicialDeOrden(orden({ modo: COBRO_EXONERADO })), { modo: COBRO_EXONERADO, otro: '', moneda: 'BS' });
 check('otro monto viene con el monto y la moneda', cobroInicialDeOrden(orden({ modo: COBRO_OTRO, monto: '30', moneda: 'USD' })), { modo: COBRO_OTRO, otro: '30,00', moneda: 'USD' });
 

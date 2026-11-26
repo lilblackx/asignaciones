@@ -12,6 +12,7 @@ import Segmentado from '../Segmentado';
 // (la consulta de cobro de un recableado no lleva "Visita técnica").
 export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion, onChange, error, modos = [COBRO_VISITA, COBRO_OTRO, COBRO_EXONERADO], tituloOtro = ETIQUETA_COBRO[COBRO_OTRO] }) {
   const inputRef = useRef(null);
+  const grupoRef = useRef(null);
   const esOtro = seleccion.modo === COBRO_OTRO;
   const moneda = seleccion.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS;
 
@@ -23,7 +24,8 @@ export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion
     if (esOtro && modoAlAbrir.current !== COBRO_OTRO) inputRef.current?.focus();
   }, [esOtro]);
   useEffect(() => {
-    if (error) inputRef.current?.focus();
+    // El cursor va a donde se arregla: al campo del monto o, si falta elegir, a la primera opción.
+    if (error) (inputRef.current || grupoRef.current?.querySelector('[role="radio"]'))?.focus();
   }, [error]);
 
   const opcion = (modo, titulo, detalle) => {
@@ -52,11 +54,12 @@ export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion
   return (
     <div className="space-y-2 text-left">
       <p id={`${idBase}-titulo`} className={`${ETIQUETA_CAMPO} ml-1`}>Cobro que verá el técnico</p>
-      <div role="radiogroup" aria-labelledby={`${idBase}-titulo`} className="space-y-2">
+      <div ref={grupoRef} role="radiogroup" aria-labelledby={`${idBase}-titulo`} className="space-y-2">
         {modos.includes(COBRO_VISITA) && opcion(COBRO_VISITA, ETIQUETA_COBRO[COBRO_VISITA], montoVisita ? `${montoVisita} Bs (monto de siempre, con la tasa de hoy; siempre en Bs)` : 'La tasa no está configurada: el técnico no verá monto.')}
         {modos.includes(COBRO_OTRO) && opcion(COBRO_OTRO, tituloOtro, 'Escribe el monto que se debe cobrar, en Bs o en $')}
         {modos.includes(COBRO_EXONERADO) && opcion(COBRO_EXONERADO, ETIQUETA_COBRO[COBRO_EXONERADO], 'No se cobra esta visita al cliente')}
       </div>
+      {error && !esOtro && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{error}</p>}
       {esOtro && (
         <div className="space-y-1">
           <Segmentado llena grande ariaLabel="Moneda del cobro" opciones={[{ id: MONEDA_BS, etiqueta: 'Bs (bolívares)' }, { id: MONEDA_USD, etiqueta: '$ (dólares)' }]} valor={moneda} onCambiar={(valor) => onChange({ ...seleccion, moneda: valor })} />

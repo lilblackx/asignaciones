@@ -102,7 +102,7 @@ export function textoCobroAcordado(c) {
   return [textoModoAcordado(c), c.nota].filter(Boolean).join(' · ');
 }
 
-// El selector de cobro de quien finaliza se abre con lo acordado ya elegido (la nota no se copia); sin lo acordado, como siempre.
+// El selector de cobro de quien finaliza se abre con lo acordado ya elegido (la nota no se copia); sin lo acordado, sin nada elegido.
 export function cobroInicialDeOrden(t) {
   const c = cobroAcordadoDe(t);
   if (!c?.modo) return { ...COBRO_INICIAL };

@@ -24,8 +24,8 @@ check('formato con separador de miles y coma decimal', [formatoMontoBs(12345), f
 
 // --- Qué cobro se guarda ---
 check('"Visita técnica" usa el monto de siempre', resolverCobro({ modo: COBRO_VISITA, otro: '999' }, '5.696'), { cobroBs: '5.696', tipo: COBRO_VISITA, moneda: MONEDA_BS });
-check('por defecto es la visita técnica', resolverCobro(COBRO_INICIAL, '5.696'), { cobroBs: '5.696', tipo: COBRO_VISITA, moneda: MONEDA_BS });
-check('"Visita técnica" sin tasa configurada no lleva monto', resolverCobro(COBRO_INICIAL, null), { cobroBs: null, tipo: COBRO_VISITA, moneda: MONEDA_BS });
+check('por defecto no hay nada elegido: no se supone la visita técnica', [COBRO_INICIAL.modo, resolverCobro(COBRO_INICIAL, '5.696'), resolverCobro(undefined, '5.696').error], ['', { error: 'Elige el cobro que verá el técnico.' }, 'Elige el cobro que verá el técnico.']);
+check('"Visita técnica" sin tasa configurada no lleva monto', resolverCobro({ modo: COBRO_VISITA, otro: '' }, null), { cobroBs: null, tipo: COBRO_VISITA, moneda: MONEDA_BS });
 check('"Otro monto" usa el monto escrito', resolverCobro({ modo: COBRO_OTRO, otro: '12345' }, '5.696'), { cobroBs: '12.345', tipo: COBRO_OTRO, moneda: MONEDA_BS });
 check('"Otro monto" con decimales', resolverCobro({ modo: COBRO_OTRO, otro: '12345,5' }, '5.696'), { cobroBs: '12.345,5', tipo: COBRO_OTRO, moneda: MONEDA_BS });
 check('"Otro monto" sin escribir el monto es un error', resolverCobro({ modo: COBRO_OTRO, otro: '' }, '5.696'), { error: 'Escribe el monto a cobrar.' });

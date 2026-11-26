@@ -14,6 +14,8 @@ export const COBRO_VISITA = 'VISITA_TECNICA';
 export const COBRO_OTRO = 'OTRO_MONTO';
 export const COBRO_EXONERADO = 'EXONERADO';
 
+export const MENSAJE_ELEGIR_COBRO = 'Elige el cobro que verá el técnico.';
+
 // Moneda del cobro. Solo "Otro monto" puede ir en dólares; se guarda en la orden como `cobroMoneda: 'USD'`
 // (sin el campo, o con otro valor, es Bs: así se leen las órdenes anteriores).
 export const MONEDA_BS = 'BS';
@@ -51,10 +53,13 @@ export function resolverCobro(seleccion, montoVisita) {
     if (monto.error) return { error: monto.error };
     return { cobroBs: formatoMontoBs(monto.valor), tipo: COBRO_OTRO, moneda: seleccion.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS };
   }
-  return { cobroBs: montoVisita || null, tipo: COBRO_VISITA, moneda: MONEDA_BS };
+  if (seleccion?.modo === COBRO_VISITA) return { cobroBs: montoVisita || null, tipo: COBRO_VISITA, moneda: MONEDA_BS };
+  // Sin elegir no se supone nada.
+  return { error: MENSAJE_ELEGIR_COBRO };
 }
 
-export const COBRO_INICIAL = { modo: COBRO_VISITA, otro: '', moneda: MONEDA_BS };
+// El selector abre sin nada elegido: solo viene marcado si la oficina ya guardó el cobro acordado con el cliente (ver utils/cobroAcordado).
+export const COBRO_INICIAL = { modo: '', otro: '', moneda: MONEDA_BS };
 
 // --- Cobro ya registrado en una orden finalizada ---
 
