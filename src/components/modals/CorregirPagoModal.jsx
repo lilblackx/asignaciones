@@ -31,7 +31,7 @@ export default function CorregirPagoModal({ cobro, cuentasEmpresa = [], onCorreg
             ticket={cobro}
             cobro={esperado}
             cuentasEmpresa={cuentasEmpresa}
-            valoresIniciales={p?.tipo === TIPO_PAGO.PAGO ? p.pago : null}
+            valoresIniciales={p?.tipo === TIPO_PAGO.PAGO ? (p.pagos?.length > 1 ? p.pagos : p.pago) : null}
             notaObligatoria
             notaEtiqueta={registrando ? '¿Por qué registras el pago?' : '¿Qué corregiste?'}
             guardarTexto={registrando ? 'Registrar el pago' : 'Guardar la corrección'}

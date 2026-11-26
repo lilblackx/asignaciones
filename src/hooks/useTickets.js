@@ -25,7 +25,7 @@ import { devolucionPendiente } from '../utils/devolucion';
 import { ESTADO_CANCELADO, camposCancelacion, cancelaAhora, comoCancelada, lineaMotivoCancelacion, motivoCancelacion, parseMotivoCancelacion } from '../utils/cancelacion';
 import { ORIGEN_OFICINA, ORIGEN_TECNICO, RESULTADO_CERRADA, RESULTADO_DEVUELTA, cambiosInfraestructura, construirEscalada, construirResolucion, enInfraestructura, infraestructuraDe, mapaInfraestructura, parseMotivo, puedeEscalar, textoEscaladaOficina, textoEscaladaTecnico, textoResueltaTecnico } from '../utils/infraestructura';
 import { construirConsulta, construirRespuesta, consultasNuevas, mapaConsultas, textoAvisoConsulta, textoAvisoRespuesta, textoRespuesta } from '../utils/consultaCobro';
-import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, llevaCobro, monedaDe, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
+import { COBRO_EXONERADO, COBRO_VISITA, camposCobro, detalleCobro, estaExonerado, llevaCobro, monedaDe, parseMontoBs, textoMonto, tieneCobroFinal, valorCobro } from '../utils/cobro';
 import { detalleValoresCliente, exigeValoresCliente, ofreceValoresCliente, parseValoresCliente, valoresGuardados } from '../utils/valoresCliente';
 import { detalleInstalacion, esInstalacion, instalacionCompleta, validarInstalacion } from '../utils/instalacion';
 import { calcularMetraje } from '../utils/metraje';
@@ -843,11 +843,19 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const { ventaTecnico, garantiaDe, cobroSel, ...datosOrden } = formData;
     // La promotora de una instalación (sale de la plantilla): se guarda con una clave para que cada promotora vea las suyas.
     const datosPromotora = esInstalacion ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
+    const costoParsed = esInstalacion ? parseMontoBs(formData.costoInstalacion) : null;
+    const costoNum = typeof formData.costoInstalacion === 'number' && formData.costoInstalacion > 0
+      ? Math.round(formData.costoInstalacion * 100) / 100
+      : costoParsed?.valor
+        ? Math.round(costoParsed.valor * 100) / 100
+        : null;
+    const datosCosto = esInstalacion && costoNum ? { costoInstalacion: costoNum, costoMoneda: formData.costoMoneda || 'USD' } : {};
     const armarTicket = (codigo) => ({
       ...datosOrden,
       nombre: nombrePersona(formData.nombre),
       direccion: direccionCliente(formData.direccion),
       ...datosPromotora,
+      ...datosCosto,
       ...(ventaTecnico ? { ventaTecnico } : {}),
       ...(garantiaDe?.id ? { garantiaDe } : {}),
       // Lo que se acordó con el cliente: quién lo anotó y cuándo van con él.
@@ -1000,6 +1008,15 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       if (role !== 'TECNICO' && esInstalacion(editingTicket.tipoTrabajo)) {
         ticketToSave.promotora = promotoraDeOrden(editingTicket);
         ticketToSave.promotoraClave = claveNombre(ticketToSave.promotora);
+        if ('costoInstalacion' in editingTicket) {
+          const cNum = typeof editingTicket.costoInstalacion === 'number'
+            ? editingTicket.costoInstalacion
+            : parseMontoBs(editingTicket.costoInstalacion)?.valor;
+          ticketToSave.costoInstalacion = cNum && cNum > 0 ? Math.round(cNum * 100) / 100 : null;
+        }
+        if ('costoMoneda' in editingTicket) {
+          ticketToSave.costoMoneda = editingTicket.costoMoneda === 'BS' ? 'BS' : 'USD';
+        }
       }
       // Si la oficina corrige una instalación ya finalizada, la plantilla guardada se rehace con lo corregido.
       if (ticketToSave.estado === 'FINALIZADO') Object.assign(ticketToSave, plantillaFinalDe(ticketToSave));

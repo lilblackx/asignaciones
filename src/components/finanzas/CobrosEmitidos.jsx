@@ -73,8 +73,8 @@ export default function CobrosEmitidos({ cobros, rango, tecnico, cargado, error 
           <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
           <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
         </div>
-        <Segmentado compacto ariaLabel="Estado del cobro" opciones={FILTROS_ESTADO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={estado} onCambiar={setEstado} />
-        <Segmentado compacto ariaLabel="Tipo de orden" opciones={FILTROS_TIPO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
+        <Segmentado compacto ajustar ariaLabel="Estado del cobro" opciones={FILTROS_ESTADO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={estado} onCambiar={setEstado} />
+        <Segmentado compacto ajustar ariaLabel="Tipo de orden" opciones={FILTROS_TIPO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
       </div>
 
       <p className={TEXTO_SUAVE} aria-live="polite">{visibles.length} {visibles.length === 1 ? 'cobro' : 'cobros'}</p>

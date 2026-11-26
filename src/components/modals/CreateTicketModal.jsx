@@ -21,13 +21,14 @@ import { CedulaField, GarantiaField, ObservacionField, TecnicoField, TipoTrabajo
 import Spinner from '../Spinner';
 import CobroAcordadoField from './CobroAcordadoField';
 import { COBRO_PAGADA, resolverCobroAcordado } from '../../utils/cobroAcordado';
-import { llevaCobro } from '../../utils/cobro';
+import { llevaCobro, parseMontoBs } from '../../utils/cobro';
 import { CAMPO_FECHA_ORDEN, CAMPO_ORDEN, claseCampo, claseSelector } from '../estilos';
 import { MENSAJE_PROMOTOR_CAMPO, claveNombre } from '../../utils/promotora';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
+import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
@@ -205,11 +206,13 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
   const faltaTelefono = !formData.telefono?.trim();
   const faltaDireccion = !formData.direccion?.trim();
   const faltaPromotor = esInstalacion && !claveNombre(formData.promotora || '');
+  const montoCosto = parseMontoBs(formData.costoInstalacion ?? formData.costo);
+  const faltaCosto = esInstalacion && (montoCosto.error || !(montoCosto.valor > 0));
 
   const onSubmit = (e) => {
     e.preventDefault();
     setMensajeInvalido('');
-    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : null;
+    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaCosto ? 'tk-costo-instalacion' : null;
     if (sinDato) {
       setIntentoGuardar(true);
       document.getElementById(sinDato)?.focus();
@@ -499,6 +502,36 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               />
             )}
 
+            {esInstalacion && (
+              <div className="col-span-2 sm:col-span-5 space-y-1 pt-3 mt-1 border-t border-border">
+                <label htmlFor="tk-costo-instalacion" className={ETIQUETA}>Costo de la instalación{OBLIGATORIO}</label>
+                <div className="grid grid-cols-[1fr_auto] gap-2 items-center max-w-sm">
+                  <input
+                    id="tk-costo-instalacion"
+                    required
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="0,00"
+                    name="costoInstalacion"
+                    value={formData.costoInstalacion ? (typeof formData.costoInstalacion === 'number' ? montoParaCampo(formData.costoInstalacion) : formData.costoInstalacion) : ''}
+                    onChange={(e) => handleCreateChange({ target: { name: 'costoInstalacion', value: montoCalculadora(e.target.value), type: 'text' } })}
+                    aria-invalid={veFalta(faltaCosto) ? 'true' : undefined}
+                    className={`${claseCampo('compacto', veFalta(faltaCosto) ? 'error' : 'normal')} text-right font-bold tabular-nums`}
+                  />
+                  <SelectMenu
+                    id="tk-costo-moneda"
+                    ariaLabel="Moneda del costo"
+                    value={formData.costoMoneda || 'USD'}
+                    onChange={(v) => handleCreateChange({ target: { name: 'costoMoneda', value: v, type: 'text' } })}
+                    items={[{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }]}
+                    className="w-20 min-h-11 sm:min-h-9 text-xs font-bold"
+                  />
+                </div>
+                {veFalta(faltaCosto) && <p role="alert" className={AVISO}>Escribe el costo de la instalación.</p>}
+              </div>
+            )}
+
             <ObservacionField
               variant="create"
               wrapperClassName="col-span-2 sm:col-span-5 space-y-0.5 pt-3 mt-1 border-t border-border"
@@ -510,8 +543,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
             />
           </div>
 
-          <div className="shrink-0 border-t border-border bg-card px-4 py-3 flex items-center justify-between gap-3">
-            <p role="alert" className="min-w-0 text-xs font-bold text-red-700 dark:text-red-400">{mensajeInvalido}</p>
+          <div className="shrink-0 border-t border-border bg-card px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
+            <p role="alert" className="min-w-0 basis-full sm:basis-auto empty:sr-only text-xs font-bold text-red-700 dark:text-red-400">{mensajeInvalido}</p>
             <div className="flex gap-2 shrink-0 ml-auto">
               <button type="button" onClick={onClose} disabled={isSubmitting} className="px-4 py-2 text-card-foreground text-sm font-bold bg-card border-2 border-input hover:bg-secondary rounded-boton transition-colors">Cancelar</button>
               <button type="submit" disabled={isSubmitting || verificandoCodigo} className={`min-w-[8.5rem] px-4 py-2 text-white text-sm font-bold rounded-boton transition-colors ${isSubmitting || verificandoCodigo ? 'bg-zinc-400 cursor-not-allowed' : 'bg-primary hover:bg-primary-hover shadow-boton'}`}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Guardar'}</button>

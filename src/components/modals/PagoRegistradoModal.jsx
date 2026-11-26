@@ -5,7 +5,7 @@ import TelefonoAccion from '../TelefonoAccion';
 import { ETIQUETA } from '../estilos';
 import { formatCedula } from '../../utils/ticketDisplay';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
-import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, textoPago } from '../../utils/pagoCliente';
+import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, partesDePago, textoPago } from '../../utils/pagoCliente';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
@@ -68,13 +68,16 @@ export default function PagoRegistradoModal({ pago, onClose }) {
 
           {pago.pago ? (
             <div className="rounded-campo bg-secondary border border-border p-3 space-y-2">
-              <p className={ETIQUETA}>Pago que registró el técnico</p>
-              <p className="text-base font-black text-foreground break-words">{textoPago(pago.pago)}</p>
-              <div className="grid grid-cols-2 gap-3">
-                {pago.pago.titular && <Dato etiqueta="Titular de la cuenta">{pago.pago.titular}</Dato>}
-                <Dato etiqueta="Cuenta de la empresa">{pago.pago.cuentaEmpresa}</Dato>
-                <Dato etiqueta="Pagado el">{fechaHora(pago.pago.pagadoEn)}</Dato>
-              </div>
+              <p className={ETIQUETA}>{partesDePago(pago).length > 1 ? 'Pago mixto que registró el técnico' : 'Pago que registró el técnico'}</p>
+              {partesDePago(pago).length === 1 && <p className="text-base font-black text-foreground break-words">{textoPago(pago)}</p>}
+              {partesDePago(pago).map((parte, idx) => (
+                <div key={`${parte.forma}-${idx}`} className={`grid grid-cols-2 gap-3 ${partesDePago(pago).length > 1 ? 'pt-2 border-t border-border' : ''}`}>
+                  {partesDePago(pago).length > 1 && <p className="col-span-2 text-sm font-black text-foreground break-words">{idx + 1}. {textoPago(parte)}</p>}
+                  {parte.titular && <Dato etiqueta="Titular de la cuenta">{parte.titular}</Dato>}
+                  <Dato etiqueta="Cuenta de la empresa">{parte.cuentaEmpresa}</Dato>
+                  <Dato etiqueta="Pagado el">{fechaHora(parte.pagadoEn)}</Dato>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="rounded-campo bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-900/60 p-3">

@@ -32,7 +32,7 @@ try {
   check('pre-finalizar de una avería sin tipo elegido abre en el paso 1 de 2 y pide elegir el tipo de visita, con la nota de la oficina en el primer paso', [/Paso 1 de 2/.test(averia), averia.toUpperCase().includes('TIPO DE VISITA'), averia.includes('elige el tipo de visita'), averia.toUpperCase().includes('NOTA DE LA OFICINA'), averia.includes('Revisa el conector.')], [true, true, true, true, true]);
 
   const devuelta = textoPlano(dibujar(PreFinalizar, { ticket: { ...base, estado: 'PENDIENTE', tipoTrabajo: 'AVERÍA', falla: 'LOS', historialEdiciones: [{ fecha: '12/11/26', operador: 'admin', tipo: 'devuelto', detalle: 'Devuelta al técnico | Motivo: Falta la potencia.', motivo: 'Falta la potencia.' }] }, onConfirm: noop, onClose: noop }));
-  check('una orden devuelta muestra el motivo de la oficina en el primer paso', [devuelta.includes('Devuelta por admin'), devuelta.includes('Falta la potencia.')], [true, true]);
+  check('una orden devuelta muestra el motivo de la oficina en el primer paso', [devuelta.includes('Devuelta por Admin'), devuelta.includes('Falta la potencia.')], [true, true]);
 
   // --- Revisión de la oficina ---
   const Aprobar = await cargar('/src/components/modals/AprobarFinalizarModal.jsx');
@@ -60,6 +60,13 @@ try {
   const pagoRegistrado = { tipo: 'PAGO', pago: { moneda: 'USD', forma: 'Efectivo', monto: 25, banco: '', titular: '', cuentaEmpresa: '', referencia: '', pagadoEn: finalizadoEn }, nota: '', compartidoCon: null, monedaDistinta: false, diferencia: false, registradoPor: 'jose', registradoEn: finalizadoEn };
   const htmlSoloFotos = pantallaDelCobro({ ...instalacionDelTecnico, pagoCliente: pagoRegistrado });
   check('una instalación con el pago ya registrado abre directo en las fotos y la oficina espera solo las fotos', [textoPlano(htmlSoloFotos).toUpperCase().includes('DETALLES DE LA ORDEN'), htmlSoloFotos.includes('hasta que subas las fotos.'), htmlSoloFotos.includes('registres el pago')], [true, true, false]);
+  // --- Formularios de la oficina: solo abrirlos (una variable usada antes de declararla dejó sin poder editar ninguna orden y ninguna prueba los abría) ---
+  const Editar = await cargar('/src/components/modals/EditTicketModal.jsx');
+  const editar = (ticket) => textoPlano(dibujar(Editar, { editingTicket: ticket, handleEditChange: noop, handleEditSubmit: noop, verificarCodigoManual: noop, technicians: [], napsConocidas: [], onClose: noop }));
+  const abierta = { ...base, estado: 'PENDIENTE', tipoTrabajo: 'INSTALACIÓN', falla: 'SM' };
+  check('la oficina abre el editor de una instalación anterior (sin costo): el costo es opcional', /Costo de la instalación \(opcional\)/.test(editar(abierta)), true);
+  check('si la instalación ya guarda su costo, es obligatorio', /Costo de la instalación \(obligatorio\)/.test(editar({ ...abierta, costoInstalacion: 30, costoMoneda: 'USD' })), true);
+  check('el editor de una avería abre y no pide costo', editar({ ...abierta, tipoTrabajo: 'AVERÍA', falla: 'LOS' }).includes('Costo de la instalación'), false);
 } finally {
   await servidor.close();
 }

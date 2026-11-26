@@ -32,6 +32,12 @@ service cloud.firestore {
         && get(profilePath(appId)).data.disabled != true;
     }
 
+    function sesionConPerfil(perfil) {
+      return request.auth != null
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - (perfil.role == 'TECNICO' ? 605400 : 87000)
+        && perfil.disabled != true;
+    }
+
     // El rol se compara ANTES de revisar la sesión: las reglas de lectura (órdenes, técnicos...) prueban un rol tras otro y Firestore corta cada petición
     // a las 1.000 expresiones evaluadas. Revisar la sesión completa por cada rol que no es el de la persona (cuando pasan de 24 h y el técnico entra por su
     // plazo de 7 días, es lo más caro) se comía ese tope y le rechazaba al técnico sus órdenes y su técnico. Así un rol ajeno cuesta unas pocas expresiones.
@@ -118,23 +124,43 @@ service cloud.firestore {
 
     // La copia resumida del pago del cliente (`pagoCliente`, ver utils/pagoEnOrden) que el técnico deja en su orden y en el cobro: PAGO (con sus datos), DESPUES (el cliente paga después) o JUNTO (pagó junto con
     // otra orden). El documento que manda es el de pagosOrdenes (más abajo); esta copia solo se muestra.
-    function pagoClienteValido(p) {
+    // Una parte del pago. `matches` comprueba a la vez que sea texto y su largo, y las comparaciones del monto fallan si no es número: cada expresión cuenta,
+    // porque Firestore corta la petición a las 1.000 y un pago mixto trae hasta 4 partes.
+    function pagoItemValido(item) {
+      return item.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
+        && item.moneda.matches('BS|USD')
+        && item.forma.matches('Pago móvil|Transferencia|Punto de venta|Efectivo|Zelle|Binance|Otro')
+        && item.monto > 0 && item.monto <= 999999999
+        && item.banco.matches('(?s).{0,40}')
+        && item.get('titular', '').matches('(?s).{0,80}')
+        && item.cuentaEmpresa.matches('(?s).{0,160}')
+        && item.referencia.matches('(?s).{0,40}')
+        && item.pagadoEn is int;
+    }
+
+    function pagosListaValida(lista, primerPago) {
+      return lista is list
+        && lista.size() >= 2
+        && lista.size() <= 4
+        && lista[0] == primerPago
+        && pagoItemValido(lista[1])
+        && (lista.size() < 3 || pagoItemValido(lista[2]))
+        && (lista.size() < 4 || pagoItemValido(lista[3]));
+    }
+
+    // La copia de un pago mixto no se vuelve a validar parte por parte (no alcanza el tope de 1.000 expresiones): tiene que ser igual a la del documento de pago de esa orden,
+    // que ya pasó por `pagoOrdenValido` (en el mismo lote o antes).
+    function pagoMixtoCopiado(appId, ordenId, p) {
+      let doc = getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(ordenId)).data;
+      return p.tipo == 'PAGO' && p.pagos == doc.pagos && p.pago == doc.pago;
+    }
+
+    function pagoClienteValido(appId, ordenId, p) {
       return p is map
-        && p.keys().hasOnly(['tipo', 'pago', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'aNombreDelTecnico', 'corregidoPor', 'corregidoEn'])
-        && p.keys().hasAll(['tipo', 'pago', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn'])
+        && p.keys().hasOnly(['tipo', 'pago', 'pagos', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'aNombreDelTecnico', 'corregidoPor', 'corregidoEn'])
         && p.tipo in ['PAGO', 'DESPUES', 'JUNTO']
         && (p.tipo == 'PAGO') == (p.pago != null)
-        && (p.pago == null || (p.pago is map
-          && p.pago.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
-          && p.pago.keys().hasAll(['moneda', 'forma', 'monto', 'banco', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
-          && p.pago.moneda in ['BS', 'USD']
-          && p.pago.forma in ['Pago móvil', 'Transferencia', 'Punto de venta', 'Efectivo', 'Zelle', 'Binance', 'Otro']
-          && p.pago.monto is number && p.pago.monto > 0 && p.pago.monto <= 999999999
-          && p.pago.banco is string && p.pago.banco.size() <= 40
-          && (!('titular' in p.pago) || (p.pago.titular is string && p.pago.titular.size() <= 80))
-          && p.pago.cuentaEmpresa is string && p.pago.cuentaEmpresa.size() <= 160
-          && p.pago.referencia is string && p.pago.referencia.size() <= 40
-          && p.pago.pagadoEn is int))
+        && (p.get('pagos', null) != null ? pagoMixtoCopiado(appId, ordenId, p) : (p.pago == null || pagoItemValido(p.pago)))
         && p.nota is string && p.nota.size() <= 300
         && (p.compartidoCon == null || (p.compartidoCon is map && p.compartidoCon.keys().hasOnly(['id', 'codigo'])
           && p.compartidoCon.id is string && p.compartidoCon.id.size() > 0 && p.compartidoCon.id.size() <= 200 && p.compartidoCon.codigo is string && p.compartidoCon.codigo.size() <= 40))
@@ -186,11 +212,15 @@ service cloud.firestore {
       allow list: if isAdminUser(appId);
       allow create, delete: if isAdminUser(appId);
       // Registro de token de push: cada usuario puede agregar el suyo a su
-      // propio perfil (arrayUnion), sin tocar ningún otro campo.
+      // propio perfil (arrayUnion), sin tocar ningún otro campo, con un tope de hasta 10 tokens.
+      // Una lista que ya pasaba el tope siempre se puede achicar (cerrar sesión quita el token; ver utils/tokensPush).
       allow update: if isAdminUser(appId)
         || (
           request.auth != null && request.auth.uid == userId && sesionVigente(appId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens'])
+          && request.resource.data.fcmTokens is list
+          && (request.resource.data.fcmTokens.size() <= 10
+            || request.resource.data.fcmTokens.size() < resource.data.get('fcmTokens', []).size())
         );
     }
 
@@ -240,9 +270,11 @@ service cloud.firestore {
         let orden = request.resource.data;
         return isPromotoraRole(appId)
           && get(profilePath(appId)).data.get('puedeCrearVentas', false) == true
-          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora'])
+          && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda'])
           && orden.tipoTrabajo == 'INSTALACIÓN'
           && orden.estado == 'PENDIENTE'
+          && (!('costoInstalacion' in orden) || (orden.costoInstalacion is number && orden.costoInstalacion > 0 && orden.costoInstalacion <= 999999999))
+          && (!('costoMoneda' in orden) || orden.costoMoneda in ['USD', 'BS'])
           && orden.get('observacion', '') is string
           && orden.get('observacion', '').size() <= 500
           && orden.get('ventaTecnico', '') == orden.get('tecnico', '')
@@ -295,53 +327,44 @@ service cloud.firestore {
             || request.resource.data.get('cobroTipo', null) != resource.data.get('cobroTipo', null)));
       }
 
-      allow update: if ((isAdminUser(appId) || isUsuarioRole(appId)) && noPisaElCierre())
-        || (
-          isTecnicoRole(appId)
-          && resource.data.tecnico == tecnicoAsociado(appId)
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'vlanVisita', 'instalacion', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
-          // Escalar a infraestructura desde el técnico: desactivado por ahora (solo la oficina escala). Para reactivarlo, agregar
-          // 'infraestructura' a la lista de arriba y esta condición (el técnico solo deja la orden esperando, a su nombre y con motivo):
-          // && (
-          //   !request.resource.data.diff(resource.data).affectedKeys().hasAny(['infraestructura'])
-          //   || (
-          //     resource.data.estado == 'PENDIENTE'
-          //     && resource.data.get('infraestructura', {}).get('activa', false) != true
-          //     && request.resource.data.infraestructura.keys().hasOnly(['activa', 'motivo', 'por', 'origen', 'en', 'tecnico'])
-          //     && request.resource.data.infraestructura.activa == true
-          //     && request.resource.data.infraestructura.origen == 'TECNICO'
-          //     && request.resource.data.infraestructura.tecnico == tecnicoAsociado(appId)
-          //     && request.resource.data.infraestructura.motivo is string
-          //     && request.resource.data.infraestructura.motivo.size() > 0
-          //     && request.resource.data.infraestructura.motivo.size() <= 300
-          //     && request.resource.data.infraestructura.en is int
-          //   )
-          // )
-          // El pago del cliente: solo si la orden ya está pre-finalizada o finalizada y aún no tiene uno, con la forma de pagoClienteValido y a nombre de quien lo registra.
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['pagoCliente'])
+      function tecnicoUpdateValido(appId, docId, perfil) {
+        let tec = perfil.tecnicoAsociado;
+        let user = perfil.get('username', '');
+        let cambios = request.resource.data.diff(resource.data).affectedKeys();
+        return resource.data.tecnico == tec
+          && cambios.hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'vlanVisita', 'instalacion', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
+          && (!cambios.hasAny(['pagoCliente'])
             || (!('pagoCliente' in resource.data)
               && resource.data.estado in ['PRE-FINALIZADO', 'FINALIZADO']
-              && pagoClienteValido(request.resource.data.pagoCliente)
-              && request.resource.data.pagoCliente.registradoPor == usuarioFinanzas(appId)))
-          // Los detalles de la orden (fotos): solo con la orden ya finalizada y a nombre de quien los sube. Los puede corregir (quitar o cambiar fotos) mientras la orden siga finalizada en la lista; siempre quedan de 2 a 7.
-          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['detallesOrden'])
+              && pagoClienteValido(appId, docId, request.resource.data.pagoCliente)
+              && request.resource.data.pagoCliente.registradoPor == user))
+          && (!cambios.hasAny(['detallesOrden'])
             || (resource.data.estado == 'FINALIZADO'
               && detallesOrdenValido(request.resource.data.detallesOrden, docId)
-              && request.resource.data.detallesOrden.subidoPor == usuarioFinanzas(appId)))
-          // Las horas del ciclo (reporte de esperas) son números o null; asignadoEn y primerAsignadoEn solo los escribe la oficina.
+              && request.resource.data.detallesOrden.subidoPor == user))
           && (request.resource.data.get('salioEn', null) == null || request.resource.data.salioEn is int)
           && (request.resource.data.get('llegoEn', null) == null || request.resource.data.llegoEn is int)
           && (request.resource.data.get('prefinalizadoEn', null) == null || request.resource.data.prefinalizadoEn is int)
-          // "En camino" / "En sitio": solo a su nombre (o null para cancelarlo), nunca en nombre de otro técnico.
           && (request.resource.data.get('enCamino', null) == null
-               || request.resource.data.enCamino.tecnico == tecnicoAsociado(appId))
+               || request.resource.data.enCamino.tecnico == tec)
           && (
             request.resource.data.estado == resource.data.estado
             || (resource.data.estado == 'PENDIENTE' && request.resource.data.estado == 'PRE-FINALIZADO')
           )
-          && request.resource.data.get('historialEdiciones', []).hasAll(resource.data.get('historialEdiciones', []))
-        );
+          && request.resource.data.get('historialEdiciones', []).hasAll(resource.data.get('historialEdiciones', []));
+      }
+
+      function updateTicketValido(appId) {
+        let perfil = get(profilePath(appId)).data;
+        let rol = perfil.role;
+        return sesionConPerfil(perfil)
+          && (
+            (rol in ['ADMIN', 'USUARIO'] && noPisaElCierre())
+            || (rol == 'TECNICO' && tecnicoUpdateValido(appId, docId, perfil))
+          );
+      }
+
+      allow update: if exists(profilePath(appId)) && updateTicketValido(appId);
 
       // El flujo normal da de baja una orden cancelándola (estado CANCELADO, con su motivo). El borrado
       // físico real solo lo usa el proceso de cierre (Reportes), reservado a canCerrar.
@@ -955,7 +978,7 @@ service cloud.firestore {
       // pagoClienteValido se revisa solo donde el pago se escribe (al emitir un cobro que ya lo trae y en las dos ramas de abajo que lo ponen): validarlo en cada actualización gastaría expresiones de más.
       allow create: if oficinaCierra(appId)
         && cobroValido()
-        && (!('pagoCliente' in request.resource.data) || pagoClienteValido(request.resource.data.pagoCliente))
+        && (!('pagoCliente' in request.resource.data) || pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
         && request.resource.data.estado == 'PENDIENTE'
         && request.resource.data.anulado == false
         && request.resource.data.montoCambio == null
@@ -968,7 +991,7 @@ service cloud.firestore {
           && resource.data.tecnico == tecnicoAsociado(appId)
           && !('pagoCliente' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente'])
-          && pagoClienteValido(request.resource.data.pagoCliente)
+          && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente)
           && request.resource.data.pagoCliente.registradoPor == usuarioFinanzas(appId))
         // El técnico dueño de la orden copia aquí, una sola vez, el resumen del pago que registró en su orden para que Administración y Finanzas lo vean junto al cobro: solo ese campo, nada más.
         || (cobroValido()
@@ -983,7 +1006,7 @@ service cloud.firestore {
           // El ADMIN corrige el pago del cliente (su copia en el cobro): solo ese campo, con su entrada en el historial.
           || (isAdminUser(appId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
-            && pagoClienteValido(request.resource.data.pagoCliente))
+            && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
           // La oficina: el cobro sigue a la orden (se actualiza el monto, se retira o queda el aviso de cambio), sin cambiar su estado.
           || (oficinaCierra(appId)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monto', 'moneda', 'montoCambio', 'anulado', 'actualizadoEn', 'historial'])
@@ -993,50 +1016,63 @@ service cloud.firestore {
     }
 
     match /artifacts/{appId}/public/data/pagosOrdenes/{ticketId} {
-      function referenciaDePago(appId) {
-        return /databases/$(database)/documents/artifacts/$(appId)/public/data/referenciasPago/$(request.resource.data.referenciaClave);
-      }
-
       function pagoOrdenValido() {
         let p = request.resource.data;
-        return p.keys().hasOnly(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'falla', 'tipoVisita', 'estado', 'cobro', 'pago', 'referenciaClave', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'aNombreDelTecnico', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'creadoEn', 'actualizadoEn', 'historial'])
-          && p.keys().hasAll(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'falla', 'tipoVisita', 'estado', 'cobro', 'pago', 'referenciaClave', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'creadoEn', 'actualizadoEn', 'historial'])
+        return p.keys().hasOnly(['ticketId', 'codigo', 'nombre', 'cedula', 'telefono', 'tecnico', 'tipoTrabajo', 'falla', 'tipoVisita', 'estado', 'cobro', 'pago', 'pagos', 'referenciaClave', 'referenciasClaves', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'aNombreDelTecnico', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'creadoEn', 'actualizadoEn', 'historial'])
           && p.ticketId == ticketId
-          && p.codigo is string && p.codigo.size() <= 40
-          && p.nombre is string && p.nombre.size() <= 200
-          && p.cedula is string && p.cedula.size() <= 40
-          && p.telefono is string && p.telefono.size() <= 80
-          && p.tecnico is string && p.tecnico.size() > 0 && p.tecnico.size() <= 100
-          && p.tipoTrabajo is string && p.tipoTrabajo.size() <= 60
-          && p.falla is string && p.falla.size() <= 100
-          && p.tipoVisita is string && p.tipoVisita.size() <= 60
-          && p.estado in ['PENDIENTE_COBRO', 'POR_CONCILIAR', 'CONCILIADO', 'SIN_COBRAR']
+          && p.codigo.matches('(?s).{0,40}')
+          && p.nombre.matches('(?s).{0,200}')
+          && p.cedula.matches('(?s).{0,40}')
+          && p.telefono.matches('(?s).{0,80}')
+          && p.tecnico.matches('(?s).{1,100}')
+          && p.tipoTrabajo.matches('(?s).{0,60}')
+          && p.falla.matches('(?s).{0,100}')
+          && p.tipoVisita.matches('(?s).{0,60}')
+          && p.estado.matches('PENDIENTE_COBRO|POR_CONCILIAR|CONCILIADO|SIN_COBRAR')
           && (p.cobro == null || (p.cobro is map && p.cobro.keys().hasOnly(['monto', 'moneda']) && p.cobro.monto is number && p.cobro.monto > 0 && p.cobro.moneda in ['BS', 'USD']))
-          && (p.pago == null || (p.pago is map
-            && p.pago.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
-            && p.pago.keys().hasAll(['moneda', 'forma', 'monto', 'banco', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
-            && p.pago.moneda in ['BS', 'USD']
-            && p.pago.forma in ['Pago móvil', 'Transferencia', 'Punto de venta', 'Efectivo', 'Zelle', 'Binance', 'Otro']
-            && p.pago.monto is number && p.pago.monto > 0 && p.pago.monto <= 999999999
-            && p.pago.banco is string && p.pago.banco.size() <= 40
-            && (!('titular' in p.pago) || (p.pago.titular is string && p.pago.titular.size() <= 80))
-            && p.pago.cuentaEmpresa is string && p.pago.cuentaEmpresa.size() <= 160
-            && p.pago.referencia is string && p.pago.referencia.size() <= 40
-            && p.pago.pagadoEn is int))
-          && p.referenciaClave is string && p.referenciaClave.size() <= 200
-          && (p.referenciaClave == '' || p.referenciaClave.matches('^[a-z0-9_]+$'))
-          && p.nota is string && p.nota.size() <= 300
-          && p.notaAdministracion is string && p.notaAdministracion.size() <= 300
+          && (p.pago == null || pagoItemValido(p.pago))
+          && (p.get('pagos', null) == null || (p.pago != null && pagosListaValida(p.pagos, p.pago)))
+          && p.referenciaClave.matches('[a-z0-9_]{0,200}')
+          && (p.get('referenciasClaves', null) == null || (p.referenciasClaves is list && p.referenciasClaves.size() <= 4))
+          && p.nota.matches('(?s).{0,300}')
+          && p.notaAdministracion.matches('(?s).{0,300}')
           && (p.compartidoCon == null || (p.compartidoCon is map && p.compartidoCon.keys().hasOnly(['id', 'codigo'])
             && p.compartidoCon.id is string && p.compartidoCon.id.size() > 0 && p.compartidoCon.id.size() <= 200 && p.compartidoCon.codigo is string && p.compartidoCon.codigo.size() <= 40))
           && p.monedaDistinta is bool && p.diferencia is bool
-          && p.registradoPor is string && p.registradoPor.size() <= 100
-          && p.conciliadoPor is string && p.conciliadoPor.size() <= 100
+          && p.registradoPor.matches('(?s).{0,100}')
+          && p.conciliadoPor.matches('(?s).{0,100}')
           && p.registradoEn is int && p.conciliadoEn is int && p.creadoEn is int && p.actualizadoEn is int
           && p.historial is list && p.historial.size() >= 1 && p.historial.size() <= 100;
       }
 
-      // Lo que un pago nuevo debe traer, lo cree el técnico o el ADMIN: sin conciliar, con una sola línea de historial y, o bien el pago con su referencia reservada en el mismo lote (nadie la tenía),
+      function refsCount(pagos) {
+        return (pagos[0].referencia != '' ? 1 : 0)
+          + (pagos[1].referencia != '' ? 1 : 0)
+          + (pagos.size() >= 3 && pagos[2].referencia != '' ? 1 : 0)
+          + (pagos.size() >= 4 && pagos[3].referencia != '' ? 1 : 0);
+      }
+
+      // La clave queda reservada para esta orden al terminar el lote. Sin la reserva `getAfter` falla (se rechaza), y si ya era de otra orden no se puede reescribir (update: false) ni coincide el ticketId.
+      function claveReservadaEnLote(appId, clave) {
+        return getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/referenciasPago/$(clave)).data.ticketId == ticketId;
+      }
+
+      // Tantas claves como partes con referencia, sin repetir, y todas reservadas en el mismo lote. Con una sola referencia no va `referenciasClaves`: es `referenciaClave`.
+      function referenciasNuevasBien(appId, p) {
+        let claves = p.get('referenciasClaves', []);
+        let conReferencia = p.get('pagos', null) == null ? (p.pago.referencia == '' ? 0 : 1) : refsCount(p.pagos);
+        return claves.size() == 0
+          ? (p.referenciaClave == ''
+              ? conReferencia == 0
+              : conReferencia == 1 && claveReservadaEnLote(appId, p.referenciaClave))
+          : (claves.size() == conReferencia && claves.toSet().size() == claves.size() && p.referenciaClave == claves[0]
+              && claveReservadaEnLote(appId, claves[0])
+              && claveReservadaEnLote(appId, claves[1])
+              && (claves.size() < 3 || claveReservadaEnLote(appId, claves[2]))
+              && (claves.size() < 4 || claveReservadaEnLote(appId, claves[3])));
+      }
+
+      // Lo que un pago nuevo debe traer, lo cree el técnico o el ADMIN: sin conciliar, con una sola línea de historial y, o bien el pago con sus referencias reservadas en el mismo lote (nadie las tenía),
       // o bien "paga después" / "pagó junto con otra orden" con su nota.
       function pagoNuevoBien(appId) {
         let p = request.resource.data;
@@ -1044,33 +1080,28 @@ service cloud.firestore {
           && p.historial.size() == 1
           && (
             (p.estado == 'POR_CONCILIAR' && p.pago != null && p.compartidoCon == null
-              && (p.pago.referencia == '') == (p.referenciaClave == '')
-              && (p.referenciaClave == '' || (!exists(referenciaDePago(appId)) && existsAfter(referenciaDePago(appId)) && getAfter(referenciaDePago(appId)).data.ticketId == ticketId)))
-            || (p.estado == 'PENDIENTE_COBRO' && p.pago == null && p.referenciaClave == '' && p.nota.size() > 0)
+              && referenciasNuevasBien(appId, p))
+            || (p.estado == 'PENDIENTE_COBRO' && p.pago == null && p.referenciaClave == '' && p.get('referenciasClaves', []).size() == 0 && p.nota.size() > 0)
           );
       }
 
-      // El técnico solo crea el pago de su propia orden, ya pre-finalizada o finalizada, y a su nombre.
-      function tecnicoCreaSuPago(appId) {
-        let p = request.resource.data;
+      function ordenListaParaPago(appId, tec) {
         let orden = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/tickets/$(ticketId)).data;
-        return isTecnicoRole(appId)
-          && p.tecnico == tecnicoAsociado(appId)
-          && orden.tecnico == tecnicoAsociado(appId)
-          && orden.estado in ['PRE-FINALIZADO', 'FINALIZADO']
-          && p.registradoPor == usuarioFinanzas(appId)
-          && !('aNombreDelTecnico' in p)
-          && pagoNuevoBien(appId);
+        return orden.tecnico == tec && orden.estado in ['PRE-FINALIZADO', 'FINALIZADO'];
       }
 
-      // El ADMIN registra el pago de una orden a nombre del técnico (cuando el técnico no lo registra y la orden espera en Revisión): con su usuario como quien lo registró y marcado como "a nombre del técnico".
-      // No mira la orden: puede estar ya archivada en un Cierre (el técnico ya no la ve) y es justo cuando hace falta.
-      function adminCreaPagoDelTecnico(appId) {
+      // Quién crea un pago, con una sola lectura del perfil (cada expresión cuenta para el tope de las 1.000):
+      //  - El TECNICO, solo el de su propia orden, ya pre-finalizada o finalizada, y sin la marca de la oficina.
+      //  - El ADMIN, a nombre del técnico y marcado como tal (cuando el técnico no lo registra y la orden espera en Revisión). No mira la orden: puede estar ya archivada en un Cierre y es justo cuando hace falta.
+      // En los dos casos queda con el usuario de quien lo registró. Sin perfil, `get` falla y se rechaza.
+      function creaElPago(appId) {
         let p = request.resource.data;
-        return isAdminUser(appId)
-          && p.tecnico.size() > 0
-          && p.registradoPor == usuarioFinanzas(appId)
-          && p.get('aNombreDelTecnico', false) == true
+        let perfil = get(profilePath(appId)).data;
+        return (perfil.role == 'TECNICO'
+            ? (p.tecnico == perfil.tecnicoAsociado && ordenListaParaPago(appId, perfil.tecnicoAsociado) && !('aNombreDelTecnico' in p))
+            : (perfil.role == 'ADMIN' && p.get('aNombreDelTecnico', false) == true))
+          && sesionConPerfil(perfil)
+          && p.registradoPor == perfil.get('username', '')
           && pagoNuevoBien(appId);
       }
 
@@ -1079,13 +1110,19 @@ service cloud.firestore {
         || (isFinanzasRole(appId) && (resource.data.tipoTrabajo == 'INSTALACIÓN' || resource.data.tipoTrabajo == 'CAMBIO DE EQUIPO' || resource.data.tipoVisita == 'CAMBIO_EQUIPO'));
       // INFRAESTRUCTURA con permiso de historial lee el pago de una orden por su id (no la lista), para el Detalle de la orden del historial.
       allow get: if infraVeHistorial(appId);
-      allow create: if pagoOrdenValido() && (tecnicoCreaSuPago(appId) || adminCreaPagoDelTecnico(appId));
-      allow update: if llevaAdministracion(appId)
+      allow create: if pagoOrdenValido() && creaElPago(appId);
+      function corrigeElPago(appId) {
+        let perfil = get(profilePath(appId)).data;
+        return perfil.role in ['ADMIN', 'ADMINISTRACION']
+          && sesionConPerfil(perfil)
+          && (request.resource.data.conciliadoPor == resource.data.conciliadoPor || request.resource.data.conciliadoPor == perfil.get('username', ''));
+      }
+
+      allow update: if resource != null && corrigeElPago(appId)
         && pagoOrdenValido()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pago', 'referenciaClave', 'monedaDistinta', 'diferencia', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'actualizadoEn', 'historial'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pago', 'pagos', 'referenciaClave', 'referenciasClaves', 'monedaDistinta', 'diferencia', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'actualizadoEn', 'historial'])
         && request.resource.data.historial.size() > resource.data.historial.size()
-        && request.resource.data.historial.hasAll(resource.data.historial)
-        && (request.resource.data.conciliadoPor == resource.data.conciliadoPor || request.resource.data.conciliadoPor == usuarioFinanzas(appId));
+        && request.resource.data.historial.hasAll(resource.data.historial);
       allow delete: if false;
     }
 
@@ -1093,18 +1130,27 @@ service cloud.firestore {
     // registrar la misma ni a la vez. Se crea en el mismo lote que el pago y nadie la cambia. Solo ADMINISTRACION y ADMIN pueden repetir una referencia (con nota) y
     // liberarla al corregirla o marcar el pago sin cobrar. El técnico consulta una por una (para decir en qué orden está), nunca la lista.
     match /artifacts/{appId}/public/data/referenciasPago/{clave} {
+      function refCreateValido(appId) {
+        let r = request.resource.data;
+        let perfil = get(profilePath(appId)).data;
+        let pagoDoc = /databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(r.ticketId);
+        let pagoData = getAfter(pagoDoc).data;
+        return (perfil.role == 'TECNICO' || perfil.role == 'ADMIN' || perfil.role == 'ADMINISTRACION')
+          && sesionConPerfil(perfil)
+          && clave.matches('^[a-z0-9_]{1,200}$')
+          && r.keys().hasOnly(['ticketId', 'codigo', 'por', 'en'])
+          && r.ticketId is string && r.ticketId.size() > 0 && r.ticketId.size() <= 200
+          && r.codigo is string && r.codigo.size() <= 40
+          && r.por == perfil.get('username', '')
+          && r.en is int
+          && existsAfter(pagoDoc)
+          && (pagoData.referenciaClave == clave || clave in pagoData.get('referenciasClaves', []))
+          && (perfil.role in ['ADMIN', 'ADMINISTRACION'] || pagoData.tecnico == perfil.tecnicoAsociado);
+      }
+
       allow get: if isTecnicoRole(appId) || isUsuarioRole(appId) || llevaAdministracion(appId);
       allow list: if llevaAdministracion(appId);
-      allow create: if (isTecnicoRole(appId) || llevaAdministracion(appId))
-        && clave.matches('^[a-z0-9_]{1,200}$')
-        && request.resource.data.keys().hasOnly(['ticketId', 'codigo', 'por', 'en'])
-        && request.resource.data.ticketId is string && request.resource.data.ticketId.size() > 0 && request.resource.data.ticketId.size() <= 200
-        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 40
-        && request.resource.data.por == usuarioFinanzas(appId)
-        && request.resource.data.en is int
-        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(request.resource.data.ticketId))
-        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(request.resource.data.ticketId)).data.referenciaClave == clave
-        && (llevaAdministracion(appId) || getAfter(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(request.resource.data.ticketId)).data.tecnico == tecnicoAsociado(appId));
+      allow create: if exists(profilePath(appId)) && refCreateValido(appId);
       allow update: if false;
       allow delete: if llevaAdministracion(appId);
     }

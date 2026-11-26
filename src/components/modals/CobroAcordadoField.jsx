@@ -69,7 +69,7 @@ export default function CobroAcordadoField({ idPrefix, value, onChange, error = 
 
       {value.modo === COBRO_PAGADA && value.pagada?.pago && (
         <p className="rounded-boton border border-emerald-300 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20 px-3 py-2 text-xs font-bold text-emerald-900 dark:text-emerald-300">
-          {textoModoAcordado({ modo: COBRO_PAGADA, monto: formatoMontoBs(value.pagada.pago.monto), moneda: value.pagada.pago.moneda, pago: value.pagada.pago })}
+          {textoModoAcordado({ modo: COBRO_PAGADA, monto: formatoMontoBs(value.pagada.pago.monto), moneda: value.pagada.pago.moneda, pago: value.pagada.pago, pagos: value.pagada.pagos })}
           {value.pagada.nota ? ` · ${value.pagada.nota}` : ''}
         </p>
       )}

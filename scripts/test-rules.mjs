@@ -8,6 +8,7 @@ import { conSesionReciente } from './sesion-prueba.mjs';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
 
+const { tokensConEste } = await import('../src/utils/tokensPush.js');
 const APP_ID = 'default-app-id';
 
 const testEnv = await initializeTestEnvironment({
@@ -849,6 +850,14 @@ await check('PROMOTORA con permiso crea la venta con una observación (interna),
   await assertFails(nuevaVenta(asCreadora(), 'vo4').set(ventaValida({ observacion: 123 })));
   await assertFails(nuevaVenta(asCreadora(), 'vo5').set(ventaValida({ observacion: ['a'] })));
 });
+await check('PROMOTORA con permiso crea la venta con costo de instalación y moneda (USD o BS)', async () => {
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vc1').set(ventaValida({ costoInstalacion: 30, costoMoneda: 'USD' })));
+  await assertSucceeds(nuevaVenta(asCreadora(), 'vc2').set(ventaValida({ costoInstalacion: 1500.5, costoMoneda: 'BS' })));
+  // Moneda inválida o monto inválido fallan
+  await assertFails(nuevaVenta(asCreadora(), 'vc3').set(ventaValida({ costoInstalacion: -10, costoMoneda: 'USD' })));
+  await assertFails(nuevaVenta(asCreadora(), 'vc4').set(ventaValida({ costoInstalacion: 30, costoMoneda: 'EUR' })));
+  await assertFails(nuevaVenta(asCreadora(), 'vc5').set(ventaValida({ costoInstalacion: '30' })));
+});
 await check('PROMOTORA con permiso crea la venta con el técnico de la plantilla, marcada como venta suya', async () => {
   await assertSucceeds(nuevaVenta(asCreadora(), 'venta-con-tecnico').set(ventaValida({ tecnico: 'EDGAR MONTERO', ventaTecnico: 'EDGAR MONTERO', ventaTecnicoId: 'EDGAR MONTERO' })));
   // No depende de cómo se llame el documento del técnico (ids con guion de datos viejos o de pruebas).
@@ -1682,6 +1691,18 @@ await check('sesión técnico: con 3 y con 6 días desde el inicio de sesión si
     await assertSucceeds(formasPagoPath(db).get());
     await assertSucceeds(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: ['token-de-prueba'] }));
   }
+});
+await check('fcmTokens: hasta 10 tokens pasa, más de 10 se rechaza', async () => {
+  const db = conInicioDeSesion('tecnico-uid', horasAtras(1));
+  const diezTokens = Array.from({ length: 10 }, (_, i) => `token-${i}`);
+  await assertSucceeds(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: diezTokens }));
+  const onceTokens = Array.from({ length: 11 }, (_, i) => `token-${i}`);
+  await assertFails(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: onceTokens }));
+  // Un perfil que ya tenía de más (de antes del tope) puede quitar uno (cerrar sesión) o recortar y dejar el nuevo, pero no crecer.
+  await testEnv.withSecurityRulesDisabled(async (ctx) => perfilPropio(ctx.firestore(), 'tecnico-uid').update({ fcmTokens: Array.from({ length: 14 }, (_, i) => `viejo-${i}`) }));
+  await assertFails(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: Array.from({ length: 15 }, (_, i) => `viejo-${i}`) }));
+  await assertSucceeds(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: Array.from({ length: 13 }, (_, i) => `viejo-${i}`) }));
+  await assertSucceeds(perfilPropio(db, 'tecnico-uid').update({ fcmTokens: tokensConEste(Array.from({ length: 13 }, (_, i) => `viejo-${i}`), 'nuevo') }));
 });
 await check('sesión técnico: con más de 24 h (27 h y 6 días) todavía lee sus órdenes y su técnico (las reglas no se pasan de las 1.000 expresiones)', async () => {
   for (const horas of [27, 24 * 6]) {

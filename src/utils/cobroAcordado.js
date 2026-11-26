@@ -17,6 +17,7 @@ import { COBRO_EXONERADO, COBRO_INICIAL, COBRO_OTRO, COBRO_VISITA, ETIQUETA_COBR
 import { montoParaCampo } from './montoCalculadora.js';
 import { esTipoGarantia } from './garantia.js';
 import { etiquetaTipoVisita } from './tipoVisita.js';
+import { partesDePago, textoMontosPago } from './pagoCliente.js';
 
 export const MAX_NOTA_COBRO = 200;
 export const SIN_DEFINIR = '';
@@ -36,7 +37,8 @@ export function cobroAcordadoDe(t) {
   if (!modo && !nota) return null;
   const conMonto = modo === COBRO_OTRO || modo === COBRO_PAGADA;
   const pago = modo === COBRO_PAGADA && c.pago && typeof c.pago === 'object' ? { ...c.pago } : null;
-  return { modo, monto: conMonto ? String(c.monto ?? '') : '', moneda: conMonto && c.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS, nota, ...(pago ? { pago } : {}), por: String(c.por || ''), en: Number(c.en) || 0 };
+  const pagos = modo === COBRO_PAGADA && Array.isArray(c.pagos) && c.pagos.length > 1 ? c.pagos.map((x) => ({ ...x })) : null;
+  return { modo, monto: conMonto ? String(c.monto ?? '') : '', moneda: conMonto && c.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS, nota, ...(pago ? { pago } : {}), ...(pagos ? { pagos } : {}), por: String(c.por || ''), en: Number(c.en) || 0 };
 }
 
 // La orden -> el formulario (texto). "Otro monto" se muestra como lo escribe la calculadora ("5.696,00").
@@ -44,7 +46,7 @@ export function formularioCobroAcordado(t) {
   const c = cobroAcordadoDe(t);
   if (!c) return { ...COBRO_SEL_INICIAL };
   const numero = Number(String(c.monto).replace(/\./g, '').replace(',', '.'));
-  return { modo: c.modo, otro: c.modo === COBRO_OTRO ? montoParaCampo(numero) : '', moneda: c.moneda, nota: c.nota, ...(c.pago ? { pagada: { pago: c.pago, nota: c.nota } } : {}) };
+  return { modo: c.modo, otro: c.modo === COBRO_OTRO ? montoParaCampo(numero) : '', moneda: c.moneda, nota: c.nota, ...(c.pago ? { pagada: { pago: c.pago, ...(c.pagos ? { pagos: c.pagos } : {}), nota: c.nota } } : {}) };
 }
 
 // El formulario -> { valor } con lo que se guarda (null si no se acordó nada), o { error } si el monto no es válido. Con "Pagada" y todavía sin los datos del pago devuelve { valor: null, falta: true }
@@ -55,7 +57,8 @@ export function resolverCobroAcordado(sel, pagada = null) {
   if (modo === COBRO_PAGADA) {
     const datos = pagada || sel?.pagada;
     if (!datos?.pago) return { valor: null, falta: true };
-    return { valor: { modo, monto: formatoMontoBs(datos.pago.monto), moneda: datos.pago.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS, nota: limpiarNota(datos.nota), pago: datos.pago } };
+    const pagos = Array.isArray(datos.pagos) && datos.pagos.length > 1 ? datos.pagos : null;
+    return { valor: { modo, monto: formatoMontoBs(datos.pago.monto), moneda: datos.pago.moneda === MONEDA_USD ? MONEDA_USD : MONEDA_BS, nota: limpiarNota(datos.nota), pago: datos.pago, ...(pagos ? { pagos } : {}) } };
   }
   if (modo === COBRO_OTRO) {
     const monto = parseMontoBs(sel.otro);
@@ -71,7 +74,7 @@ export const mismoCobroAcordado = (a, b) => {
   const x = cobroAcordadoDe({ cobroAcordado: a });
   const y = cobroAcordadoDe({ cobroAcordado: b });
   if (!x || !y) return !x && !y;
-  return x.modo === y.modo && x.monto === y.monto && x.moneda === y.moneda && x.nota === y.nota && JSON.stringify(x.pago || null) === JSON.stringify(y.pago || null);
+  return x.modo === y.modo && x.monto === y.monto && x.moneda === y.moneda && x.nota === y.nota && JSON.stringify(x.pago || null) === JSON.stringify(y.pago || null) && JSON.stringify(x.pagos || null) === JSON.stringify(y.pagos || null);
 };
 
 // Lo que se guarda en la orden: si no cambió respecto a lo que ya tenía se conserva tal cual (con quién y cuándo); si cambió, se sella con quién y cuándo.
@@ -85,7 +88,11 @@ export function sellarCobroAcordado(nuevo, previo, { por, en = Date.now() } = {}
 export function textoModoAcordado(c) {
   if (!c?.modo) return '';
   if (c.modo === COBRO_OTRO) return textoMonto(c.monto, c.moneda);
-  if (c.modo === COBRO_PAGADA) return ['Pagada', textoMonto(c.monto, c.moneda), c.pago?.forma].filter(Boolean).join(' · ');
+  if (c.modo === COBRO_PAGADA) {
+    const partes = partesDePago(c);
+    if (partes.length > 1) return ['Pagada', textoMontosPago(c), partes.map((x) => x.forma).join(' + ')].filter(Boolean).join(' · ');
+    return ['Pagada', textoMonto(c.monto, c.moneda), c.pago?.forma].filter(Boolean).join(' · ');
+  }
   return c.modo === COBRO_EXONERADO ? 'Exonerada' : ETIQUETA_COBRO[c.modo];
 }
 

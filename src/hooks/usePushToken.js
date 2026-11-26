@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { doc, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { updateDoc } from '../lib/medidorFirestore.js';
+import { getDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { app, db, appId, FCM_VAPID_KEY } from '../lib/firebase';
 import { swRegistrationReady } from '../lib/swRegistration';
 import { esBrave } from '../utils/fallosPush';
+import { tokensConEste } from '../utils/tokensPush';
 
 const permisoActual = () => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 const perfilRef = (uid) => doc(db, 'artifacts', appId, 'public', 'data', 'users', uid);
@@ -12,6 +13,17 @@ const perfilRef = (uid) => doc(db, 'artifacts', appId, 'public', 'data', 'users'
 // Intentos de registro antes de darlo por fallido (esperas entre intentos). Un registro
 // justo al instalar o actualizar la app puede fallar un momento y salir bien al reintentar.
 const ESPERAS_REINTENTO_MS = [3000, 8000];
+
+// Agrega el token al perfil. Si las reglas lo rechazan porque la lista ya está llena, la reescribe sin los más viejos.
+async function guardarToken(uid, token) {
+  try {
+    await updateDoc(perfilRef(uid), { fcmTokens: arrayUnion(token) });
+  } catch (error) {
+    if (error?.code !== 'permission-denied') throw error;
+    const perfil = await getDoc(perfilRef(uid));
+    await updateDoc(perfilRef(uid), { fcmTokens: tokensConEste(perfil.data()?.fcmTokens, token) });
+  }
+}
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Marca (por usuario, en este navegador) de que ya se registró un token con éxito: si un
@@ -65,7 +77,7 @@ export function usePushToken(uid) {
         const token = await getToken(getMessaging(app), { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration });
         if (!token) throw new Error('FCM no entregó un token');
         tokenRef.current = token;
-        await updateDoc(perfilRef(uid), { fcmTokens: arrayUnion(token) });
+        await guardarToken(uid, token);
         guardarMarca(uid, token);
         return { estado: 'ok' };
       } catch (err) {

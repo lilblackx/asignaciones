@@ -4,7 +4,7 @@ import { getDoc } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
 import { leerCobro } from '../lib/cobrosClientes';
 import { ETIQUETA_ESTADO_COBRO, textoDeCobro } from '../utils/cobrosClientes';
-import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, etiquetaEstadoPago, textoPago } from '../utils/pagoCliente';
+import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, etiquetaEstadoPago, partesDePago, textoPago } from '../utils/pagoCliente';
 import Cargando from './Cargando';
 
 const CLASE_COBRO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
@@ -46,15 +46,23 @@ export default function CobroClienteDetalle({ ticketId, paraFinanzas = false }) 
     );
   }
   if (!pago) return <p className="text-xs text-muted-foreground">{cobro?.anulado ? 'El cobro se retiró: la orden se canceló o dejó de tener cobro.' : 'Esta orden no tiene un cobro emitido.'}</p>;
+  const partes = partesDePago(pago);
   return (
     <div className="space-y-1.5">
       <span className={`${CHIP} ${paraFinanzas ? CLASE_PAGO_FINANZAS : CLASE_PAGO[pago.estado] || ''}`}>{paraFinanzas ? ETIQUETA_PAGO_FINANZAS : etiquetaEstadoPago(pago.estado)}</span>
-      <p className="text-sm font-bold text-foreground break-words">
-        {pago.pago ? textoPago(pago.pago) : pago.compartidoCon ? `Pagó junto con la orden ${pago.compartidoCon.codigo}` : 'El cliente iba a pagar después'}
-      </p>
-      {pago.pago?.titular && <p className="text-xs text-card-foreground break-words">Titular de la cuenta: {pago.pago.titular}</p>}
-      {pago.pago?.cuentaEmpresa && <p className="text-xs text-card-foreground">Cuenta de la empresa: {pago.pago.cuentaEmpresa}</p>}
-      {pago.pago?.pagadoEn && <p className="text-xs text-card-foreground">Pagado el {fechaHora(pago.pago.pagadoEn)}</p>}
+      {partes.length < 2 && (
+        <p className="text-sm font-bold text-foreground break-words">
+          {partes.length === 1 ? textoPago(pago) : pago.compartidoCon ? `Pagó junto con la orden ${pago.compartidoCon.codigo}` : 'El cliente iba a pagar después'}
+        </p>
+      )}
+      {partes.map((parte, idx) => (
+        <div key={`${parte.forma}-${idx}`} className="space-y-0.5">
+          {partes.length > 1 && <p className="text-sm font-bold text-foreground break-words">{idx + 1}. {textoPago(parte)}</p>}
+          {parte.titular && <p className="text-xs text-card-foreground break-words">Titular de la cuenta: {parte.titular}</p>}
+          {parte.cuentaEmpresa && <p className="text-xs text-card-foreground">Cuenta de la empresa: {parte.cuentaEmpresa}</p>}
+          {parte.pagadoEn && <p className="text-xs text-card-foreground">Pagado el {fechaHora(parte.pagadoEn)}</p>}
+        </div>
+      ))}
       {pago.nota && <p className="text-xs text-card-foreground break-words">Nota del técnico: {pago.nota}</p>}
     </div>
   );

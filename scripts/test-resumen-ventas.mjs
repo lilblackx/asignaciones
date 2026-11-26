@@ -19,6 +19,8 @@ function check(name, actual, esperado) {
 const DIA = 86400000;
 const AHORA = new Date(2026, 9, 14, 15, 0, 0).getTime(); // miércoles 14/10/2026, 3 pm hora local
 const inicioHoy = new Date(2026, 9, 14).getTime();
+// El reloj de la prueba queda fijo unos días después de las fechas que usa (la última es el 18/10): la regla de fechas descarta las futuras y las de más de 40 días, y con la hora real "vencerían".
+Date.now = () => new Date(2026, 9, 20).getTime();
 const orden = (t) => {
   const o = { id: 'x', codigo: 'IO1', nombre: 'Ana', tipoTrabajo: 'INSTALACIÓN', estado: 'PENDIENTE', tecnico: '', createdAt: AHORA, ...t };
   return { ...o, vista: estadoParaPromotora(o, AHORA) };

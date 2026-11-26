@@ -1,6 +1,6 @@
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, limit, orderBy, query, startAfter, where } from 'firebase/firestore';
 import { setDoc, updateDoc, runTransaction } from './medidorFirestore.js';
-import { getDoc } from './medidorFirestore';
+import { getDoc, getDocs } from './medidorFirestore';
 import { db, appId } from './firebase';
 import { armarCarga, armarCobro, armarConfirmacionCambio, armarDevolucionCobro, sincronizarCobro } from '../utils/cobrosClientes';
 
@@ -53,4 +53,34 @@ export async function trabajarCobro(ticketId, accion, datos = {}, { por, ahora =
 export async function leerCobro(ticketId) {
   const snap = await getDoc(docCobro(ticketId));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+const CIERRES_POR_PAGINA = 5;
+const MARGEN_CIERRE_MS = 24 * 60 * 60 * 1000;
+
+// Lee la orden de un cobro: de `tickets` o, si ya se archivó, de los reportes de cierre. La orden solo puede estar en un cierre posterior a la emisión del cobro:
+// se recorren de a pocos, del más nuevo hacia atrás, hasta encontrarla. Devuelve null si no está; un error de lectura llega a quien llama.
+export async function leerOrdenDeCobro(ticketId, { emitidoEn = 0 } = {}) {
+  if (!ticketId) return null;
+  const snapTicket = await getDoc(doc(collection(db, 'artifacts', appId, 'public', 'data', 'tickets'), String(ticketId)));
+  if (snapTicket.exists()) return { id: snapTicket.id, ...snapTicket.data() };
+
+  const condiciones = [where('tipoReporte', '==', 'CIERRE')];
+  if (emitidoEn > 0) condiciones.push(where('createdAt', '>=', emitidoEn - MARGEN_CIERRE_MS));
+  let ultimo = null;
+  do {
+    const pagina = await getDocs(query(
+      collection(db, 'artifacts', appId, 'public', 'data', 'reports'),
+      ...condiciones,
+      orderBy('createdAt', 'desc'),
+      ...(ultimo ? [startAfter(ultimo)] : []),
+      limit(CIERRES_POR_PAGINA),
+    ));
+    for (const reporte of pagina.docs) {
+      const encontrada = (reporte.data().ticketsDetalle || []).find((x) => String(x?.id) === String(ticketId));
+      if (encontrada) return encontrada;
+    }
+    ultimo = pagina.docs.length === CIERRES_POR_PAGINA ? pagina.docs[pagina.docs.length - 1] : null;
+  } while (ultimo);
+  return null;
 }

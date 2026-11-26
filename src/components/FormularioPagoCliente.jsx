@@ -1,5 +1,5 @@
 import { useImperativeHandle, useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Link2 } from 'lucide-react';
+import { CheckCircle2, Clock, Link2, Plus, Trash2 } from 'lucide-react';
 import Colapsable from './Colapsable';
 import { useMostrarAlAparecer } from '../hooks/useMostrarAlAparecer';
 import SelectMenu from './SelectMenu';
@@ -12,13 +12,14 @@ import { AREA_TEXTO, BOTON, CAMPO_FECHA, CAMPO_FORMULARIO, ETIQUETA_CAMPO } from
 import { SELECTOR } from './finanzas/estilos';
 import { MAX_REFERENCIA, MAX_TITULAR } from '../utils/datosPago';
 import { stripEmojis } from '../utils/sanitizeInput';
-import { montoCalculadora, montoParaCampo } from '../utils/montoCalculadora';
+import { montoCalculadora, montoDelCampo, montoParaCampo } from '../utils/montoCalculadora';
 import { TIPO_PAGO } from '../utils/pagoEnOrden';
 import Aviso from './Aviso';
 import Segmentado from './Segmentado';
 import {
-  MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, claveReferencia, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
+  MAX_PAGOS_MIXTOS, MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, clavesDePago, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
 } from '../utils/pagoCliente';
+import { formatoMontoBs, parseMontoBs, textoMonto } from '../utils/cobro';
 
 // La hora cabe en una sola fila desde 320 px: selectores con menos relleno.
 const SELECTOR_HORA = SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7');
@@ -28,13 +29,38 @@ const MensajeError = ({ texto }) => <Colapsable>{texto && <p role="alert" classN
 // 5696 -> "5.696,00"; 5696.5 -> "5.696,50" (el monto se escribe como en una calculadora, ver montoCalculadora).
 const montoComoTexto = montoParaCampo;
 
+function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
+  if (inicial) {
+    return {
+      moneda: inicial.moneda || fallbackMoneda,
+      forma: inicial.forma || '',
+      monto: montoComoTexto(inicial.monto),
+      banco: inicial.banco || '',
+      titular: inicial.titular || '',
+      cuentaEmpresa: inicial.cuentaEmpresa || '',
+      referencia: inicial.referencia || '',
+      ...fechaHoraDeMarca(inicial.pagadoEn || Date.now()),
+    };
+  }
+  return {
+    moneda: fallbackMoneda,
+    forma: '',
+    monto: fallbackMonto,
+    banco: '',
+    titular: '',
+    cuentaEmpresa: '',
+    referencia: '',
+    ...fechaHoraDeMarca(Date.now()),
+  };
+}
+
 // El formulario del pago que hace el cliente. Lo usan el técnico (al finalizarse la orden con cobro, o dentro del Pre-finalizar de una instalación) y el ADMIN (para corregir un pago). Valida todo con
-// utils/pagoCliente. Antes de guardar, el técnico ve un resumen de lo que va a registrar y lo confirma (ver ConfirmarPagoModal): así no carga datos de pago erróneos.
+// utils/pagoCliente. Soporta pagos simples (1 forma) o pagos mixtos (2 a 4 formas, por ejemplo dólares + bolívares, o dos formas en la misma moneda). Antes de guardar, el técnico ve un resumen de lo que va a registrar y lo confirma (ver ConfirmarPagoModal): así no carga datos de pago erróneos.
 //   ticket: { codigo, nombre } de la orden (para el resumen de la confirmación).
 //   cobro: { monto, moneda } lo que la oficina cobró (el formulario lo trae escrito) o null (instalaciones).
 //   cuentasEmpresa: las formas de pago de la empresa ya normalizadas (para elegir en qué cuenta llegó el pago).
-//   valoresIniciales: un pago ya registrado ({ moneda, forma, monto, ... }) para corregirlo.
-//   onGuardar(valor, nota): guarda; devuelve undefined/{ ok } si se guardó, { error, campo } si el servidor rechazó algo, o { repetida: { ticketId, codigo } } si la referencia ya está en otra orden.
+//   valoresIniciales: un pago ya registrado ({ moneda, forma, monto, ... }) o una lista de pagos ([...]) para corregirlo.
+//   onGuardar(valor, nota): guarda; devuelve undefined/{ ok } si se guardó, { error, campo } si el servidor rechazó algo, o { repetida: { ticketId, codigo } } si alguna referencia ya está en otra orden.
 //   onPagaDespues({ nota, compartidoCon? }): solo el técnico ("el cliente paga después" y "pagó junto con otra orden"); devuelve { ok } o { error }. Sin esta función no aparecen esos botones.
 //   otrasOrdenes: [{ id, codigo, nombre }] otras órdenes del mismo cliente, para "pagó junto con otra orden".
 //   permitirPagarDespues: false en las instalaciones (el cliente siempre paga de una vez): no hay "el cliente paga después"; "pagó junto con otra orden" sigue saliendo si la referencia ya está en otra orden.
@@ -46,18 +72,12 @@ export default function FormularioPagoCliente({
   ticket = null, cobro = null, cuentasEmpresa = [], valoresIniciales = null, ocupado = false, onGuardar = null, onPagaDespues = null, otrasOrdenes = [],
   guardarTexto = 'Registrar pago', idPrefijo = 'pc', notaObligatoria = false, permitirPagarDespues = true, notaEtiqueta = 'Nota', incrustado = false, verificarReferencia = null, confirmar = true, ref = null,
 }) {
-  const inicial = valoresIniciales;
-  const [form, setForm] = useState(() => ({
-    moneda: inicial?.moneda || cobro?.moneda || MONEDA_BS,
-    forma: inicial?.forma || '',
-    monto: inicial ? montoComoTexto(inicial.monto) : montoComoTexto(cobro?.monto),
-    banco: inicial?.banco || '',
-    titular: inicial?.titular || '',
-    cuentaEmpresa: inicial?.cuentaEmpresa || '',
-    referencia: inicial?.referencia || '',
-    nota: '',
-    ...fechaHoraDeMarca(inicial?.pagadoEn || Date.now()),
-  }));
+  const [partes, setPartes] = useState(() => {
+    const lista = Array.isArray(valoresIniciales) ? valoresIniciales : valoresIniciales ? [valoresIniciales] : [];
+    if (lista.length > 0) return lista.slice(0, MAX_PAGOS_MIXTOS).map((x) => parteDesdeInicial(x, cobro?.moneda || MONEDA_BS, ''));
+    return [parteDesdeInicial(null, cobro?.moneda || MONEDA_BS, montoComoTexto(cobro?.monto))];
+  });
+  const [nota, setNota] = useState('');
   const [hoy] = useState(() => fechaHoraDeMarca(Date.now()).fecha);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -72,19 +92,65 @@ export default function FormularioPagoCliente({
   // Lo que el técnico está por registrar, a la espera de su confirmación: { decision (lo que se le muestra), ejecutar (lo que guarda) }.
   const [porConfirmar, setPorConfirmar] = useState(null);
 
-  const cuentas = useMemo(() => cuentasParaForma(cuentasEmpresa, form.forma), [cuentasEmpresa, form.forma]);
+  const esMixto = partes.length > 1;
   const limpiarAvisos = () => { setError(null); setRepetida(null); setCompartidoCon(null); };
-  const cambiar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); limpiarAvisos(); };
-  const cambiarMoneda = (moneda) => { setForm((f) => ({ ...f, moneda, forma: formasDeCliente(moneda).includes(f.forma) ? f.forma : '', cuentaEmpresa: '' })); limpiarAvisos(); };
-  const elegirForma = (forma) => { setForm((f) => ({ ...f, forma, banco: aplicaBancoCliente(forma) ? f.banco : '', titular: exigeTitularCliente(forma) ? f.titular : '', cuentaEmpresa: '' })); limpiarAvisos(); };
-  const texto = (campo) => (error?.campo === campo ? error.texto : '');
+  const cambiarParte = (indice, campo, valor) => {
+    setPartes((prev) => prev.map((p, i) => (i === indice ? { ...p, [campo]: valor } : p)));
+    limpiarAvisos();
+  };
+  const cambiarMonedaParte = (indice, moneda) => {
+    setPartes((prev) => prev.map((p, i) => (i === indice ? { ...p, moneda, forma: formasDeCliente(moneda).includes(p.forma) ? p.forma : '', cuentaEmpresa: '' } : p)));
+    limpiarAvisos();
+  };
+  const elegirFormaParte = (indice, forma) => {
+    setPartes((prev) => prev.map((p, i) => (i === indice ? {
+      ...p,
+      forma,
+      banco: aplicaBancoCliente(forma) ? p.banco : '',
+      titular: exigeTitularCliente(forma) ? p.titular : '',
+      cuentaEmpresa: '',
+    } : p)));
+    limpiarAvisos();
+  };
+  const agregarParte = () => {
+    if (partes.length >= MAX_PAGOS_MIXTOS) return;
+    const ultimaMoneda = partes[partes.length - 1]?.moneda || MONEDA_BS;
+    const monedaNueva = partes.length === 1 ? (ultimaMoneda === MONEDA_USD ? MONEDA_BS : MONEDA_USD) : ultimaMoneda;
+    setPartes((prev) => [...prev, parteDesdeInicial(null, monedaNueva, '')]);
+    limpiarAvisos();
+  };
+  const quitarParte = (indice) => {
+    if (partes.length <= 1) return;
+    setPartes((prev) => prev.filter((_, i) => i !== indice));
+    limpiarAvisos();
+  };
 
-  // Avisos en vivo (no bloquean): moneda distinta al cobro y monto distinto.
-  const monedaDistinta = Boolean(cobro) && form.moneda !== cobro.moneda;
-  const montoNumero = Number(String(form.monto).replace(/\./g, '').replace(',', '.'));
-  const diferencia = Boolean(cobro) && !monedaDistinta && String(form.monto).trim() !== '' && Number.isFinite(montoNumero) && Math.abs(montoNumero - cobro.monto) > 0.005;
+  const textoError = (campo, indice = null) => {
+    if (!error || error.campo !== campo) return '';
+    if (indice !== null && error.indice !== undefined && error.indice !== indice) return '';
+    return error.texto;
+  };
 
-  const validar = () => parsePagoCliente(form, { cuentas, cobro });
+  // Avisos en vivo (no bloquean): moneda distinta (o pago mixto en varias monedas) y monto distinto en la misma moneda.
+  const monedasEnUso = useMemo(() => [...new Set(partes.map((p) => p.moneda))], [partes]);
+  const monedaDistinta = Boolean(cobro) && (monedasEnUso.length > 1 || monedasEnUso[0] !== cobro.moneda);
+  const totalesEnVivo = useMemo(() => {
+    let usd = 0;
+    let bs = 0;
+    for (const p of partes) {
+      const m = parseMontoBs(montoDelCampo(p.monto));
+      if (!m.error && m.valor > 0) {
+        if (p.moneda === MONEDA_USD) usd = Math.round((usd + m.valor) * 100) / 100;
+        else if (p.moneda === MONEDA_BS) bs = Math.round((bs + m.valor) * 100) / 100;
+      }
+    }
+    return { usd, bs };
+  }, [partes]);
+  const totalMonedaCobro = cobro?.moneda === MONEDA_USD ? totalesEnVivo.usd : totalesEnVivo.bs;
+  const hayMontoEnVivo = partes.every((p) => String(p.monto).trim() !== '');
+  const diferencia = Boolean(cobro) && !monedaDistinta && hayMontoEnVivo && Math.abs(totalMonedaCobro - cobro.monto) > 0.005;
+
+  const validar = () => parsePagoCliente({ pagos: partes, nota }, { cuentasEmpresa, cobro });
   const mostrarRepetida = (r) => { setRepetida(r); setOtraElegida(String(r.ticketId)); };
 
   // Guarda el pago ya validado. Devuelve true si quedó guardado.
@@ -127,12 +193,13 @@ export default function FormularioPagoCliente({
 
   const guardar = async () => {
     const r = validar();
-    if (r.error) { setError({ texto: r.error, campo: r.campo }); return false; }
-    if (notaObligatoria && !form.nota.trim()) { setError({ texto: 'Escribe la nota.', campo: 'nota' }); return false; }
+    if (r.error) { setError({ texto: r.error, campo: r.campo, indice: r.indice }); return false; }
+    if (notaObligatoria && !nota.trim()) { setError({ texto: 'Escribe la nota.', campo: 'nota' }); return false; }
     const { valor } = r;
+    const pagos = Array.isArray(valor.pagos) && valor.pagos.length > 1 ? valor.pagos : null;
     return pedirConfirmacion(
-      { tipo: TIPO_PAGO.PAGO, pago: valor.pago, nota: valor.nota, compartidoCon: null, monedaDistinta: valor.monedaDistinta, diferencia: valor.diferencia },
-      () => guardarPago(valor, form.nota),
+      { tipo: TIPO_PAGO.PAGO, pago: valor.pago, ...(pagos ? { pagos } : {}), nota: valor.nota, compartidoCon: null, monedaDistinta: valor.monedaDistinta, diferencia: valor.diferencia },
+      () => guardarPago(valor, nota),
     );
   };
 
@@ -152,16 +219,17 @@ export default function FormularioPagoCliente({
     for (const o of otrasOrdenes) if (!lista.some((c) => c.id === String(o.id))) lista.push({ id: String(o.id), codigo: o.codigo, etiqueta: `${o.codigo || 'S/C'}${o.nombre ? ` · ${o.nombre}` : ''}` });
     return lista;
   }, [repetida, otrasOrdenes]);
+  const primeraRef = partes.find((p) => p.referencia?.trim())?.referencia || '';
   const confirmarCompartido = async () => {
     const otra = candidatas.find((c) => c.id === otraElegida);
     if (!otra) { setError({ texto: 'Elige la otra orden.', campo: 'otraOrden' }); return; }
     const elegida = { id: otra.id, codigo: otra.codigo };
     // Dentro del Pre-finalizar no se guarda ahora: queda elegida y se envía con el resto al confirmar.
     if (incrustado) { setCompartidoCon(elegida); setRepetida(null); setError(null); return; }
-    const nota = notaPagoCompartido(otra, form.referencia);
+    const notaComp = notaPagoCompartido(otra, primeraRef);
     pedirConfirmacion(
-      { tipo: TIPO_PAGO.JUNTO, pago: null, nota, compartidoCon: elegida, monedaDistinta: false, diferencia: false },
-      () => guardarPendiente({ nota, compartidoCon: elegida }, 'otraOrden'),
+      { tipo: TIPO_PAGO.JUNTO, pago: null, nota: notaComp, compartidoCon: elegida, monedaDistinta: false, diferencia: false },
+      () => guardarPendiente({ nota: notaComp, compartidoCon: elegida }, 'otraOrden'),
     );
   };
 
@@ -172,22 +240,31 @@ export default function FormularioPagoCliente({
         if (!notaPendienteLimpia) { setError({ texto: 'Escribe la nota: por ejemplo, cuándo va a pagar el cliente.', campo: 'notaPendiente' }); return null; }
         return { tipo: 'despues', nota: notaPendienteLimpia };
       }
-      if (compartidoCon) return { tipo: 'despues', nota: notaPagoCompartido(compartidoCon, form.referencia), compartidoCon };
+      if (compartidoCon) return { tipo: 'despues', nota: notaPagoCompartido(compartidoCon, primeraRef), compartidoCon };
       const r = validar();
-      if (r.error) { setError({ texto: r.error, campo: r.campo }); return null; }
-      const ajena = verificarReferencia ? await verificarReferencia(claveReferencia(r.valor.pago.forma, r.valor.pago.banco, r.valor.pago.referencia)) : null;
-      if (ajena) { mostrarRepetida(ajena); return null; }
-      return { tipo: 'pago', valor: r.valor, nota: form.nota };
+      if (r.error) { setError({ texto: r.error, campo: r.campo, indice: r.indice }); return null; }
+      if (verificarReferencia) {
+        for (const clave of clavesDePago(r.valor)) {
+          const ajena = await verificarReferencia(clave);
+          if (ajena) { mostrarRepetida(ajena); return null; }
+        }
+      }
+      return { tipo: 'pago', valor: r.valor, nota };
     },
   }));
 
   const bloqueado = ocupado || guardando;
   const id = (campo) => `${idPrefijo}-${campo}`;
+  const resumenMixtoTexto = [
+    totalesEnVivo.usd > 0 && textoMonto(formatoMontoBs(totalesEnVivo.usd), MONEDA_USD),
+    totalesEnVivo.bs > 0 && textoMonto(formatoMontoBs(totalesEnVivo.bs), MONEDA_BS),
+  ].filter(Boolean).join(' + ');
+
   const areaPaga = (
     <div className="space-y-2 rounded-lg border border-border p-3">
       <label htmlFor={id('nota-pendiente')} className={ETIQUETA_CAMPO}>¿Cuándo o cómo va a pagar? (obligatorio)</label>
       <textarea id={id('nota-pendiente')} value={notaPendiente} onChange={(e) => { setNotaPendiente(stripEmojis(e.target.value)); setError(null); }} maxLength={300} rows={2} placeholder="Ej. Paga el viernes por pago móvil" className={AREA_TEXTO} />
-      <MensajeError texto={texto('notaPendiente')} />
+      <MensajeError texto={textoError('notaPendiente')} />
       <p className="text-xs text-muted-foreground">Queda anotado en la orden y en el cobro, y ya no tienes que hacer nada más con este pago.</p>
     </div>
   );
@@ -206,75 +283,126 @@ export default function FormularioPagoCliente({
 
       {incrustado && pagaDespues && permitirPagarDespues ? areaPaga : (
         <>
-          <div>
-            <p className={ETIQUETA_CAMPO}>Moneda del pago</p>
-            <Segmentado llena grande className="mt-1" ariaLabel="Moneda del pago" opciones={MONEDAS_CLIENTE.map((m) => ({ id: m.id, etiqueta: m.nombre }))} valor={form.moneda} onCambiar={cambiarMoneda} />
-            <MensajeError texto={texto('moneda')} />
-            <Colapsable>{monedaDistinta && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El cobro es en {cobro.moneda === MONEDA_USD ? 'dólares' : 'bolívares'} y el cliente pagó en otra moneda: se guarda tal cual y quedará marcado.</p>}</Colapsable>
+          <div className="space-y-4">
+            {partes.map((parte, indice) => {
+              const cuentas = cuentasParaForma(cuentasEmpresa, parte.forma);
+              const sufijo = indice === 0 ? '' : `-${indice + 1}`;
+              const idP = (campo) => `${idPrefijo}-${campo}${sufijo}`;
+              const contenidoParte = (
+                <div className="space-y-4">
+                  {esMixto && (
+                    <div className="flex items-center justify-between gap-2 pb-1 border-b border-border">
+                      <span className="text-xs font-black text-foreground">Pago {indice + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => quitarParte(indice)}
+                        disabled={bloqueado}
+                        aria-label={`Quitar pago ${indice + 1}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-boton text-xs font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Quitar
+                      </button>
+                    </div>
+                  )}
+
+                  <div>
+                    <p className={ETIQUETA_CAMPO}>Moneda del pago</p>
+                    <Segmentado llena grande className="mt-1" ariaLabel={`Moneda del pago ${esMixto ? indice + 1 : ''}`.trim()} opciones={MONEDAS_CLIENTE.map((m) => ({ id: m.id, etiqueta: esMixto || incrustado ? m.nombre.replace(/\s*\(.*\)$/, '') : m.nombre }))} valor={parte.moneda} onCambiar={(m) => cambiarMonedaParte(indice, m)} />
+                    <MensajeError texto={textoError('moneda', indice)} />
+                    {!esMixto && <Colapsable>{monedaDistinta && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El cobro es en {cobro.moneda === MONEDA_USD ? 'dólares' : 'bolívares'} y el cliente pagó en otra moneda: se guarda tal cual y quedará marcado.</p>}</Colapsable>}
+                  </div>
+
+                  <div>
+                    <label htmlFor={idP('forma')} className={ETIQUETA_CAMPO}>Forma de pago</label>
+                    <div className="mt-1">
+                      <SelectMenu id={idP('forma')} ariaLabel="Forma de pago" className={SELECTOR} value={parte.forma} onChange={(v) => elegirFormaParte(indice, v)} items={[{ value: '', label: 'Elige la forma de pago' }, ...formasDeCliente(parte.moneda).map((f) => ({ value: f, label: f }))]} />
+                    </div>
+                    <MensajeError texto={textoError('forma', indice)} />
+                  </div>
+
+                  <Colapsable>{parte.forma && cuentas.length > 0 && (
+                    <div>
+                      <label htmlFor={idP('cuenta')} className={ETIQUETA_CAMPO}>Cuenta de la empresa donde llegó el pago</label>
+                      <div className="mt-1">
+                        <SelectMenu id={idP('cuenta')} ariaLabel="Cuenta de la empresa donde llegó el pago" className={SELECTOR} value={parte.cuentaEmpresa} onChange={(v) => cambiarParte(indice, 'cuentaEmpresa', v)} items={[{ value: '', label: 'Elige la cuenta' }, ...cuentas.map((c) => ({ value: c, label: c }))]} />
+                      </div>
+                      <MensajeError texto={textoError('cuentaEmpresa', indice)} />
+                    </div>
+                  )}</Colapsable>
+
+                  <Colapsable>{parte.forma && aplicaBancoCliente(parte.forma) && (
+                    <CampoBanco key={`${indice}-${parte.forma === 'Zelle' ? 'eeuu' : 'venezuela'}`} id={idP('banco')} forma={parte.forma} value={parte.banco} onChange={(v) => cambiarParte(indice, 'banco', v)} opcional={!['Pago móvil', 'Transferencia'].includes(parte.forma)} error={textoError('banco', indice)} />
+                  )}</Colapsable>
+
+                  <Colapsable>{exigeTitularCliente(parte.forma) && (
+                    <div>
+                      <label htmlFor={idP('titular')} className={ETIQUETA_CAMPO}>Titular de la cuenta Zelle</label>
+                      <input id={idP('titular')} value={parte.titular} onChange={(e) => cambiarParte(indice, 'titular', stripEmojis(e.target.value))} maxLength={MAX_TITULAR} autoComplete="off" placeholder="Nombre de quien hizo el Zelle" aria-invalid={Boolean(textoError('titular', indice))} className={`${CAMPO_FORMULARIO} mt-1`} />
+                      <MensajeError texto={textoError('titular', indice)} />
+                    </div>
+                  )}</Colapsable>
+
+                  <Colapsable>{parte.forma && exigeReferencia(parte.forma) && (
+                    <div>
+                      <label htmlFor={idP('referencia')} className={ETIQUETA_CAMPO}>Referencia</label>
+                      <input id={idP('referencia')} value={parte.referencia} onChange={(e) => cambiarParte(indice, 'referencia', stripEmojis(e.target.value))} maxLength={MAX_REFERENCIA} autoComplete="off" inputMode="text" aria-invalid={Boolean(textoError('referencia', indice))} className={`${CAMPO_FORMULARIO} mt-1`} />
+                      <MensajeError texto={textoError('referencia', indice)} />
+                    </div>
+                  )}</Colapsable>
+
+                  <div>
+                    <label htmlFor={idP('monto')} className={ETIQUETA_CAMPO}>Monto pagado ({parte.moneda === MONEDA_USD ? '$' : 'Bs'})</label>
+                    <input id={idP('monto')} value={parte.monto} onFocus={(e) => e.target.select()} onChange={(e) => cambiarParte(indice, 'monto', montoCalculadora(e.target.value))} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={Boolean(textoError('monto', indice))} aria-describedby={indice === 0 ? id('monto-ayuda') : undefined} className={`${CAMPO_FORMULARIO} mt-1 text-right text-lg font-black tabular-nums`} />
+                    {indice === 0 && (
+                      <p id={id('monto-ayuda')} className="text-xs text-muted-foreground mt-1">Escribe solo los números, sin puntos ni comas: se llenan de derecha a izquierda y los dos últimos son los decimales. Ejemplo: 569600 se ve 5.696,00.</p>
+                    )}
+                    <MensajeError texto={textoError('monto', indice)} />
+                    {!esMixto && <Colapsable>{diferencia && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El monto es distinto al cobro: escribe en la nota por qué.</p>}</Colapsable>}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    <div className="min-w-0">
+                      <label htmlFor={idP('fecha')} className={ETIQUETA_CAMPO}>Fecha</label>
+                      <div className="mt-1"><CampoFecha id={idP('fecha')} ariaLabel="Fecha del pago" valor={parte.fecha} max={hoy} onChange={(v) => cambiarParte(indice, 'fecha', v)} grande clase={CAMPO_FECHA} /></div>
+                    </div>
+                    <div className="min-w-0">
+                      <label htmlFor={idP('hora')} className={ETIQUETA_CAMPO}>Hora</label>
+                      <div className="mt-1"><CampoHora id={idP('hora')} ariaLabel="Hora del pago" valor={parte.hora} onChange={(v) => cambiarParte(indice, 'hora', v)} claseSelector={SELECTOR_HORA} /></div>
+                    </div>
+                  </div>
+                  <MensajeError texto={textoError('fecha', indice)} />
+                </div>
+              );
+
+              return esMixto ? (
+                <div key={indice} className="rounded-campo border border-border bg-secondary/30 px-2 py-3">
+                  {contenidoParte}
+                </div>
+              ) : (
+                <div key={indice}>{contenidoParte}</div>
+              );
+            })}
           </div>
 
-          <div>
-            <label htmlFor={id('forma')} className={ETIQUETA_CAMPO}>Forma de pago</label>
-            <div className="mt-1">
-              <SelectMenu id={id('forma')} ariaLabel="Forma de pago" className={SELECTOR} value={form.forma} onChange={elegirForma} items={[{ value: '', label: 'Elige la forma de pago' }, ...formasDeCliente(form.moneda).map((f) => ({ value: f, label: f }))]} />
-            </div>
-            <MensajeError texto={texto('forma')} />
-          </div>
+          {partes.length < MAX_PAGOS_MIXTOS && (
+            <button type="button" onClick={agregarParte} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
+              <Plus className="w-4 h-4" aria-hidden="true" /> Agregar otra forma de pago (pago mixto)
+            </button>
+          )}
 
-          <Colapsable>{form.forma && cuentas.length > 0 && (
-            <div>
-              <label htmlFor={id('cuenta')} className={ETIQUETA_CAMPO}>Cuenta de la empresa donde llegó el pago</label>
-              <div className="mt-1">
-                <SelectMenu id={id('cuenta')} ariaLabel="Cuenta de la empresa donde llegó el pago" className={SELECTOR} value={form.cuentaEmpresa} onChange={(v) => cambiar('cuentaEmpresa', v)} items={[{ value: '', label: 'Elige la cuenta' }, ...cuentas.map((c) => ({ value: c, label: c }))]} />
-              </div>
-              <MensajeError texto={texto('cuentaEmpresa')} />
+          {esMixto && (
+            <div className="rounded-campo border border-border bg-muted/50 px-3 py-2.5 space-y-1">
+              <p className={ETIQUETA_CAMPO}>Resumen del pago mixto ({partes.length} formas)</p>
+              <p className="text-base font-black text-foreground tabular-nums">{resumenMixtoTexto || '0,00'}</p>
+              {monedaDistinta && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold">Pago mixto en distinta moneda que el cobro ({cobro.moneda === MONEDA_USD ? 'dólares' : 'bolívares'}): se guarda tal cual y quedará marcado.</p>}
+              {diferencia && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold">La suma ({textoMonto(formatoMontoBs(totalMonedaCobro), cobro.moneda)}) es distinta al cobro: escribe en la nota por qué.</p>}
             </div>
-          )}</Colapsable>
-
-          <Colapsable>{form.forma && aplicaBancoCliente(form.forma) && (
-            <CampoBanco key={form.forma === 'Zelle' ? 'eeuu' : 'venezuela'} id={id('banco')} forma={form.forma} value={form.banco} onChange={(v) => cambiar('banco', v)} opcional={!['Pago móvil', 'Transferencia'].includes(form.forma)} error={texto('banco')} />
-          )}</Colapsable>
-
-          <Colapsable>{exigeTitularCliente(form.forma) && (
-            <div>
-              <label htmlFor={id('titular')} className={ETIQUETA_CAMPO}>Titular de la cuenta Zelle</label>
-              <input id={id('titular')} value={form.titular} onChange={(e) => cambiar('titular', stripEmojis(e.target.value))} maxLength={MAX_TITULAR} autoComplete="off" placeholder="Nombre de quien hizo el Zelle" aria-invalid={error?.campo === 'titular'} className={`${CAMPO_FORMULARIO} mt-1`} />
-              <MensajeError texto={texto('titular')} />
-            </div>
-          )}</Colapsable>
-
-          <Colapsable>{form.forma && exigeReferencia(form.forma) && (
-            <div>
-              <label htmlFor={id('referencia')} className={ETIQUETA_CAMPO}>Referencia</label>
-              <input id={id('referencia')} value={form.referencia} onChange={(e) => cambiar('referencia', stripEmojis(e.target.value))} maxLength={MAX_REFERENCIA} autoComplete="off" inputMode="text" aria-invalid={error?.campo === 'referencia'} className={`${CAMPO_FORMULARIO} mt-1`} />
-              <MensajeError texto={texto('referencia')} />
-            </div>
-          )}</Colapsable>
-
-          <div>
-            <label htmlFor={id('monto')} className={ETIQUETA_CAMPO}>Monto pagado ({form.moneda === MONEDA_USD ? '$' : 'Bs'})</label>
-            <input id={id('monto')} value={form.monto} onFocus={(e) => e.target.select()} onChange={(e) => cambiar('monto', montoCalculadora(e.target.value))} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={error?.campo === 'monto'} aria-describedby={id('monto-ayuda')} className={`${CAMPO_FORMULARIO} mt-1 text-right text-lg font-black tabular-nums`} />
-            <p id={id('monto-ayuda')} className="text-xs text-muted-foreground mt-1">Escribe solo los números, sin puntos ni comas: se llenan de derecha a izquierda y los dos últimos son los decimales. Ejemplo: 569600 se ve 5.696,00.</p>
-            <MensajeError texto={texto('monto')} />
-            <Colapsable>{diferencia && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El monto es distinto al cobro: escribe en la nota por qué.</p>}</Colapsable>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3">
-            <div className="min-w-0">
-              <label htmlFor={id('fecha')} className={ETIQUETA_CAMPO}>Fecha</label>
-              <div className="mt-1"><CampoFecha id={id('fecha')} ariaLabel="Fecha del pago" valor={form.fecha} max={hoy} onChange={(v) => cambiar('fecha', v)} grande clase={CAMPO_FECHA} /></div>
-            </div>
-            <div className="min-w-0">
-              <label htmlFor={id('hora')} className={ETIQUETA_CAMPO}>Hora</label>
-              <div className="mt-1"><CampoHora id={id('hora')} ariaLabel="Hora del pago" valor={form.hora} onChange={(v) => cambiar('hora', v)} claseSelector={SELECTOR_HORA} /></div>
-            </div>
-          </div>
-          <MensajeError texto={texto('fecha')} />
+          )}
 
           <div>
             <label htmlFor={id('nota')} className={ETIQUETA_CAMPO}>{notaEtiqueta} {!diferencia && !notaObligatoria && <span className="font-normal">(opcional)</span>}</label>
-            <textarea id={id('nota')} value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={300} rows={2} placeholder={notaObligatoria ? undefined : 'Ej. El cliente me pagó en efectivo'} className={`${AREA_TEXTO} mt-1`} />
-            <MensajeError texto={texto('nota')} />
+            <textarea id={id('nota')} value={nota} onChange={(e) => { setNota(stripEmojis(e.target.value)); limpiarAvisos(); }} maxLength={300} rows={2} placeholder={notaObligatoria ? undefined : 'Ej. El cliente me pagó en efectivo'} className={`${AREA_TEXTO} mt-1`} />
+            <MensajeError texto={textoError('nota')} />
           </div>
         </>
       )}
@@ -285,7 +413,7 @@ export default function FormularioPagoCliente({
           {(onPagaDespues || incrustado) && candidatas.length > 0 && (
             <div className="space-y-2 pt-1">
               <SelectMenu id={id('otra')} ariaLabel="Otra orden" className={SELECTOR} value={otraElegida} onChange={(v) => { setOtraElegida(v); setError(null); }} items={[{ value: '', label: 'Elige la otra orden' }, ...candidatas.map((c) => ({ value: c.id, label: c.etiqueta }))]} />
-              <MensajeError texto={texto('otraOrden')} />
+              <MensajeError texto={textoError('otraOrden')} />
               <button type="button" onClick={confirmarCompartido} disabled={bloqueado} className={`${BOTON} w-full`}>
                 {guardando ? <Spinner /> : <Link2 className="w-4 h-4" aria-hidden="true" />} Pagó junto con otra orden
               </button>

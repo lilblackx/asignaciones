@@ -13,7 +13,7 @@ import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import EstadoVacio from '../EstadoVacio';
 import Cargando from '../Cargando';
 import {
-  CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, FILTROS_TIPO_PAGO, cifrasPagosClientes, filtrarPagosClientes, pagosClientesDelPeriodo, resumenPorForma, textoPago, tipoPagoFinanzas,
+  CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, FILTROS_TIPO_PAGO, cifrasPagosClientes, filtrarPagosClientes, pagosClientesDelPeriodo, partesDePago, resumenPorForma, textoPago, tipoPagoFinanzas,
 } from '../../utils/pagoCliente';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
@@ -29,9 +29,9 @@ export default function HistorialPagosClientes({ pagos, rango, tecnico, cargado,
   const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState(null);
 
-  const delPeriodo = useMemo(() => pagosClientesDelPeriodo(pagos.filter((p) => p.pago), rango, { tecnico }), [pagos, rango, tecnico]);
+  const delPeriodo = useMemo(() => pagosClientesDelPeriodo(pagos.filter((p) => partesDePago(p).length > 0), rango, { tecnico }), [pagos, rango, tecnico]);
   const visibles = useMemo(() => filtrarPagosClientes(delPeriodo, { tipo, forma, moneda, busqueda }), [delPeriodo, tipo, forma, moneda, busqueda]);
-  const formas = useMemo(() => [...new Set(delPeriodo.map((p) => p.pago?.forma).filter(Boolean))].sort(), [delPeriodo]);
+  const formas = useMemo(() => [...new Set(delPeriodo.flatMap((p) => partesDePago(p).map((x) => x.forma)).filter(Boolean))].sort(), [delPeriodo]);
   const porForma = useMemo(() => resumenPorForma(visibles), [visibles]);
   const pagoAbierto = abierto ? delPeriodo.find((p) => p.id === abierto) || null : null;
 
@@ -39,8 +39,12 @@ export default function HistorialPagosClientes({ pagos, rango, tecnico, cargado,
   if (!cargado) return <Cargando texto="Cargando los pagos..." />;
 
   const estadoChip = () => <span className={`inline-block whitespace-nowrap text-etiqueta leading-tight font-black px-2 py-0.5 rounded ${CLASE_PAGO_FINANZAS}`}>{ETIQUETA_PAGO_FINANZAS}</span>;
-  const detalle = (p) => (p.pago ? textoPago(p.pago) : p.compartidoCon ? `Pagó junto con ${p.compartidoCon.codigo}` : p.cobro ? `Debe ${monto(p.cobro.monto, p.cobro.moneda)}` : 'Sin pago');
-  const datosExtra = (p) => [p.pago?.titular && `Titular: ${p.pago.titular}`, p.pago?.cuentaEmpresa && `Llegó a: ${p.pago.cuentaEmpresa}`].filter(Boolean);
+  const detalle = (p) => {
+    const partes = partesDePago(p);
+    if (partes.length > 1) return partes.map((x, i) => <span key={i} className="block">{i + 1}. {textoPago(x)}</span>);
+    return partes.length === 1 ? textoPago(p) : p.compartidoCon ? `Pagó junto con ${p.compartidoCon.codigo}` : p.cobro ? `Debe ${monto(p.cobro.monto, p.cobro.moneda)}` : 'Sin pago';
+  };
+  const datosExtra = (p) => partesDePago(p).flatMap((x, i, partes) => [x.titular && `Titular: ${x.titular}`, x.cuentaEmpresa && `Llegó a: ${x.cuentaEmpresa}`].filter(Boolean).map((t) => (partes.length > 1 ? `Pago ${i + 1} · ${t}` : t)));
 
   return (
     <div className="space-y-5">
@@ -75,7 +79,7 @@ export default function HistorialPagosClientes({ pagos, rango, tecnico, cargado,
           <input type="search" aria-label="Buscar por código, cliente, cédula, técnico o referencia" placeholder="Código, cliente, cédula o referencia" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
           <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
         </div>
-        <Segmentado compacto ariaLabel="Tipo de orden" opciones={FILTROS_TIPO_PAGO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
+        <Segmentado compacto ajustar ariaLabel="Tipo de orden" opciones={FILTROS_TIPO_PAGO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
         <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
           <SelectMenu ariaLabel="Forma de pago" className={SELECTOR} value={forma} onChange={setForma} items={[{ value: '', label: 'Todas las formas' }, ...formas.map((f) => ({ value: f, label: f }))]} />
           <SelectMenu ariaLabel="Moneda" className={SELECTOR} value={moneda} onChange={setMoneda} items={[{ value: '', label: 'Bs y $' }, { value: 'BS', label: 'Bolívares (Bs)' }, { value: 'USD', label: 'Dólares ($)' }]} />

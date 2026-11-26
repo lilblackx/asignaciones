@@ -19,7 +19,7 @@ const base = db.collection('artifacts').doc(APP_ID).collection('public').doc('da
 
 const usernameToEmail = (u) => `${u}@${AUTH_EMAIL_DOMAIN}`;
 
-async function upsertUser({ username, password, nombre, role, tecnicoAsociado, puedeCerrar, promotoraNombres = [] }) {
+async function upsertUser({ username, password, nombre, role, tecnicoAsociado, puedeCerrar, puedeCrearVentas, promotoraNombres = [] }) {
   const email = usernameToEmail(username);
   let uid;
   try {
@@ -36,6 +36,7 @@ async function upsertUser({ username, password, nombre, role, tecnicoAsociado, p
     promotoraNombres: role === 'PROMOTORA' ? promotoraNombres : [],
     promotoraClaves: role === 'PROMOTORA' ? promotoraNombres.map((n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()) : [],
     puedeCerrar: !!puedeCerrar,
+    puedeCrearVentas: role === 'PROMOTORA' ? !!puedeCrearVentas : false,
     disabled: false,
     createdAt: Date.now(),
     createdBy: 'seed-script'
@@ -64,8 +65,8 @@ await upsertUser({ username: 'almacen', password: 'Almacen1234', nombre: 'Almac�
 await upsertUser({ username: 'finanzas', password: 'Finanzas1234', nombre: 'Finanzas Demo', role: 'FINANZAS' });
 await upsertUser({ username: 'administracion', password: 'Administracion1234', nombre: 'Administración Demo', role: 'ADMINISTRACION' });
 await upsertUser({ username: 'infra', password: 'Infra1234', nombre: 'Infraestructura Demo', role: 'INFRAESTRUCTURA' });
-await upsertUser({ username: 'promotora', password: 'Promotora1234', nombre: 'Promotora Demo', role: 'PROMOTORA', promotoraNombres: ['Sariana'] });
-await upsertUser({ username: 'promotora2', password: 'Promotora1234', nombre: 'Promotor Demo', role: 'PROMOTORA', promotoraNombres: ['Alexis Añez'] });
+await upsertUser({ username: 'promotora', password: 'Promotora1234', nombre: 'Promotora Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Sariana'] });
+await upsertUser({ username: 'promotora2', password: 'Promotora1234', nombre: 'Promotor Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Alexis Añez'] });
 
 await base.collection('tickets').doc('seed-ticket-gerardo').set({
   fecha: new Date().toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }),
@@ -87,12 +88,13 @@ await base.collection('tickets').doc('seed-ticket-reinel').set({
 console.log('OK  2 tickets de prueba creados (uno por técnico)');
 
 console.log('\nListo. Login en la app con cualquiera de estos usuarios (usuario/clave, NO el email):');
-console.log('  admin / Admin1234        -> ve y edita todo');
-console.log('  administracion / Administracion1234 -> concilia los pagos de los clientes (rol ADMINISTRACION)');
-console.log('  usuario / Usuario1234    -> ve y edita todo, puede cerrar día y aprobar');
-console.log('  tecnico1 / Tecnico1234   -> solo ve el ticket AS1 (GERARDO MOLERO)');
-console.log('  tecnico2 / Tecnico1234   -> solo ve el ticket AS2 (REINEL BRAVO)');
-console.log('  almacen / Almacen1234    -> solo ve Materiales (solo lectura)');
-console.log('  promotora / Promotora1234 -> solo ve las instalaciones de "Sariana" (solo lectura)');
-console.log('  promotora2 / Promotora1234 -> solo ve las instalaciones de "Alexis Añez" (solo lectura)');
+console.log('  admin / Admin1234               -> ve y edita todo');
+console.log('  administracion / Administracion1234 -> concilia los pagos de los clientes');
+console.log('  usuario / Usuario1234           -> ve y edita todo, puede cerrar día y aprobar');
+console.log('  tecnico1 / Tecnico1234          -> solo ve el ticket AS1 (GERARDO MOLERO)');
+console.log('  tecnico2 / Tecnico1234          -> solo ve el ticket AS2 (REINEL BRAVO)');
+console.log('  almacen / Almacen1234           -> solo ve Materiales (solo lectura)');
+console.log('  finanzas / Finanzas1234         -> módulo de Finanzas');
+console.log('  promotora / Promotora1234       -> instalaciones de "Sariana" + puede crear ventas (con costo)');
+console.log('  promotora2 / Promotora1234      -> instalaciones de "Alexis Añez" + puede crear ventas (con costo)');
 process.exit(0);

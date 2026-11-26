@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { montoCalculadora } from '../../utils/montoCalculadora';
-import { Ban, Check, CheckCircle2, Copy, Pencil, Undo2 } from 'lucide-react';
+import { Ban, Check, CheckCircle2, Copy, FileText, Pencil, Undo2 } from 'lucide-react';
 import Modal from '../Modal';
 import Boton from '../Boton';
 import Colapsable from '../Colapsable';
@@ -48,7 +48,7 @@ function Dato({ clave, etiqueta, valor, copiable = true, copiado, onCopiar, chil
 // `onTrabajar(accion, datos)` devuelve { ok } o { error, campo }; accion: 'cargar' | 'devolver' | 'confirmar'. `soloLectura` (Finanzas): se ven todos los datos y el historial, sin ninguna acción; el pago del cliente
 // solo se ve si es de una instalación o de un cambio de equipo (lo mismo que Finanzas ya ve de los pagos de clientes).
 // El pago que registró el técnico se ve arriba de los datos. `correccion` ({ cuentasEmpresa, onCorregir(valor, nota) }, solo el ADMIN): agrega el botón para corregirlo (ver CorregirPagoModal).
-export default function CobroModal({ cobro, onTrabajar = null, soloLectura = false, correccion = null, onClose }) {
+export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = null, soloLectura = false, correccion = null, onClose }) {
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [monto, setMonto] = useState('');
   const [moneda, setMoneda] = useState('USD');
@@ -127,7 +127,10 @@ export default function CobroModal({ cobro, onTrabajar = null, soloLectura = fal
             {!pendiente && <Dato copiado={copiado} onCopiar={copiar} clave="cargado" etiqueta="Cargado en el portal" valor={`${cobro.cargadoPor} · ${fechaHora(cobro.cargadoEn)}`} copiable={false} />}
           </div>
 
-          {!soloLectura && <Boton variante="secundario" tamano="normal" icono={copiado === 'todo' ? Check : Copy} onClick={() => copiar('todo', textoParaCopiar(cobro))}>{copiado === 'todo' ? 'Copiado' : 'Copiar todos los datos'}</Boton>}
+          <div className="flex flex-wrap gap-2">
+            {!soloLectura && <Boton variante="secundario" tamano="normal" icono={copiado === 'todo' ? Check : Copy} onClick={() => copiar('todo', textoParaCopiar(cobro))}>{copiado === 'todo' ? 'Copiado' : 'Copiar todos los datos'}</Boton>}
+            {onVerPlantilla && <Boton variante="secundario" tamano="normal" icono={FileText} onClick={() => onVerPlantilla(cobro)}>Ver plantilla de la orden</Boton>}
+          </div>
 
           <details className="rounded-campo border border-border">
             <summary className="px-3 py-2 text-xs font-bold text-card-foreground cursor-pointer">Historial ({(cobro.historial || []).length})</summary>

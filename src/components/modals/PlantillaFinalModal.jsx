@@ -2,12 +2,13 @@ import Modal from '../Modal';
 import BotonCopiar from '../BotonCopiar';
 import { useCopiado } from '../../hooks/useCopiado';
 import BotonCerrar from '../BotonCerrar';
+import Spinner from '../Spinner';
 
 // La plantilla final de una instalación finalizada, ya llena por el técnico, para que la promotora la lea y la copie
 // (por ejemplo para pegarla en WhatsApp). Solo lectura. `onCopy(texto, mensaje)` copia y avisa con el toast (devuelve si pudo).
 // Misma forma que los demás modales de la app (cabecera negra con raya roja, botones pequeños a la derecha) y mismo lenguaje que la
 // tarjeta de la orden: código grande, etiquetas en mayúsculas, esquinas secas en el contenido.
-export default function PlantillaFinalModal({ orden, texto, onCopy, onClose, zIndexClass = 'z-50', titulo = 'PLANTILLA FINAL' }) {
+export default function PlantillaFinalModal({ orden, texto, cargando = false, onCopy, onClose, zIndexClass = 'z-50', titulo = 'PLANTILLA FINAL' }) {
   const { copiado, copiar } = useCopiado(onCopy);
   if (!orden) return null;
   return (
@@ -24,9 +25,18 @@ export default function PlantillaFinalModal({ orden, texto, onCopy, onClose, zIn
           <BotonCerrar onClick={onClose} />
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-1.5">
-          <p className="text-etiqueta font-bold text-muted-foreground">Texto para copiar</p>
-          <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed font-mono text-foreground bg-sunken border border-border rounded-campo p-3">{texto}</pre>
+        <div className="p-4 overflow-y-auto space-y-1.5 flex-1 min-h-[140px]">
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
+              <Spinner className="w-6 h-6 text-red-600" />
+              <p className="text-xs font-bold">Cargando plantilla...</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-etiqueta font-bold text-muted-foreground">Texto para copiar</p>
+              <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed font-mono text-foreground bg-sunken border border-border rounded-campo p-3">{texto || 'Sin plantilla registrada.'}</pre>
+            </>
+          )}
         </div>
 
         <div className="flex gap-2 justify-end px-4 py-3 border-t border-border shrink-0">
@@ -41,7 +51,8 @@ export default function PlantillaFinalModal({ orden, texto, onCopy, onClose, zIn
             copiado={copiado === 'plantilla'}
             onClick={() => copiar('plantilla', texto, 'Plantilla copiada.')}
             etiqueta="Copiar plantilla"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-campo shadow-md"
+            disabled={cargando || !texto}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 text-xs font-bold rounded-campo shadow-md disabled:opacity-50"
             iconoClase="w-3.5 h-3.5"
             tono="bg-primary hover:bg-primary-hover text-white"
             tonoCopiado="bg-emerald-700 text-white"

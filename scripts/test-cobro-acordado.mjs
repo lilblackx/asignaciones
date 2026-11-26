@@ -40,6 +40,8 @@ check('al finalizar el cobro se abre con el monto que ya pagó', cobroInicialDeO
 check('al editar: el formulario trae el pago y se vuelve a guardar igual sin perderlo', resolverCobroAcordado(formularioCobroAcordado(ordenPagada)).valor.pago, pagoZelle);
 check('al editar: cambiar a otro modo suelta el pago', resolverCobroAcordado({ ...formularioCobroAcordado(ordenPagada), modo: COBRO_EXONERADO }).valor, { modo: COBRO_EXONERADO, monto: '', moneda: 'BS', nota: 'Zelle de Carlos' });
 check('dos cobros pagada con distinto pago no son el mismo', mismoCobroAcordado(ordenPagada.cobroAcordado, { ...ordenPagada.cobroAcordado, pago: { ...pagoZelle, referencia: '1' } }), false);
+const mixtoPagado = resolverCobroAcordado({ modo: COBRO_PAGADA }, { pago: pagoZelle, pagos: [pagoZelle, pagoMovil], nota: 'Mitad y mitad' });
+check('pagada con pago mixto conserva pagos[] y los muestra en el texto', [mixtoPagado.valor.pagos?.length, textoCobroAcordado(cobroAcordadoDe({ tipoTrabajo: 'AVERÍA', cobroAcordado: mixtoPagado.valor }))], [2, 'Pagada · 30 $ + 5.696,5 Bs · Zelle + Pago móvil · Mitad y mitad']);
 
 // --- De la orden al formulario y de vuelta ---
 const orden = (cobroAcordado, extra = {}) => ({ tipoTrabajo: 'AVERÍA', cobroAcordado, ...extra });

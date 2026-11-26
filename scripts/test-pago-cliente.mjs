@@ -1,9 +1,9 @@
 // Prueba el pago que el cliente hace por el cobro de una orden (src/utils/pagoCliente.js): la validación de lo que registra el técnico, la clave de la
 // referencia, el cobro esperado, los estados y lo que hace Administración al conciliar. No necesita el emulador. Uso: `npm run test:pagocliente`.
 import {
-  ESTADO_PAGO, armarConciliacion, armarCorreccion, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, aplicaBancoCliente, avisoDePagoCliente, cantidadPorCobrar,
-  claveReferencia, cobroEsperadoDe, cuentasParaForma, debePedirPagoCobro, diasEsperando, etiquetaCuenta, formasDeCliente, notaPagoCompartido, numeroDeCobro,
-  cifrasPagosClientes, columnasPagosClientes, esPagoDeFinanzas, etiquetaEstadoPago, filaPagoCliente, filtrarPagosClientes, pagosClientesDelPeriodo, parsePagoCliente, resumenPagos, resumenPorForma, textoPago, tipoPagoFinanzas,
+  ESTADO_PAGO, MAX_PAGOS_MIXTOS, armarConciliacion, armarCorreccion, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, aplicaBancoCliente, avisoDePagoCliente, cantidadPorCobrar,
+  claveReferencia, clavesDePago, cobroEsperadoDe, cuentasParaForma, debePedirPagoCobro, diasEsperando, etiquetaCuenta, formasDeCliente, notaPagoCompartido, numeroDeCobro,
+  cifrasPagosClientes, columnasPagosClientes, esPagoDeFinanzas, etiquetaEstadoPago, filaPagoCliente, filtrarPagosClientes, montosPorMoneda, pagosClientesDelPeriodo, parsePagoCliente, partesDePago, resumenPagos, resumenPorForma, textoMontosPago, textoPago, tipoPagoFinanzas,
 } from '../src/utils/pagoCliente.js';
 import { documentoPagosClientes } from '../src/utils/modelosReporte.js';
 import { ADMINISTRACION_ACTIVA } from '../src/constants.js';
@@ -85,6 +85,9 @@ check('"5.696" "5.696,50" "30" -> número', [numeroDeCobro('5.696'), numeroDeCob
 const visita = { tipoTrabajo: 'AVERÍA', estado: 'FINALIZADO', cobroBs: '5.696', cobroTipo: 'VISITA_TECNICA', finalizadoEn: Date.parse('2026-10-28T10:00:00-04:00') };
 check('el cobro esperado: monto y moneda', [cobroEsperadoDe(visita), cobroEsperadoDe({ ...visita, cobroBs: '30', cobroMoneda: 'USD' })], [{ monto: 5696, moneda: 'BS' }, { monto: 30, moneda: 'USD' }]);
 check('exoneradas, instalaciones y sin cobro no tienen cobro esperado', [cobroEsperadoDe({ ...visita, cobroTipo: 'EXONERADO' }), cobroEsperadoDe({ ...visita, tipoTrabajo: 'INSTALACIÓN' }), cobroEsperadoDe({ ...visita, cobroBs: null })], [null, null, null]);
+const instalacionVieja = { tipoTrabajo: 'INSTALACIÓN', estado: 'FINALIZADO', plantillaOriginal: '*Observación:* cancela 25$ por la Instalación' };
+check('una instalación anterior (sin costo guardado) no tiene cobro esperado, aunque su plantilla mencione un monto', cobroEsperadoDe(instalacionVieja), null);
+check('con el costo guardado sí; sin moneda es en dólares', [cobroEsperadoDe({ ...instalacionVieja, costoInstalacion: 30 }), cobroEsperadoDe({ ...instalacionVieja, costoInstalacion: 1500, costoMoneda: 'BS' })], [{ monto: 30, moneda: 'USD' }, { monto: 1500, moneda: 'BS' }]);
 const cobro = { monto: 5696, moneda: 'BS' };
 check('el monto igual al cobro no marca nada', (() => { const v = parse({}, { cobro }).valor; return [v.diferencia, v.monedaDistinta]; })(), [false, false]);
 check('un monto distinto pide nota', [parse({ monto: '5000' }, { cobro }).campo, parse({ monto: '5000', nota: 'Pagó menos' }, { cobro }).valor.diferencia], ['nota', true]);
@@ -164,6 +167,44 @@ const res = resumenPagos(lista);
 check('el resumen cuenta por estado y suma por moneda (lo pendiente, lo esperado)', [res.POR_CONCILIAR, res.PENDIENTE_COBRO, res.CONCILIADO.montos, res.SIN_COBRAR.cantidad], [{ cantidad: 1, montos: { BS: 5696, USD: 0 } }, { cantidad: 1, montos: { BS: 5696, USD: 0 } }, { BS: 0, USD: 30 }, 1]);
 check('cuántos están por cobrar', cantidadPorCobrar(lista), 1);
 check('los días que lleva esperando un pendiente', [diasEsperando(pendiente, AHORA), diasEsperando(pendiente, AHORA + 3 * 86400000 + 5000)], [0, 3]);
+
+// --- Pagos mixtos (varias formas y/o monedas) ---
+const parteUsd = { moneda: 'USD', forma: 'Zelle', monto: '20', banco: 'Chase', titular: 'Ana Perez', cuentaEmpresa: 'Zelle · pagos@networkspeed.com', referencia: 'ZL-100', fecha: '2026-10-28', hora: '14:00' };
+const parteBs = { moneda: 'BS', forma: 'Pago móvil', monto: '1500', banco: 'Banesco', titular: '', cuentaEmpresa: 'Pago Móvil · Banco Nacional de Crédito (BNC) · 0412-1009927', referencia: 'PM-200', fecha: '2026-10-28', hora: '14:15' };
+const mixto = parsePagoCliente({ pagos: [parteUsd, parteBs], nota: 'Pagó mitad en Zelle y mitad en Bs' }, { cuentasEmpresa: formasEmpresa, cobro: { monto: 30, moneda: 'USD' }, ahora: AHORA });
+check('pago mixto ($ + Bs): válido, guarda pagos[] y pago = pagos[0], marca monedaDistinta y sin diferencia', [
+  mixto.error, mixto.valor?.pagos?.length, mixto.valor?.pago?.forma, mixto.valor?.pagos?.[1]?.forma, mixto.valor?.monedaDistinta, mixto.valor?.diferencia,
+], [undefined, 2, 'Zelle', 'Pago móvil', true, false]);
+check('clavesDePago saca todas las referencias del pago mixto sin incluir efectivos', clavesDePago({ pagos: [mixto.valor.pago, mixto.valor.pagos[1], { forma: 'Efectivo', banco: '', referencia: '' }] }), ['zelle_chase_zl100', 'pagomovil_banesco_pm200']);
+check('no permite repetir la misma referencia dentro de un pago mixto', parsePagoCliente({ pagos: [parteBs, parteBs], nota: '' }, { cuentasEmpresa: formasEmpresa, ahora: AHORA }).campo, 'referencia');
+check('rechaza más de MAX_PAGOS_MIXTOS formas en un pago mixto', parsePagoCliente({ pagos: Array(MAX_PAGOS_MIXTOS + 1).fill({ ...parteUsd, forma: 'Efectivo', banco: '', titular: '', referencia: '', cuentaEmpresa: '' }), nota: '' }, { ahora: AHORA }).error !== undefined, true);
+const mixtoMismaMoneda = parsePagoCliente({ pagos: [{ ...parteUsd, referencia: 'Z1', monto: '20' }, { moneda: 'USD', forma: 'Efectivo', monto: '10', banco: '', titular: '', cuentaEmpresa: '', referencia: '', fecha: '2026-10-28', hora: '14:10' }], nota: '' }, { cuentasEmpresa: formasEmpresa, cobro: { monto: 30, moneda: 'USD' }, ahora: AHORA });
+check('pago mixto en la misma moneda que el cobro ($20 Zelle + $10 Efectivo = $30): suma y no pide nota por diferencia', [mixtoMismaMoneda.error, mixtoMismaMoneda.valor?.monedaDistinta, mixtoMismaMoneda.valor?.diferencia], [undefined, false, false]);
+const mixtoDiferente = parsePagoCliente({ pagos: [{ ...parteUsd, referencia: 'Z1', monto: '20' }, { moneda: 'USD', forma: 'Efectivo', monto: '5', banco: '', titular: '', cuentaEmpresa: '', referencia: '', fecha: '2026-10-28', hora: '14:10' }], nota: '' }, { cuentasEmpresa: formasEmpresa, cobro: { monto: 30, moneda: 'USD' }, ahora: AHORA });
+check('pago mixto en la misma moneda cuya suma difiere del cobro exige nota', mixtoDiferente.campo, 'nota');
+
+const docMixto = armarPagoRegistrado(instalacionOrden, mixto.valor, { por: 'jose', ahora: AHORA, cobro: null });
+check('documento mixto guarda pagos[], referenciaClave y referenciasClaves[] y textoPago los une', [
+  docMixto.pagos?.length, docMixto.referenciaClave, docMixto.referenciasClaves,
+  textoPago(docMixto), textoMontosPago(docMixto), montosPorMoneda(docMixto),
+], [2, 'zelle_chase_zl100', ['zelle_chase_zl100', 'pagomovil_banesco_pm200'], 'Zelle · Chase · ref. ZL-100 · 20 $ + Pago móvil · Banesco · ref. PM-200 · 1.500 Bs', '20 $ + 1.500 Bs', { USD: 20, BS: 1500 }]);
+check('avisoDePagoCliente muestra ambas monedas del pago mixto', avisoDePagoCliente(docMixto), { title: 'Pago registrado', body: 'IO7 · JOSE · 20 $ + 1.500 Bs' });
+check('filtrarPagos encuentra un pago mixto por cualquiera de sus formas, monedas o referencias', [
+  filtrarPagosClientes([docMixto], { forma: 'Pago móvil' }).length,
+  filtrarPagosClientes([docMixto], { moneda: 'BS' }).length,
+  filtrarPagosClientes([docMixto], { moneda: 'USD' }).length,
+  filtrarPagosClientes([docMixto], { busqueda: 'PM-200' }).length,
+], [1, 1, 1, 1]);
+check('cifrasPagosClientes y resumenPorForma suman todas las partes del pago mixto sin contar el pago doble', [
+  cifrasPagosClientes([docMixto]).map((c) => c.valor),
+  resumenPorForma([docMixto]),
+  resumenPagos([docMixto]).POR_CONCILIAR,
+], [['1', '20 $', '1.500 Bs'], [{ forma: 'Pago móvil', cantidad: 1, BS: 1500, USD: 0 }, { forma: 'Zelle', cantidad: 1, BS: 0, USD: 20 }], { cantidad: 1, montos: { BS: 1500, USD: 20 } }]);
+check('filaPagoCliente une las columnas de un pago mixto', filaPagoCliente(docMixto).slice(5, 11), ['Zelle + Pago móvil', 'Chase + Banesco', 'Ana Perez', 'ZL-100 + PM-200', 'Zelle · pagos@networkspeed.com + Pago Móvil · Banco Nacional de Crédito (BNC) · 0412-1009927', '20 $ + 1.500 Bs']);
+check('corregir un pago mixto a uno simple limpia pagos y referenciasClaves', (() => {
+  const simple = armarCorreccion(docMixto, { valor: parse({ forma: 'Efectivo', banco: '', referencia: '' }).valor, nota: 'Solo fue efectivo' }, { por: 'admin', ahora: AHORA + 100 });
+  return [simple.cambios.pagos, simple.cambios.referenciasClaves, simple.cambios.referenciaClave, partesDePago(simple.cambios).length];
+})(), [null, [], '', 1]);
 
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron.');

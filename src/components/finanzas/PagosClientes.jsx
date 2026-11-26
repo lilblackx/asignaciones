@@ -11,7 +11,7 @@ export default function PagosClientes({ cobros, pagos, rango, tecnico }) {
   const [vista, setVista] = useState('COBROS');
   return (
     <div className="space-y-4">
-      <Segmentado ariaLabel="Qué ver" opciones={VISTAS} valor={vista} onCambiar={setVista} />
+      <Segmentado ajustar ariaLabel="Qué ver" opciones={VISTAS} valor={vista} onCambiar={setVista} />
       {vista === 'COBROS'
         ? <CobrosEmitidos cobros={cobros.cobros} rango={rango} tecnico={tecnico} cargado={cobros.cargado} error={cobros.error} />
         : <HistorialPagosClientes pagos={pagos.pagos} rango={rango} tecnico={tecnico} cargado={pagos.cargado} error={pagos.error} />}

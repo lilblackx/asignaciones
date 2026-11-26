@@ -17,7 +17,7 @@ import { getEnlaceNavegacion, getEnlaceNavegacionNap } from '../../utils/ubicaci
 import { esInstalacion, napConPuerto } from '../../utils/instalacion';
 import { textoConectoresInstalacion } from '../../utils/conectoresInstalacion';
 import { InsigniasConectoresInstalacion } from '../InsigniaConector';
-import { estaExonerado, monedaDe, textoMonto } from '../../utils/cobro';
+import { estaExonerado, formatoMontoBs, monedaDe, textoMonto } from '../../utils/cobro';
 import { generarMensajeWhatsAppInstalacion, promotoraDeOrden } from '../../utils/whatsapp';
 import { valoresGuardados } from '../../utils/valoresCliente';
 import CancelacionAviso from '../CancelacionAviso';
@@ -144,6 +144,7 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             <Dato etiqueta="Programada para">{fechaProgramada(ticket.fechaProgramada)}</Dato>
             <Dato etiqueta="Finalizada">{fechaHora(ticket.finalizadoEn)}</Dato>
             <Dato etiqueta="Prioridad">{ticket.prioridadAlta && 'Alta'}</Dato>
+            {instalacion && ticket.costoInstalacion > 0 && <Dato etiqueta="Costo de instalación">{textoMonto(formatoMontoBs(ticket.costoInstalacion), ticket.costoMoneda || 'USD')}</Dato>}
             <Dato etiqueta="Cobro resultante">{cobro}</Dato>
             {/* Sin datos del técnico todavía, la NAP que dice la plantilla se ve aquí. */}
             {!hayDatosTecnico && <Dato etiqueta="NAP">{ticket.nap}</Dato>}

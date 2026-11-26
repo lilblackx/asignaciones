@@ -44,12 +44,13 @@ const orden = (id, codigo, nombre, promotora, extra) => base.collection('tickets
   telefono: '04120000000', nap: '', tipoTrabajo: 'INSTALACIÓN', falla: 'Instalación nueva', tecnico: '', observacion: '', observacionInterna: false,
   estado: 'PENDIENTE', creado: 'usuario', createdAt: ahora, historialEdiciones: [], isAsignado: false, promotora, promotoraClave: claveNombre(promotora), ...extra,
 });
-await orden('v-io101', 'IO101', 'Ana Pérez', 'Sariana', { createdAt: ahora - 3 * DIA });
+// IO101 y IO107: tienen costoInstalacion para probar el flujo en Administración
+await orden('v-io101', 'IO101', 'Ana Pérez', 'Sariana', { createdAt: ahora - 3 * DIA, costoInstalacion: 30, costoMoneda: 'USD' });
 await orden('v-io102', 'IO102', 'Luis Gómez', 'Alexis Añez', { createdAt: ahora - 30 * HORA });
-await orden('v-io103', 'IO103', 'María López', 'Sariana', { createdAt: ahora - 5 * DIA, tecnico: 'GERARDO MOLERO', isAsignado: true });
+await orden('v-io103', 'IO103', 'María López', 'Sariana', { createdAt: ahora - 5 * DIA, tecnico: 'GERARDO MOLERO', isAsignado: true, costoInstalacion: 45, costoMoneda: 'USD' });
 await orden('v-io104', 'IO104', 'Carlos Ruiz', 'Alexis Añez', { createdAt: ahora - HORA, tecnico: 'REINEL BRAVO', isAsignado: true });
-await orden('v-io105', 'IO105', 'Rosa Díaz', 'Sariana', { createdAt: ahora - 6 * HORA, tecnico: 'GERARDO MOLERO', isAsignado: true, estado: 'PRE-FINALIZADO' });
-await orden('v-io106', 'IO106', 'Pedro Mora', 'Alexis Añez', { createdAt: ahora - 8 * HORA, tecnico: 'REINEL BRAVO', isAsignado: true, estado: 'FINALIZADO', finalizadoEn: ahora - 2 * HORA, plantillaFinal: plantilla('Pedro Mora') });
+await orden('v-io105', 'IO105', 'Rosa Díaz', 'Sariana', { createdAt: ahora - 6 * HORA, tecnico: 'GERARDO MOLERO', isAsignado: true, estado: 'PRE-FINALIZADO', costoInstalacion: 1500, costoMoneda: 'BS' });
+await orden('v-io106', 'IO106', 'Pedro Mora', 'Alexis Añez', { createdAt: ahora - 8 * HORA, tecnico: 'REINEL BRAVO', isAsignado: true, estado: 'FINALIZADO', finalizadoEn: ahora - 2 * HORA, plantillaFinal: plantilla('Pedro Mora'), costoInstalacion: 30, costoMoneda: 'USD' });
 const los = (id, codigo, nombre, promotora, extra) => base.collection('tickets').doc(id).set({
   codigo, nombre, cedula: '23456789', tipoDocumento: 'V', direccion: 'Calle 5', telefono: '04120000000', nap: '', tipoTrabajo: 'AVERÍA', falla: 'LOS', tecnico: '',
   observacion: '', observacionInterna: false, estado: 'PENDIENTE', creado: 'usuario', createdAt: ahora, historialEdiciones: [], isAsignado: false, promotora, promotoraClave: claveNombre(promotora), ...extra,

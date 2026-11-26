@@ -17,6 +17,7 @@ import { FilaDeslizable } from './BarraFiltros';
 import SelectMenu from './SelectMenu';
 import Toast from './Toast';
 import CobroModal from './modals/CobroModal';
+import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import PagoDelCliente from './PagoDelCliente';
 import { pagoClienteDe } from '../utils/pagoEnOrden';
 import { BUSCADOR } from './estilos';
@@ -26,14 +27,14 @@ import { useNotifications } from '../hooks/useNotifications';
 import { useTema } from '../hooks/useTema';
 import { useToast } from '../hooks/useToast';
 import { useAvisosCobros, useCobrosAdministracion } from '../hooks/useCobrosClientes';
-import { trabajarCobro } from '../lib/cobrosClientes';
+import { leerOrdenDeCobro, trabajarCobro } from '../lib/cobrosClientes';
 import { corregirPagoCliente } from '../lib/pagosOrdenes';
 import { useFormasPago } from '../hooks/useFormasPago';
 import { normalizarFormasPago } from '../utils/formasPago';
 import { fechaCorta, fechaISO } from '../utils/calendario';
 import { exportCobrosToCsv } from '../utils/exportReport';
 import {
-  ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, FILTROS_ESTADO_COBRO, diasEsperando, faltaElPagoDelTecnico, filtrarCobros, ordenarCobros, resumenCobros, textoDeCobro, tieneCambioDeMonto,
+  ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, FILTROS_ESTADO_COBRO, diasEsperando, faltaElPagoDelTecnico, filtrarCobros, ordenarCobros, resumenCobros, textoDeCobro, textoPlantillaDeCobro, tieneCambioDeMonto,
 } from '../utils/cobrosClientes';
 import { formatoMontoBs, textoMonto } from '../utils/cobro';
 import EstadoVacio from './EstadoVacio';
@@ -80,6 +81,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   const [busqueda, setBusqueda] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [abierto, setAbierto] = useState(null); // el id del cobro abierto en la ventana
+  const [plantillaModal, setPlantillaModal] = useState(null); // { orden, texto, cargando }
 
   const filas = useMemo(() => ordenarCobros(filtrarCobros(cobros, { estado, tecnico, tipo, busqueda })), [cobros, estado, tecnico, tipo, busqueda]);
   const resumen = useMemo(() => resumenCobros(filtrarCobros(cobros, { tecnico, tipo, busqueda })), [cobros, tecnico, tipo, busqueda]);
@@ -96,6 +98,17 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
     } catch (e) {
       console.error('No se pudo trabajar el cobro:', e);
       return { error: 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.' };
+    }
+  };
+
+  const verPlantilla = async (cobro) => {
+    setPlantillaModal({ orden: cobro, texto: '', cargando: true });
+    try {
+      const ticket = await leerOrdenDeCobro(cobro.ticketId, { emitidoEn: cobro.creadoEn });
+      setPlantillaModal({ orden: cobro, texto: textoPlantillaDeCobro(cobro, ticket), cargando: false, sinOrden: !ticket });
+    } catch (e) {
+      console.error('Error al cargar plantilla de la orden:', e);
+      setPlantillaModal({ orden: cobro, texto: textoPlantillaDeCobro(cobro, null), cargando: false, sinOrden: true });
     }
   };
 
@@ -277,7 +290,30 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
             </>
           )}
         </main>
-        {cobroAbierto && <CobroModal key={cobroAbierto.id} cobro={cobroAbierto} onTrabajar={trabajar} correccion={esAdmin ? { cuentasEmpresa: normalizarFormasPago(formasPago), onCorregir: corregirPago } : null} onClose={() => setAbierto(null)} />}
+        {cobroAbierto && (
+          <CobroModal
+            key={cobroAbierto.id}
+            cobro={cobroAbierto}
+            onTrabajar={trabajar}
+            onVerPlantilla={verPlantilla}
+            correccion={esAdmin ? { cuentasEmpresa: normalizarFormasPago(formasPago), onCorregir: corregirPago } : null}
+            onClose={() => setAbierto(null)}
+          />
+        )}
+        {plantillaModal && (
+          <PlantillaFinalModal
+            orden={plantillaModal.orden}
+            texto={plantillaModal.texto}
+            cargando={plantillaModal.cargando}
+            titulo={plantillaModal.sinOrden ? 'SIN PLANTILLA: DATOS DEL COBRO' : 'PLANTILLA DE LA ORDEN'}
+            zIndexClass="z-[90]"
+            onCopy={(t, m) => {
+              navigator.clipboard.writeText(t);
+              setToastMsg({ type: 'success', text: m });
+            }}
+            onClose={() => setPlantillaModal(null)}
+          />
+        )}
         <PieVersion />
       </div>
     </div>

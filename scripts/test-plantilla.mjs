@@ -256,6 +256,19 @@ check('plantilla real completa', `${PLANTILLA_REAL}
   direccion: 'Ezequiel Zamora Calle 96E', falla: 'SM', nap: 'N02H05',
 });
 
+// ============ Costo de la instalación ============
+check('costo en dólares con símbolo $', '*Costo:* 30$', { costo: '30,00', costoMoneda: 'USD', costoInstalacion: 30 });
+check('costo de instalación con palabra USD', '*Costo de instalación:* 45 USD', { costo: '45,00', costoMoneda: 'USD', costoInstalacion: 45 });
+check('precio en bolívares', '*Precio:* 1.500 Bs', { costo: '1.500,00', costoMoneda: 'BS', costoInstalacion: 1500 });
+check('monto sin símbolo ni moneda asume USD', '*Valor:* 35', { costo: '35,00', costoMoneda: 'USD', costoInstalacion: 35 });
+check('costo en texto de observación: Cancela 25$ por la Instalación', '*Observación:* El cliente Cancela 25$ por la Instalación + 7.5$ de Prorrateo Por el Mes de Diciembre 29.894,15Bs', { costo: '25,00', costoMoneda: 'USD', costoInstalacion: 25 });
+check('costo en texto: cancela 25$ o 21.919,75 bs por instalación', '*Observación:* cancela 25$ o 21.919,75 bs por instalación', { costo: '25,00', costoMoneda: 'USD', costoInstalacion: 25 });
+
+// Un número sin moneda junto a "instalación" no es un costo.
+check('piso, fecha y hora junto a "instalación" no se leen como costo', '*NOTA:* instalacion 2do piso\n*Observación:* Instalación 14 de octubre, coordinar instalación: 3 pm', {});
+check('costo en texto en bolívares', '*Observación:* El cliente Cancela 1.500 Bs por la Instalación', { costo: '1.500,00', costoMoneda: 'BS', costoInstalacion: 1500 });
+check('costo en texto después de la palabra', '*Observación:* costo de instalación: 30$', { costo: '30,00', costoMoneda: 'USD', costoInstalacion: 30 });
+
 // ============ El operador de la plantilla de avería: el nombre real, no el usuario ============
 import { generarMensajeClienteOrden, generarMensajeWhatsApp } from '../src/utils/whatsapp.js';
 const operadorDe = (t) => generarMensajeWhatsApp({ falla: 'Sin señal', ...t }, null).split('\n').find((l) => l.startsWith('Operador:'));

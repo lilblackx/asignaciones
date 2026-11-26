@@ -6,6 +6,7 @@ import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { legible } from '../utils/nombreTecnico';
+import { formatoMontoBs, textoMonto } from '../utils/cobro';
 
 // Las mismas órdenes que las tarjetas (TarjetaInstalacion), en modo lista: una fila por orden, más compacta, para ver muchas de un vistazo.
 // En pantallas anchas es una tabla; en el celular, filas apiladas con lo esencial. Solo lectura; "Ver plantilla" como en la tarjeta (el copiado está dentro de esa ventana).
@@ -80,7 +81,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
       <ul className="md:hidden rounded-card border border-transparent bg-card divide-y divide-border overflow-hidden shadow-card">
         {filas.map(({ orden, d }) => (
           <li key={orden.id} className="px-3 py-2.5 space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-black text-foreground tabular-nums">{orden.codigo || 'S/C'}</span>
               {mostrarTipo && <span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${d.tipo.badge}`}>{d.esLos ? 'LOS' : 'INSTALACIÓN'}</span>}
               <span className={`ml-auto shrink-0 text-etiqueta font-bold rounded-full px-2.5 py-1 leading-none ${ESTILO_ESTADO_PROMOTORA[d.vista.clave]}`}>{d.vista.etiqueta}</span>
@@ -89,6 +90,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
             <p className="text-xs text-muted-foreground line-clamp-1">{orden.direccion || '-'}</p>
             <p className="text-xs text-card-foreground break-words">
               {d.promotor || '-'} · <Tecnico orden={orden} programada={d.programada} />
+              {orden.costoInstalacion > 0 && <span className="font-bold text-foreground"> · {textoMonto(formatoMontoBs(orden.costoInstalacion), orden.costoMoneda || 'USD')}</span>}
               {d.cuando && <span className="text-muted-foreground"> · {d.cuando}</span>}
             </p>
             {(d.atraso || d.programada) && <div className="flex flex-wrap gap-1.5"><Avisos d={d} /></div>}
@@ -119,7 +121,14 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
                   {d.motivo && <p className="mt-1 text-etiqueta leading-snug text-red-800 dark:text-red-300 break-words"><span className="font-black">Motivo:</span> {d.motivo}</p>}
                 </td>
                 <td className="px-3 py-2.5 min-w-[12rem] text-card-foreground"><span className="line-clamp-2">{orden.direccion || '-'}</span></td>
-                <td className="px-3 py-2.5 min-w-[7rem]">{d.promotor || '-'}</td>
+                <td className="px-3 py-2.5 min-w-[7rem]">
+                  <p>{d.promotor || '-'}</p>
+                  {orden.costoInstalacion > 0 && (
+                    <p className="text-xs font-bold text-muted-foreground mt-0.5">
+                      {textoMonto(formatoMontoBs(orden.costoInstalacion), orden.costoMoneda || 'USD')}
+                    </p>
+                  )}
+                </td>
                 <td className="px-3 py-2.5 min-w-[7rem]"><Tecnico orden={orden} programada={d.programada} /></td>
                 <td className="px-3 py-2.5">
                   <span className={`inline-block text-etiqueta font-bold rounded-full px-2.5 py-1 leading-none ${ESTILO_ESTADO_PROMOTORA[d.vista.clave]}`}>{d.vista.etiqueta}</span>

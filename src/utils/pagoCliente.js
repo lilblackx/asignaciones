@@ -46,6 +46,16 @@ export { esZelle, exigeReferencia };
 
 const limpiar = (texto) => String(texto ?? '').replace(/\s+/g, ' ').trim();
 export const MAX_MONTO_PAGO = 999999999;
+export const MAX_PAGOS_MIXTOS = 4;
+
+// Las partes individuales de un pago: un pago mixto trae `pagos` (2 a 4); uno simple trae `pago`.
+export function partesDePago(x) {
+  if (!x || typeof x !== 'object') return [];
+  if (Array.isArray(x.pagos) && x.pagos.length > 0) return x.pagos;
+  if (x.pago && typeof x.pago === 'object') return [x.pago];
+  if (x.forma && x.moneda) return [x];
+  return [];
+}
 
 // --- Las cuentas de la empresa donde pudo llegar el pago (las formas de pago que carga el ADMIN) ---
 
@@ -78,6 +88,16 @@ export function claveReferencia(forma, banco, referencia) {
   return `${soloLetrasYNumeros(forma)}_${soloLetrasYNumeros(banco)}_${ref}`.slice(0, 200);
 }
 
+// Todas las claves de referencia únicas y no vacías de un pago (simple o mixto).
+export function clavesDePago(x) {
+  const claves = [];
+  for (const p of partesDePago(x)) {
+    const c = claveReferencia(p.forma, p.banco, p.referencia);
+    if (c && !claves.includes(c)) claves.push(c);
+  }
+  return claves;
+}
+
 // --- El cobro esperado de la orden ---
 
 // "5.696" / "5.696,50" / "30" -> número.
@@ -86,8 +106,13 @@ export function numeroDeCobro(texto) {
   return Number.isFinite(valor) ? valor : null;
 }
 
-// Lo que debía pagar el cliente según la oficina: { monto, moneda } o null (instalaciones, exoneradas y órdenes sin cobro no tienen).
+// Lo que debía pagar el cliente según la oficina: { monto, moneda } o null (instalaciones sin costo, exoneradas y órdenes sin cobro no tienen).
 export function cobroEsperadoDe(ticket) {
+  // Una instalación solo tiene cobro si la orden guarda su costo (se pide al crearla). Las anteriores no lo guardan y no se les inventa uno desde la plantilla.
+  if (esInstalacion(ticket?.tipoTrabajo)) {
+    const costo = Number(ticket.costoInstalacion);
+    return costo > 0 ? { monto: redondear(costo), moneda: ticket.costoMoneda === MONEDA_BS ? MONEDA_BS : MONEDA_USD } : null;
+  }
   if (!llevaCobro(ticket) || ticket?.cobroTipo === COBRO_EXONERADO) return null;
   const monto = numeroDeCobro(ticket?.cobroBs);
   return monto > 0 ? { monto, moneda: monedaDe(ticket) } : null;
@@ -97,10 +122,8 @@ const redondear = (n) => Math.round(n * 100) / 100;
 
 // --- Lo que escribe quien registra el pago ---
 
-// Moneda, forma, monto, banco, cuenta de la empresa, referencia, fecha, hora y nota -> { valor: { pago, nota, monedaDistinta, diferencia } } o { error, campo }.
-//   cuentas: las cuentas de la empresa para esa forma (cuentasParaForma); si no hay ninguna cargada el campo no se pide.
-//   cobro: lo esperado ({ monto, moneda } o null): si el monto difiere (en la misma moneda) la nota es obligatoria.
-export function parsePagoCliente({ moneda, forma, monto, banco, titular, cuentaEmpresa, referencia, fecha, hora, nota } = {}, { cuentas = [], cobro = null, ahora = Date.now() } = {}) {
+// Valida una sola parte de pago (moneda, forma, monto, banco, titular, cuenta de la empresa, referencia, fecha y hora).
+function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, referencia, fecha, hora } = {}, { cuentas = [], cuentasEmpresa = null, ahora = Date.now() } = {}) {
   if (moneda !== MONEDA_BS && moneda !== MONEDA_USD) return { error: 'Elige la moneda del pago.', campo: 'moneda' };
   if (!formasDeCliente(moneda).includes(forma)) return { error: 'Elige la forma de pago.', campo: 'forma' };
   const m = parseMontoBs(montoDelCampo(monto));
@@ -114,25 +137,58 @@ export function parsePagoCliente({ moneda, forma, monto, banco, titular, cuentaE
   const ref = limpiar(referencia);
   if (ref.length > MAX_REFERENCIA) return { error: `La referencia es demasiado larga (máximo ${MAX_REFERENCIA} caracteres).`, campo: 'referencia' };
   if (exigeReferencia(forma) && !ref) return { error: 'Escribe la referencia del pago.', campo: 'referencia' };
+  const cuentasDisponibles = cuentasEmpresa ? cuentasParaForma(cuentasEmpresa, forma) : cuentas;
   const cuenta = limpiar(cuentaEmpresa);
-  if (aplicaCuentaEmpresa(forma) && cuentas.length > 0 && !cuentas.includes(cuenta)) return { error: 'Elige la cuenta de la empresa donde llegó el pago.', campo: 'cuentaEmpresa' };
+  if (aplicaCuentaEmpresa(forma) && cuentasDisponibles.length > 0 && !cuentasDisponibles.includes(cuenta)) return { error: 'Elige la cuenta de la empresa donde llegó el pago.', campo: 'cuentaEmpresa' };
   const pagadoEn = marcaDeFechaHora(fecha, hora);
   if (pagadoEn === null) return { error: 'Escribe la fecha y la hora del pago.', campo: 'fecha' };
   if (pagadoEn > ahora + 5 * 60 * 1000) return { error: 'La fecha y la hora del pago no pueden ser futuras.', campo: 'fecha' };
-  const notaLimpia = limpiar(nota);
-  if (notaLimpia.length > MAX_NOTA) return { error: `La nota es demasiado larga (máximo ${MAX_NOTA} caracteres).`, campo: 'nota' };
-
-  const monedaDistinta = Boolean(cobro) && moneda !== cobro.moneda;
-  const diferencia = Boolean(cobro) && !monedaDistinta && Math.abs(m.valor - cobro.monto) > 0.005;
-  if (diferencia && !notaLimpia) return { error: 'El monto es distinto al cobro: escribe por qué.', campo: 'nota' };
   const bancoFinal = aplicaBancoCliente(forma) ? bancoLimpio : '';
   const referenciaFinal = exigeReferencia(forma) ? ref : '';
   return {
+    parte: {
+      moneda, forma, monto: redondear(m.valor), banco: bancoFinal, titular: exigeTitularCliente(forma) ? titularLimpio : '', cuentaEmpresa: aplicaCuentaEmpresa(forma) ? cuenta : '',
+      referencia: referenciaFinal, pagadoEn,
+    },
+  };
+}
+
+// Moneda, forma, monto, banco, cuenta de la empresa, referencia, fecha, hora y nota (o `{ pagos: [...], nota }` para pagos mixtos)
+// -> { valor: { pago, pagos?, nota, monedaDistinta, diferencia } } o { error, campo, indice? }.
+//   cuentas / cuentasEmpresa: las cuentas de la empresa; si no hay ninguna cargada el campo no se pide.
+//   cobro: lo esperado ({ monto, moneda } o null): si el monto difiere (en la misma moneda) la nota es obligatoria.
+export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = null, cobro = null, ahora = Date.now() } = {}) {
+  const esMixto = Array.isArray(entrada?.pagos);
+  const lista = esMixto ? entrada.pagos : [entrada];
+  if (esMixto && lista.length === 0) return { error: 'Agrega al menos una forma de pago.', campo: 'forma', indice: 0 };
+  if (lista.length > MAX_PAGOS_MIXTOS) return { error: `Puedes agregar hasta ${MAX_PAGOS_MIXTOS} formas de pago en un pago mixto.`, campo: 'forma', indice: MAX_PAGOS_MIXTOS - 1 };
+
+  const partes = [];
+  const clavesUsadas = new Set();
+  for (let i = 0; i < lista.length; i++) {
+    const r = parsePartePago(lista[i], { cuentas: esMixto ? [] : cuentas, cuentasEmpresa, ahora });
+    if (r.error) return esMixto ? { ...r, indice: i } : r;
+    const clave = claveReferencia(r.parte.forma, r.parte.banco, r.parte.referencia);
+    if (clave) {
+      if (clavesUsadas.has(clave)) return { error: 'No repitas la misma referencia en dos partes de este pago.', campo: 'referencia', ...(esMixto ? { indice: i } : {}) };
+      clavesUsadas.add(clave);
+    }
+    partes.push(r.parte);
+  }
+
+  const notaLimpia = limpiar(entrada?.nota);
+  if (notaLimpia.length > MAX_NOTA) return { error: `La nota es demasiado larga (máximo ${MAX_NOTA} caracteres).`, campo: 'nota' };
+
+  const monedas = [...new Set(partes.map((p) => p.moneda))];
+  const monedaDistinta = Boolean(cobro) && (monedas.length > 1 || monedas[0] !== cobro.moneda);
+  const totalPagado = redondear(partes.reduce((s, p) => s + p.monto, 0));
+  const diferencia = Boolean(cobro) && !monedaDistinta && Math.abs(totalPagado - cobro.monto) > 0.005;
+  if (diferencia && !notaLimpia) return { error: 'El monto es distinto al cobro: escribe por qué.', campo: 'nota' };
+
+  return {
     valor: {
-      pago: {
-        moneda, forma, monto: redondear(m.valor), banco: bancoFinal, titular: exigeTitularCliente(forma) ? titularLimpio : '', cuentaEmpresa: aplicaCuentaEmpresa(forma) ? cuenta : '',
-        referencia: referenciaFinal, pagadoEn,
-      },
+      pago: partes[0],
+      ...(partes.length > 1 ? { pagos: partes } : {}),
       nota: notaLimpia,
       monedaDistinta,
       diferencia,
@@ -158,15 +214,28 @@ const datosDeOrden = (ticket) => ({
 const entradaHistorial = (por, ahora, detalle) => ({ en: ahora, por, detalle });
 const textoDeCobro = (cobro) => (cobro ? textoMonto(formatoMontoBs(cobro.monto), cobro.moneda) : '');
 
+function camposPagoDe(valor, actual = null) {
+  const pagos = Array.isArray(valor.pagos) && valor.pagos.length > 1 ? valor.pagos : null;
+  const claves = clavesDePago({ pago: valor.pago, pagos });
+  const habiaPagos = Boolean(actual && 'pagos' in actual);
+  const habiaClaves = Boolean(actual && 'referenciasClaves' in actual);
+  return {
+    pago: valor.pago,
+    ...(pagos ? { pagos } : habiaPagos ? { pagos: null } : {}),
+    referenciaClave: claves[0] || '',
+    ...(claves.length > 1 ? { referenciasClaves: claves } : habiaClaves ? { referenciasClaves: [] } : {}),
+  };
+}
+
 // El técnico registró el pago -> el documento nuevo (estado POR_CONCILIAR). `valor`: lo que devuelve parsePagoCliente.
 // `aNombreDelTecnico` (solo el ADMIN, desde Revisión): lo registra la oficina porque el técnico no lo hizo; `nota` explica por qué. El pago queda a nombre del técnico de la orden.
 export function armarPagoRegistrado(ticket, valor, { por, ahora, cobro = cobroEsperadoDe(ticket), aNombreDelTecnico = false }) {
+  const texto = textoPago(valor);
   return {
     ...datosDeOrden(ticket),
     estado: ESTADO_PAGO.POR_CONCILIAR,
     cobro: cobro || null,
-    pago: valor.pago,
-    referenciaClave: claveReferencia(valor.pago.forma, valor.pago.banco, valor.pago.referencia),
+    ...camposPagoDe(valor),
     nota: valor.nota,
     compartidoCon: null,
     monedaDistinta: valor.monedaDistinta,
@@ -179,7 +248,7 @@ export function armarPagoRegistrado(ticket, valor, { por, ahora, cobro = cobroEs
     creadoEn: ahora,
     actualizadoEn: ahora,
     ...(aNombreDelTecnico ? { aNombreDelTecnico: true } : {}),
-    historial: [entradaHistorial(por, ahora, aNombreDelTecnico ? `Pago registrado por la oficina a nombre del técnico: ${textoPago(valor.pago)}${valor.nota ? ` | Motivo: ${valor.nota}` : ''}` : `Pago registrado por el técnico: ${textoPago(valor.pago)}`)],
+    historial: [entradaHistorial(por, ahora, aNombreDelTecnico ? `Pago registrado por la oficina a nombre del técnico: ${texto}${valor.nota ? ` | Motivo: ${valor.nota}` : ''}` : `Pago registrado por el técnico: ${texto}`)],
   };
 }
 
@@ -224,11 +293,10 @@ export function armarConciliacion(actual, { valor = null, nota = '', repiteRefer
   // Un pendiente (o uno marcado sin cobrar que el cliente terminó pagando) no tiene datos de pago: hay que registrarlos para conciliarlo.
   if (!actual.pago && !valor) return { error: 'Registra los datos del pago para conciliarlo.', campo: 'forma' };
   if (repiteReferencia && !notaLimpia) return { error: 'La referencia ya está en otra orden: escribe por qué se repite (por ejemplo, un solo pago para varias órdenes).', campo: 'nota' };
-  const pago = valor ? valor.pago : actual.pago;
+  const camposPago = valor ? camposPagoDe(valor, actual) : { pago: actual.pago, ...(actual.pagos ? { pagos: actual.pagos } : {}), referenciaClave: claveReferencia(actual.pago.forma, actual.pago.banco, actual.pago.referencia), ...(actual.referenciasClaves?.length > 1 ? { referenciasClaves: actual.referenciasClaves } : {}) };
   const cambios = {
     estado: ESTADO_PAGO.CONCILIADO,
-    pago,
-    referenciaClave: claveReferencia(pago.forma, pago.banco, pago.referencia),
+    ...camposPago,
     monedaDistinta: valor ? valor.monedaDistinta : Boolean(actual.monedaDistinta),
     diferencia: valor ? valor.diferencia : Boolean(actual.diferencia),
     conciliadoPor: por,
@@ -236,7 +304,8 @@ export function armarConciliacion(actual, { valor = null, nota = '', repiteRefer
     notaAdministracion: notaLimpia,
     actualizadoEn: ahora,
   };
-  const detalle = !actual.pago ? `Cobrado y conciliado: ${textoPago(pago)}` : valor ? `Conciliado con corrección: ${textoPago(pago)}` : 'Conciliado';
+  const texto = textoPago(camposPago);
+  const detalle = !actual.pago ? `Cobrado y conciliado: ${texto}` : valor ? `Conciliado con corrección: ${texto}` : 'Conciliado';
   cambios.historial = [...(actual.historial || []), entradaHistorial(por, ahora, `${detalle}${notaLimpia ? ` | ${notaLimpia}` : ''}`)];
   return { cambios };
 }
@@ -250,6 +319,7 @@ export function armarSinCobrar(actual, { nota = '' } = {}, { por, ahora }) {
     cambios: {
       estado: ESTADO_PAGO.SIN_COBRAR,
       referenciaClave: '',
+      ...(actual?.referenciasClaves?.length ? { referenciasClaves: [] } : {}),
       conciliadoPor: por,
       conciliadoEn: ahora,
       notaAdministracion: notaLimpia,
@@ -284,12 +354,11 @@ export function armarCorreccion(actual, { valor, nota = '', repiteReferencia = f
   if (repiteReferencia && !notaLimpia) return { error: 'La referencia ya está en otra orden: escribe por qué se repite.', campo: 'nota' };
   return {
     cambios: {
-      pago: valor.pago,
-      referenciaClave: claveReferencia(valor.pago.forma, valor.pago.banco, valor.pago.referencia),
+      ...camposPagoDe(valor, actual),
       monedaDistinta: valor.monedaDistinta,
       diferencia: valor.diferencia,
       actualizadoEn: ahora,
-      historial: [...(actual.historial || []), entradaHistorial(por, ahora, `Corregido: ${textoPago(valor.pago)} | ${notaLimpia}`)],
+      historial: [...(actual.historial || []), entradaHistorial(por, ahora, `Corregido: ${textoPago(valor)} | ${notaLimpia}`)],
     },
   };
 }
@@ -305,13 +374,12 @@ export function armarCorreccionAdmin(actual, { valor, nota = '', repiteReferenci
   return {
     cambios: {
       estado: ESTADO_PAGO.POR_CONCILIAR,
-      pago: valor.pago,
-      referenciaClave: claveReferencia(valor.pago.forma, valor.pago.banco, valor.pago.referencia),
+      ...camposPagoDe(valor, actual),
       monedaDistinta: valor.monedaDistinta,
       diferencia: valor.diferencia,
       notaAdministracion: notaLimpia,
       actualizadoEn: ahora,
-      historial: [...(actual?.historial || []), entradaHistorial(por, ahora, `Pago registrado por el administrador: ${textoPago(valor.pago)} | ${notaLimpia}`)],
+      historial: [...(actual?.historial || []), entradaHistorial(por, ahora, `Pago registrado por el administrador: ${textoPago(valor)} | ${notaLimpia}`)],
     },
   };
 }
@@ -345,31 +413,39 @@ export const filtrarPagosClientes = (pagos, { tipo = '', ...filtros } = {}) => f
 export function resumenPorForma(pagos) {
   const porForma = new Map();
   for (const p of pagos || []) {
-    if (!p.pago) continue;
-    const fila = porForma.get(p.pago.forma) || { forma: p.pago.forma, cantidad: 0, [MONEDA_BS]: 0, [MONEDA_USD]: 0 };
-    fila.cantidad += 1;
-    if (fila[p.pago.moneda] !== undefined) fila[p.pago.moneda] = redondear(fila[p.pago.moneda] + (Number(p.pago.monto) || 0));
-    porForma.set(p.pago.forma, fila);
+    for (const parte of partesDePago(p)) {
+      const fila = porForma.get(parte.forma) || { forma: parte.forma, cantidad: 0, [MONEDA_BS]: 0, [MONEDA_USD]: 0 };
+      fila.cantidad += 1;
+      if (fila[parte.moneda] !== undefined) fila[parte.moneda] = redondear(fila[parte.moneda] + (Number(parte.monto) || 0));
+      porForma.set(parte.forma, fila);
+    }
   }
   return [...porForma.values()].sort((a, b) => b.cantidad - a.cantidad || a.forma.localeCompare(b.forma, 'es'));
 }
 
 const fechaHoraPago = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
-const montoPago = (p) => (p.pago ? textoMonto(formatoMontoBs(Number(p.pago.monto) || 0), p.pago.moneda) : p.cobro ? `Debe ${textoDeCobro(p.cobro)}` : '');
+const textoMontoParte = (parte) => textoMonto(formatoMontoBs(Number(parte.monto) || 0), parte.moneda);
+const montoPago = (p) => {
+  const partes = partesDePago(p);
+  if (partes.length > 0) return partes.map(textoMontoParte).join(' + ');
+  return p.cobro ? `Debe ${textoDeCobro(p.cobro)}` : '';
+};
+const unirCampo = (p, campo) => partesDePago(p).map((x) => x[campo]).filter(Boolean).join(' + ');
 
 export const columnasPagosClientes = () => [
   { titulo: 'Pagado el' }, { titulo: 'Código' }, { titulo: 'Cliente' }, { titulo: 'Técnico' }, { titulo: 'Tipo' }, { titulo: 'Forma de pago' }, { titulo: 'Banco' }, { titulo: 'Titular' },
   { titulo: 'Referencia' }, { titulo: 'Cuenta de la empresa' }, { titulo: 'Monto', derecha: true }, { titulo: 'Nota' },
 ];
 export const filaPagoCliente = (p) => [
-  fechaHoraPago(p.pago?.pagadoEn || p.creadoEn), p.codigo || '', p.nombre || '', p.tecnico || '', tipoPagoFinanzas(p), p.pago?.forma || '', p.pago?.banco || '', p.pago?.titular || '',
-  p.pago?.referencia || '', p.pago?.cuentaEmpresa || '', montoPago(p), [p.nota, p.compartidoCon ? `Pagó junto con ${p.compartidoCon.codigo}` : ''].filter(Boolean).join(' | '),
+  fechaHoraPago(p.pago?.pagadoEn || p.creadoEn), p.codigo || '', p.nombre || '', p.tecnico || '', tipoPagoFinanzas(p), unirCampo(p, 'forma'), unirCampo(p, 'banco'), unirCampo(p, 'titular'),
+  unirCampo(p, 'referencia'), unirCampo(p, 'cuentaEmpresa'), montoPago(p), [p.nota, p.compartidoCon ? `Pagó junto con ${p.compartidoCon.codigo}` : ''].filter(Boolean).join(' | '),
 ];
 
 // Las cifras de arriba del historial: cuántos pagos y lo recibido en cada moneda.
 export function cifrasPagosClientes(pagos) {
-  const registrados = (pagos || []).filter((p) => p.pago);
-  const monto = (moneda) => textoMonto(formatoMontoBs(registrados.filter((p) => p.pago.moneda === moneda).reduce((s, p) => s + (Number(p.pago.monto) || 0), 0)), moneda);
+  const registrados = (pagos || []).filter((p) => partesDePago(p).length > 0);
+  const todas = registrados.flatMap(partesDePago);
+  const monto = (moneda) => textoMonto(formatoMontoBs(todas.filter((x) => x.moneda === moneda).reduce((s, x) => s + (Number(x.monto) || 0), 0)), moneda);
   return [
     { etiqueta: 'Pagos registrados', valor: String(registrados.length) },
     { etiqueta: 'Recibido en dólares', valor: monto(MONEDA_USD) },
@@ -379,17 +455,33 @@ export function cifrasPagosClientes(pagos) {
 
 // --- Textos ---
 
-// "Pago móvil · Banesco · ref. 123456 · 5.696 Bs"
-export function textoPago(pago) {
-  if (!pago) return '';
-  return [pago.forma, pago.banco, pago.referencia && `ref. ${pago.referencia}`, textoMonto(formatoMontoBs(Number(pago.monto) || 0), pago.moneda)].filter(Boolean).join(' · ');
+export function montosPorMoneda(x) {
+  const totales = { [MONEDA_USD]: 0, [MONEDA_BS]: 0 };
+  for (const p of partesDePago(x)) {
+    if (p.moneda === MONEDA_USD || p.moneda === MONEDA_BS) totales[p.moneda] = redondear(totales[p.moneda] + (Number(p.monto) || 0));
+  }
+  return totales;
+}
+
+export function textoMontosPago(x) {
+  const t = montosPorMoneda(x);
+  return [t[MONEDA_USD] > 0 && textoMonto(formatoMontoBs(t[MONEDA_USD]), MONEDA_USD), t[MONEDA_BS] > 0 && textoMonto(formatoMontoBs(t[MONEDA_BS]), MONEDA_BS)].filter(Boolean).join(' + ');
+}
+
+const textoParte = (pago) => [pago.forma, pago.banco, pago.referencia && `ref. ${pago.referencia}`, textoMonto(formatoMontoBs(Number(pago.monto) || 0), pago.moneda)].filter(Boolean).join(' · ');
+
+// "Pago móvil · Banesco · ref. 123456 · 5.696 Bs" (o varias partes unidas con " + " si es un pago mixto).
+export function textoPago(x) {
+  const partes = partesDePago(x);
+  if (partes.length === 0) return '';
+  return partes.map(textoParte).join(' + ');
 }
 
 export { textoDeCobro };
 
 // El aviso que recibe Administración (push y campana) cuando el técnico registra un pago o dice que el cliente paga después.
 export function avisoDePagoCliente(doc) {
-  const monto = doc.pago ? textoMonto(formatoMontoBs(Number(doc.pago.monto) || 0), doc.pago.moneda) : textoDeCobro(doc.cobro);
+  const monto = partesDePago(doc).length > 0 ? textoMontosPago(doc) : textoDeCobro(doc.cobro);
   const partes = [doc.codigo || 'S/C', doc.tecnico, monto].filter(Boolean).join(' · ');
   if (doc.estado === ESTADO_PAGO.PENDIENTE) {
     return { title: 'Pago pendiente de cobro', body: `${partes}${doc.compartidoCon ? ` (pagó junto con ${doc.compartidoCon.codigo})` : ' (el cliente paga después)'}` };
@@ -432,8 +524,14 @@ export function resumenPagos(pagos) {
     const fila = resumen[p.estado];
     if (!fila) continue;
     fila.cantidad += 1;
-    const origen = p.pago || p.cobro;
-    if (origen?.moneda && fila.montos[origen.moneda] !== undefined) fila.montos[origen.moneda] = redondear(fila.montos[origen.moneda] + (Number(origen.monto) || 0));
+    const partes = partesDePago(p);
+    if (partes.length > 0) {
+      for (const parte of partes) {
+        if (parte?.moneda && fila.montos[parte.moneda] !== undefined) fila.montos[parte.moneda] = redondear(fila.montos[parte.moneda] + (Number(parte.monto) || 0));
+      }
+    } else if (p.cobro?.moneda && fila.montos[p.cobro.moneda] !== undefined) {
+      fila.montos[p.cobro.moneda] = redondear(fila.montos[p.cobro.moneda] + (Number(p.cobro.monto) || 0));
+    }
   }
   return resumen;
 }
@@ -465,10 +563,12 @@ export function filtrarPagos(pagos, { estado = 'TODOS', tecnico = '', forma = ''
   return (pagos || []).filter((p) => {
     if (estado && estado !== 'TODOS' && p.estado !== estado) return false;
     if (tecnico && p.tecnico !== tecnico) return false;
-    if (forma && p.pago?.forma !== forma) return false;
-    if (moneda && monedaDePago(p) !== moneda) return false;
+    const partes = partesDePago(p);
+    if (forma && !partes.some((x) => x.forma === forma)) return false;
+    const monedas = partes.map((x) => x.moneda);
+    if (moneda && !(monedas.length > 0 ? monedas.includes(moneda) : p.cobro?.moneda === moneda)) return false;
     if (!buscado) return true;
-    const texto = sinTildes([p.codigo, p.nombre, p.tecnico, p.pago?.referencia, p.compartidoCon?.codigo].filter(Boolean).join(' '));
+    const texto = sinTildes([p.codigo, p.nombre, p.tecnico, ...partes.map((x) => x.referencia), p.compartidoCon?.codigo].filter(Boolean).join(' '));
     return texto.includes(buscado) || (digitos.length >= 3 && String(p.cedula || '').replace(/\D/g, '').includes(digitos));
   });
 }

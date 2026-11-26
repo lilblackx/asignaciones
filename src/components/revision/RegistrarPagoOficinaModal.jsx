@@ -9,7 +9,9 @@ import BotonCerrar from '../BotonCerrar';
 // `orden`: la orden con su técnico; `cuentasEmpresa`: las formas de pago de la empresa ya normalizadas; `onRegistrar(valor, nota)` y `onPagaDespues({ nota })` guardan y devuelven { ok }, { repetida } o { error }.
 export default function RegistrarPagoOficinaModal({ orden, cuentasEmpresa = [], onRegistrar, onPagaDespues, onClose }) {
   // Si al crear la orden se acordó "Pagada", los datos del pago ya están anotados en la orden: el formulario se abre con ellos.
-  const pagoAcordado = orden.cobroAcordado?.modo === 'PAGADA' && orden.cobroAcordado.pago ? orden.cobroAcordado.pago : null;
+  const pagoAcordado = orden.cobroAcordado?.modo === 'PAGADA'
+    ? (orden.cobroAcordado.pagos?.length > 1 ? orden.cobroAcordado.pagos : orden.cobroAcordado.pago || null)
+    : null;
   return (
     <Modal onClose={onClose} zIndexClass="z-[90]">
       <div role="dialog" aria-labelledby="oficina-pago-titulo" className="w-full max-w-xl max-h-[92dvh] overflow-y-auto bg-card rounded-card shadow-2xl border border-border">

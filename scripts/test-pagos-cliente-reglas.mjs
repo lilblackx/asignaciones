@@ -6,7 +6,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { conSesionReciente } from './sesion-prueba.mjs';
 import { armarCobro } from '../src/utils/cobrosClientes.js';
 import { resumenDePago } from '../src/utils/pagoEnOrden.js';
-import { armarConciliacion, armarCorreccion, armarCorreccionAdmin, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, claveReferencia, parsePagoCliente } from '../src/utils/pagoCliente.js';
+import { armarConciliacion, armarCorreccion, armarCorreccionAdmin, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, claveReferencia, clavesDePago, parsePagoCliente } from '../src/utils/pagoCliente.js';
 
 const APP_ID = 'default-app-id';
 const testEnv = await initializeTestEnvironment({
@@ -360,6 +360,122 @@ await check('el ADMIN copia al cobro el pago que registró por el técnico, con 
   await assertFails(cobrosC(ctx).doc('admin1').update({ pagoCliente: resumen }));
   await assertSucceeds(cobrosC(ctx).doc('admin1').update({ pagoCliente: resumen, actualizadoEn: AHORA + 7, historial: [...(await leerDoc(cobrosC, 'admin1')).historial, { en: AHORA + 7, por: 'admin', detalle: 'Pago del cliente registrado por la oficina' }] }));
   if (!(await leerDoc(cobrosC, 'admin1')).pagoCliente) throw new Error('el cobro no quedó con el pago');
+});
+
+// --- Pagos mixtos (reglas de pagosOrdenes, referenciasPago y copia en orden) ---
+await sembrar('mix1');
+await sembrar('mix2');
+await sembrar('mix3');
+const mixtoValor = (refUsd, refBs) => parsePagoCliente({
+  pagos: [
+    { moneda: 'USD', forma: 'Zelle', monto: '20', banco: 'Chase', titular: 'Ana', cuentaEmpresa: '', referencia: refUsd, fecha: '2026-10-28', hora: '10:00' },
+    { moneda: 'BS', forma: 'Pago móvil', monto: '1500', banco: 'Banesco', titular: '', cuentaEmpresa: '', referencia: refBs, fecha: '2026-10-28', hora: '10:05' },
+  ],
+  nota: 'Pago mixto',
+}, { ahora: Date.parse('2026-10-28T15:00:00-04:00') }).valor;
+
+async function registrarMixto(ctx, doc, { omitirUnaRef = false } = {}) {
+  const resumen = resumenDePago(doc);
+  const actual = await leerDoc(ordenes, doc.ticketId);
+  const lote = ctx.firestore().batch();
+  lote.set(pagos(ctx).doc(doc.ticketId), doc);
+  const claves = clavesDePago(doc);
+  for (let i = 0; i < claves.length; i++) {
+    if (omitirUnaRef && i === 1) continue;
+    lote.set(refs(ctx).doc(claves[i]), reserva(doc, doc.registradoPor));
+  }
+  lote.update(ordenes(ctx).doc(doc.ticketId), { pagoCliente: resumen, historialEdiciones: [...actual.historialEdiciones, { fecha: 'f', operador: doc.registradoPor, tipo: 'pagoCliente', detalle: 'Pago mixto' }] });
+  await lote.commit();
+}
+
+await check('pago mixto ($ + Bs) con dos referencias: se guardan el pago, ambas reservas y la copia en la orden', async () => {
+  const doc = armarPagoRegistrado(ordenDe('mix1'), mixtoValor('MX-101', 'MX-102'), { por: 'gerardo', ahora: AHORA });
+  await assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
+  if ((await leerDoc(ordenes, 'mix1')).pagoCliente?.pagos?.length !== 2) throw new Error('falta pagos[] en la orden');
+});
+await check('pago mixto: si falta reservar alguna de las referencias, las reglas rechazan el lote', () => {
+  const doc = armarPagoRegistrado(ordenDe('mix2'), mixtoValor('MX-201', 'MX-202'), { por: 'gerardo', ahora: AHORA });
+  return assertFails(registrarMixto(como('gerardo-uid'), doc, { omitirUnaRef: true }));
+});
+await check('pago mixto: si una de las referencias ya estaba usada en otra orden, se rechaza todo', () => {
+  const doc = armarPagoRegistrado(ordenDe('mix2'), mixtoValor('MX-203', 'MX-102'), { por: 'gerardo', ahora: AHORA });
+  return assertFails(registrarMixto(como('gerardo-uid'), doc));
+});
+await check('pago mixto con efectivo + pago móvil (una sola referencia): pasa reservando solo esa referencia', () => {
+  const v = parsePagoCliente({
+    pagos: [
+      { moneda: 'USD', forma: 'Efectivo', monto: '15', banco: '', titular: '', cuentaEmpresa: '', referencia: '', fecha: '2026-10-28', hora: '10:00' },
+      { moneda: 'BS', forma: 'Pago móvil', monto: '1200', banco: 'Banesco', titular: '', cuentaEmpresa: '', referencia: 'MX-301', fecha: '2026-10-28', hora: '10:05' },
+    ],
+    nota: '',
+  }, { ahora: Date.parse('2026-10-28T15:00:00-04:00') }).valor;
+  const doc = armarPagoRegistrado(ordenDe('mix3'), v, { por: 'gerardo', ahora: AHORA });
+  return assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
+});
+
+// El caso más caro para el tope de 1.000 expresiones y de lecturas por lote: 4 partes, cada una con su referencia.
+const cuatroValor = (prefijo) => parsePagoCliente({
+  pagos: [1, 2, 3, 4].map((n) => ({ moneda: 'BS', forma: 'Pago móvil', monto: '1000', banco: 'Banesco', titular: '', cuentaEmpresa: '', referencia: `${prefijo}-${n}`, fecha: '2026-10-28', hora: '10:00' })),
+  nota: 'Pagó en cuatro partes',
+}, { ahora: Date.parse('2026-10-28T15:00:00-04:00') }).valor;
+await sembrar('mix4');
+await sembrar('mix5');
+await sembrar('mix6');
+await check('las partes 2 a 4 se validan igual que la primera: forma inventada, campo de más o textos largos se rechazan, en el pago y en la copia de la orden', async () => {
+  const doc = armarPagoRegistrado(ordenDe('mix4'), cuatroValor('V4'), { por: 'gerardo', ahora: AHORA });
+  for (const i of [1, 2, 3]) {
+    for (const malo of [{ forma: 'Cheque' }, { extra: 'x' }, { banco: 'x'.repeat(41) }, { titular: 'x'.repeat(81) }, { cuentaEmpresa: 'x'.repeat(161) }, { referencia: 'x'.repeat(41) }, { pagadoEn: 'ayer' }, { monto: 0 }]) {
+      const pagosMalos = doc.pagos.map((p, j) => (j === i ? { ...p, ...malo } : p));
+      await assertFails(registrarMixto(como('gerardo-uid'), { ...doc, pagos: pagosMalos }));
+    }
+  }
+  await assertFails(ordenes(como('gerardo-uid')).doc('mix4').update({ pagoCliente: { ...resumenDePago(doc), pagos: [doc.pago, { ...doc.pagos[1], forma: 'Cheque' }] } }));
+});
+await check('el técnico registra un pago de 4 partes con 4 referencias (pago, 4 reservas y la orden en un lote)', () => assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix4'), cuatroValor('C4'), { por: 'gerardo', ahora: AHORA }))));
+await check('el ADMIN también registra uno de 4 partes a nombre del técnico', () => assertSucceeds(registrarMixto(como('admin-uid'), armarPagoRegistrado(ordenDe('mix5'), cuatroValor('A4'), { por: 'admin', ahora: AHORA, aNombreDelTecnico: true }))));
+await check('no se acepta la misma clave repetida para saltarse la reserva de otra referencia', () => {
+  const doc = armarPagoRegistrado(ordenDe('mix6'), mixtoValor('DUP-1', 'DUP-2'), { por: 'gerardo', ahora: AHORA });
+  return assertFails(registrarMixto(como('gerardo-uid'), { ...doc, referenciasClaves: [doc.referenciaClave, doc.referenciaClave] }));
+});
+
+await check('el pago de 4 partes se copia al cobro: el técnico y, con su entrada en el historial, el ADMIN', async () => {
+  const doc = await leerDoc(pagos, 'mix4');
+  await assertSucceeds(cobrosC(como('gerardo-uid')).doc('mix4').update({ pagoCliente: resumenDePago(doc) }));
+  const delAdmin = await leerDoc(pagos, 'mix5');
+  const cobro = await leerDoc(cobrosC, 'mix5');
+  await assertSucceeds(cobrosC(como('admin-uid')).doc('mix5').update({ pagoCliente: resumenDePago(delAdmin), actualizadoEn: AHORA + 1, historial: [...cobro.historial, { en: AHORA + 1, por: 'admin', detalle: 'Pago registrado por la oficina' }] }));
+});
+await check('el ADMIN corrige un pago de 4 partes cambiando las 4 referencias (nuevas reservadas, viejas liberadas, orden y cobro)', async () => {
+  const actualDoc = await leerDoc(pagos, 'mix4');
+  const { cambios } = armarCorreccionAdmin(actualDoc, { valor: cuatroValor('N4'), nota: 'Eran otras referencias' }, { por: 'admin', ahora: AHORA + 9 });
+  const resumen = resumenDePago({ ...actualDoc, ...cambios }, { corregidoPor: 'admin', corregidoEn: AHORA + 9 });
+  const orden = await leerDoc(ordenes, 'mix4');
+  const cobro = await leerDoc(cobrosC, 'mix4');
+  const ctx = como('admin-uid');
+  const lote = ctx.firestore().batch();
+  lote.update(pagos(ctx).doc('mix4'), cambios);
+  for (const clave of cambios.referenciasClaves) lote.set(refs(ctx).doc(clave), reserva(actualDoc, 'admin'));
+  for (const clave of actualDoc.referenciasClaves) lote.delete(refs(ctx).doc(clave));
+  lote.update(ordenes(ctx).doc('mix4'), { pagoCliente: resumen, historialEdiciones: [...orden.historialEdiciones, { fecha: 'f', operador: 'admin', tipo: 'pagoCliente', detalle: 'corregido' }] });
+  lote.update(cobrosC(ctx).doc('mix4'), { pagoCliente: resumen, actualizadoEn: AHORA + 9, historial: [...cobro.historial, { en: AHORA + 9, por: 'admin', detalle: 'Pago corregido' }] });
+  await assertSucceeds(lote.commit());
+});
+await check('ADMINISTRACION concilia un pago de 4 partes', async () => {
+  const { cambios } = armarConciliacion(await leerDoc(pagos, 'mix4'), {}, { por: 'admon', ahora: AHORA + 10 });
+  await assertSucceeds(pagos(como('admon-uid')).doc('mix4').update(cambios));
+});
+
+await check('la copia de un pago mixto tiene que ser la del documento: una distinta se rechaza en el cobro', async () => {
+  await sembrar('mix7');
+  await assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix7'), cuatroValor('K4'), { por: 'gerardo', ahora: AHORA })));
+  const resumen = resumenDePago(await leerDoc(pagos, 'mix7'));
+  await assertFails(cobrosC(como('gerardo-uid')).doc('mix7').update({ pagoCliente: { ...resumen, pagos: resumen.pagos.map((x, i) => (i === 2 ? { ...x, monto: 1 } : x)) } }));
+  await assertSucceeds(cobrosC(como('gerardo-uid')).doc('mix7').update({ pagoCliente: resumen }));
+});
+await check('la oficina emite el cobro de una orden que ya trae un pago de 4 partes', async () => {
+  const resumen = resumenDePago(await leerDoc(pagos, 'mix7'));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => cobrosC(ctx).doc('mix7').delete());
+  await assertSucceeds(cobrosC(como('usuario-uid')).doc('mix7').set(armarCobro({ ...ordenDe('mix7'), pagoCliente: resumen }, { por: 'usuario', ahora: AHORA })));
 });
 
 await testEnv.cleanup();

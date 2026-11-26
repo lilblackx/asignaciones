@@ -2,6 +2,7 @@ import { POTENCIA_MIN_DBM } from './potencia';
 import { ETIQUETA_COLOR, etiquetaTipoVisita } from './tipoVisita';
 import { conectoresPorColor } from './consumoMateriales';
 import { TIPO_PAGO, pagoClienteDe, textoDelPago } from './pagoEnOrden';
+import { partesDePago } from './pagoCliente';
 
 // CSV con ";" como separador (no ","): es el que Excel en español espera por
 // defecto, y evita choques con las comas que aparecen en nombres/direcciones.
@@ -179,7 +180,8 @@ export function exportCobrosToCsv(filas, filtros) {
   const estados = { PENDIENTE: 'Pendiente', CARGADO: 'Cargado' };
   const monedaTexto = (c) => (c.moneda === 'USD' ? '$' : c.moneda === 'BS' ? 'Bs' : '');
   // Los datos del pago que registró el técnico (solo si registró un pago: "paga después" y "pagó junto con otra orden" no los tienen).
-  const datosPago = (c) => pagoClienteDe(c)?.pago || null;
+  const partesPago = (c) => partesDePago(pagoClienteDe(c));
+  const unir = (c, campo) => partesPago(c).map((x) => x[campo]).filter(Boolean).join(' + ');
   const columnas = [
     ['Emitido', c => fecha(c.creadoEn)],
     ['Código', c => c.codigo],
@@ -195,14 +197,14 @@ export function exportCobrosToCsv(filas, filtros) {
     ['Cargado el', c => fecha(c.cargadoEn)],
     ['Cambio de monto por corregir', c => (c.montoCambio ? 'Sí' : '')],
     ['Pago del cliente', c => { const p = pagoClienteDe(c); return !p ? '' : p.tipo === TIPO_PAGO.PAGO ? 'Registrado' : p.tipo === TIPO_PAGO.JUNTO ? `Pagó junto con ${p.compartidoCon?.codigo || 'otra orden'}` : 'Paga después'; }],
-    ['Forma de pago', c => datosPago(c)?.forma || ''],
-    ['Banco', c => datosPago(c)?.banco || ''],
-    ['Titular', c => datosPago(c)?.titular || ''],
-    ['Referencia', c => datosPago(c)?.referencia || ''],
-    ['Cuenta de la empresa', c => datosPago(c)?.cuentaEmpresa || ''],
-    ['Monto pagado', c => (datosPago(c) ? String(datosPago(c).monto).replace('.', ',') : '')],
-    ['Moneda del pago', c => (datosPago(c) ? monedaTexto(datosPago(c)) : '')],
-    ['Pagado el', c => (datosPago(c) ? fecha(datosPago(c).pagadoEn) : '')],
+    ['Forma de pago', c => unir(c, 'forma')],
+    ['Banco', c => unir(c, 'banco')],
+    ['Titular', c => unir(c, 'titular')],
+    ['Referencia', c => unir(c, 'referencia')],
+    ['Cuenta de la empresa', c => unir(c, 'cuentaEmpresa')],
+    ['Monto pagado', c => partesPago(c).map((x) => String(x.monto).replace('.', ',')).join(' + ')],
+    ['Moneda del pago', c => partesPago(c).map(monedaTexto).join(' + ')],
+    ['Pagado el', c => (partesPago(c)[0] ? fecha(partesPago(c)[0].pagadoEn) : '')],
     ['Nota del técnico', c => pagoClienteDe(c)?.nota || ''],
   ];
   const lineas = [

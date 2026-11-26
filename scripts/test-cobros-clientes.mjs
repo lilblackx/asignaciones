@@ -2,7 +2,7 @@
 // (cargar, devolver, confirmar un cambio de monto) y las listas y resúmenes. No necesita el emulador. Uso: `npm run test:cobroscliente`.
 import {
   ESTADO_COBRO, MENSAJE_SIN_PAGO_DEL_TECNICO, faltaElPagoDelTecnico, cobroDesdePagoPendiente, armarCarga, armarCobro, armarConfirmacionCambio, armarDevolucionCobro, avisoDeCobro, cobrosDelPeriodo, columnasCobros, diasEsperando, filaCobro, filtrarCobros, ordenarCobros, resumenCobros,
-  sincronizarCobro, textoDeCobro, textoParaCopiar,
+  sincronizarCobro, textoDeCobro, textoParaCopiar, textoPlantillaDeCobro,
 } from '../src/utils/cobrosClientes.js';
 
 let failures = 0;
@@ -19,15 +19,18 @@ const base = { id: 'T1', codigo: 'AO7', nombre: 'Ana Pérez', cedula: '12345678'
 const visita = { ...base, cobroBs: '5.696', cobroTipo: 'VISITA_TECNICA' };
 const dolares = { ...base, id: 'T2', codigo: 'AC9', tipoVisita: 'CAMBIO_EQUIPO', cobroBs: '30', cobroTipo: 'OTRO_MONTO', cobroMoneda: 'USD' };
 const instalacion = { ...base, id: 'T3', codigo: 'IO3', tipoTrabajo: 'INSTALACIÓN', tipoVisita: '', falla: 'SM' };
+const instalacionConCosto = { ...instalacion, id: 'T3B', codigo: 'IO3B', costoInstalacion: 30, costoMoneda: 'USD' };
 
 // --- Emitir ---
 const cobro = armarCobro(visita, { por: 'oficina', ahora: AHORA });
 check('una visita con cobro emite un cobro pendiente con el monto y los datos de la orden', [cobro.estado, cobro.monto, cobro.moneda, cobro.codigo, cobro.nombre, cobro.cedula, cobro.telefono, cobro.esInstalacion, cobro.anulado, cobro.montoCambio], [ESTADO_COBRO.PENDIENTE, 5696, 'BS', 'AO7', 'Ana Pérez', '12345678', '0414-1234567', false, false, null]);
 check('en dólares: el cambio de equipo emite 30 $', [armarCobro(dolares, { por: 'o', ahora: AHORA }).monto, armarCobro(dolares, { por: 'o', ahora: AHORA }).moneda], [30, 'USD']);
-check('la instalación emite el cobro sin monto (lo escribe Administración)', [armarCobro(instalacion, { por: 'o', ahora: AHORA }).monto, armarCobro(instalacion, { por: 'o', ahora: AHORA }).esInstalacion], [null, true]);
+check('la instalación sin costo emite el cobro sin monto (lo escribe Administración)', [armarCobro(instalacion, { por: 'o', ahora: AHORA }).monto, armarCobro(instalacion, { por: 'o', ahora: AHORA }).esInstalacion], [null, true]);
+const cobroInstalacionConCosto = armarCobro(instalacionConCosto, { por: 'o', ahora: AHORA });
+check('la instalación con costo emite el cobro con el monto y moneda de la promotora', [cobroInstalacionConCosto.monto, cobroInstalacionConCosto.moneda, cobroInstalacionConCosto.esInstalacion], [30, 'USD', true]);
 check('una orden exonerada, sin cobro o ya cerrada sin monto no emite nada', [{ ...visita, cobroTipo: 'EXONERADO', cobroBs: null }, base, { ...visita, cobroBs: '' }, null].map((t) => armarCobro(t, { por: 'o', ahora: AHORA })), [null, null, null, null]);
 check('el historial arranca con quién lo emitió', [cobro.historial.length, cobro.historial[0].por, cobro.historial[0].detalle], [1, 'oficina', 'Cobro emitido: 5.696 Bs']);
-check('el texto del cobro: con monto y sin él', [textoDeCobro(cobro), textoDeCobro(armarCobro(instalacion, { por: 'o', ahora: AHORA }))], ['5.696 Bs', 'Monto por definir']);
+check('el texto del cobro: con monto, instalación con costo y sin él', [textoDeCobro(cobro), textoDeCobro(cobroInstalacionConCosto), textoDeCobro(armarCobro(instalacion, { por: 'o', ahora: AHORA }))], ['5.696 Bs', '30 $', 'Monto por definir']);
 check('el aviso a Administración trae la orden, el cliente y el monto', avisoDeCobro(cobro), { title: 'Cobro por cargar', body: 'AO7 · Ana Pérez · 5.696 Bs' });
 check('lo que se copia para subirlo al portal', textoParaCopiar(cobro).split('\n'), ['Orden: AO7', 'Cliente: Ana Pérez', 'Cédula: 12345678', 'Teléfono: 0414-1234567', 'Trabajo: AVERÍA - LOS', 'Monto: 5.696 Bs']);
 
@@ -71,11 +74,20 @@ check('cargado con alerta: otro cambio conserva el monto que estaba cargado como
 ], [{ anterior: { monto: 5696, moneda: 'BS' }, nuevo: { monto: 9000, moneda: 'BS' } }, null]);
 check('cargado: el mismo monto otra vez no genera nada', sincronizarCobro(cargado, visita, { por: 'o', ahora: AHORA + 3 }), null);
 const instPendiente = armarCobro(instalacion, { por: 'o', ahora: AHORA });
-check('instalación pendiente: editar la orden no cambia el monto; cancelarla la retira', [sincronizarCobro(instPendiente, { ...instalacion, falla: 'MTV' }, { por: 'o', ahora: AHORA + 1 }), sincronizarCobro(instPendiente, { ...instalacion, estado: 'CANCELADO' }, { por: 'o', ahora: AHORA + 1 }).cambios.anulado], [null, true]);
+check('instalación pendiente: editar la orden sin costo no cambia el monto; cancelarla la retira', [sincronizarCobro(instPendiente, { ...instalacion, falla: 'MTV' }, { por: 'o', ahora: AHORA + 1 }), sincronizarCobro(instPendiente, { ...instalacion, estado: 'CANCELADO' }, { por: 'o', ahora: AHORA + 1 }).cambios.anulado], [null, true]);
+check('instalación pendiente sin monto: si la orden recibe costo se actualiza el cobro con ese monto', (({ cambios }) => [cambios.monto, cambios.moneda, cambios.historial.length])(sincronizarCobro(instPendiente, { ...instalacion, costoInstalacion: 30, costoMoneda: 'USD' }, { por: 'o', ahora: AHORA + 1 })), [30, 'USD', 2]);
+
+// Instalación ya cargada: un costo distinto en la orden avisa a Administración; sin costo guardado no (el monto lo escribió Administración).
+const instCargadaConCosto = { ...cobroInstalacionConCosto, estado: ESTADO_COBRO.CARGADO };
+const conCosto = (monto, extra) => sincronizarCobro(instCargadaConCosto, { ...instalacionConCosto, costoInstalacion: monto, ...extra }, { por: 'o', ahora: AHORA + 1 });
+check('instalación cargada: cambiar el costo deja el cambio por corregir, sin tocar el monto cargado', [conCosto(45).cambios.montoCambio, conCosto(45).cambios.monto], [{ anterior: { monto: 30, moneda: 'USD' }, nuevo: { monto: 45, moneda: 'USD' } }, undefined]);
+check('instalación cargada: el mismo costo no genera nada', conCosto(30), null);
+check('instalación cargada a mano: una orden anterior sin costo guardado no genera cambios', sincronizarCobro(instCargadaConCosto, { ...instalacion, plantillaOriginal: '*Observación:* cancela 25$ por la Instalación' }, { por: 'o', ahora: AHORA + 1 }), null);
 
 // --- Lo que hace Administración ---
 check('cargar una visita no pide monto: pasa a CARGADO con quién y cuándo', [cargado.estado, cargado.monto, cargado.cargadoPor, cargado.cargadoEn, cargado.historial.at(-1).detalle], [ESTADO_COBRO.CARGADO, 5696, 'adm', AHORA + 2, 'Cargado en el portal: 5.696 Bs']);
-check('cargar una instalación exige el monto y la moneda', [armarCarga(instPendiente, {}, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: '0' }, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: 'abc' }, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: '45', moneda: 'EUR' }, { por: 'a', ahora: AHORA }).campo], ['monto', 'monto', 'monto', 'moneda']);
+check('cargar una instalación con costo definido no exige escribir monto manual', [armarCarga(cobroInstalacionConCosto, {}, { por: 'adm', ahora: AHORA + 2 }).cambios.estado, armarCarga(cobroInstalacionConCosto, {}, { por: 'adm', ahora: AHORA + 2 }).cambios.monto], [ESTADO_COBRO.CARGADO, 30]);
+check('cargar una instalación exige el monto y la moneda solo si no venía definido', [armarCarga(instPendiente, {}, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: '0' }, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: 'abc' }, { por: 'a', ahora: AHORA }).campo, armarCarga(instPendiente, { monto: '45', moneda: 'EUR' }, { por: 'a', ahora: AHORA }).campo], ['monto', 'monto', 'monto', 'moneda']);
 const instCargada = armarCarga(instPendiente, { monto: '45,50', moneda: 'USD' }, { por: 'adm', ahora: AHORA + 5 }).cambios;
 check('la instalación cargada guarda el monto y la moneda que escribió', [instCargada.estado, instCargada.monto, instCargada.moneda], [ESTADO_COBRO.CARGADO, 45.5, 'USD']);
 check('no se carga dos veces ni uno anulado', [armarCarga(cargado, {}, { por: 'a', ahora: AHORA }).error, armarCarga({ ...cobro, anulado: true }, {}, { por: 'a', ahora: AHORA }).error].map(Boolean), [true, true]);
@@ -121,6 +133,13 @@ check('devolver a pendiente no se frena por esto', armarDevolucionCobro({ ...sin
 const listaSinPago = [sinPagoTecnico, { ...conPagoTecnico, id: 'T9' }, { ...sinPagoTecnico, id: 'T8', estado: ESTADO_COBRO.CARGADO }];
 check('el filtro "Sin pago del técnico" muestra los que lo esperan', filtrarCobros(listaSinPago, { estado: 'SIN_PAGO' }).map((c) => c.id), [sinPagoTecnico.id, 'T8']);
 check('el resumen cuenta solo los pendientes que esperan el pago del técnico', resumenCobros(listaSinPago).sinPago, 1);
+
+// --- Plantilla para ver en Administración ---
+const ordenConPlantillaFinal = { ...instalacion, plantillaFinal: 'PLANTILLA FINAL DEL TECNICO' };
+const ordenConPlantillaOriginal = { ...instalacion, plantillaOriginal: 'IN100\n*Mac:*\n*Cliente:* Javier' };
+check('si la orden tiene plantillaFinal la devuelve directo', textoPlantillaDeCobro(cobro, ordenConPlantillaFinal), 'PLANTILLA FINAL DEL TECNICO');
+check('si tiene plantillaOriginal la procesa con datos de la orden', textoPlantillaDeCobro(cobro, ordenConPlantillaOriginal).includes('IO3'), true);
+check('si no hay orden muestra un resumen de los datos del cobro', textoPlantillaDeCobro(cobro, null).includes('AO7'), true);
 
 if (failures > 0) {
   console.log(`\n${failures} prueba(s) fallaron.`);

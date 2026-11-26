@@ -12,6 +12,7 @@ import { FECHA_INICIO_PAGO_CLIENTE, cobroEsperadoDe } from './pagoCliente.js';
 import { esInstalacion } from './instalacion.js';
 import { pagoClienteDe, pagoVisibleEnFinanzas, textoDelPago } from './pagoEnOrden.js';
 import { diaDe } from './totalesMes.js';
+import { generarMensajeDesdePlantilla, generarMensajeWhatsApp, generarMensajeWhatsAppInstalacion } from './whatsapp.js';
 
 export const ESTADO_COBRO = { PENDIENTE: 'PENDIENTE', CARGADO: 'CARGADO' };
 export const ESTADOS_COBRO = Object.values(ESTADO_COBRO);
@@ -43,7 +44,7 @@ export const MENSAJE_SIN_PAGO_DEL_TECNICO = 'El técnico todavía no registró e
 
 // --- Emitir ---
 
-// El cobro de la orden finalizada, o null si no lleva cobro (una orden exonerada o sin monto no lo emite). Las instalaciones lo emiten sin monto: lo escribe Administración al cargarlo.
+// El cobro de la orden finalizada, o null si no lleva cobro (una orden exonerada o sin monto no lo emite). Las instalaciones traen su costo si se definió (p. ej. en la venta); si no lo traen, se emiten sin monto y lo escribe Administración al cargarlo.
 // Si la orden ya trae el pago que registró el técnico (una instalación lo registra al pre-finalizar), el cobro nace con su copia (`pagoCliente`); si el técnico lo registra después, la copia él mismo al cobro (ver registrarPagoCliente).
 export function armarCobro(ticket, { por, ahora }) {
   const instalacion = esInstalacion(ticket?.tipoTrabajo);
@@ -128,7 +129,8 @@ export function sincronizarCobro(actual, ticket, { por, ahora }) {
       const aSubir = nuevo || actualMonto;
       return { cambios: { anulado: false, montoCambio: aSubir ? { anterior: null, nuevo: aSubir } : null, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, `La orden volvió a tener cobro${aSubir ? `: ${textoMonto(formatoMontoBs(aSubir.monto), aSubir.moneda)}` : ''}. Estaba retirado del portal: hay que subirlo otra vez`)] } };
     }
-    if (actual.esInstalacion && !sinCobro) return null;
+    // Instalación: solo manda el costo guardado en la orden. Sin él, el monto que escribió Administración no cuenta como cambio.
+    if (actual.esInstalacion && !sinCobro && !(Number(ticket?.costoInstalacion) > 0)) return null;
     const igual = nuevo && actualMonto && nuevo.monto === actualMonto.monto && nuevo.moneda === actualMonto.moneda;
     if (igual && !actual.montoCambio) return null;
     if (igual) return { cambios: { montoCambio: null, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden volvió al monto cargado')] } };
@@ -142,7 +144,23 @@ export function sincronizarCobro(actual, ticket, { por, ahora }) {
     if (actual.anulado) return null;
     return { cambios: { anulado: true, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden se canceló o dejó de tener cobro: el cobro se retira')] } };
   }
-  if (actual.esInstalacion) return actual.anulado ? { cambios: { anulado: false, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden volvió a tener cobro')] } } : null;
+  if (actual.esInstalacion) {
+    if (actual.anulado) {
+      return { cambios: { anulado: false, monto: nuevo?.monto ?? null, moneda: nuevo?.moneda ?? '', actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden volvió a tener cobro')] } };
+    }
+    const montoCambio = nuevo && (!actualMonto || nuevo.monto !== actualMonto.monto || nuevo.moneda !== actualMonto.moneda);
+    if (montoCambio) {
+      return {
+        cambios: {
+          monto: nuevo.monto,
+          moneda: nuevo.moneda,
+          actualizadoEn: ahora,
+          historial: [...(actual.historial || []), entrada(por, ahora, `Monto actualizado a ${textoMonto(formatoMontoBs(nuevo.monto), nuevo.moneda)}`)]
+        }
+      };
+    }
+    return null;
+  }
   const mismo = actualMonto && nuevo.monto === actualMonto.monto && nuevo.moneda === actualMonto.moneda;
   if (mismo && !actual.anulado) return null;
   return { cambios: { monto: nuevo.monto, moneda: nuevo.moneda, anulado: false, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, `Monto actualizado a ${textoMonto(formatoMontoBs(nuevo.monto), nuevo.moneda)}`)] } };
@@ -215,6 +233,35 @@ export function textoParaCopiar(c) {
     `Trabajo: ${[c.tipoTrabajo, c.falla].filter(Boolean).join(' - ') || '-'}`,
     `Monto: ${textoDeCobro(c)}`,
   ].filter(Boolean).join('\n');
+}
+
+// El texto de la plantilla de una orden para mostrar a Administración (o quien consulte el cobro).
+// Prioriza la plantilla final guardada por el técnico -> plantilla con datos de instalación -> plantilla original -> mensaje generado -> fallback con datos del cobro.
+export function textoPlantillaDeCobro(cobro, ticket = null) {
+  if (ticket?.plantillaFinal?.trim()) return ticket.plantillaFinal.trim();
+  if (ticket?.plantillaOriginal?.trim()) {
+    const inst = generarMensajeWhatsAppInstalacion(ticket);
+    if (inst?.trim()) return inst.trim();
+    const desde = generarMensajeDesdePlantilla(ticket);
+    if (desde?.trim()) return desde.trim();
+    return ticket.plantillaOriginal.trim();
+  }
+  if (ticket) {
+    const gen = generarMensajeWhatsApp(ticket, null, ticket.cobroBs || cobro?.monto || null, ticket.cobroMoneda || cobro?.moneda || 'BS');
+    if (gen?.trim()) return gen.trim();
+  }
+  if (cobro) {
+    return [
+      `*Orden:* ${cobro.codigo || 'S/C'}`,
+      `*Cliente:* ${cobro.nombre || ''}`,
+      cobro.cedula ? `*Cédula:* ${cobro.cedula}` : null,
+      cobro.telefono ? `*Teléfono:* ${cobro.telefono}` : null,
+      `*Trabajo:* ${cobro.tipoTrabajo || ''}${cobro.falla ? ` - ${cobro.falla}` : ''}`,
+      cobro.tecnico ? `*Técnico:* ${cobro.tecnico}` : null,
+      cobro.monto > 0 ? `*Monto:* ${textoDeCobro(cobro)}` : null,
+    ].filter(Boolean).join('\n');
+  }
+  return '';
 }
 
 // --- La lista de Administración ---

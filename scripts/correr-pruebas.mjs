@@ -4,13 +4,14 @@
 //   npm test -- reglas worker      solo las que tengan alguna de esas palabras en el nombre del archivo
 // Las que usan el emulador (reglas, correlativo, asignar técnico y respaldo) lo necesitan encendido: `npm run emulators` en otra terminal.
 // OJO: esas pruebas borran y reescriben los datos del emulador. Si tenías datos de prueba cargados (npm run seed:emulator), vuelve a cargarlos después.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const carpeta = dirname(fileURLToPath(import.meta.url));
+// La ruta tal como está en el disco: en Windows, correr desde "c:\" en minúscula cargaba React dos veces y fallaban las pruebas que dibujan componentes.
+const carpeta = realpathSync.native(dirname(fileURLToPath(import.meta.url)));
 const HOST_EMULADOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
 const LIMITE_MS = 5 * 60 * 1000;
 const PROYECTO = 'seguimientons-f2026';
