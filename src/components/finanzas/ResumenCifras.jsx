@@ -13,7 +13,7 @@ export default function ResumenCifras({ items, onElegir, elegida, variante = 'un
           const contenido = (
             <>
               <p className="text-xs font-bold text-muted-foreground">{etiqueta}</p>
-              <p className={`mt-1 text-3xl font-black tabular-nums leading-none break-words ${elegido ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>{valor}</p>
+              <p className={`mt-1 text-xl min-[380px]:text-2xl sm:text-3xl font-black tabular-nums leading-none break-words ${elegido ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>{valor}</p>
               {detalle && <p className="mt-1.5 text-xs font-bold text-muted-foreground break-words">{detalle}</p>}
             </>
           );

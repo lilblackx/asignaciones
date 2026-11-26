@@ -44,6 +44,7 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
         <p className="text-xs text-muted-foreground text-center py-2">No hay formas de pago. Agrega una con los botones de abajo.</p>
       )}
 
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 md:items-start empty:hidden">
       {formas.map((forma, i) => {
         const Icono = ICONO_POR_TIPO[forma.tipo];
         const titulo = TITULO_POR_TIPO[forma.tipo];
@@ -80,14 +81,15 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
           </div>
         );
       })}
+      </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {TIPOS_AGREGABLES.map(({ tipo, etiqueta }) => (
           <button
             key={tipo}
             type="button"
             onClick={() => agregar(tipo)}
-            className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-boton font-bold text-xs border-2 border-dashed border-input text-muted-foreground hover:border-red-600 hover:text-red-600 transition-colors"
+            className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-boton font-bold text-xs border-2 border-dashed border-input text-muted-foreground hover:border-red-600 hover:text-red-600 transition-colors"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" /> {etiqueta}
           </button>
@@ -95,14 +97,14 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
       </div>
 
       {formasPago?.actualizadoEn && (
-        <div className="flex justify-between text-xs text-muted-foreground">
+        <div className="flex flex-wrap justify-between sm:justify-start gap-x-3 text-xs text-muted-foreground">
           <span>Última actualización{formasPago.actualizadoPor ? ` por ${formasPago.actualizadoPor}` : ''}</span>
           <span>{new Date(formasPago.actualizadoEn).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}</span>
         </div>
       )}
       {!formasPago && <p className="text-xs text-amber-700 dark:text-amber-400 font-bold ml-1">Aún sin guardar: los técnicos no verán estos datos hasta que pulses Guardar.</p>}
 
-      <Boton variante="principal" tamano="grande" className="w-full" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar formas de pago'}</Boton>
+      <Boton variante="principal" tamano="grande" className="w-full sm:w-auto" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar formas de pago'}</Boton>
     </form>
   );
 }

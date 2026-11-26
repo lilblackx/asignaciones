@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Coins, RefreshCw } from 'lucide-react';
-import Modal, { IZQUIERDA_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
+import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import FormasPagoEditor from './FormasPagoEditor';
 import { diasDesactualizada } from '../../utils/tasa';
@@ -8,6 +8,7 @@ import Spinner from '../Spinner';
 import Boton from '../Boton';
 import { TARJETA, TITULO_SECCION, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import ResumenCifras from '../finanzas/ResumenCifras';
 
 // Convierte una tasa/monto (número) a los dígitos que representarían sus centavos,
 // para poder editarlos como una calculadora: cada dígito que se escribe entra por la derecha.
@@ -32,6 +33,9 @@ function digitsToNumber(digits) {
 }
 
 const NUMBER_INPUT_CLASS = `${claseCampo('grande')} text-right font-mono`;
+
+const numero = (n) => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const textoFuente = (fuente) => ({ AUTOMATICA: 'automática', MANUAL: 'manual' }[String(fuente || '').toUpperCase()] || String(fuente || '').toLowerCase());
 
 const PESTANAS = [
   { id: 'tasa', etiqueta: 'Tasa BCV' },
@@ -59,6 +63,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
     ? (tasaConfig.montoBaseEUR * tasaConfig.tasa).toLocaleString('es-VE', { maximumFractionDigits: 0 })
     : null;
 
+  const actualizada = tasaConfig?.actualizadoEn ? new Date(tasaConfig.actualizadoEn) : null;
   const dias = diasDesactualizada(tasaConfig?.actualizadoEn);
   const estaDesactualizada = dias === null || dias >= 1;
 
@@ -80,7 +85,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={Coins} titulo="Tasa y pagos" onClose={onClose} enPagina={enPagina} />
 
-        <div className="border-b border-border lg:pl-6">
+        <div className={`border-b border-border ${CENTRADO_AMPLIO}`}>
         <div role="tablist" aria-label="Secciones de Tasa y pagos" className="flex">
           {PESTANAS.map(p => (
             <button
@@ -100,71 +105,64 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
         </div>
 
         {pestana === 'formas' ? (
-          <div role="tabpanel" id="panel-formas" aria-labelledby="tab-formas" className={`p-6 ${IZQUIERDA_ESTRECHO}`}>
+          <div role="tabpanel" id="panel-formas" aria-labelledby="tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
             <FormasPagoEditor formasPago={formasPago} onGuardar={onGuardarFormasPago} />
           </div>
         ) : (
-          <div role="tabpanel" id="panel-tasa" aria-labelledby="tab-tasa" className={`p-6 space-y-5 ${IZQUIERDA_ESTRECHO}`}>
+          <div role="tabpanel" id="panel-tasa" aria-labelledby="tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
             {estaDesactualizada && (
               <Aviso nivel="atencion" compact>{dias === null ? 'Nunca se ha configurado la tasa.' : dias === 1 ? 'Tasa desactualizada: es de ayer.' : `Tasa desactualizada: tiene ${dias} días.`}</Aviso>
             )}
-            <dl className={`${TARJETA} p-4 text-sm divide-y divide-border`}>
-              <div className="flex justify-between gap-3 py-2 first:pt-0">
-                <dt className="text-muted-foreground">Tasa actual</dt>
-                <dd className="font-bold text-foreground tabular-nums">{tasaConfig?.tasa ? tasaConfig.tasa.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Sin configurar'}</dd>
-              </div>
-              <div className="flex justify-between gap-3 py-2">
-                <dt className="text-muted-foreground">Monto base (EUR)</dt>
-                <dd className="font-bold text-foreground tabular-nums">{tasaConfig?.montoBaseEUR ? tasaConfig.montoBaseEUR.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</dd>
-              </div>
-              <div className="flex justify-between items-baseline gap-3 py-2">
-                <dt className="text-muted-foreground">Cobro resultante</dt>
-                <dd className="text-lg font-black text-red-700 dark:text-red-400 tabular-nums">{montoBsActual ? `${montoBsActual} Bs` : '-'}</dd>
-              </div>
-              <div className="flex justify-between gap-3 py-2">
-                <dt className="text-muted-foreground">Fuente</dt>
-                <dd className="font-bold text-foreground capitalize">{String(tasaConfig?.fuente || '-').toLowerCase()}</dd>
-              </div>
-              {tasaConfig?.actualizadoEn && (
-                <div className="flex justify-between gap-3 pt-2 text-xs text-muted-foreground">
-                  <dt>Última actualización</dt>
-                  <dd>{new Date(tasaConfig.actualizadoEn).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}</dd>
+            <ResumenCifras
+              variante="tarjetas"
+              items={[
+                { etiqueta: 'Cobro resultante', valor: montoBsActual ? `${montoBsActual} Bs` : '-', detalle: 'lo que se cobra hoy' },
+                { etiqueta: 'Tasa actual', valor: tasaConfig?.tasa ? numero(tasaConfig.tasa) : '-', detalle: tasaConfig?.tasa ? 'Bs por euro' : 'sin configurar' },
+                { etiqueta: 'Monto base', valor: tasaConfig?.montoBaseEUR ? numero(tasaConfig.montoBaseEUR) : '-', detalle: 'en euros' },
+                { etiqueta: 'Última actualización', valor: actualizada ? actualizada.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '-', detalle: actualizada ? `${actualizada.toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' })} · ${textoFuente(tasaConfig?.fuente)}` : 'todavía no se ha actualizado' },
+              ]}
+            />
+
+            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+              <section aria-labelledby="tasa-automatica" className={`${TARJETA} p-4 sm:p-5 space-y-3`}>
+                <h3 id="tasa-automatica" className={TITULO_SECCION}>Tasa automática</h3>
+                <p className="text-sm text-muted-foreground">La app toma la tasa del BCV sola. Usa este botón si necesitas traerla ahora.</p>
+                <Boton variante="secundario" tamano="grande" className="w-full sm:w-auto" type="button" onClick={handleRefresh} disabled={isRefreshing}>
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" /> {isRefreshing ? 'Actualizando...' : 'Actualizar automático'}
+                </Boton>
+              </section>
+
+              <form onSubmit={handleManualSubmit} aria-labelledby="tasa-ajuste" className={`${TARJETA} p-4 sm:p-5 space-y-3`}>
+                <h3 id="tasa-ajuste" className={TITULO_SECCION}>Ajuste manual</h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label htmlFor="tasa-manual" className="text-xs font-bold text-muted-foreground ml-1">Tasa (Bs por EUR)</label>
+                    <input
+                      id="tasa-manual"
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      value={digitsToDisplay(tasaDigits)}
+                      onChange={(e) => setTasaDigits(digitsFromInput(e.target.value))}
+                      className={NUMBER_INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="monto-manual" className="text-xs font-bold text-muted-foreground ml-1">Monto base (EUR)</label>
+                    <input
+                      id="monto-manual"
+                      required
+                      type="text"
+                      inputMode="numeric"
+                      value={digitsToDisplay(montoDigits)}
+                      onChange={(e) => setMontoDigits(digitsFromInput(e.target.value))}
+                      className={NUMBER_INPUT_CLASS}
+                    />
+                  </div>
                 </div>
-              )}
-            </dl>
-
-            <Boton variante="secundario" tamano="grande" className="w-full" type="button" onClick={handleRefresh} disabled={isRefreshing}>
-              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} /> {isRefreshing ? 'Actualizando...' : 'Actualizar automático'}
-            </Boton>
-
-            <form onSubmit={handleManualSubmit} className="border-t border-border pt-4 space-y-4">
-              <h3 className={TITULO_SECCION}>Ajuste manual</h3>
-              <div className="space-y-2">
-                <label htmlFor="tasa-manual" className="text-xs font-bold text-muted-foreground ml-1">Tasa (Bs por EUR)</label>
-                <input
-                  id="tasa-manual"
-                  required
-                  type="text"
-                  inputMode="numeric"
-                  value={digitsToDisplay(tasaDigits)}
-                  onChange={(e) => setTasaDigits(digitsFromInput(e.target.value))}
-                  className={NUMBER_INPUT_CLASS}
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="monto-manual" className="text-xs font-bold text-muted-foreground ml-1">Monto base (EUR)</label>
-                <input
-                  id="monto-manual"
-                  required
-                  type="text"
-                  inputMode="numeric"
-                  value={digitsToDisplay(montoDigits)}
-                  onChange={(e) => setMontoDigits(digitsFromInput(e.target.value))}
-                  className={NUMBER_INPUT_CLASS}
-                />
-              </div>
-              <Boton variante="principal" tamano="grande" className="w-full" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar manual'}</Boton>
-            </form>
+                <Boton variante="principal" tamano="grande" className="w-full sm:w-auto" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar manual'}</Boton>
+              </form>
+            </div>
           </div>
         )}
       </div>

@@ -230,7 +230,9 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
           </div>
 
           {verTodasInstalaciones && (
-            <div role="group" aria-label="Qué órdenes ver" className="flex gap-1.5 p-1 rounded-campo bg-muted md:max-w-xl">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
+          {verTodasInstalaciones && (
+            <div role="group" aria-label="Qué órdenes ver" className="flex gap-1.5 p-1 rounded-campo bg-muted md:max-w-xl lg:w-[32rem] lg:shrink-0">
               {[
                 ['TODO', 'Todo', todas.length],
                 ['INSTALACION', 'Instalaciones', cuantasPorCategoria.INSTALACION || 0],
@@ -261,10 +263,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
             </div>
           )}
 
-          {puedeEditarPlanes && (
-            <div className="flex justify-end">
-              <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11 max-lg:w-full" onClick={() => setVerPlanes(true)}>Planes</Boton>
-            </div>
+          </div>
           )}
 
           <Colapsable>{verFiltros && (
@@ -321,7 +320,10 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
               {hayMasCerradas && <span className="text-muted-foreground"> · faltan cerradas por cargar</span>}
               {hayFiltros && <button type="button" onClick={limpiarFiltros} className="ml-2 font-bold text-red-700 dark:text-red-400 hover:underline">Limpiar filtros</button>}
             </p>
-            <Segmentado compacto tactil className="ml-auto" ariaLabel="Cómo ver las órdenes" opciones={[{ id: 'TARJETAS', etiqueta: 'Tarjetas', icono: LayoutGrid }, { id: 'LISTA', etiqueta: 'Lista', icono: List }]} valor={formato} onCambiar={setFormato} />
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {puedeEditarPlanes && <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11" onClick={() => setVerPlanes(true)}>Planes</Boton>}
+              <Segmentado compacto tactil ariaLabel="Cómo ver las órdenes" opciones={[{ id: 'TARJETAS', etiqueta: 'Tarjetas', icono: LayoutGrid }, { id: 'LISTA', etiqueta: 'Lista', icono: List }]} valor={formato} onCambiar={setFormato} />
+            </div>
           </div>
 
           {sinNombre ? (

@@ -3,7 +3,7 @@ import { CheckCircle2, EyeOff, MonitorSmartphone, PauseCircle, ShieldAlert } fro
 import { collection, doc } from 'firebase/firestore';
 import { onSnapshot } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
-import Modal, { CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
+import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import ChipFiltro from './Chip';
 import { useAhora } from '../hooks/useAhora';
@@ -12,6 +12,7 @@ import { EN_LINEA_MS, avisosDePantalla, enLinea, haceCuanto, ordenarEstaciones }
 import { CUOTA_GRATIS, UMBRALES_PROYECTO } from '../utils/usoFirestore';
 import Aviso from './Aviso';
 import Cargando from './Cargando';
+import { etiquetaRol } from '../constants';
 
 // Estaciones (solo para los usuarios de USUARIOS_ESTACIONES): todo lo que puede afectar a producción en Firestore. Arriba, el uso del proyecto
 // entero (lo calcula el Worker cada 15 minutos con las métricas de Google Cloud: estadoFirestore/actual); abajo, cada navegador con la app abierta,
@@ -168,7 +169,7 @@ function Estacion({ e, ahora }) {
           <p className={TEXTO_SUAVE}>{[equipo.sistema, equipo.navegador, equipo.pantalla, equipo.movil && 'móvil', equipo.instalada && 'app instalada'].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="text-right shrink-0">
-          <span className={`${CHIP} bg-secondary text-foreground`}>{e.rol || 's/r'}</span>
+          <span className={`${CHIP} bg-secondary text-foreground`}>{e.rol ? etiquetaRol(e.rol) : 's/r'}</span>
           <p className={`${TEXTO_SUAVE} mt-1`}>{activa ? 'En línea' : 'Desconectada'} · {haceCuanto(Number(e.ultimaSenal), ahora)}</p>
         </div>
       </div>
@@ -218,8 +219,8 @@ export default function EstacionesView({ enPagina = false, onClose }) {
     <Modal enPagina={enPagina} onClose={onClose} zIndexClass="z-50" completa>
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={MonitorSmartphone} titulo="Estaciones" onClose={onClose} enPagina={enPagina} />
-        <div className={`p-4 space-y-5 ${CENTRADO_ESTRECHO}`}>
-          <p className={TEXTO_SUAVE}>
+        <div className={`p-4 sm:p-6 space-y-5 ${enPagina ? CENTRADO_AMPLIO : CENTRADO_ESTRECHO}`}>
+          <p className={`${TEXTO_SUAVE} max-w-3xl`}>
             Todo lo que puede afectar a producción en Firestore: arriba, el uso del proyecto entero; abajo, cada navegador con la app abierta (se reporta cada
             10 minutos y en cuanto algo anda mal). Se considera desconectado si no reporta en {EN_LINEA_MS / 60000} minutos.
           </p>
@@ -240,7 +241,7 @@ export default function EstacionesView({ enPagina = false, onClose }) {
             {estaciones.cargado && !estaciones.error && visibles.length === 0 && (
               <p className={TEXTO_SUAVE}>{soloEnLinea ? 'No hay estaciones en línea ahora.' : 'Ninguna estación reportó en los últimos 7 días.'}</p>
             )}
-            <ul className="space-y-2">
+            <ul className={`grid gap-3 ${enPagina ? 'xl:grid-cols-2 xl:items-start' : ''}`}>
               {visibles.map((e) => <Estacion key={e.id} e={e} ahora={ahora} />)}
             </ul>
           </section>

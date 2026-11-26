@@ -1,3 +1,4 @@
+import { etiquetaRol } from '../constants';
 import { useMemo, useState } from 'react';
 import { Banknote, RefreshCw } from 'lucide-react';
 import { useToast } from '../hooks/useToast';
@@ -186,7 +187,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-dvh bg-fondo text-foreground flex flex-col font-sans transition-colors duration-200">
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
-        <EncabezadoSimple onAbrirMenu={onAbrirMenu} contexto={cargado ? (error ? 'No se pudo actualizar.' : `Última actualización: ${horaLegible(actualizadoEn)}`) : ''} titulo="Finanzas" icono={Banknote} nombre={currentUserName || currentUser} rol={role} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
+        <EncabezadoSimple onAbrirMenu={onAbrirMenu} contexto={cargado ? (error ? 'No se pudo actualizar.' : `Última actualización: ${horaLegible(actualizadoEn)}`) : ''} titulo="Finanzas" icono={Banknote} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
 
         {cargado && seccion !== 'PRECIOS' && (
           <AccionesEncabezado
@@ -206,7 +207,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
           />
         )}
 
-        <main className="p-4 sm:p-6 w-full flex-1 space-y-3 text-sm">
+        <main className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3 text-sm">
           <div className="flex items-end justify-between gap-4 border-b border-border">
             <div role="tablist" aria-label="Secciones de Finanzas" className="flex w-full lg:w-auto">
               {SECCIONES.map(({ id, nombre, corto }) => (
@@ -309,7 +310,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
               )}
               {seccion === 'CLIENTES' && <PagosClientes cobros={cobrosClientes} pagos={pagosClientes} rango={rango} tecnico={tecnico} />}
               {seccion === 'PRECIOS' && (
-                <div className="space-y-10">
+                <div className="grid gap-10 xl:grid-cols-2 xl:gap-8 xl:items-start">
                   <TabuladorPrecios tasa={tasa} tarifas={finanzas.tarifas} tarifasCargadas={finanzas.tarifasCargadas} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarTarifas} />
                   <TabuladorAdicionales tasa={tasa} items={finanzas.itemsPagoAdicional} cargado={finanzas.catalogoCargado} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarItemsAdicionales} />
                 </div>

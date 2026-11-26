@@ -26,8 +26,8 @@ export default function TotalesMes({ mes, meses, onCambiarMes, totales, error })
   const los = totales?.los;
 
   return (
-    <section aria-label="Totales del mes" className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-6">
+    <section aria-label="Totales del mes" className="space-y-3 rounded-card bg-card shadow-card p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-6">
         <div className="w-52">
           {meses.length > 1 ? (
             <SelectMenu id="totales-mes" ariaLabel="Mes de los totales" icon={CalendarDays} value={mes} onChange={onCambiarMes} items={meses.map((m) => ({ value: m, label: nombreMes(m) }))} />

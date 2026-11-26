@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Search, Send, Unlock } from 'lucide-react';
-import Modal, { CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
+import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
 import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
 import Spinner from './Spinner';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR } from './estilos';
+import { BUSCADOR, TITULO_SECCION } from './estilos';
 import ChipFiltro from './Chip';
 import Boton from './Boton';
 import CorregirEnvioModal from './modals/CorregirEnvioModal';
 import Aviso from './Aviso';
+import EstadoVacio from './EstadoVacio';
+import { legible } from '../utils/nombreTecnico';
 
 const ETIQUETA_ESTADO = {
   SERIAL_NO_ENCONTRADO: 'Serial no existe',
@@ -66,7 +68,7 @@ function Chip({ estado }) {
 function Detalle({ envio }) {
   return (
     <p className="text-etiqueta text-muted-foreground">
-      {ETIQUETA_ACCION[envio.accion] || 'Orden'}{envio.tecnico || envio.tecnicoOrden ? ` · ${envio.tecnico || envio.tecnicoOrden}` : ''} · {fechaHora(envio.actualizadoEn)}
+      {ETIQUETA_ACCION[envio.accion] || 'Orden'}{envio.tecnico || envio.tecnicoOrden ? ` · ${legible(envio.tecnico || envio.tecnicoOrden)}` : ''} · {fechaHora(envio.actualizadoEn)}
     </p>
   );
 }
@@ -195,7 +197,11 @@ function FilaPendiente({ envio, onReintentar }) {
   );
 }
 
-function FilaReciente({ envio, onReintentar, onReenviar, onReenviarAviso, onCorregir }) {
+// Las columnas de la actividad reciente en la página en PC (los títulos y cada fila usan las mismas) y el ancho de la última, la del estado.
+const COLUMNAS = 'lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1.1fr)]';
+const ANCHO_ESTADO = 'lg:w-48 lg:shrink-0';
+
+function FilaReciente({ envio, columnas = false, onReintentar, onReenviar, onReenviarAviso, onCorregir }) {
   const [abierta, setAbierta] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [avisando, setAvisando] = useState(false);
@@ -228,14 +234,27 @@ function FilaReciente({ envio, onReintentar, onReenviar, onReenviarAviso, onCorr
 
   return (
     <li>
-      <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className="w-full flex items-start justify-between gap-2 px-3 py-2 text-left hover:bg-secondary">
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-foreground truncate">{envio.codigo || 'S/C'}{envio.cliente ? ` - ${envio.cliente}` : ''}</p>
-          <Detalle envio={envio} />
-          <Serial serial={envio.serial} />
+      <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className={`w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-secondary ${columnas ? 'lg:items-center' : ''}`}>
+        <div className={`min-w-0 flex-1 ${columnas ? `lg:grid lg:gap-x-4 lg:items-center ${COLUMNAS}` : ''}`}>
+          <p className={`text-sm font-bold text-foreground break-words ${columnas ? 'lg:truncate' : ''}`}>{envio.codigo || 'S/C'}{envio.cliente ? ` - ${envio.cliente}` : ''}</p>
+          {/* En pantallas angostas (y en la ventana) los datos van en líneas; en la página en PC, cada uno en su columna. */}
+          <div className={columnas ? 'lg:hidden' : ''}>
+            <Detalle envio={envio} />
+            <Serial serial={envio.serial} />
+            {/* En el celular la etiqueta va debajo: al lado, una larga ("Equipo de otro técnico") aplastaba el nombre. */}
+            <div className="sm:hidden pt-1"><Chip estado={envio.estado} /></div>
+          </div>
+          {columnas && (
+            <>
+              <span className="max-lg:hidden text-sm text-muted-foreground truncate">{ETIQUETA_ACCION[envio.accion] || 'Orden'}</span>
+              <span className="max-lg:hidden text-sm font-bold text-foreground truncate">{legible(envio.tecnico || envio.tecnicoOrden || '') || '-'}</span>
+              <span className="max-lg:hidden text-xs font-mono font-bold text-foreground break-all">{envio.serial || '-'}</span>
+              <span className="max-lg:hidden text-sm text-muted-foreground tabular-nums">{fechaHora(envio.actualizadoEn)}</span>
+            </>
+          )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Chip estado={envio.estado} />
+        <div className={`flex items-center justify-between gap-1.5 shrink-0 ${columnas ? ANCHO_ESTADO : ''}`}>
+          <span className="max-sm:hidden"><Chip estado={envio.estado} /></span>
           <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${abierta ? 'rotate-180' : ''}`} aria-hidden="true" />
         </div>
       </button>
@@ -325,44 +344,48 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
     <Modal enPagina={enPagina} onClose={onClose} zIndexClass="z-50" completa>
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={PackageCheck} titulo="Envíos al inventario" onClose={onClose} enPagina={enPagina} />
-        <div className={`p-4 space-y-5 ${enPagina ? 'lg:px-6 max-w-4xl' : CENTRADO_ESTRECHO}`}>
-          <p className="text-xs text-muted-foreground leading-snug">
+        <div className={`p-4 sm:p-6 space-y-6 ${enPagina ? CENTRADO_AMPLIO : CENTRADO_ESTRECHO}`}>
+          <p className="text-sm text-muted-foreground max-w-3xl">
             Cada orden aprobada que instala un equipo o usa material se descuenta del inventario del almacén. Aquí ves lo que no se pudo enviar y lo que se envió.
           </p>
 
           {pendientes.length > 0 && (
-            <section aria-labelledby="envios-pendientes" className="space-y-2">
-              <h3 id="envios-pendientes" className="text-etiqueta font-bold text-amber-700 dark:text-amber-400">Esperando para enviarse ({pendientes.length})</h3>
-              <ul className="border border-amber-300 dark:border-amber-900/60 rounded-campo divide-y divide-amber-200 dark:divide-amber-900/40 bg-amber-50 dark:bg-amber-950/20">
+            <section aria-labelledby="envios-pendientes" className="space-y-3">
+              <div>
+                <h3 id="envios-pendientes" className={TITULO_SECCION}>Esperando para enviarse ({pendientes.length})</h3>
+                <p className="text-xs text-muted-foreground">Se reintentan solas cada 15 minutos.</p>
+              </div>
+              <ul className="border border-amber-300 dark:border-amber-900/60 rounded-card divide-y divide-amber-200 dark:divide-amber-900/40 bg-amber-50 dark:bg-amber-950/20">
                 {pendientes.map((e) => <FilaPendiente key={e.id} envio={e} onReintentar={onReintentar} />)}
               </ul>
-              <p className="text-etiqueta text-muted-foreground">Se reintentan solas cada 15 minutos.</p>
             </section>
           )}
 
-          <section aria-labelledby="envios-por-revisar" className="space-y-2">
+          <section aria-labelledby="envios-por-revisar" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 id="envios-por-revisar" className="text-etiqueta font-bold text-muted-foreground">Por revisar ({envios.length})</h3>
+              <h3 id="envios-por-revisar" className={TITULO_SECCION}>Por revisar ({envios.length})</h3>
               {porReintentar.length > 1 && (
-                <Boton variante="principal" tamano="compacto" type="button" onClick={reintentarTodas} disabled={reintentandoTodas}>
-                  <RefreshCw className={`w-3 h-3 ${reintentandoTodas ? 'animate-spin' : ''}`} aria-hidden="true" /> {reintentandoTodas ? 'Enviando...' : `Reintentar todas (${porReintentar.length})`}
+                <Boton variante="principal" tamano="normal" className="max-lg:h-11" type="button" onClick={reintentarTodas} disabled={reintentandoTodas}>
+                  <RefreshCw className={`w-3.5 h-3.5 ${reintentandoTodas ? 'animate-spin' : ''}`} aria-hidden="true" /> {reintentandoTodas ? 'Enviando...' : `Reintentar todas (${porReintentar.length})`}
                 </Boton>
               )}
             </div>
             {envios.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4 rounded-campo border border-dashed border-input">No hay órdenes pendientes de revisar.</p>
+              <div className="bg-card rounded-card shadow-card">
+                <EstadoVacio compacto icono={PackageCheck} titulo="No hay órdenes pendientes de revisar">Aquí salen las que no se puedan descontar del inventario.</EstadoVacio>
+              </div>
             ) : (
-              <ul className="space-y-2.5">
+              <ul className={`grid gap-3 ${enPagina ? 'lg:grid-cols-2 min-[1500px]:grid-cols-3 lg:items-start' : ''}`}>
                 {envios.map((e) => <TarjetaAlerta key={e.id} envio={e} onReintentar={onReintentar} onReenviarAviso={onReenviarAviso} onDescartar={onDescartar} onCorregir={setCorrigiendo} onLiberar={onLiberar} />)}
               </ul>
             )}
           </section>
 
-          <section aria-labelledby="envios-recientes" className="space-y-2">
+          <section aria-labelledby="envios-recientes" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 id="envios-recientes" className="text-etiqueta font-bold text-muted-foreground">Actividad reciente</h3>
-              <Boton variante="secundario" tamano="compacto" type="button" onClick={onActualizar} disabled={cargando}>
-                <RefreshCw className={`w-3 h-3 ${cargando ? 'animate-spin' : ''}`} aria-hidden="true" /> Actualizar
+              <h3 id="envios-recientes" className={TITULO_SECCION}>Actividad reciente</h3>
+              <Boton variante="secundario" tamano="normal" className="max-lg:h-11" type="button" onClick={onActualizar} disabled={cargando}>
+                <RefreshCw className={`w-3.5 h-3.5 ${cargando ? 'animate-spin' : ''}`} aria-hidden="true" /> Actualizar
               </Boton>
             </div>
 
@@ -394,24 +417,39 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
             )}</Colapsable>
 
             {visibles.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                {recientes.length === 0 && !consulta && filtro === 'TODOS' ? 'Todavía no hay envíos registrados.' : 'Ningún envío coincide con lo cargado.'}
-              </p>
+              <div className="bg-card rounded-card shadow-card">
+                <EstadoVacio compacto titulo={recientes.length === 0 && !consulta && filtro === 'TODOS' ? 'Todavía no hay envíos registrados' : 'Ningún envío coincide con lo cargado'} />
+              </div>
             ) : (
-              <ul className="border border-border rounded-campo divide-y divide-border">
-                {visibles.map((e) => <FilaReciente key={e.id} envio={e} onReintentar={onReintentar} onReenviar={onReenviar} onReenviarAviso={onReenviarAviso} onCorregir={setCorrigiendo} />)}
-              </ul>
+              <div className="bg-card rounded-card shadow-card overflow-hidden">
+                {/* Los títulos de las columnas, solo en la página en PC: cada fila dice lo mismo con sus datos. */}
+                {enPagina && (
+                  <div aria-hidden="true" className="max-lg:hidden flex gap-3 px-4 py-2.5 border-b border-border text-etiqueta font-bold text-muted-foreground">
+                    <div className={`flex-1 min-w-0 grid gap-x-4 ${COLUMNAS}`}>
+                      <span>Orden y cliente</span><span>Trabajo</span><span>Técnico</span><span>Serial</span><span>Fecha</span>
+                    </div>
+                    <span className={ANCHO_ESTADO}>Estado</span>
+                  </div>
+                )}
+                <ul className="divide-y divide-border">
+                  {visibles.map((e) => <FilaReciente key={e.id} envio={e} columnas={enPagina} onReintentar={onReintentar} onReenviar={onReenviar} onReenviarAviso={onReenviarAviso} onCorregir={setCorrigiendo} />)}
+                </ul>
+              </div>
             )}
 
-            {puedeBuscar && (
-              <Boton variante="secundario" tamano="grande" className="w-full" type="button" onClick={buscarEnHistorial} disabled={buscando}>
-                {buscando ? 'Buscando...' : `Buscar "${texto.trim()}" como código o serial en todo el historial`}
-              </Boton>
-            )}
-            {hayMas && (
-              <Boton variante="secundario" tamano="grande" className="w-full" type="button" onClick={onCargarMas} disabled={cargando}>
-                {cargando && <Spinner />}{cargando ? 'Cargando...' : 'Cargar más'}
-              </Boton>
+            {(puedeBuscar || hayMas) && (
+              <div className="flex flex-col sm:flex-row sm:justify-center gap-2">
+                {puedeBuscar && (
+                  <Boton variante="secundario" tamano="grande" className="w-full sm:w-auto" type="button" onClick={buscarEnHistorial} disabled={buscando}>
+                    {buscando ? 'Buscando...' : `Buscar "${texto.trim()}" como código o serial en todo el historial`}
+                  </Boton>
+                )}
+                {hayMas && (
+                  <Boton variante="secundario" tamano="grande" className="w-full sm:w-auto sm:min-w-64" type="button" onClick={onCargarMas} disabled={cargando}>
+                    {cargando && <Spinner />}{cargando ? 'Cargando...' : 'Cargar más'}
+                  </Boton>
+                )}
+              </div>
             )}
           </section>
         </div>

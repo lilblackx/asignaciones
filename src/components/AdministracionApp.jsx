@@ -250,9 +250,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
                         </div>
                         {textoDeCobro(c) && <p className="text-sm font-bold break-words">{textoDeCobro(c)}</p>}
                         <PagoDelCliente orden={c} tamano="grande" />
-                        {faltaElPagoDelTecnico(c) && (esperaPago(c)
-                          ? <Aviso nivel="atencion" compact titulo="Técnico sin registrar el pago">No marques este cobro como cargado todavía: no sabes si el cliente ya pagó.</Aviso>
-                          : sinPago(c))}
+                        {sinPago(c)}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           {alerta(c)}
                           {c.estado === ESTADO_COBRO.PENDIENTE && <span className={ETIQUETA}>{diasEsperando(c, ahora)} d esperando</span>}
