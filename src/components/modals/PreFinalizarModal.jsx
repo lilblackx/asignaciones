@@ -18,7 +18,7 @@ import ConfirmPreFinalizarModal from './ConfirmPreFinalizarModal';
 import { datosParaConfirmar } from '../../utils/confirmarPreFinalizar';
 import { evaluarPotencia, parsePotencia } from '../../utils/potencia';
 import { puedeCapturarPotencia } from '../../utils/senalOnu';
-import { TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita } from '../../utils/tipoVisita';
+import { TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita, napPuertoOpcional, parseNapPuertoOpcional } from '../../utils/tipoVisita';
 import { conceptoCobro, llevaCobro } from '../../utils/cobro';
 import { consultaCobroDe } from '../../utils/consultaCobro';
 import ConsultaCobroRecableado from './ConsultaCobroRecableado';
@@ -44,7 +44,8 @@ const marcaTexto = (v) => (v == null ? '' : String(v));
 // Lo que el formulario trae al abrir la orden (sin borrador). Es también la base con que se decide si hay algo escrito que guardar como borrador (ver utils/borradorPrefinalizar).
 function valoresDelTicket(ticket) {
   // La NAP y el puerto van en dos campos y son obligatorios con conector externo, drop atenuado y en las instalaciones (ver pideNapPuertoVisita); ahí una NAP "SN" (o vacía) no sirve: el técnico debe escribir la real.
-  const pideNapPuerto = pideNapPuertoVisita(ticket?.tipoVisita) || trabajoEsInstalacion(ticket?.tipoTrabajo);
+  // En la reconexión son opcionales, pero un "SN" también se muestra vacío.
+  const pideNapPuerto = pideNapPuertoVisita(ticket?.tipoVisita) || napPuertoOpcional(ticket?.tipoVisita) || trabajoEsInstalacion(ticket?.tipoTrabajo);
   const separado = separarNapPuerto(ticket?.nap);
   const conectoresInst = normalizarConectoresInstalacion(ticket?.instalacion?.conectores);
   const cantidades = cantidadesConector(ticket);
@@ -162,6 +163,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const esInstalacion = trabajoEsInstalacion(ticket.tipoTrabajo);
   const tipoVisita = esInstalacion ? '' : tipoVisitaElegido;
   const visitaConNapPuerto = pideNapPuertoVisita(tipoVisita);
+  const napOpcional = napPuertoOpcional(tipoVisita);
   const recableado = esRecableado(tipoVisita);
   // Recableado: los metros son la diferencia entre el metraje inicial y el final (texto vacío mientras no se pueda calcular).
   const metrosTotal = totalMetraje(metrosInicial, metrosFinal);
@@ -209,6 +211,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     const pideNapPuerto = visitaConNapPuerto || esInstalacion;
     const faltaNap = pideNapPuerto && napSinDato(nap);
     const faltaPuerto = pideNapPuerto && !puerto.trim();
+    const napOpcionalLeida = napOpcional ? parseNapPuertoOpcional(nap, puerto, ticket.nap) : null;
+    const errorNap = faltaNap ? 'Indica la nomenclatura real de la NAP (no vale "SN").' : napOpcionalLeida?.error || '';
     const errorVisita = errorTipoVisita(ticket.tipoTrabajo, tipoVisita);
     const faltaObs = !observacion.trim();
     const idConectorInst = { externoVerde: 'pf-cant-ext-verde', internoVerde: 'pf-cant-int-verde', internoAzul: 'pf-cant-int-azul' }[conectoresInst?.campo];
@@ -221,7 +225,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       [serialEquipoParseado?.error, 'datos', 'pf-serial-equipo'],
       [instalacion?.errores.serial, 'equipo', 'pf-serial'],
       [instalacion?.errores.vlan, 'equipo', 'pf-vlan'],
-      [faltaNap, pasoDeNap, 'pf-nap'],
+      [errorNap, pasoDeNap, 'pf-nap'],
       [faltaPuerto, pasoDeNap, 'pf-puerto'],
       [instalacion?.errores.metrajeInicial || instalacion?.errores.metraje, 'cable', 'pf-metraje-inicial'],
       [instalacion?.errores.metrajeFinal, 'cable', 'pf-metraje-final'],
@@ -232,7 +236,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       [potenciaParseada.error, 'cierre', 'pf-potencia'],
       [faltaObs, 'cierre', 'pf-obs'],
     ].filter(([hay]) => Boolean(hay)).map(([, paso, id]) => ({ paso, id }));
-    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, vlanVisitaParseada, instalacion, conectoresInst, faltaNap, faltaPuerto, errorVisita, faltaObs, problemas };
+    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, vlanVisitaParseada, instalacion, conectoresInst, errorNap, faltaPuerto, napOpcionalLeida, errorVisita, faltaObs, problemas };
   };
 
   // Muestra los problemas de los pasos indicados (todos si no se indica ninguno); los demás errores en pantalla no se tocan.
@@ -248,7 +252,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     }
     if (en('conectores')) setCantidadError({ campo: ev.cantidades.campo || '', mensaje: ev.errorCantidad });
     if (en(pasoDeNap)) {
-      setNapError(ev.faltaNap ? 'Indica la nomenclatura real de la NAP (no vale "SN").' : '');
+      setNapError(ev.errorNap);
       setPuertoError(ev.faltaPuerto ? 'Indica el puerto.' : '');
     }
     if (en('equipo', 'cable')) {
@@ -293,11 +297,11 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       irAlPaso(primero.paso, () => document.getElementById(primero.id)?.focus());
       return;
     }
-    const { metrosParseados, cantidades, serialEquipoParseado, vlanVisitaParseada, instalacion, conectoresInst } = ev;
+    const { metrosParseados, cantidades, serialEquipoParseado, vlanVisitaParseada, instalacion, conectoresInst, napOpcionalLeida } = ev;
     // Con todo en orden no se guarda todavía: primero se pide confirmar (ver ConfirmPreFinalizarModal).
     setPorConfirmar({
-      // Solo estas visitas piden NAP y puerto; en las demás la orden conserva la NAP que ya traía.
-      nap: visitaConNapPuerto ? unirNapPuerto(nap, puerto) : esInstalacion ? napConPuerto(nap, puerto) : (ticket?.nap || ''),
+      // Solo estas visitas piden NAP y puerto (en la reconexión, opcionales); en las demás la orden conserva la NAP que ya traía.
+      nap: visitaConNapPuerto ? unirNapPuerto(nap, puerto) : napOpcionalLeida ? napOpcionalLeida.valor : esInstalacion ? napConPuerto(nap, puerto) : (ticket?.nap || ''),
       ...(instalacion ? { instalacion: { ...instalacion.datos, conectores: conectoresInst.valor } } : {}),
       observacionTecnico: observacion,
       potenciaDbm: potenciaParseada.valor ?? null,
@@ -375,13 +379,14 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
                 setTipoEquipoError('');
                 setVlanVisitaError('');
                 // Un texto ya escrito como "NAP 08 - Puerto 3" se reparte en los dos campos.
-                if (pideNapPuertoVisita(v) && !puerto) {
+                const muestraNapPuerto = pideNapPuertoVisita(v) || napPuertoOpcional(v);
+                if (muestraNapPuerto && !puerto) {
                   const sep = separarNapPuerto(nap);
                   setNap(sep.nap);
                   setPuerto(sep.puerto);
                 }
-                // Donde la NAP real es obligatoria un "SN" se vacía para que la escriba.
-                if (pideNapPuertoVisita(v) && napSinDato(separarNapPuerto(nap).nap)) setNap('');
+                // Donde se muestran los campos, un "SN" se vacía para que escriba la NAP real.
+                if (muestraNapPuerto && napSinDato(separarNapPuerto(nap).nap)) setNap('');
               }}
               items={TIPOS_VISITA_OBLIGATORIO}
             />
@@ -464,8 +469,9 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   );
   const bloqueNapPuertoVisita = (
     <>
-      {!esInstalacion && visitaConNapPuerto && (
+      {!esInstalacion && (visitaConNapPuerto || napOpcional) && (
             <NapPuertoCampos
+              opcional={napOpcional}
               nap={nap}
               onNap={(v) => { setNap(v); if (napError) setNapError(''); }}
               napError={napError}

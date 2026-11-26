@@ -14,12 +14,12 @@
 //   `serialEquipo`, junto con el tipo del equipo nuevo (MRTV, MTV, MR o SM; obligatorio) en `tipoEquipoNuevo`.
 // - Configuración de VLAN: el técnico indica el número de VLAN configurada (1 a 4094; obligatorio). Se guarda en `vlanVisita`.
 // - Reconexión: el técnico indica el serial del equipo (obligatorio, el mismo formato y verificación que el del cambio de equipo). Se guarda en `serialEquipo`; no lleva tipo de equipo,
-//   ni genera cobro ni envío al inventario.
+//   ni genera cobro ni envío al inventario. La NAP y el puerto son opcionales.
 // - Drop atenuado, configuración de router, fuente averiada, mudanza interna y retiro de equipos: solo se registra el tipo de visita,
 //   sin datos extra.
 
 import { esInstalacion, parseSerial, parseVlan } from './instalacion.js';
-import { napSinDato, separarNapPuerto } from './napPuerto.js';
+import { napSinDato, separarNapPuerto, unirNapPuerto } from './napPuerto.js';
 import { textoMarcas } from './metraje.js';
 import { TIPOS_DE_EQUIPO } from '../constants.js';
 
@@ -101,6 +101,21 @@ export function errorNapPuertoVisita(tipoVisita, nap) {
   if (!pideNapPuertoVisita(tipoVisita)) return '';
   const { nap: caja, puerto } = separarNapPuerto(nap);
   return napSinDato(caja) || !puerto ? 'Indica la NAP y el puerto.' : '';
+}
+
+// La reconexión (sola o con cambio de equipo) muestra la NAP y el puerto sin exigirlos: a veces se reconecta sin tocar la caja.
+export const napPuertoOpcional = (tipoVisita) => esReconexion(tipoVisita);
+
+// Lo que queda en `nap` cuando son opcionales. Sin tocar los campos, o con los dos vacíos, la orden conserva `anterior` tal cual. Se puede escribir solo la NAP,
+// pero no un puerto sin NAP. { valor } | { error }
+export function parseNapPuertoOpcional(nap, puerto, anterior = '') {
+  const caja = String(nap || '').trim();
+  const numero = String(puerto || '').trim();
+  const previo = separarNapPuerto(anterior);
+  const sinCambios = caja === (napSinDato(previo.nap) ? '' : previo.nap) && numero === previo.puerto;
+  if (sinCambios || (napSinDato(caja) && !numero)) return { valor: anterior || '' };
+  if (napSinDato(caja)) return { error: 'Escribe la NAP de ese puerto o borra el puerto.' };
+  return { valor: numero ? unirNapPuerto(caja, numero) : caja };
 }
 
 // Las opciones que ve el técnico al pre-finalizar: los tipos, sin "Ninguno" (la oficina sí puede dejar uno sin tipo al corregir una orden vieja).

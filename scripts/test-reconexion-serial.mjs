@@ -3,7 +3,7 @@
 // Uso: `node scripts/test-reconexion-serial.mjs`.
 import { readFileSync } from 'node:fs';
 import {
-  TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_RECONEXION, datosSerialEquipo, errorTipoEquipoNuevo, esCambioEquipo, esReconexion, generaCobro, llevaConectores, parseSerialEquipo, pideNapPuertoVisita, pideSerialEquipo,
+  TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_RECONEXION, datosSerialEquipo, errorTipoEquipoNuevo, esCambioEquipo, esReconexion, generaCobro, llevaConectores, parseSerialEquipo, pideNapPuertoVisita, pideSerialEquipo, napPuertoOpcional, parseNapPuertoOpcional,
 } from '../src/utils/tipoVisita.js';
 import { datosParaConfirmar } from '../src/utils/confirmarPreFinalizar.js';
 import { datosAutorizacion } from '../src/utils/datosAutorizacion.js';
@@ -23,7 +23,7 @@ const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
 // --- Quién pide el serial ---
 check('la reconexión y el cambio de equipo piden el serial del equipo; ningún otro tipo', ['RECONEXION', 'CAMBIO_EQUIPO', 'DROP_ATENUADO', 'CONFIG_ROUTER', 'RECABLEADO', 'CONFIG_VLAN', 'MUDANZA_INTERNA', ''].map(pideSerialEquipo), [true, true, false, false, false, false, false, false]);
 check('esReconexion solo es verdadero para la reconexión', [esReconexion(TIPO_RECONEXION), esReconexion(TIPO_CAMBIO_EQUIPO), esCambioEquipo(TIPO_RECONEXION)], [true, false, false]);
-check('la reconexión sigue sin cobro, sin conectores ni NAP', [generaCobro(TIPO_RECONEXION), llevaConectores(TIPO_RECONEXION), pideNapPuertoVisita(TIPO_RECONEXION)], [false, false, false]);
+check('la reconexión sigue sin cobro, sin conectores y sin NAP obligatoria',[generaCobro(TIPO_RECONEXION), llevaConectores(TIPO_RECONEXION), pideNapPuertoVisita(TIPO_RECONEXION)], [false, false, false]);
 check('y no pide el tipo del equipo (eso es del cambio de equipo)', [errorTipoEquipoNuevo(TIPO_RECONEXION, ''), errorTipoEquipoNuevo(TIPO_CAMBIO_EQUIPO, '')], ['', 'Elige el tipo del equipo nuevo.']);
 
 // --- El serial: obligatorio y con el mismo formato ---
@@ -41,6 +41,16 @@ check('al cambiar a otro tipo de visita el serial se borra', datosSerialEquipo(T
 
 // --- Confirmación antes de enviar ---
 check('la confirmación muestra el serial del equipo (destacado) y no el tipo de equipo nuevo', datosParaConfirmar({ tipoVisita: 'RECONEXION', serialEquipo: 'GPONBTPTDD2CF3A0', observacionTecnico: 'ok' }), [{ etiqueta: 'Serial del equipo', valor: 'GPONBTPTDD2CF3A0', destacado: true }, { etiqueta: 'Observación', valor: 'ok', destacado: false }]);
+
+// --- NAP y puerto opcionales ---
+check('la reconexión (sola o con cambio de equipo) muestra NAP y puerto opcionales; el cambio de equipo no', ['RECONEXION', 'RECONEXION_CAMBIO_EQUIPO', 'CAMBIO_EQUIPO', 'DROP_ATENUADO'].map(napPuertoOpcional), [true, true, false, false]);
+check('con los dos vacíos o sin tocar, la orden conserva la NAP que traía', [
+  parseNapPuertoOpcional('', '', 'NAP 08 - Puerto 3'), parseNapPuertoOpcional('NAP 08', '3', 'NAP 08 - Puerto 3'), parseNapPuertoOpcional('', '', 'SN'),
+  parseNapPuertoOpcional('', '5', 'SN - Puerto 5'), parseNapPuertoOpcional('nap 8 puerto 3', '', 'nap 8 puerto 3'), parseNapPuertoOpcional('', '', undefined),
+], [{ valor: 'NAP 08 - Puerto 3' }, { valor: 'NAP 08 - Puerto 3' }, { valor: 'SN' }, { valor: 'SN - Puerto 5' }, { valor: 'nap 8 puerto 3' }, { valor: '' }]);
+check('lo escrito se guarda: NAP con puerto o solo la NAP', [parseNapPuertoOpcional(' M10A02 ', '5', 'SN'), parseNapPuertoOpcional('M10A02', '', 'SN')], [{ valor: 'M10A02 - Puerto 5' }, { valor: 'M10A02' }]);
+check('un puerto sin NAP no pasa', typeof parseNapPuertoOpcional('', '5', 'SN').error, 'string');
+check('la confirmación muestra la NAP solo si hay una real', ['M10A02 - Puerto 5', 'SN', ''].map((nap) => datosParaConfirmar({ tipoVisita: 'RECONEXION', nap }).map((f) => f.etiqueta)), [['NAP y puerto'], [], []]);
 
 // --- Datos para autorizar (la oficina los copia a SmartOLT) ---
 const visita = { codigo: 'AN71', nombre: 'Ana', tipoTrabajo: 'RECONEXIÓN', tipoVisita: 'RECONEXION', serialEquipo: 'GPONBTPTDD2CF3A0' };

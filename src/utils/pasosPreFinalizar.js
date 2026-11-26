@@ -10,7 +10,7 @@ import { esConfigVlan, esRecableado, llevaConectores, pideNapPuertoVisita, pideS
 // Una instalación tiene siempre los mismos 4 pasos. En una visita dependen del tipo que se elige en el primer paso: sin tipo elegido son 2 (orden y cierre) y al elegirlo aparecen los que ese tipo necesita.
 export const ETIQUETA_PASO_PREFINALIZAR = { orden: 'Orden', equipo: 'Equipo', cable: 'Cable', datos: 'Datos', conectores: 'Conectores', cierre: 'Cierre' };
 
-// ¿Esta visita tiene datos propios que cargar (aparte de los conectores)? NAP y puerto (conector externo, drop atenuado, recableado), metraje (recableado), serial y tipo de equipo (cambio de equipo, reconexión) o VLAN.
+// ¿Esta visita tiene datos propios que cargar (aparte de los conectores)? NAP y puerto (conector externo, drop atenuado, recableado), metraje (recableado), serial y tipo de equipo (cambio de equipo, reconexión; esta además muestra NAP y puerto opcionales) o VLAN.
 export const visitaPideDatos = (tipoVisita) => pideNapPuertoVisita(tipoVisita) || esRecableado(tipoVisita) || pideSerialEquipo(tipoVisita) || esConfigVlan(tipoVisita);
 
 export function pasosDePreFinalizar({ instalacion = false, tipoVisita = '' } = {}) {
