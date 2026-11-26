@@ -1305,13 +1305,29 @@ service cloud.firestore {
       allow write: if docId != 'inactividadTecnicos' && isAdminUser(appId);
     }
 
-    // El apagado automático de los técnicos sin actividad (lo hace el Worker): si está activo y tras cuántos minutos (de 30 a 1440). Lo lee todo usuario activo
-    // (config/{docId}) y lo guarda solo el ADMIN, a su nombre. No se borra: se apaga con "activa" y queda quién lo hizo.
+    // El apagado automático de los técnicos sin actividad (lo hace el Worker): si está activo, tras cuántos minutos (de 30 a 1440) y si el tiempo cuenta solo fuera
+    // del horario laboral. Lo lee todo usuario activo (config/{docId}) y lo guarda solo el ADMIN, a su nombre. No se borra: se apaga con "activa" y queda quién lo hizo.
     match /artifacts/{appId}/public/data/config/inactividadTecnicos {
+      // Un lugar de la lista de días: no existe, o es un entero de 0 (domingo) a 6. Las reglas no recorren listas, así que se revisa cada lugar.
+      function diaValido(dias, i) {
+        return i >= dias.size() || (dias[i] is int && dias[i] >= 0 && dias[i] <= 6);
+      }
+      // El horario laboral es opcional como grupo: una versión de la app que siga en caché escribe solo los cinco campos de siempre. Si viene alguno de los cuatro,
+      // tienen que venir todos (leer uno que falta rechaza la escritura) y bien puestos. Las horas son minutos desde la medianoche.
+      function horarioValido(c) {
+        return !c.keys().hasAny(['soloFueraDeHorario', 'horarioDias', 'horarioDesde', 'horarioHasta'])
+          || (c.soloFueraDeHorario is bool
+            && c.horarioDias is list && c.horarioDias.size() >= 1 && c.horarioDias.size() <= 7
+            && diaValido(c.horarioDias, 0) && diaValido(c.horarioDias, 1) && diaValido(c.horarioDias, 2) && diaValido(c.horarioDias, 3)
+            && diaValido(c.horarioDias, 4) && diaValido(c.horarioDias, 5) && diaValido(c.horarioDias, 6)
+            && c.horarioDesde is int && c.horarioDesde >= 0 && c.horarioDesde <= 1439
+            && c.horarioHasta is int && c.horarioHasta <= 1440 && c.horarioHasta > c.horarioDesde);
+      }
       function inactividadValida() {
         let c = request.resource.data;
-        return c.keys().hasOnly(['activa', 'minutos', 'activadaEn', 'actualizadoPor', 'actualizadoEn'])
+        return c.keys().hasOnly(['activa', 'minutos', 'activadaEn', 'actualizadoPor', 'actualizadoEn', 'soloFueraDeHorario', 'horarioDias', 'horarioDesde', 'horarioHasta'])
           && c.keys().hasAll(['activa', 'minutos', 'activadaEn', 'actualizadoPor', 'actualizadoEn'])
+          && horarioValido(c)
           && c.activa is bool
           && c.minutos is int && c.minutos >= 30 && c.minutos <= 1440
           && c.activadaEn is int

@@ -3,7 +3,7 @@
 // No necesita el emulador (las reglas las prueba test-rules.mjs). Uso: `npm run test:inactividad`.
 import { readFileSync } from 'node:fs';
 import {
-  ENTRE_ANOTACIONES_MS, MINUTOS_MAXIMOS, MINUTOS_MINIMOS, cambioDeInactividad, debeAnotarActividad, etiquetaTiempo, leerInactividad, minutosValidos, opcionesDeTiempo,
+  ENTRE_ANOTACIONES_MS, MINUTOS_MAXIMOS, MINUTOS_MINIMOS, cambioDeInactividad, debeAnotarActividad, enHorarioLaboral, errorHorario, etiquetaTiempo, finDelUltimoTurno, leerInactividad, minutosValidos, opcionesDeTiempo, textoHorario,
 } from '../src/utils/inactividadTecnicos.js';
 import { actividadDeDoc, conUsuarioHabilitado, desactivarTecnicosInactivos, escriturasDeDesactivacion, tecnicoDeDoc, tecnicosPorDesactivar } from '../cf-worker/src/inactividad.js';
 import { AUTOR_INACTIVIDAD, activacionPorTecnico, csvActivacionTecnicos, eventoActivacion, filasLogTecnico } from '../src/utils/logTecnico.js';
@@ -22,13 +22,13 @@ const MIN = 60000;
 const AHORA = Date.parse('2026-11-26T23:05:30-04:00'); // un turno del cron (minuto 5) y de noche en Caracas (ya es el 27 en UTC)
 
 // --- Configuración ---
-check('sin documento: apagada y con 2 horas', leerInactividad(null), { activa: false, minutos: 120, activadaEn: 0, actualizadoPor: '', actualizadoEn: 0 });
+check('sin documento: apagada, con 2 horas y contando solo fuera de lun a sáb de 8 a 6', leerInactividad(null), { activa: false, minutos: 120, soloFueraDeHorario: true, horarioDias: [1, 2, 3, 4, 5, 6], horarioDesde: 480, horarioHasta: 1080, activadaEn: 0, actualizadoPor: '', actualizadoEn: 0 });
 check('solo true la enciende y un tiempo mal guardado vuelve a 2 horas', [leerInactividad({ activa: 'true', minutos: 29 }).activa, leerInactividad({ minutos: 29 }).minutos, leerInactividad({ minutos: '60' }).minutos, leerInactividad({ minutos: 60.5 }).minutos], [false, 120, 120, 120]);
 check('de 30 a 1440 minutos, enteros', [MINUTOS_MINIMOS, MINUTOS_MAXIMOS, ...[29, 30, 1440, 1441, 45.5, '60'].map(minutosValidos)], [30, 1440, false, true, true, false, false, false]);
 check('no se guarda un tiempo fuera de rango', [lanza(() => cambioDeInactividad(null, { activa: true, minutos: 15 }, 'a', 5)), lanza(() => cambioDeInactividad(null, { activa: false, minutos: 2000 }, 'a', 5))], [true, true]);
 
-check('al encenderla el reloj arranca ahora; van las cinco claves que piden las reglas', cambioDeInactividad(null, { activa: true, minutos: 120 }, 'admin', 500),
-  { activa: true, minutos: 120, activadaEn: 500, actualizadoPor: 'admin', actualizadoEn: 500 });
+check('al encenderla el reloj arranca ahora; van las claves que aceptan las reglas', cambioDeInactividad(null, { activa: true, minutos: 120 }, 'admin', 500),
+  { activa: true, minutos: 120, soloFueraDeHorario: true, horarioDias: [1, 2, 3, 4, 5, 6], horarioDesde: 480, horarioHasta: 1080, activadaEn: 500, actualizadoPor: 'admin', actualizadoEn: 500 });
 const encendida = { activa: true, minutos: 120, activadaEn: 500 };
 check('cambiar el tiempo estando encendida reinicia el reloj', cambioDeInactividad(encendida, { activa: true, minutos: 60 }, 'admin', 900).activadaEn, 900);
 check('guardar lo mismo no lo reinicia', cambioDeInactividad(encendida, { activa: true, minutos: 120 }, 'admin', 900).activadaEn, 500);
@@ -91,6 +91,26 @@ check('quien ya está inactivo (o sin nombre) se ignora', cuales({ tecnicos: [te
 check('función apagada o sin configurar: nadie', [cuales({ config: { ...config, activa: false }, tecnicos: [tec('A')] }), cuales({ config: null, tecnicos: [tec('A')] })], [[], []]);
 check('con las escrituras automáticas pausadas: nadie', cuales({ configApp: { pausarAutomaticas: true }, tecnicos: [tec('A')] }), []);
 check('config/app sin la pausa no frena nada', cuales({ configApp: { pausarAutomaticas: false }, tecnicos: [tec('A')] }), ['A']);
+
+// --- Solo fuera del horario laboral ---
+const caracas = (iso) => Date.parse(`${iso}-04:00`);
+const jornada = leerInactividad(null);
+check('es horario laboral desde la entrada hasta antes de la salida, de lunes a sábado (hora de Caracas)', [
+  '2026-11-26T07:59:00', '2026-11-26T08:00:00', '2026-11-26T17:59:00', '2026-11-26T18:00:00', '2026-11-28T12:00:00', '2026-11-29T12:00:00',
+].map((h) => enHorarioLaboral(jornada, caracas(h))), [false, true, true, false, true, false]);
+check('el último turno terminó hoy si ya salieron; si no, el día laboral anterior (el lunes temprano, el sábado)', [
+  '2026-11-26T20:00:00', '2026-11-26T07:00:00', '2026-11-30T07:00:00', '2026-11-29T12:00:00',
+].map((h) => finDelUltimoTurno(jornada, caracas(h))), ['2026-11-26T18:00:00', '2026-11-25T18:00:00', '2026-11-28T18:00:00', '2026-11-28T18:00:00'].map(caracas));
+const sinUso = (hora, extra = {}) => cuales({ config: { activa: true, minutos: 120, activadaEn: caracas('2026-11-01T00:00:00'), ...extra }, tecnicos: [tec('A')], actividades: [{ tecnico: 'A', en: caracas('2026-11-26T10:00:00') }], ahora: caracas(hora) });
+check('en horario laboral nadie queda inactivo, por más tiempo que lleve sin usar la app', sinUso('2026-11-26T17:00:00'), []);
+check('el tiempo empieza a contar al salir: quien no volvió a usarla queda inactivo 2 h después de la salida, no antes', [sinUso('2026-11-26T19:59:00'), sinUso('2026-11-26T20:00:00')], [[], ['A']]);
+check('con la opción apagada cuenta a cualquier hora', sinUso('2026-11-26T13:00:00', { soloFueraDeHorario: false }), ['A']);
+check('quien usó la app después de salir tiene el tiempo completo desde ese uso', cuales({ config, tecnicos: [tec('A')], actividades: [{ tecnico: 'A', en: AHORA - 60 * MIN }] }), []);
+check('un horario mal guardado vuelve al normal', [leerInactividad({ horarioDias: [], horarioDesde: 480, horarioHasta: 1080 }).horarioDias, leerInactividad({ horarioDias: [1], horarioDesde: 600, horarioHasta: 600 }).horarioHasta], [[1, 2, 3, 4, 5, 6], 1080]);
+check('qué le falta a un horario', [errorHorario(jornada), errorHorario({ ...jornada, horarioDias: [] }), errorHorario({ ...jornada, horarioHasta: 480 })], ['', 'Elige al menos un día laboral.', 'La salida debe ser después de la entrada.']);
+check('no se guarda un horario que no sirve', lanza(() => cambioDeInactividad(null, { horarioDias: [] }, 'a', 5)), true);
+check('cambiar el horario estando encendida reinicia el reloj; los días van en orden de lunes a domingo', [cambioDeInactividad(encendida, { horarioHasta: 1020 }, 'admin', 900).activadaEn, cambioDeInactividad(encendida, { soloFueraDeHorario: false }, 'admin', 900).activadaEn, cambioDeInactividad(null, { horarioDias: [0, 5, 1] }, 'admin', 900).horarioDias], [900, 900, [1, 5, 0]]);
+check('el horario en texto', textoHorario(jornada), 'lun a sáb, de 8:00 a. m. a 6:00 p. m.');
 
 // --- Documentos de la API REST ---
 const BASE = 'projects/p/databases/(default)/documents/artifacts/a/public/data';
@@ -171,6 +191,11 @@ const callado = async (fn) => {
   }
   check('corre cada 15 minutos', turnos, [5, 20, 35, 50]);
 }
+{
+  const { registro, deps } = simular({ configs: { inactividadTecnicos: config }, tecnicos: [docTecnico('A')] });
+  await desactivarTecnicosInactivos(env, deps, caracas('2026-11-26T10:05:30'));
+  check('en horario laboral el Worker solo lee la configuración', [registro.lecturasConfig, registro.consultas.length, registro.commits.length], [['inactividadTecnicos'], 0, 0]);
+}
 for (const [nombre, configs] of [['sin configurar', {}], ['apagada', { inactividadTecnicos: { ...config, activa: false } }]]) {
   const { registro, deps } = simular({ configs, tecnicos: [docTecnico('A')] });
   await desactivarTecnicosInactivos(env, deps, AHORA);
@@ -194,7 +219,7 @@ for (const [nombre, configs] of [['sin configurar', {}], ['apagada', { inactivid
   check('un commit por técnico, y el que cambió mientras tanto no frena a los demás', [resultado.desactivados, registro.commits.length, registro.commits.every((w) => w.length === 2)], [['A', 'C'], 2, true]);
   check('cada asiento del registro es un documento distinto', new Set(registro.commits.map((w) => w[1].update.name)).size, 2);
   check('avisa solo a los desactivados, después de todos los cambios', [registro.avisos.map((a) => a[0]), registro.orden], [['A', 'C'], ['commit', 'commit', 'aviso', 'aviso']]);
-  check('el aviso dice el tiempo configurado', registro.avisos[0].slice(1, 3), ['Quedaste inactivo', 'Pasaron 2 h sin usar la app. Para recibir órdenes, actívate de nuevo.']);
+  check('el aviso dice el tiempo configurado', registro.avisos[0].slice(1, 3), ['Quedaste inactivo', 'Pasaron 2 h sin usar la app fuera del horario laboral. Para recibir órdenes, actívate de nuevo.']);
   check('una línea en la consola por cada desactivado', anotado.filter((l) => l.includes('marcado como inactivo')).length, 2);
 }
 {

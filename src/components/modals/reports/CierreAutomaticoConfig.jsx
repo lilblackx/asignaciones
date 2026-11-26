@@ -1,22 +1,14 @@
 import { useRef, useState } from 'react';
-import { Check, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useCierreAutomatico } from '../../../hooks/useCierreAutomatico';
 import { diaDe } from '../../../utils/totalesMes';
 import Spinner from '../../Spinner';
 import CampoHora from '../../CampoHora';
+import SelectorDias from '../../SelectorDias';
+import { DIAS_SEMANA, enOrdenDeSemana, resumenDias } from '../../../utils/diasSemana';
 import Interruptor from '../../Interruptor';
 
-// Lunes a domingo (0 = domingo, como Date.getDay y el Worker).
-const DIAS = [
-  { valor: 1, corto: 'Lun', largo: 'Lunes' },
-  { valor: 2, corto: 'Mar', largo: 'Martes' },
-  { valor: 3, corto: 'Mié', largo: 'Miércoles' },
-  { valor: 4, corto: 'Jue', largo: 'Jueves' },
-  { valor: 5, corto: 'Vie', largo: 'Viernes' },
-  { valor: 6, corto: 'Sáb', largo: 'Sábado' },
-  { valor: 0, corto: 'Dom', largo: 'Domingo' },
-];
-const TODOS_LOS_DIAS = DIAS.map(d => d.valor);
+const TODOS_LOS_DIAS = DIAS_SEMANA.map(d => d.valor);
 const HORA_POR_DEFECTO = '23:30';
 
 // Solo en desarrollo: muestra las notificaciones que manda el Worker al terminar
@@ -43,20 +35,6 @@ function formatoHora12(hora) {
   if (!horaValida(hora)) return hora;
   const [h, m] = hora.split(':').map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
-}
-
-// "todos los días", "lun a sáb", "lun a vie, dom": tres o más días seguidos (de lunes a domingo) van como un tramo.
-function resumenDias(dias) {
-  if (dias.length === 7) return 'todos los días';
-  const tramos = [];
-  DIAS.forEach((d, i) => {
-    if (!dias.includes(d.valor)) return;
-    const ultimo = tramos[tramos.length - 1];
-    if (ultimo && ultimo.hasta === i - 1) ultimo.hasta = i;
-    else tramos.push({ desde: i, hasta: i });
-  });
-  const corto = (i) => DIAS[i].corto.toLowerCase();
-  return tramos.flatMap(({ desde, hasta }) => (hasta - desde >= 2 ? [`${corto(desde)} a ${corto(hasta)}`] : Array.from({ length: hasta - desde + 1 }, (_, k) => corto(desde + k)))).join(', ');
 }
 
 const faltaAlgo = (v) => (v.activo && v.dias.length === 0 ? 'Elige al menos un día para que se haga solo.'
@@ -92,7 +70,7 @@ export default function CierreAutomaticoConfig({ isAdmin, usuario }) {
     const turno = ++ultimoGuardado.current;
     setGuardando(true);
     try {
-      await guardar({ ...nuevo, dias: DIAS.filter(d => nuevo.dias.includes(d.valor)).map(d => d.valor) }, usuario);
+      await guardar({ ...nuevo, dias: enOrdenDeSemana(nuevo.dias) }, usuario);
       if (turno === ultimoGuardado.current) {
         setDraft(null);
         setMensaje({ tipo: 'ok', texto: 'Guardado.' });
@@ -141,23 +119,7 @@ export default function CierreAutomaticoConfig({ isAdmin, usuario }) {
             </div>
             <div className="space-y-1.5">
               <p id="cierre-dias" className="text-xs font-bold text-muted-foreground">Días</p>
-              <div role="group" aria-labelledby="cierre-dias" className="flex flex-wrap gap-1.5">
-                {DIAS.map(d => {
-                  const activo = valores.dias.includes(d.valor);
-                  return (
-                    <button
-                      key={d.valor}
-                      type="button"
-                      aria-pressed={activo}
-                      aria-label={d.largo}
-                      onClick={() => toggleDia(d.valor)}
-                      className={`min-w-12 min-h-11 px-3 rounded-boton border text-sm font-bold inline-flex items-center justify-center gap-1 transition-colors ${activo ? 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300' : 'border-input bg-card text-muted-foreground hover:text-foreground hover:border-muted-foreground'}`}
-                    >
-                      {activo && <Check className="w-3.5 h-3.5" aria-hidden="true" />}{d.corto}
-                    </button>
-                  );
-                })}
-              </div>
+              <SelectorDias idEtiqueta="cierre-dias" dias={valores.dias} onAlternar={toggleDia} />
             </div>
           </div>
           <p role="status" className="text-xs font-bold">

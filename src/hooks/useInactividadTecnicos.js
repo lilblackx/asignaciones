@@ -18,11 +18,11 @@ export function useInactividadTecnicos(firebaseUser, activo, usuario) {
       (error) => { console.warn('No se pudo leer config/inactividadTecnicos:', error); setEstado((e) => ({ ...e, cargado: true, error: true })); });
   }, [firebaseUser, activo]);
 
-  // Solo el ADMIN: las reglas lo rechazan para los demás. `cambios`: { activa } o { minutos }. Devuelve true si se guardó.
+  // Solo el ADMIN: las reglas lo rechazan para los demás. `cambios`: { activa }, { minutos }, { soloFueraDeHorario } o el horario ({ horarioDias, horarioDesde, horarioHasta }). Devuelve true si se guardó.
   const { config } = estado;
   const cambiar = useCallback(async (cambios) => {
     try {
-      await setDoc(ref(), cambioDeInactividad(config, { activa: config.activa, minutos: config.minutos, ...cambios }, usuario));
+      await setDoc(ref(), cambioDeInactividad(config, cambios, usuario));
       return true;
     } catch (error) {
       console.error('No se pudo guardar la inactividad de técnicos:', error);

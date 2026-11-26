@@ -2025,6 +2025,89 @@ await check('config/inactividadTecnicos: USUARIO y TECNICO no la escriben, el TE
   await assertFails(inactividadCfg(asTecnico()).delete());
 });
 
+// El horario laboral: cuatro campos opcionales que van juntos (0 = domingo; las horas, en minutos desde la medianoche).
+const horario = { soloFueraDeHorario: true, horarioDias: [1, 2, 3, 4, 5, 6], horarioDesde: 480, horarioHasta: 1080 };
+const conHorario = (extra = {}) => inactividadDe({ ...horario, ...extra });
+const borrarInactividad = () => testEnv.withSecurityRulesDisabled(async (ctx) => inactividadCfg(ctx.firestore()).delete());
+// Cada documento malo se rechaza al cambiar uno bueno y también al crearlo. El primero bueno comprueba que lo que falla es el cambio del caso.
+const rechazaSiempre = async (casos) => {
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  for (const [i, caso] of casos.entries()) {
+    await assertFails(inactividadCfg(asAdmin()).set(caso)).catch((e) => { throw new Error(`al cambiar, caso ${i} ${JSON.stringify(caso)}: ${e.message}`); });
+  }
+  await borrarInactividad();
+  for (const [i, caso] of casos.entries()) {
+    await assertFails(inactividadCfg(asAdmin()).set(caso)).catch((e) => { throw new Error(`al crear, caso ${i} ${JSON.stringify(caso)}: ${e.message}`); });
+  }
+};
+
+await check('config/inactividadTecnicos: con el horario laboral (nueve campos) el ADMIN la crea y la cambia, también en los límites', async () => {
+  await borrarInactividad();
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  for (const extra of [
+    { soloFueraDeHorario: false }, { horarioDias: [0] }, { horarioDias: [6] }, { horarioDias: [0, 1, 2, 3, 4, 5, 6] }, { horarioDias: [1, 2, 3, 4, 5, 6, 0] },
+    { horarioDesde: 0, horarioHasta: 1440 }, { horarioDesde: 0, horarioHasta: 1 }, { horarioDesde: 1439, horarioHasta: 1440 },
+  ]) {
+    await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario(extra)));
+  }
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  await assertSucceeds(inactividadCfg(asAdmin()).update({ horarioHasta: 1020 }));
+  await borrarInactividad();
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario({ activa: false })));
+});
+
+await check('config/inactividadTecnicos: una app en caché (cinco campos) la sigue guardando, con o sin horario ya guardado', async () => {
+  await borrarInactividad();
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  await assertSucceeds(inactividadCfg(asAdmin()).update({ activa: false }));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe({ minutos: 60 }), { merge: true }));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+});
+
+await check('config/inactividadTecnicos: horario con tipos equivocados u horas fuera de rango o al revés se rechaza', async () => {
+  await rechazaSiempre([
+    { soloFueraDeHorario: 'si' }, { soloFueraDeHorario: 1 }, { soloFueraDeHorario: null },
+    { horarioDesde: '480' }, { horarioDesde: 480.5 }, { horarioDesde: null }, { horarioDesde: -1 }, { horarioDesde: 1440, horarioHasta: 1441 },
+    { horarioHasta: '1080' }, { horarioHasta: 1080.5 }, { horarioHasta: null }, { horarioHasta: 1441 }, { horarioDesde: 0, horarioHasta: 0 },
+    { horarioDesde: 480, horarioHasta: 480 }, { horarioDesde: 1080, horarioHasta: 480 }, { horarioDesde: 1440, horarioHasta: 1440 },
+  ].map((extra) => conHorario(extra)));
+});
+
+await check('config/inactividadTecnicos: lista de días vacía, de más de 7, que no es lista o con un día que no es un entero de 0 a 6 se rechaza', async () => {
+  await rechazaSiempre([
+    [], [0, 1, 2, 3, 4, 5, 6, 0], '123', 1, null, { 0: 1 },
+    // -0 viaja como número con decimales: vale 0, pero no es un entero.
+    [7], [-1], ['1'], [1.5], [-0], [null], [true], [{ dia: 1 }],
+    // Un día malo en cualquiera de los siete lugares.
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => [0, 1, 2, 3, 4, 5, 6].map((d) => (d === i ? 7 : d))),
+  ].map((horarioDias) => conHorario({ horarioDias })));
+});
+
+await check('config/inactividadTecnicos: el horario a medias y un campo desconocido se rechazan', async () => {
+  const campos = Object.keys(horario);
+  await rechazaSiempre([
+    ...campos.map((campo) => inactividadDe({ [campo]: horario[campo] })),
+    ...campos.map((campo) => sinCampo(conHorario(), campo)),
+    conHorario({ otro: 1 }),
+    inactividadDe({ horarioZona: 'America/Caracas' }),
+    ...Object.keys(inactividadDe()).map((campo) => sinCampo(conHorario(), campo)),
+  ]);
+  await assertSucceeds(inactividadCfg(asAdmin()).set(inactividadDe()));
+  await assertFails(inactividadCfg(asAdmin()).update({ soloFueraDeHorario: true }));
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  await assertFails(inactividadCfg(asAdmin()).update({ horarioDias: [] }));
+  await assertFails(inactividadCfg(asAdmin()).update({ horarioDesde: 1080 }));
+});
+
+await check('config/inactividadTecnicos: con horario siguen sin poder escribirla USUARIO, TECNICO ni el ADMIN a nombre de otro', async () => {
+  await assertSucceeds(inactividadCfg(asAdmin()).set(conHorario()));
+  await assertFails(inactividadCfg(asUsuario()).set(conHorario({ actualizadoPor: 'usuario' })));
+  await assertFails(inactividadCfg(asTecnico()).set(conHorario({ actualizadoPor: 'gerardo' })));
+  await assertFails(inactividadCfg(asTecnico()).update({ soloFueraDeHorario: false }));
+  await assertFails(inactividadCfg(asAdmin()).set(conHorario({ actualizadoPor: 'usuario' })));
+});
+
 // --- La nota del monto de la instalación copiada en el cobro (cobrosClientes.costoNota) ---
 await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await datos(ctx.firestore()).collection('users').doc('admon-nota-uid').set({ role: 'ADMINISTRACION', disabled: false, username: 'admon-nota' });
