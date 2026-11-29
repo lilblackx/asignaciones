@@ -13,6 +13,14 @@ crons = ["*/10 * * * *"]
 binding = "CATALOGO"
 id = "f3b6ecaf48c24bc1aa8d145b8a4952e5"
 
+# Workers Logs: guarda unos días lo que el Worker escribe con console (los fallos de SmartOLT con su código y duración, ver src/index.js).
+# Sin el registro automático de cada petición: solo lo que el propio código anota, que no lleva cédulas ni la llave.
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
 [vars]
 FIREBASE_PROJECT_ID = "seguimientons-f2026"
 # Segmento de la ruta en Firestore donde vive el perfil de cada usuario.

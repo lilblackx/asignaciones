@@ -1,9 +1,10 @@
 // Prueba la devolución de órdenes, NAP/puerto y la potencia de SmartOLT (utils + Worker
 // con SmartOLT simulado). No necesita el emulador ni la llave. Uso: `npm run test:visita`.
+import { readFileSync } from 'node:fs';
 import { devolucionPendiente, reporteTecnicoInicial } from '../src/utils/devolucion.js';
 import { separarNapPuerto, unirNapPuerto } from '../src/utils/napPuerto.js';
 import { calidadSenal, puedeCapturarPotencia, valorSenal } from '../src/utils/senalOnu.js';
-import { ErrorSmartOlt, buscarOnus, completarSenal, mapearOnu, mapearSenal, puertoDeOdb } from '../cf-worker-tomodat/src/index.js';
+import { ErrorSmartOlt, buscarOnus, completarSenal, estadoParaApp, mapearOnu, mapearSenal, puertoDeOdb } from '../cf-worker-tomodat/src/index.js';
 import { camposDeOnu, napDeOnu } from '../src/utils/clienteSmartolt.js';
 import { extraerCodigoNap } from '../src/utils/codigoNap.js';
 
@@ -148,6 +149,39 @@ r = await intentar([404]);
 check('un error del lado nuestro (4xx) no se dice "SmartOLT no responde" y no se reintenta', [r.error, r.claro, r.llamadas], ['SmartOLT respondió 404', false, 1]);
 r = await intentar(['ok']);
 check('con SmartOLT bien no se demora ni se repite nada', [r.onus?.length, r.llamadas, r.ms < 500], [1, 1, true]);
+
+// --- Los fallos lentos no se repiten en ningún lado: ni el Worker ni la app ---
+const estadoDe = async (respuesta) => {
+  respuestasSmartOlt = [respuesta, respuesta]; llamadasSmartOlt = 0;
+  try { await buscarOnus(env, '12345678', CAMPOS, mapearSenal); return 200; } catch (err) { return estadoParaApp(err); }
+};
+check('522 y 524 llegan a la app como 504 (no los repite)', [await estadoDe(522), await estadoDe(524)], [504, 504]);
+check('los demás fallos siguen como 502 (la app los repite una vez)', [await estadoDe(503), await estadoDe(500)], [502, 502]);
+check('la espera agotada también es 504', estadoParaApp(Object.assign(new Error('x'), { name: 'TimeoutError' })), 504);
+const integraciones = readFileSync(new URL('../src/lib/integraciones.js', import.meta.url), 'utf8');
+const workerSmartOlt = readFileSync(new URL('../cf-worker-tomodat/src/index.js', import.meta.url), 'utf8');
+const msDe = (texto, nombre) => Number(texto.match(new RegExp(`const ${nombre} = (\\d+);`))?.[1]);
+check('la app solo repite los 502', integraciones.includes('servicioFallo: res.status === 502'), true);
+check('la app espera más que el Worker: la respuesta del Worker alcanza a llegar', msDe(integraciones, 'TIMEOUT_MS') > msDe(workerSmartOlt, 'SMARTOLT_TIMEOUT_MS'), true);
+
+let intentosVivo = 0;
+globalThis.fetch = async () => { intentosVivo++; return new Response('', { status: 522 }); };
+await completarSenal(env, { idExterno: 'A', estado: 'Online', senal1310: '-20', senal1490: null }, { pausa: 0 });
+check('en vivo, un 522 no se reintenta', intentosVivo, 1);
+intentosVivo = 0;
+globalThis.fetch = async () => { intentosVivo++; throw Object.assign(new Error('agotado'), { name: 'TimeoutError' }); };
+await completarSenal(env, { idExterno: 'A', estado: 'Online', senal1310: '-20', senal1490: null }, { pausa: 0 });
+check('ni la espera agotada', intentosVivo, 1);
+
+// --- El registro de fallos no lleva datos del cliente ni la llave ---
+const anotado = [];
+const errorOriginal = console.error;
+console.error = (...a) => anotado.push(a.join(' '));
+globalThis.fetch = async () => new Response('', { status: 522 });
+await estadoDe(522);
+console.error = errorOriginal;
+check('de un fallo se anota la consulta, el código y la duración', [anotado.length, /"consulta":"buscar-cliente","codigo":522,"ms":\d+/.test(anotado[0] || '')], [1, true]);
+check('sin la cédula, la dirección consultada ni la llave', anotado.some((l) => /12345678|12\.345\.678|get_all_onus|X-Token/.test(l) || (env.SMARTOLT_API_KEY && l.includes(env.SMARTOLT_API_KEY))), false);
 
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron.');

@@ -264,12 +264,35 @@ const numeroDeSenal = (v) => String(v ?? '').match(/-?\d+(?:[.,]\d+)?/)?.[0] ?? 
 const REINTENTOS_SENAL_EN_VIVO = 3;
 const PAUSA_REINTENTO_MS = 700;
 
+// Fallos lentos: Cloudflare no logró que SmartOLT contestara (522, 524) o se agotó nuestra espera. Repetirlos haría esperar otro tanto, así que no se repiten aquí
+// y a la app le llegan como 504 (ella solo repite los 502, ver src/lib/integraciones.js).
+const FALLOS_LENTOS = [522, 524];
+const esFalloLento = (err) => err?.lento === true || err?.name === 'TimeoutError';
+export const estadoParaApp = (err) => (esFalloLento(err) ? 504 : 502);
+
+// Registro de los fallos (los guarda Workers Logs, ver wrangler.toml): qué consulta, qué código y cuánto tardó. Nunca la dirección consultada (lleva la cédula o el
+// identificador del cliente), la llave ni lo que respondió SmartOLT; de un mensaje de error se tapan los números largos.
+const sinDatos = (texto) => String(texto || '').replace(/\d+(?:\.\d{3})+|\d{5,}/g, '#').slice(0, 200);
+const anotarFallo = (datos) => console.error(JSON.stringify({ servicio: 'smartolt', ...datos }));
+
+async function pedirSmartOlt(env, ruta, consulta) {
+  const inicio = Date.now();
+  try {
+    const res = await fetch(`${env.SMARTOLT_BASE_URL}${ruta}`, {
+      headers: { 'X-Token': env.SMARTOLT_API_KEY },
+      signal: AbortSignal.timeout(SMARTOLT_TIMEOUT_MS),
+    });
+    if (!res.ok) anotarFallo({ consulta, codigo: res.status, ms: Date.now() - inicio, ray: res.headers?.get('cf-ray') || undefined });
+    return res;
+  } catch (err) {
+    anotarFallo({ consulta, error: err.name, ms: Date.now() - inicio });
+    throw err;
+  }
+}
+
 async function senalEnVivo(env, idExterno) {
-  const res = await fetch(`${env.SMARTOLT_BASE_URL}/api/onu/get_onu_signal/${encodeURIComponent(idExterno)}`, {
-    headers: { 'X-Token': env.SMARTOLT_API_KEY },
-    signal: AbortSignal.timeout(SMARTOLT_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`SmartOLT respondió ${res.status}`);
+  const res = await pedirSmartOlt(env, `/api/onu/get_onu_signal/${encodeURIComponent(idExterno)}`, 'senal-en-vivo');
+  if (!res.ok) throw Object.assign(new Error(`SmartOLT respondió ${res.status}`), { lento: FALLOS_LENTOS.includes(res.status) });
   const d = await res.json();
   if (d?.status === false) throw new Error(`SmartOLT: ${d?.error || 'respuesta inesperada'}`);
   return { senal1310: numeroDeSenal(d.onu_signal_1310), senal1490: numeroDeSenal(d.onu_signal_1490) };
@@ -291,7 +314,8 @@ export async function completarSenal(env, onu, { pausa = PAUSA_REINTENTO_MS } = 
       };
       if (tieneNumero(vivo.senal1310) && tieneNumero(vivo.senal1490)) break;
     } catch (err) {
-      console.error('No se pudo leer la señal en vivo de SmartOLT:', err.message);
+      console.error('No se pudo leer la señal en vivo de SmartOLT:', sinDatos(err.message));
+      if (esFalloLento(err)) break;
     }
   }
   return actual;
@@ -301,8 +325,7 @@ export async function completarSenal(env, onu, { pausa = PAUSA_REINTENTO_MS } = 
 // (o varias personas buscando a la vez) puede topar con el límite por unos segundos.
 const ESPERA_MAX_429_MS = 6000;
 const ESPERA_429_POR_DEFECTO_MS = 2000;
-// Los fallos de pasarela que llegan al instante (502, 503, 504) suelen ser un tropiezo de un momento: se reintenta una vez. El 522 y el 524
-// (SmartOLT no contestó en ~20 s) no se reintentan: cada intento tardaría otro tanto y el técnico esperaría el doble.
+// Los fallos de pasarela que llegan al instante (502, 503, 504) suelen ser un tropiezo de un momento: se reintenta una vez. Los lentos (ver FALLOS_LENTOS) no.
 const FALLOS_RAPIDOS = [502, 503, 504];
 const PAUSA_FALLO_RAPIDO_MS = 1000;
 
@@ -311,12 +334,7 @@ export class ErrorSmartOlt extends Error {}
 const mensajeParaApp = (err) => (err instanceof ErrorSmartOlt ? err.message
   : `No se pudo consultar SmartOLT: ${err.name === 'TimeoutError' ? 'SmartOLT tardó demasiado en responder' : err.message}`);
 
-async function pedirOnus(env, params) {
-  return fetch(`${env.SMARTOLT_BASE_URL}/api/onu/get_all_onus_details?${params}`, {
-    headers: { 'X-Token': env.SMARTOLT_API_KEY },
-    signal: AbortSignal.timeout(SMARTOLT_TIMEOUT_MS),
-  });
-}
+const pedirOnus = (env, params) => pedirSmartOlt(env, `/api/onu/get_all_onus_details?${params}`, 'buscar-cliente');
 
 async function consultarOnus(env, filtro, valor, campos = CAMPOS_ONU) {
   const params = new URLSearchParams({ page: '1', page_size: '25', fields: campos, [filtro]: valor });
@@ -334,7 +352,7 @@ async function consultarOnus(env, filtro, valor, campos = CAMPOS_ONU) {
     res = await pedirOnus(env, params);
   }
   if (res.status === 429) throw new ErrorSmartOlt(`SmartOLT limitó las consultas; reintenta en ${res.headers.get('Retry-After') || 'unos'} s.`);
-  if (res.status >= 500) throw new ErrorSmartOlt(`SmartOLT no está respondiendo en este momento (error ${res.status}). Intenta en unos minutos.`);
+  if (res.status >= 500) throw Object.assign(new ErrorSmartOlt(`SmartOLT no está respondiendo en este momento (error ${res.status}). Intenta en unos minutos.`), { lento: FALLOS_LENTOS.includes(res.status) });
   if (!res.ok) throw new Error(`SmartOLT respondió ${res.status}`);
   const data = await res.json();
   if (data?.status === false || !Array.isArray(data?.onus)) throw new Error(`SmartOLT: ${data?.error || 'respuesta inesperada'}`);
@@ -362,6 +380,12 @@ export async function buscarOnus(env, cedula, campos = CAMPOS_ONU, mapear = mape
   return [];
 }
 
+function responderFallo(err, ruta, headers) {
+  const estado = estadoParaApp(err);
+  anotarFallo({ ruta, respuesta: estado, error: err.name, detalle: sinDatos(err.message) });
+  return new Response(mensajeParaApp(err), { status: estado, headers });
+}
+
 async function handleOnu(request, env, headers, ctx) {
   if (!env.SMARTOLT_API_KEY || !env.SMARTOLT_BASE_URL) {
     return new Response('SmartOLT no está configurado en el Worker.', { status: 503, headers });
@@ -379,8 +403,7 @@ async function handleOnu(request, env, headers, ctx) {
   try {
     return json({ resultados: await buscarOnusCompartido(env, digitos, ctx) }, 200, headers);
   } catch (err) {
-    console.error(err);
-    return new Response(mensajeParaApp(err), { status: 502, headers });
+    return responderFallo(err, '/onu', headers);
   }
 }
 
@@ -416,8 +439,7 @@ async function handleSenal(request, env, headers, idToken) {
     const onus = await buscarOnus(env, digitos, CAMPOS_SENAL, mapearSenal);
     return json({ resultados: await Promise.all(onus.map((o) => completarSenal(env, o))) }, 200, headers);
   } catch (err) {
-    console.error(err);
-    return new Response(mensajeParaApp(err), { status: 502, headers });
+    return responderFallo(err, '/onu/senal', headers);
   }
 }
 

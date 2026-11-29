@@ -8,7 +8,9 @@ import { auth, TOMODAT_WORKER_URL } from './firebase';
 // en curso, así que suele responder enseguida.
 // Si el servicio externo (SmartOLT, Tomodat) falla en ese momento (el Worker responde 502), también se reintenta una vez
 // tras una pausa corta: suele ser un tropiezo pasajero y el segundo intento sale bien, igual que al tocar el botón de buscar de nuevo.
-const TIMEOUT_MS = 20000;
+// Los fallos lentos de SmartOLT (522, 524 o que se agote la espera del Worker) llegan como 504 y no se repiten. La espera de aquí es mayor que la del Worker
+// (20 s), para que su respuesta alcance a llegar antes de cortar.
+const TIMEOUT_MS = 25000;
 const PAUSA_REINTENTO_MS = 1500;
 
 export async function consultarWorker(ruta, cuerpo, signal, servicio) {
