@@ -1,10 +1,11 @@
 // Prueba la devolución de órdenes, NAP/puerto y la potencia de SmartOLT (utils + Worker
 // con SmartOLT simulado). No necesita el emulador ni la llave. Uso: `npm run test:visita`.
+import { masReciente, porAutorizacion, textoEquipo } from '../src/utils/onuReciente.js';
 import { readFileSync } from 'node:fs';
 import { devolucionPendiente, reporteTecnicoInicial } from '../src/utils/devolucion.js';
 import { separarNapPuerto, unirNapPuerto } from '../src/utils/napPuerto.js';
 import { calidadSenal, puedeCapturarPotencia, valorSenal } from '../src/utils/senalOnu.js';
-import { ErrorSmartOlt, buscarOnus, completarSenal, estadoParaApp, mapearOnu, mapearSenal, puertoDeOdb } from '../cf-worker-tomodat/src/index.js';
+import { ErrorSmartOlt, buscarOnus, completarSenal, completarSenales, estadoParaApp, mapearOnu, mapearSenal, puertoDeOdb } from '../cf-worker-tomodat/src/index.js';
 import { camposDeOnu, napDeOnu } from '../src/utils/clienteSmartolt.js';
 import { extraerCodigoNap } from '../src/utils/codigoNap.js';
 
@@ -70,7 +71,7 @@ const env = { SMARTOLT_API_KEY: 'k', SMARTOLT_BASE_URL: 'https://smartolt.test' 
 const CAMPOS = 'unique_external_id,name,address,zone_name,status,signal,signal_1310,signal_1490';
 const res = await buscarOnus(env, '12345678', CAMPOS, mapearSenal);
 check('solo la ONU con esa cédula, con su señal',
-  res, [{ idExterno: 'A', nombre: 'JUAN PEREZ CI 12.345.678', direccion: 'Calle 1', zona: 'Z1', estado: 'Power fail', senal1310: '-19.456', senal1490: null, calidad: 'Very good' }]);
+  res, [{ idExterno: 'A', nombre: 'JUAN PEREZ CI 12.345.678', direccion: 'Calle 1', zona: 'Z1', estado: 'Power fail', senal1310: '-19.456', senal1490: null, calidad: 'Very good', serial: null, autorizado: null }]);
 check('pide los campos de señal a SmartOLT', pedidos[0].searchParams.get('fields'), CAMPOS);
 
 // --- Señal en vivo: con la ONU en línea SIEMPRE manda la consulta en vivo de SmartOLT; el listado solo es respaldo (guarda la última medición, no la actual) ---
@@ -172,6 +173,80 @@ intentosVivo = 0;
 globalThis.fetch = async () => { intentosVivo++; throw Object.assign(new Error('agotado'), { name: 'TimeoutError' }); };
 await completarSenal(env, { idExterno: 'A', estado: 'Online', senal1310: '-20', senal1490: null }, { pausa: 0 });
 check('ni la espera agotada', intentosVivo, 1);
+
+// --- La señal que no es en vivo se marca ---
+const GUARDADA = { idExterno: 'A', estado: 'Online', senal1310: '-28.61', senal1490: '-35.22' };
+const VIVA = { onu_signal_1310: '-23.89 dBm', onu_signal_1490: '-22.67 dBm', status: true };
+const responderEnVivo = (...respuestas) => {
+  let i = 0; const inicios = [];
+  globalThis.fetch = async () => {
+    inicios.push(Date.now());
+    const r = respuestas[Math.min(i++, respuestas.length - 1)];
+    return typeof r === 'number' ? new Response('', { status: r }) : new Response(JSON.stringify(r), { status: 200 });
+  };
+  return inicios;
+};
+const silencio = async (fn) => { const antes = console.error; console.error = () => {}; try { return await fn(); } finally { console.error = antes; } };
+const rapido = { pausa: 0, intervalo: 0 };
+responderEnVivo(VIVA);
+let m = await completarSenal(env, GUARDADA, rapido);
+check('con los dos valores en vivo no se marca nada', [m.senal1310, 'noEnVivo' in m, 'limitado' in m], ['-23.89', false, false]);
+responderEnVivo(500);
+m = await silencio(() => completarSenal(env, GUARDADA, rapido));
+check('si la consulta en vivo falla, los dos valores del listado quedan marcados', [m.senal1310, m.noEnVivo], ['-28.61', ['senal1310', 'senal1490']]);
+responderEnVivo({ onu_signal_1310: '-23.89 dBm', onu_signal_1490: '-', status: true });
+m = await completarSenal(env, GUARDADA, rapido);
+check('si en vivo solo llega uno, se marca el otro', m.noEnVivo, ['senal1490']);
+responderEnVivo(500);
+m = await silencio(() => completarSenal(env, { ...GUARDADA, senal1490: null }, rapido));
+check('un valor que no existe no se marca (la app ya lo da por no reportado)', m.noEnVivo, ['senal1310']);
+m = await completarSenal(env, { ...GUARDADA, idExterno: null }, rapido);
+check('en línea sin identificador: no se puede pedir en vivo, se marca', m.noEnVivo, ['senal1310', 'senal1490']);
+m = await completarSenal(env, { ...GUARDADA, estado: 'LOS' }, rapido);
+check('fuera de línea no se marca: la app ya avisa con el estado', 'noEnVivo' in m, false);
+
+// --- Ráfagas: las llamadas en vivo salen separadas y ante un límite no se insiste ---
+const equipos = (n) => Array.from({ length: n }, (_, i) => ({ ...GUARDADA, idExterno: `E${i}` }));
+let inicios = responderEnVivo(VIVA);
+await completarSenales(env, equipos(10), { pausa: 0 });
+const maxPorSegundo = (marcas) => Math.max(...marcas.map((t) => marcas.filter((u) => u >= t && u < t + 1000).length));
+check('con 10 equipos salen las 10 consultas, nunca más de 7 en un segundo', [inicios.length, maxPorSegundo(inicios) <= 7], [10, true]);
+inicios = responderEnVivo({ onu_signal_1310: '-', onu_signal_1490: '-', status: true });
+await completarSenales(env, equipos(5), { pausa: 0 });
+check('con reintentos tampoco', [inicios.length, maxPorSegundo(inicios) <= 7], [15, true]);
+inicios = responderEnVivo(429);
+let varios = await silencio(() => completarSenales(env, equipos(10), { pausa: 0, intervalo: 20 }));
+check('ante un 429 no se reintenta ni se sigue con los demás equipos', inicios.length <= 2, true);
+check('todos quedan marcados como no en vivo y limitados', varios.every((o) => o.noEnVivo?.length === 2 && o.limitado === true), true);
+inicios = responderEnVivo(522);
+varios = await silencio(() => completarSenales(env, equipos(10), { pausa: 0, intervalo: 20 }));
+check('tras un fallo lento tampoco se sigue, y no se dice que es por el límite', [inicios.length <= 2, varios.every((o) => o.noEnVivo && !('limitado' in o))], [true, true]);
+
+// --- La app avisa antes de usar un valor que no es en vivo ---
+const pantalla = readFileSync(new URL('../src/components/modals/SenalSmartOlt.jsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+check('con valores no vivos no se capturan solos: aviso y botón para usarlos', [/if \(onu\.noEnVivo\?\.length\) \{\s*setEstado\(\{ tipo: 'noEnVivo', onu \}\);\s*return;/.test(pantalla), pantalla.includes('No es la señal en vivo'), pantalla.includes('Usar estos valores de todos modos')], [true, true, true]);
+check('el límite de consultas se explica y la lista de equipos marca lo guardado', [pantalla.includes('llegó a su límite de consultas'), pantalla.includes(' (guardado)')], [true, true]);
+
+// --- Cuál es el equipo nuevo cuando el cliente tiene varios con los mismos datos ---
+const viejo = { idExterno: 'V', serial: 'HWTC00000001', autorizado: '2023-06-28 12:11:29' };
+const nuevo = { idExterno: 'N', serial: 'VSOL001838D9', autorizado: '2026-11-29 08:05:00' };
+check('el más reciente es el de la autorización más nueva, venga en el orden que venga', [masReciente([viejo, nuevo])?.idExterno, masReciente([nuevo, viejo])?.idExterno], ['N', 'N']);
+check('la lista va del más nuevo al más antiguo', porAutorizacion([viejo, nuevo]).map((o) => o.idExterno), ['N', 'V']);
+check('sin certeza no se marca ninguno: uno solo, alguno sin fecha o la misma fecha', [masReciente([nuevo]), masReciente([nuevo, { ...viejo, autorizado: null }]), masReciente([nuevo, { ...viejo, autorizado: nuevo.autorizado }])], [null, null, null]);
+check('se muestra el serial, sin la fecha de autorización', textoEquipo(nuevo), 'SN VSOL001838D9');
+check('sin serial (Worker anterior) no se muestra nada', textoEquipo({}), '');
+check('el Worker trae el serial y la fecha, también al buscar el cliente', [mapearOnu({ sn: 'A1', authorization_date: '2026-01-02 03:04:05' }), mapearSenal({ sn: 'A1', authorization_date: '2026-01-02 03:04:05' })].map((o) => [o.serial, o.autorizado]), [['A1', '2026-01-02 03:04:05'], ['A1', '2026-01-02 03:04:05']]);
+const pedidas = [];
+globalThis.fetch = async (u) => {
+  pedidas.push(String(u));
+  return new Response(JSON.stringify({ status: true, onus: Array.from({ length: 12 }, (_, i) => ({ unique_external_id: `E${i}`, name: 'JUAN CI 12.345.678', authorization_date: `2026-01-${String(i + 1).padStart(2, '0')} 10:00:00` })) }), { status: 200 });
+};
+const doce = await buscarOnus(env, '12345678', CAMPOS, mapearSenal);
+check('con más de 10 equipos quedan los 10 más nuevos', [doce.length, doce[0].idExterno, doce.some((o) => o.idExterno === 'E0')], [10, 'E11', false]);
+const lista = readFileSync(new URL('../src/components/modals/ClienteSmartOltField.jsx', import.meta.url), 'utf8');
+const marca = readFileSync(new URL('../src/components/modals/DatosDeEquipo.jsx', import.meta.url), 'utf8');
+check('las dos listas de equipos (ver valores y crear la orden) llevan la marca', [pantalla.includes('<DatosDeEquipo'), lista.includes('<DatosDeEquipo'), marca.includes('Más reciente')], [true, true, true]);
+check('al usar valores guardados el resultado lo sigue diciendo', pantalla.includes('Usaste valores guardados en SmartOLT, no la señal en vivo'), true);
 
 // --- El registro de fallos no lleva datos del cliente ni la llave ---
 const anotado = [];

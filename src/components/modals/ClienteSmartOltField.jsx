@@ -1,5 +1,7 @@
 import { AlertTriangle, Check, Loader2, RefreshCw, SearchX } from 'lucide-react';
 import { limpiarNombre } from '../../utils/clienteSmartolt';
+import { masReciente, porAutorizacion } from '../../utils/onuReciente';
+import DatosDeEquipo from './DatosDeEquipo';
 import { nombrePersona } from '../../utils/datosCliente';
 
 // Estado de la búsqueda de cliente en SmartOLT (ver useClienteSmartOlt) con dos piezas:
@@ -63,7 +65,7 @@ export function ClienteSmartOltMensaje({ cliente, wrapperClassName }) {
             Esta cédula tiene {estado.opciones.length} servicios. Elige cuál es:
           </p>
           <div className="flex flex-col gap-1.5 max-h-72 overflow-y-auto">
-            {estado.opciones.map((onu) => (
+            {porAutorizacion(estado.opciones).map((onu) => (
               <button
                 key={onu.idExterno || onu.nombre}
                 type="button"
@@ -83,6 +85,7 @@ export function ClienteSmartOltMensaje({ cliente, wrapperClassName }) {
                 {onu.direccion && (
                   <span className="block mt-0.5 text-etiqueta leading-snug font-medium text-muted-foreground">{onu.direccion}</span>
                 )}
+                <DatosDeEquipo onu={onu} reciente={onu === masReciente(estado.opciones)} />
               </button>
             ))}
           </div>

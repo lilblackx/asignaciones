@@ -164,9 +164,9 @@ function buscar(puntos, codigo) {
 // ---------------------------------------------------------------------------
 
 // Solo lo que necesita una orden nueva (nada de estado, señal ni datos de red).
-const CAMPOS_ONU = 'unique_external_id,name,address,zone_name,olt_name,odb_name,odb_port,latitude,longitude,contact';
+const CAMPOS_ONU = 'unique_external_id,name,address,zone_name,olt_name,odb_name,odb_port,latitude,longitude,contact,sn,authorization_date';
 // Para consultar la potencia: el mismo cliente más los valores de señal (dBm) y su calidad.
-const CAMPOS_SENAL = 'unique_external_id,name,address,zone_name,status,signal,signal_1310,signal_1490';
+const CAMPOS_SENAL = 'unique_external_id,name,address,zone_name,status,signal,signal_1310,signal_1490,sn,authorization_date';
 const MAX_ONUS = 10;
 const SMARTOLT_TIMEOUT_MS = 20000;
 
@@ -230,6 +230,8 @@ export function mapearOnu(o) {
     puerto: puertoDeOdb(o.odb_port),
     zona: textoONulo(o.zone_name),
     olt: textoONulo(o.olt_name),
+    serial: textoONulo(o.sn),
+    autorizado: textoONulo(o.authorization_date),
     latitud: coordenadasUtiles ? lat : null,
     longitud: coordenadasUtiles ? lng : null,
   };
@@ -251,6 +253,8 @@ export function mapearSenal(o) {
     senal1310: textoONulo(o.signal_1310),
     senal1490: textoONulo(o.signal_1490),
     calidad: textoONulo(o.signal),
+    serial: textoONulo(o.sn),
+    autorizado: textoONulo(o.authorization_date),
   };
 }
 
@@ -263,6 +267,17 @@ const estaEnLinea = (estado) => !String(estado ?? '').trim() || /^online$/i.test
 const numeroDeSenal = (v) => String(v ?? '').match(/-?\d+(?:[.,]\d+)?/)?.[0] ?? null; // "-33.01 dBm" -> "-33.01"; "-" -> null
 const REINTENTOS_SENAL_EN_VIVO = 3;
 const PAUSA_REINTENTO_MS = 700;
+
+// SmartOLT admite 10 llamadas por segundo y bloquea ráfagas de más de 15. Las de señal en vivo (con sus reintentos) salen separadas: como mucho unas 7 por segundo,
+// sin importar cuántos equipos tenga el cliente. El turno se comparte entre las consultas que atiende la misma instancia del Worker (no hay un contador común a todas).
+const INTERVALO_EN_VIVO_MS = 150;
+let proximoTurno = 0;
+async function esperarTurno(intervalo) {
+  const ahora = Date.now();
+  const turno = Math.max(ahora, proximoTurno);
+  proximoTurno = turno + intervalo;
+  if (turno > ahora) await new Promise((r) => setTimeout(r, turno - ahora));
+}
 
 // Fallos lentos: Cloudflare no logró que SmartOLT contestara (522, 524) o se agotó nuestra espera. Repetirlos haría esperar otro tanto, así que no se repiten aquí
 // y a la app le llegan como 504 (ella solo repite los 502, ver src/lib/integraciones.js).
@@ -292,33 +307,49 @@ async function pedirSmartOlt(env, ruta, consulta) {
 
 async function senalEnVivo(env, idExterno) {
   const res = await pedirSmartOlt(env, `/api/onu/get_onu_signal/${encodeURIComponent(idExterno)}`, 'senal-en-vivo');
-  if (!res.ok) throw Object.assign(new Error(`SmartOLT respondió ${res.status}`), { lento: FALLOS_LENTOS.includes(res.status) });
+  if (!res.ok) throw Object.assign(new Error(`SmartOLT respondió ${res.status}`), { lento: FALLOS_LENTOS.includes(res.status), limitado: res.status === 429 });
   const d = await res.json();
   if (d?.status === false) throw new Error(`SmartOLT: ${d?.error || 'respuesta inesperada'}`);
   return { senal1310: numeroDeSenal(d.onu_signal_1310), senal1490: numeroDeSenal(d.onu_signal_1490) };
 }
 
-// Pone la señal en vivo de una ONU en línea. Cada valor que SmartOLT entregue en vivo reemplaza al del listado; el que no entregue se queda
-// como estaba. Reintenta (hasta 3 veces) mientras en vivo falte alguno. Si la consulta falla, devuelve la ONU como estaba (la app avisa de lo que falte).
-export async function completarSenal(env, onu, { pausa = PAUSA_REINTENTO_MS } = {}) {
-  if (!onu.idExterno || !estaEnLinea(onu.estado)) return onu;
+// Pone la señal en vivo de una ONU en línea. Cada valor que SmartOLT entregue en vivo reemplaza al del listado; el que no entregue se queda como estaba y se
+// anota en `noEnVivo` (['senal1310', 'senal1490']) para que la app avise de que ese número no es de este momento. Reintenta (hasta 3 veces) mientras en vivo falte alguno.
+// `corte` lo comparten los equipos de una misma consulta: ante un límite (429) o un fallo lento no se insiste ni se sigue con los demás. Con 429, además, `limitado: true`.
+export async function completarSenal(env, onu, { pausa = PAUSA_REINTENTO_MS, intervalo = INTERVALO_EN_VIVO_MS, corte = {} } = {}) {
+  // Fuera de línea no hay señal en vivo que pedir: la app ya lo avisa con el estado.
+  if (!estaEnLinea(onu.estado)) return onu;
   let actual = onu;
-  for (let intento = 0; intento < REINTENTOS_SENAL_EN_VIVO; intento++) {
+  const sinVivo = new Set(['senal1310', 'senal1490']);
+  for (let intento = 0; onu.idExterno && intento < REINTENTOS_SENAL_EN_VIVO; intento++) {
     if (intento > 0 && pausa) await new Promise((r) => setTimeout(r, pausa));
+    if (corte.motivo) break;
+    await esperarTurno(intervalo);
+    if (corte.motivo) break;
     try {
       const vivo = await senalEnVivo(env, onu.idExterno);
-      actual = {
-        ...actual,
-        senal1310: tieneNumero(vivo.senal1310) ? vivo.senal1310 : actual.senal1310,
-        senal1490: tieneNumero(vivo.senal1490) ? vivo.senal1490 : actual.senal1490,
-      };
-      if (tieneNumero(vivo.senal1310) && tieneNumero(vivo.senal1490)) break;
+      for (const clave of ['senal1310', 'senal1490']) {
+        if (!tieneNumero(vivo[clave])) continue;
+        actual = { ...actual, [clave]: vivo[clave] };
+        sinVivo.delete(clave);
+      }
+      if (sinVivo.size === 0) break;
     } catch (err) {
       console.error('No se pudo leer la señal en vivo de SmartOLT:', sinDatos(err.message));
-      if (esFalloLento(err)) break;
+      if (err.limitado) corte.motivo = 'limite';
+      else if (esFalloLento(err)) corte.motivo = 'lento';
     }
   }
-  return actual;
+  // Solo se marca lo que sí trae un número (el del listado): un valor vacío la app ya lo muestra como no reportado.
+  const noEnVivo = [...sinVivo].filter((clave) => tieneNumero(actual[clave]));
+  if (noEnVivo.length === 0) return actual;
+  return { ...actual, noEnVivo, ...(corte.motivo === 'limite' ? { limitado: true } : {}) };
+}
+
+// La señal de todos los equipos del cliente, con las llamadas separadas (ver esperarTurno) y un mismo corte para todos.
+export function completarSenales(env, onus, opciones = {}) {
+  const corte = {};
+  return Promise.all(onus.map((onu) => completarSenal(env, onu, { ...opciones, corte })));
 }
 
 // Si SmartOLT limita las consultas (429), espera lo que pide y reintenta una vez: crear órdenes seguidas
@@ -375,7 +406,8 @@ export async function buscarOnus(env, cedula, campos = CAMPOS_ONU, mapear = mape
   ];
   for (const [filtro, valor, campo] of intentos) {
     const exactas = (await consultarOnus(env, filtro, valor, campos)).filter((o) => contieneDocumento(o[campo], digitos));
-    if (exactas.length > 0) return exactas.slice(0, MAX_ONUS).map(mapear);
+    // Primero los autorizados más recientemente: si un cliente pasa de MAX_ONUS, el equipo nuevo no se queda fuera.
+    if (exactas.length > 0) return [...exactas].sort((a, b) => String(b.authorization_date || '').localeCompare(String(a.authorization_date || ''))).slice(0, MAX_ONUS).map(mapear);
   }
   return [];
 }
@@ -437,7 +469,7 @@ async function handleSenal(request, env, headers, idToken) {
       return new Response('La orden no tiene una cédula válida para consultar.', { status: 400, headers });
     }
     const onus = await buscarOnus(env, digitos, CAMPOS_SENAL, mapearSenal);
-    return json({ resultados: await Promise.all(onus.map((o) => completarSenal(env, o))) }, 200, headers);
+    return json({ resultados: await completarSenales(env, onus) }, 200, headers);
   } catch (err) {
     return responderFallo(err, '/onu/senal', headers);
   }
