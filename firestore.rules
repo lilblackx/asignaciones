@@ -1063,11 +1063,30 @@ service cloud.firestore {
           && c.historial is list && c.historial.size() >= 1 && c.historial.size() <= 200;
       }
 
+      // La copia que pone ADMINISTRACION es la del documento de pago de esa orden: mismo registro y mismo monto, moneda y referencia.
+      function copiaElPagoGuardado(p) {
+        let guardado = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(ticketId)).data;
+        return p.registradoEn == guardado.registradoEn
+          && (p.pago == null) == (guardado.pago == null)
+          && (p.pago == null || (p.pago.monto == guardado.pago.monto && p.pago.moneda == guardado.pago.moneda && p.pago.referencia == guardado.pago.referencia));
+      }
+
+      // Administración no escribe la nota del monto: solo puede ponerla igual a la de la orden (cuando su pantalla pone al día un cobro que se quedó atrás).
+      function notaIgualALaOrden() {
+        return request.resource.data.get('costoNota', '') == get(/databases/$(database)/documents/artifacts/$(appId)/public/data/tickets/$(ticketId)).data.get('costoNota', '');
+      }
+
       allow read: if llevaAdministracion(appId) || oficinaCierra(appId) || isFinanzasRole(appId);
       // INFRAESTRUCTURA con permiso de historial lee el cobro de una orden por su id (no la lista), para el Detalle de la orden del historial.
       allow get: if infraVeHistorial(appId);
       // pagoClienteValido se revisa solo donde el pago se escribe (al emitir un cobro que ya lo trae y en las dos ramas de abajo que lo ponen): validarlo en cada actualización gastaría expresiones de más.
-      allow create: if oficinaCierra(appId)
+      // ADMINISTRACION solo crea el cobro que falte de una orden que ya está finalizada, a nombre del mismo técnico (la red de seguridad de su pantalla).
+      function creaElQueFalta() {
+        let orden = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/tickets/$(ticketId)).data;
+        return orden.estado == 'FINALIZADO' && orden.get('tecnico', '') == request.resource.data.tecnico;
+      }
+
+      allow create: if (oficinaCierra(appId) || (isAdministracionRole(appId) && creaElQueFalta()))
         && cobroValido()
         && (!('pagoCliente' in request.resource.data) || pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
         && request.resource.data.estado == 'PENDIENTE'
@@ -1085,6 +1104,18 @@ service cloud.firestore {
           && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente)
           && request.resource.data.pagoCliente.registradoPor == usuarioFinanzas(appId))
         // El técnico dueño de la orden copia aquí, una sola vez, el resumen del pago que registró en su orden para que Administración y Finanzas lo vean junto al cobro: solo ese campo, nada más.
+        // ADMINISTRACION copia el pago que no llegó al cobro: solo si no tenía ninguno y es el del documento de pago de esa orden. Va antes de cobroValido por el mismo tope de
+        // expresiones: como solo cambian esos tres campos, el resto del cobro queda igual.
+        || ('pagoCliente' in request.resource.data
+          && !('pagoCliente' in resource.data)
+          && isAdministracionRole(appId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
+          && request.resource.data.actualizadoEn is int
+          && request.resource.data.historial is list && request.resource.data.historial.size() <= 200
+          && request.resource.data.historial.size() > resource.data.historial.size()
+          && request.resource.data.historial.hasAll(resource.data.historial)
+          && copiaElPagoGuardado(request.resource.data.pagoCliente)
+          && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
         || (cobroValido()
         && request.resource.data.historial.size() > resource.data.historial.size()
         && request.resource.data.historial.hasAll(resource.data.historial)
@@ -1092,7 +1123,8 @@ service cloud.firestore {
         && (
           // Administración: carga, devuelve a pendiente o confirma un cambio de monto (quien carga queda en cargadoPor).
           (llevaAdministracion(appId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'monto', 'moneda', 'montoCambio', 'anulado', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'monto', 'moneda', 'montoCambio', 'anulado', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial', 'costoNota'])
+            && (request.resource.data.get('costoNota', '') == resource.data.get('costoNota', '') || notaIgualALaOrden())
             && (request.resource.data.cargadoPor == resource.data.cargadoPor || request.resource.data.cargadoPor == '' || request.resource.data.cargadoPor == usuarioFinanzas(appId)))
           // El ADMIN corrige el pago del cliente (su copia en el cobro): solo ese campo, con su entrada en el historial.
           || (isAdminUser(appId)

@@ -1,3 +1,5 @@
+import { useConciliacionCobros } from '../hooks/useConciliacionCobros';
+import { TEXTO_ARREGLO } from '../utils/conciliarCobros';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Ban, Landmark, Search, SearchX } from 'lucide-react';
 import { ROLES, etiquetaRol } from '../constants';
@@ -74,7 +76,10 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
     () => (periodo === PERIODO_RANGO ? rango : { desde: desdeHace(PERIODOS.find((p) => p.valor === periodo)?.dias || 30, ahora), hasta: fechaISO(ahora) }),
     [periodo, rango, ahora],
   );
-  const { cobros, cargado, error } = useCobrosAdministracion(firebaseUser, rangoEfectivo);
+  const { cobros: cobrosLeidos, cargado, error } = useCobrosAdministracion(firebaseUser, rangoEfectivo);
+  // La red de seguridad: lo que haya quedado distinto de su orden o de su pago se corrige al verlo (ver utils/conciliarCobros).
+  const conciliacion = useConciliacionCobros({ firebaseUser, cobros: cobrosLeidos, cargado, por: currentUser });
+  const cobros = conciliacion.cobros;
   const [estado, setEstado] = useState('TODOS');
   const [tecnico, setTecnico] = useState('');
   const [tipo, setTipo] = useState('');
@@ -189,6 +194,17 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
             <Aviso nivel="error" titulo="No se pudieron cargar los cobros">Revisa tu conexión e intenta de nuevo.</Aviso>
           ) : (
             <>
+              {conciliacion.corregidos.length > 0 && (
+                <Aviso nivel="info" role="status" titulo={`${conciliacion.corregidos.length === 1 ? 'Se corrigió 1 cobro que estaba desactualizado' : `Se corrigieron ${conciliacion.corregidos.length} cobros que estaban desactualizados`}`}>
+                  <ul className="space-y-0.5">{conciliacion.corregidos.slice(0, 8).map((a) => <li key={a.marca}><strong>{a.codigo}</strong>: {TEXTO_ARREGLO[a.tipo]}</li>)}</ul>
+                  {conciliacion.corregidos.length > 8 && <p>y {conciliacion.corregidos.length - 8} más.</p>}
+                </Aviso>
+              )}
+              {conciliacion.fallidos.length > 0 && (
+                <Aviso nivel="error" role="alert" titulo={`${conciliacion.fallidos.length === 1 ? '1 cobro está desactualizado y no se pudo corregir' : `${conciliacion.fallidos.length} cobros están desactualizados y no se pudieron corregir`}`}>
+                  {conciliacion.fallidos.map((a) => a.codigo).join(', ')}. Se vuelve a intentar solo; si sigue igual, avisa al administrador antes de cargarlos.
+                </Aviso>
+              )}
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
                 {tarjetaResumen(ESTADO_COBRO.PENDIENTE, 'Pendientes por cargar')}
                 {tarjetaResumen(ESTADO_COBRO.CARGADO, 'Cargados en el portal')}

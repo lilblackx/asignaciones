@@ -116,11 +116,17 @@ export function cobroDesdePagoPendiente(pago, { ahora, por = 'migración' }) {
 
 // --- Cuando la orden cambia después de emitido el cobro ---
 
+// Un cobro que una persona retiró a mano (queda dicho en su historial) no lo vuelve a activar ninguna actualización automática.
+export const retiradoAMano = (c) => Boolean(c?.anulado) && (c.historial || []).some((h) => String(h?.detalle || '').startsWith('Retirado a mano'));
+
+// Dos montos iguales, sin importar en qué orden vengan sus campos (Firestore no conserva el orden con que se escribieron).
+const mismoMonto = (a, b) => (!a || !b ? !a && !b : a.monto === b.monto && a.moneda === b.moneda);
+
 // La orden se editó o se canceló: `actual` es el cobro guardado y `ticket` la orden como quedó. Devuelve { cambios } o null si no hay nada que cambiar.
 //   - Pendiente: se actualiza el monto (o se anula si la orden se canceló o dejó de tener cobro).
 //   - Cargado: no se toca lo que Administración subió: queda `montoCambio` con el monto anterior y el nuevo (nuevo null = la orden se canceló o dejó de tener cobro).
 export function sincronizarCobro(actual, ticket, { por, ahora }) {
-  if (!actual) return null;
+  if (!actual || retiradoAMano(actual)) return null;
   const r = sincronizarMonto(actual, ticket, { por, ahora });
   // La nota del monto sigue a la orden aunque el monto no cambie. En una orden cancelada se deja como estaba.
   const nota = notaDelMonto(ticket);
@@ -148,7 +154,7 @@ function sincronizarMonto(actual, ticket, { por, ahora }) {
     const igual = nuevo && actualMonto && nuevo.monto === actualMonto.monto && nuevo.moneda === actualMonto.moneda;
     if (igual && !actual.montoCambio) return null;
     if (igual) return { cambios: { montoCambio: null, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, 'La orden volvió al monto cargado')] } };
-    if (actual.montoCambio && JSON.stringify(actual.montoCambio.nuevo) === JSON.stringify(nuevo)) return null;
+    if (actual.montoCambio && mismoMonto(actual.montoCambio.nuevo, nuevo)) return null;
     const anterior = actual.montoCambio?.anterior || actualMonto;
     return { cambios: { montoCambio: { anterior, nuevo }, actualizadoEn: ahora, historial: [...(actual.historial || []), entrada(por, ahora, nuevo ? `El monto de la orden cambió a ${textoMonto(formatoMontoBs(nuevo.monto), nuevo.moneda)} (estaba cargado${anterior ? ` ${textoMonto(formatoMontoBs(anterior.monto), anterior.moneda)}` : ''})` : 'La orden se canceló o dejó de tener cobro (ya estaba cargado)')] } };
   }

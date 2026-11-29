@@ -1114,7 +1114,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const avisoInventario = avisoOrdenReabierta(originalTicket, ticketToSave);
     setToastMsg({ type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
     notifyTicketChange(originalTicket, ticketToSave);
-    if (originalTicket?.estado === 'FINALIZADO') sincronizarCobro(ticketToSave);
+    // Si estaba cerrada o queda cancelada (también una que se había reabierto), su cobro la sigue.
+    if (originalTicket?.estado === 'FINALIZADO' || ticketToSave.estado === ESTADO_CANCELADO) sincronizarCobro(ticketToSave);
     // Si la orden pudo haberse pagado al técnico y ahora se cancela o cambia de tipo, Finanzas lo ve como aviso (exonerar no cuenta).
     if (role !== 'TECNICO') avisarCambioDeOrden(originalTicket, ticketToSave, { por: currentUser });
     return true;
@@ -1654,6 +1655,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       setToastMsg({ type: 'error', text: 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.' });
       return false;
     }
+    // Cerrada como trabajo adicional no lleva cobro: si ya tenía uno, lo retira.
+    if (cerrar) sincronizarCobro(updatedTicket);
     if (actual.tecnico) {
       avisarPush({
         target: { type: 'tecnico', name: actual.tecnico },
@@ -1759,7 +1762,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const updatedTicket = { ...cancelada, ...camposCancelacion(actual, { ...cancelada, motivoCancelacion: motivo.valor }, { por: currentUser }), historialEdiciones: [...(actual.historialEdiciones || []), nuevaEdicion] };
     if (!(await guardarConGuardia(actual, updatedTicket, verificarEstado([actual.estado])))) return false;
     notifyTicketChange(actual, updatedTicket);
-    if (actual.estado === 'FINALIZADO') sincronizarCobro(updatedTicket);
+    // Siempre: una orden reabierta que ya tenía cobro también lo retira al cancelarse.
+    sincronizarCobro(updatedTicket);
     if (role !== 'TECNICO') avisarCambioDeOrden(actual, updatedTicket, { por: currentUser });
     setToastMsg({ type: 'success', text: 'Orden cancelada.' });
     return true;

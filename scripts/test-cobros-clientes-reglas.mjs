@@ -1,5 +1,6 @@
 // Prueba las reglas de Firestore del cobro de cada orden (cobrosClientes) contra el emulador local (`npm run emulators` en otra terminal). Los documentos se arman con las mismas funciones que
 // usa la app (utils/cobrosClientes), así se comprueba que lo que la app escribe es lo que las reglas aceptan. Uso: `node scripts/test-cobros-clientes-reglas.mjs`.
+import { cambiosPorPago } from '../src/utils/conciliarCobros.js';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { conSesionReciente } from './sesion-prueba.mjs';
@@ -237,6 +238,63 @@ await check('la oficina emite el cobro ya con el pago si la orden lo traía (una
   await assertFails(cobros(como('usuario-uid')).doc('n4').set({ ...doc, pagoCliente: { ...PAGO, nota: 'x'.repeat(301) } }));
   await assertFails(cobros(como('usuario-uid')).doc('n4').set({ ...doc, pagoCliente: 5 }));
   await assertFails(cobros(como('usuario-uid')).doc('n4').set({ ...doc, pagoCliente: { ...PAGO, tipo: 'OTRO' } }));
+});
+
+// --- La red de seguridad de Administración (utils/conciliarCobros) ---
+const guardado = (extra = {}) => ({ pago: { ...PAGO.pago }, nota: PAGO.nota, compartidoCon: null, monedaDistinta: false, diferencia: false, registradoPor: 'gerardo', registradoEn: AHORA, ...extra });
+const sembrar = (coleccion, id, datos) => testEnv.withSecurityRulesDisabled(async (ctx) => base(ctx).collection(coleccion).doc(id).set(datos));
+for (const id of ['r1', 'r2', 'r3']) await sembrar('cobrosClientes', id, armarCobro(orden(id), { por: 'usuario', ahora: AHORA }));
+await sembrar('pagosOrdenes', 'r1', guardado());
+await sembrar('pagosOrdenes', 'r3', guardado({ pago: null, nota: 'Paga el viernes' }));
+await check('Administración copia el pago que no llegó al cobro, con su entrada en el historial (también un "paga después")', async () => {
+  for (const id of ['r1', 'r3']) {
+    const doc = (await (async () => { let d; await testEnv.withSecurityRulesDisabled(async (ctx) => { d = (await base(ctx).collection('pagosOrdenes').doc(id).get()).data(); }); return d; })());
+    await assertSucceeds(cobros(como('admon-uid')).doc(id).update(cambiosPorPago(await leer(id), doc, { por: 'admon', ahora: AHORA + 20 })));
+  }
+  if ((await leer('r1')).pagoCliente?.pago?.referencia !== 'Z1') throw new Error('el pago no quedó en el cobro');
+});
+await check('Administración no inventa un pago, no copia uno distinto al guardado ni reemplaza el que ya está', async () => {
+  const cambios = cambiosPorPago(await leer('r2'), guardado(), { por: 'admon', ahora: AHORA + 20 });
+  const ctx = como('admon-uid');
+  await assertFails(cobros(ctx).doc('r2').update(cambios));
+  await sembrar('pagosOrdenes', 'r2', guardado());
+  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, pagoCliente: { ...cambios.pagoCliente, pago: { ...cambios.pagoCliente.pago, monto: 1 } } }));
+  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, pagoCliente: { ...cambios.pagoCliente, registradoEn: AHORA + 1 } }));
+  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, monto: 1 }));
+  await assertFails(cobros(como('finanzas-uid')).doc('r2').update(cambios));
+  await assertSucceeds(cobros(ctx).doc('r2').update(cambios));
+  const otro = await leer('r1');
+  await assertFails(cobros(ctx).doc('r1').update({ pagoCliente: { ...otro.pagoCliente, nota: 'Otra' }, actualizadoEn: AHORA + 30, historial: [...otro.historial, { en: AHORA + 30, por: 'admon', detalle: 'x' }] }));
+});
+await check('también copia un pago mixto de cuatro partes (cabe en el tope de expresiones)', async () => {
+  await sembrar('cobrosClientes', 'r4', armarCobro(orden('r4'), { por: 'usuario', ahora: AHORA }));
+  const partes = [1, 2, 3, 4].map((n) => ({ ...PAGO.pago, referencia: `M${n}`, monto: 5, comprobante: `c${n}.jpg` }));
+  const mixto = guardado({ pago: partes[0], pagos: partes });
+  await sembrar('pagosOrdenes', 'r4', mixto);
+  await assertSucceeds(cobros(como('admon-uid')).doc('r4').update(cambiosPorPago(await leer('r4'), mixto, { por: 'admon', ahora: AHORA + 20 })));
+});
+await check('Administración crea el cobro que falta de una orden finalizada, y solo de esa y a nombre de su técnico', async () => {
+  const ctx = como('admon-uid');
+  const falta = armarCobro(orden('f1'), { por: 'admon', ahora: AHORA + 20 });
+  await assertFails(cobros(ctx).doc('f1').set(falta));
+  await sembrar('tickets', 'f1', orden('f1', { estado: 'PENDIENTE' }));
+  await assertFails(cobros(ctx).doc('f1').set(falta));
+  await sembrar('tickets', 'f1', orden('f1', { estado: 'FINALIZADO' }));
+  await assertFails(cobros(ctx).doc('f1').set({ ...falta, tecnico: 'REINEL BRAVO' }));
+  await assertFails(cobros(ctx).doc('f1').set({ ...falta, creadoPor: 'otro' }));
+  await assertFails(cobros(como('finanzas-uid')).doc('f1').set({ ...falta, creadoPor: 'fina' }));
+  await assertSucceeds(cobros(ctx).doc('f1').set(falta));
+});
+await check('Administración aplica lo que pide la orden: retira un pendiente, actualiza el monto y la nota de una instalación', async () => {
+  await sembrar('cobrosClientes', 'o1', armarCobro(orden('o1'), { por: 'usuario', ahora: AHORA }));
+  await assertSucceeds(cobros(como('admon-uid')).doc('o1').update(sincronizarCobro(await leer('o1'), orden('o1', { estado: 'CANCELADO' }), { por: 'admon', ahora: AHORA + 20 }).cambios));
+  await sembrar('cobrosClientes', 'o2', armarCobro(instalacion('o2'), { por: 'usuario', ahora: AHORA }));
+  const nueva = { ...instalacion('o2'), costoInstalacion: 45, costoMoneda: 'USD', costoNota: 'Incluye un MR' };
+  const { cambios: conNota } = sincronizarCobro(await leer('o2'), nueva, { por: 'admon', ahora: AHORA + 20 });
+  await sembrar('tickets', 'o2', nueva);
+  // La nota solo puede quedar igual a la de la orden.
+  await assertFails(cobros(como('admon-uid')).doc('o2').update({ ...conNota, costoNota: 'Inventada' }));
+  await assertSucceeds(cobros(como('admon-uid')).doc('o2').update(sincronizarCobro(await leer('o2'), nueva, { por: 'admon', ahora: AHORA + 20 }).cambios));
 });
 
 await testEnv.cleanup();
