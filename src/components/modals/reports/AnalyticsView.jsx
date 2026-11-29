@@ -5,6 +5,7 @@ import { Award, MapPinned, Repeat } from 'lucide-react';
 import { estadisticasOperativas } from '../../../utils/estadisticasOperativas';
 import { cifrasEstadisticas } from '../../../utils/modelosReporte';
 import Cifras from './Cifras';
+import EstadoVacio from '../../EstadoVacio';
 
 // Los grupos de trabajo (ver utils/tiposDeTrabajo): suman exactamente el total. "Otros" solo sale si hay órdenes de un tipo que no está en ningún grupo.
 const TIPOS_PRODUCTIVIDAD = [['TODO', 'Todo'], ['INSTALACION', 'Instalaciones'], ['AVERIA', 'Averías'], ['VISITA', 'Visitas'], ['OTRO', 'Otros']];
@@ -45,7 +46,7 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
           </div>
         </div>
         {porTecnico.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-6">{tipoProductividad === 'TODO' ? 'Aún no hay órdenes finalizadas.' : `Aún no hay ${NOMBRE_DEL_TIPO[tipoProductividad]} finalizadas.`}</p>
+          <EstadoVacio compacto icono={Award} titulo={tipoProductividad === 'TODO' ? 'Aún no hay órdenes finalizadas' : `Aún no hay ${NOMBRE_DEL_TIPO[tipoProductividad]} finalizadas`} />
         ) : (
           <div className="flex flex-col gap-2">
             {porTecnico.map(({ name, count }) => (
@@ -66,7 +67,7 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
           <MapPinned className="w-4 h-4 text-blue-500" /> Fallas más Frecuentes por NAP
         </h3>
         {porNap.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-6">Sin datos de NAP registrados.</p>
+          <EstadoVacio compacto icono={MapPinned} titulo="Sin datos de NAP registrados" />
         ) : (
           <div className="flex flex-col gap-2">
             {porNap.map(({ nap, count }) => (
@@ -87,7 +88,7 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
           <Repeat className="w-4 h-4 text-red-700 dark:text-red-400" /> Clientes Reincidentes
         </h3>
         {reincidentes.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-6">Ningún cliente tiene más de una orden registrada.</p>
+          <EstadoVacio compacto icono={Repeat} titulo="Ningún cliente tiene más de una orden registrada" />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {reincidentes.map(({ cedula, nombre, count }) => (

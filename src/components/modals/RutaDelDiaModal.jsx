@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Flag, MapPin, Navigation, Route, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Flag, MapPin, Navigation, Route, RotateCcw, MapPinOff } from 'lucide-react';
 import Modal from '../Modal';
 import Boton from '../Boton';
 import { FUENTE_NAP, enlacesDeRuta, kmDeRuta, ordenSugerido } from '../../utils/rutaDelDia';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import Cargando from '../Cargando';
+import EstadoVacio from '../EstadoVacio';
 import { oracion } from '../../utils/oracion';
 
 // La Ruta del día del técnico (ver utils/rutaDelDia.js): sus paradas en el orden sugerido (primero la prioridad alta, luego de la más cercana a la
@@ -57,7 +58,7 @@ export default function RutaDelDiaModal({ paradas, sinPunto, onClose }) {
           {buscando ? (
             <Cargando variante="linea" texto="Buscando tu ubicación..." />
           ) : paradas.length === 0 ? (
-            <p className="text-sm text-card-foreground">Ninguna de tus órdenes de hoy tiene ubicación del cliente ni de la NAP, así que no hay ruta que armar.</p>
+            <EstadoVacio compacto icono={MapPinOff} titulo="No hay ruta que armar">Ninguna de tus órdenes de hoy tiene ubicación del cliente ni de la NAP.</EstadoVacio>
           ) : (
             <>
               {/* El resumen en una línea; la regla del orden va abajo, junto al botón. */}

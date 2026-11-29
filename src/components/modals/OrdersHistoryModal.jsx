@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import NombreTecnico from '../NombreTecnico';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, Search, SearchX } from 'lucide-react';
 import DetalleOrdenModal from './DetalleOrdenModal';
 import { TIPOS_TRABAJO } from '../../constants';
 import { motivoCancelacion } from '../../utils/cancelacion';
@@ -22,6 +22,7 @@ import Chip from '../Chip';
 import { BUSCADOR, CAMPO_FECHA, SELECTOR } from '../estilos';
 import { fallaVisible } from '../../utils/fallaVisible';
 import { oracion } from '../../utils/oracion';
+import EstadoVacio from '../EstadoVacio';
 import { FilaDeslizable } from '../BarraFiltros';
 
 const PAGE_SIZE = 25;
@@ -277,8 +278,8 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
 
           {/* Los cierres más antiguos se leen solo a pedido (cada tanda son lecturas de Firestore): el botón sale al final de la lista, o en lugar de ella si lo buscado no aparece. */}
           {filtered.length === 0 && (
-            <div className="text-center text-muted-foreground pt-10 pb-6 text-sm">
-              <p>No se encontraron órdenes.</p>
+            <div className="text-center text-muted-foreground pb-6 text-sm">
+              <EstadoVacio icono={SearchX} titulo="No se encontraron órdenes">Prueba quitar algún filtro o cambiar lo que buscas.</EstadoVacio>
               <AvisoCargarAnteriores variante="vacio" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
             </div>
           )}

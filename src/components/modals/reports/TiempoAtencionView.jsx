@@ -4,6 +4,7 @@ import { META_HORAS, formatoTiempo, pendientesMasAntiguas, textoPorcentaje, tiem
 import { useAhora } from '../../../hooks/useAhora';
 import { cifrasTiempoAtencion } from '../../../utils/modelosReporte';
 import Cifras from './Cifras';
+import EstadoVacio from '../../EstadoVacio';
 import TablaReporte from './TablaReporte';
 import AvisoHistorial from './AvisoHistorial';
 import { oracion } from '../../../utils/oracion';
@@ -53,7 +54,7 @@ export default function TiempoAtencionView({ ordenes, rango, tecnico, metaHoras,
         <h3 className="text-sm font-bold text-foreground">Pendientes más antiguas</h3>
         <p className="text-etiqueta text-muted-foreground mt-1">Órdenes abiertas hoy que llevan más tiempo esperando (no depende del periodo; no incluye las programadas para más adelante).</p>
         {pendientes.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-6">No hay órdenes pendientes.</p>
+          <EstadoVacio compacto titulo="No hay órdenes pendientes" />
         ) : (
           <ul className="mt-3 flex flex-col gap-1.5">
             {pendientes.map(({ orden, esperaMs }) => (

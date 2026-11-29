@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, LocateFixed, MapPin, Maximize2, Minimize2, Settings } from 'lucide-react';
+import { Crosshair, LocateFixed, MapPin, Maximize2, Minimize2, Settings, Users } from 'lucide-react';
 import Boton from './Boton';
 import MapaTecnicos from './MapaTecnicos';
 import { CENTRADO_AMPLIO } from './Modal';
@@ -11,6 +11,7 @@ import Interruptor from './Interruptor';
 import { legible } from '../utils/nombreTecnico';
 import Aviso from './Aviso';
 import Cargando from './Cargando';
+import EstadoVacio from './EstadoVacio';
 
 // El módulo Ubicación del administrador (menú lateral): pide la ubicación de un técnico en la calle y la ve en un mapa completo (ver utils/ubicacionTecnico.js). El técnico no recibe ningún aviso: su app la envía
 // sola cuando la abra, durante los 30 minutos de la solicitud. Además muestra la última ubicación conocida (un punto al marcar En camino, Llegué o pre-finalizar). Solo escucha con el módulo abierto y la función encendida.
@@ -142,7 +143,7 @@ export default function UbicacionView({ firebaseUser, technicians, tickets, usua
           <p className={TEXTO_SUAVE}>Pide la ubicación de un técnico: no recibe ningún aviso. Su teléfono la envía sola en cuanto abra la app, durante 30 minutos (al abrirla cada 30 segundos y luego cada 2 minutos). Además, al marcar En camino, Llegué o pre-finalizar queda un punto: la última ubicación conocida, por 24 horas.</p>
           {error && <Aviso nivel="error" compact>No se pudo leer la ubicación. Lo que ves puede estar desactualizado.</Aviso>}
           {!cargado && !error && <Cargando variante="linea" />}
-          {cargado && filas.length === 0 && <p className="text-sm text-card-foreground">No hay técnicos activos.</p>}
+          {cargado && filas.length === 0 && <EstadoVacio compacto icono={Users} titulo="No hay técnicos activos" />}
 
           <ul className="space-y-2">
             {filas.map((fila) => {

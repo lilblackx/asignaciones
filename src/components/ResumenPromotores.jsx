@@ -1,4 +1,5 @@
 import { etiquetaFiltroEstado } from '../utils/estadoInstalacion';
+import EstadoVacio from './EstadoVacio';
 
 // Cuántas órdenes tiene cada promotor en cada grupo de estados, de lo que se está viendo (la categoría y la fecha elegidas arriba).
 // Tocar una fila filtra la lista por ese promotor; tocarla de nuevo quita el filtro.
@@ -8,7 +9,7 @@ export default function ResumenPromotores({ filas, vista, elegida, onElegir }) {
   const encabezado = 'px-2 py-2 text-right text-etiqueta font-bold text-muted-foreground';
   const celda = 'px-2 py-2 text-right tabular-nums';
 
-  if (filas.length === 0) return <p className="text-sm text-muted-foreground text-center py-3">No hay órdenes para resumir.</p>;
+  if (filas.length === 0) return <EstadoVacio compacto titulo="No hay órdenes para resumir" />;
   return (
     <div className="overflow-x-auto rounded-card border border-transparent bg-card shadow-card">
       <table className="w-full text-xs">

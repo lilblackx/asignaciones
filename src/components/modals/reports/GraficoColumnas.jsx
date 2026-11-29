@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Table2, BarChart3 } from 'lucide-react';
 import { etiquetaMes } from '../../../utils/totalesMes';
+import EstadoVacio from '../../EstadoVacio';
 
 // Columnas agrupadas por mes. Colores de la paleta (rojo de marca y gris cálido, validados para claro y oscuro); el color sigue a la serie,
 // no a su posición. Todo lo que muestra el tooltip también está en la tabla (botón "Ver tabla").
@@ -65,7 +66,7 @@ export default function GraficoColumnas({ titulo, subtitulo, series, meses }) {
           </table>
         </div>
       ) : maxDato === 0 ? (
-        <p className="mt-4 py-10 text-center text-sm text-card-foreground">Aún no hay órdenes finalizadas en los meses cargados. La gráfica aparece cuando haya al menos una.</p>
+        <EstadoVacio compacto icono={BarChart3} className="mt-4" titulo="Aún no hay órdenes finalizadas en los meses cargados">La gráfica aparece cuando haya al menos una.</EstadoVacio>
       ) : (
         <div className="mt-4 flex gap-2">
           <div className={`relative w-7 shrink-0 ${alto}`} aria-hidden="true">

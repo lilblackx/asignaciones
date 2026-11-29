@@ -1,6 +1,6 @@
 import { observacionParaTecnico } from '../utils/observacion';
 import { useRef, useState } from 'react';
-import { Ban, Banknote, Camera, CheckCheck, ClipboardCheck, Clock, Edit, ExternalLink, Flag, HardHat, History, MapPinOff, MessageCircle, MessageSquareText, Navigation, Wrench } from 'lucide-react';
+import { Ban, Banknote, Camera, CheckCheck, ClipboardCheck, Clock, Edit, ExternalLink, Flag, HardHat, History, MapPinOff, MessageCircle, MessageSquareText, Navigation, Wrench, SearchX } from 'lucide-react';
 import { getEnlaceNavegacion, instalacionSinUbicacion } from '../utils/ubicacion';
 import { formatCedula, getEstadoPastel, getEtiquetaDia, getTipoTrabajoEstilo, renderCedulaConSaltos, renderProgramadaBadge } from '../utils/ticketDisplay';
 import { buildSmartOltUrl } from '../utils/smartolt';
@@ -33,6 +33,7 @@ import { useDeslizarPreFinalizadas } from '../hooks/useDeslizarPreFinalizadas';
 import { esCerrada, fechaCierreTexto } from '../utils/ordenesCerradas';
 import { fallaVisible } from '../utils/fallaVisible';
 import { oracion } from '../utils/oracion';
+import EstadoVacio from './EstadoVacio';
 
 const COLUMNAS = 8;
 // Al bajar por la lista quedan a la vista el título de las columnas y el separador del grupo en que vas (PRIORIDAD ALTA, HOY...).
@@ -310,17 +311,13 @@ export default function TicketsTable({
           })}
           {filteredTickets.length === 0 && (
             <tr>
-              <td colSpan={COLUMNAS} className="px-4 py-12 text-center text-muted-foreground font-medium">
+              <td colSpan={COLUMNAS} className="px-4">
                 {isTecnico && !hasAnyTickets ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <Wrench className="w-6 h-6 text-muted-foreground" aria-hidden="true" />
-                    <span>No tienes asignaciones en este momento.</span>
-                    <span className="text-xs text-muted-foreground">Cuando te asignen una orden, aparecerá aquí.</span>
-                  </div>
+                  <EstadoVacio icono={Wrench} titulo="No tienes asignaciones en este momento">Cuando te asignen una orden, aparecerá aquí.</EstadoVacio>
                 ) : isTecnico ? (
-                  'Ninguna de tus asignaciones coincide con los filtros. Quítalos para ver todas.'
+                  <EstadoVacio icono={SearchX} titulo="Ninguna asignación coincide">Quita los filtros para ver todas.</EstadoVacio>
                 ) : (
-                  'Ninguna orden activa coincide con los filtros. Quítalos para ver todas, o crea una con Nuevo.'
+                  <EstadoVacio icono={SearchX} titulo="Ninguna orden activa coincide">Quita los filtros para ver todas, o crea una con Nuevo.</EstadoVacio>
                 )}
               </td>
             </tr>

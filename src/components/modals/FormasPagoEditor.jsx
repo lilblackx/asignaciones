@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Wallet } from 'lucide-react';
 import { CAMPOS_POR_TIPO, FORMAS_PAGO_INICIALES, TIPOS_AGREGABLES, TITULO_POR_TIPO, formaVacia, normalizarFormasPago } from '../../utils/formasPago';
 import { ICONO_POR_TIPO } from './formasPagoIconos';
 import Spinner from '../Spinner';
 import Boton from '../Boton';
+import EstadoVacio from '../EstadoVacio';
 import { TARJETA, claseCampo } from '../estilos';
 
 const INPUT_CLASS = claseCampo('grande');
@@ -41,7 +42,7 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {formas.length === 0 && (
-        <p className="text-xs text-muted-foreground text-center py-2">No hay formas de pago. Agrega una con los botones de abajo.</p>
+        <EstadoVacio compacto icono={Wallet} titulo="No hay formas de pago">Agrega una con los botones de abajo.</EstadoVacio>
       )}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 md:items-start empty:hidden">

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Tag } from 'lucide-react';
 import Spinner from '../Spinner';
 import Boton from '../Boton';
+import EstadoVacio from '../EstadoVacio';
 import { BOTON_FILA, BOTON_GRANDE, CAMPO, ETIQUETA, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { aBs, bolivares } from '../../utils/finanzas';
@@ -36,7 +37,7 @@ function Formulario({ items, tasa, ocupado, onGuardar }) {
       </div>
 
       {filas.length === 0 ? (
-        <p className={`${TARJETA} px-4 py-4 text-sm text-foreground`}>Todavía no hay ítems. Agrega el primero.</p>
+        <div className={TARJETA}><EstadoVacio compacto icono={Tag} titulo="Todavía no hay ítems">Agrega el primero.</EstadoVacio></div>
       ) : (
         <ul className={`${TARJETA} px-4 divide-y divide-border`}>
           {filas.map((f, i) => {

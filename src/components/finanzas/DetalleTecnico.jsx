@@ -11,6 +11,7 @@ import { diaDe } from '../../utils/totalesMes';
 import { useAhora } from '../../hooks/useAhora';
 import InsigniaJM from '../InsigniaJM';
 import Aviso from '../Aviso';
+import EstadoVacio from '../EstadoVacio';
 import PagoDelCliente from '../PagoDelCliente';
 import OrdenesDelPago from './OrdenesDelPago';
 import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
@@ -205,7 +206,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
           {saldoQueda > 0 && <p className={`${TEXTO_SUAVE} mt-2`}>Le quedan {dolares(saldoQueda)} por descontar en un próximo pago.</p>}
         </Seccion>
       ) : (
-        <p className="text-sm text-foreground">No hay órdenes por pagar en este periodo.{fila.adelantos + (fila.descuentosOrden ?? 0) + libres > 0 ? ` Tiene ${dolares(fila.adelantos + (fila.descuentosOrden ?? 0) + libres)} por descontar en su próximo pago.` : ''}</p>
+        <EstadoVacio compacto icono={CheckCircle2} titulo="No hay órdenes por pagar en este periodo">{fila.adelantos + (fila.descuentosOrden ?? 0) + libres > 0 ? `Tiene ${dolares(fila.adelantos + (fila.descuentosOrden ?? 0) + libres)} por descontar en su próximo pago.` : null}</EstadoVacio>
       )}
 
       {pendientes > 0 && (

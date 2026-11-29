@@ -49,7 +49,7 @@ export default function ArchivedSearchResults({ archivedSearchResults, hasMoreRe
               </tr>
             ))}
             {archivedSearchResults.length === 0 && (
-              <tr><td colSpan="6" className="px-4 py-8 text-center text-muted-foreground">No se encontraron resultados en el archivo.</td></tr>
+              <tr><td colSpan="6" className="px-4"><EstadoVacio icono={SearchX} compacto titulo="No se encontraron resultados">Prueba con otro código, nombre o cédula.</EstadoVacio></td></tr>
             )}
           </tbody>
         </table>

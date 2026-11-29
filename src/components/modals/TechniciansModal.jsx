@@ -9,6 +9,7 @@ import Boton from '../Boton';
 import Interruptor from '../Interruptor';
 import { legible } from '../../utils/nombreTecnico';
 import SelectMenu from '../SelectMenu';
+import EstadoVacio from '../EstadoVacio';
 import { CAMPO_FORMULARIO, ETIQUETA_CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
 
 // Arranca del orden guardado (filtrando técnicos que ya no existen) y agrega
@@ -175,7 +176,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                     </li>
                   );
                 })}
-                {technicians.length === 0 && <li className={`${TARJETA} ${TEXTO_SUAVE} text-center py-8 sm:col-span-2`}>Aún no hay técnicos. Agrega el primero en Nuevo técnico.</li>}
+                {technicians.length === 0 && <li className={`${TARJETA} sm:col-span-2`}><EstadoVacio compacto icono={Users} titulo="Aún no hay técnicos">Agrega el primero en Nuevo técnico.</EstadoVacio></li>}
               </ul>
             </section>
 

@@ -1,3 +1,4 @@
+import { Activity } from 'lucide-react';
 import { useMemo } from 'react';
 import NombreTecnico from '../../NombreTecnico';
 import { AUTOR_INACTIVIDAD, activacionPorTecnico, formatoDuracion, fraccionDelDia } from '../../../utils/logTecnico';
@@ -6,6 +7,8 @@ import { cifrasActivacion } from '../../../utils/modelosReporte';
 import { useAhora } from '../../../hooks/useAhora';
 import Cifras from './Cifras';
 import Aviso from '../../Aviso';
+import EstadoVacio from '../../EstadoVacio';
+import Cargando from '../../Cargando';
 import { legible } from '../../../utils/nombreTecnico';
 
 const HORAS_EJE = [0, 6, 12, 18, 24];
@@ -60,8 +63,10 @@ export default function ActivacionTecnicosView({ eventos, cargando, error, trunc
       <Cifras items={cifrasActivacion(activacion)} />
 
       {tecnicos.length === 0 ? (
-        <div className="bg-card border border-border rounded-card p-8 text-center text-xs text-muted-foreground shadow-sm">
-          {cargando ? 'Cargando...' : 'Sin actividad registrada en este periodo. Solo cuenta desde el primer movimiento registrado de cada técnico.'}
+        <div className="bg-card border border-border rounded-card shadow-sm">
+          {cargando
+            ? <Cargando variante="linea" texto="Cargando la actividad..." className="w-full p-8 justify-center" />
+            : <EstadoVacio icono={Activity} titulo="Sin actividad registrada en este periodo">Solo cuenta desde el primer movimiento registrado de cada técnico.</EstadoVacio>}
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -92,7 +97,7 @@ export default function ActivacionTecnicosView({ eventos, cargando, error, trunc
         </summary>
         <div className="px-4 sm:px-5 pb-4">
           {movimientos.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-4">Sin movimientos en este periodo.</p>
+            <EstadoVacio compacto titulo="Sin movimientos en este periodo" />
           ) : (
             <ul className="flex flex-col gap-1.5">
               {movimientos.map((m, i) => (
