@@ -15,7 +15,7 @@ const AVISO = {
 // Confirmación antes de registrar el pago del cliente: el técnico ve lo que va a quedar escrito y lo confirma, para no cargar datos de pago erróneos. Una vez registrado ya no lo puede cambiar: si se equivocó, solo
 // el administrador puede corregirlo. `decision`: { tipo, pago, nota, compartidoCon, monedaDistinta, diferencia } (ver utils/pagoEnOrden); `cobro`: lo que la oficina cobró ({ monto, moneda }) o null (instalaciones).
 // "Volver" va primero para que sea el botón con el cursor al abrir: un toque o un Enter de más no registra el pago por error.
-export default function ConfirmarPagoModal({ ticket, decision, cobro = null, isSubmitting = false, onCancel, onConfirm }) {
+export default function ConfirmarPagoModal({ ticket, decision, cobro = null, comprobantes = [], isSubmitting = false, onCancel, onConfirm }) {
   return (
     <DialogoConfirmacion
       nivel="atencion"
@@ -33,6 +33,14 @@ export default function ConfirmarPagoModal({ ticket, decision, cobro = null, isS
       <div className="rounded-campo bg-muted border border-border p-3">
         <FichaDelPago pago={decision} />
       </div>
+      {comprobantes.some(Boolean) && (
+        <div className="space-y-1.5">
+          <p className="text-sm font-black text-card-foreground">{comprobantes.filter(Boolean).length === 1 ? 'Comprobante que se sube' : 'Comprobantes que se suben'}</p>
+          <div className="flex flex-wrap gap-2">
+            {comprobantes.map((url, i) => (url ? <img key={url} src={url} alt={`Comprobante del pago ${i + 1}`} className="h-28 max-w-[7rem] object-contain rounded-campo border border-border bg-secondary" /> : null))}
+          </div>
+        </div>
+      )}
       <p>{AVISO[decision.tipo]} Una vez registrado no lo puedes cambiar: si te equivocas, solo el administrador puede corregirlo.</p>
     </DialogoConfirmacion>
   );

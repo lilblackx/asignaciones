@@ -113,10 +113,10 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   };
 
   // El ADMIN corrige (o registra) el pago del cobro abierto: se actualiza el documento de pago y su copia en la orden y en el cobro (ver corregirPagoCliente).
-  const corregirPago = async (valor, nota) => {
+  const corregirPago = async (valor, nota, fotos) => {
     const registraba = pagoClienteDe(cobroAbierto)?.tipo !== 'PAGO';
     try {
-      const r = await corregirPagoCliente(cobroAbierto.id, { valor, nota }, { por: currentUser });
+      const r = await corregirPagoCliente(cobroAbierto.id, { valor, nota, fotos }, { por: currentUser });
       if (r?.ok) setToastMsg({ type: 'success', text: registraba ? 'Pago registrado.' : 'Pago corregido.' });
       return r;
     } catch (e) {

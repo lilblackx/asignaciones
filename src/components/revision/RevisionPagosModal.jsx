@@ -154,9 +154,9 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
     return (await datos.guardar([r], que === 'APROBAR' ? (r.ajustes.length > 0 ? `Orden aprobada: el descuento y el bono (${dolares(item.descuento)}) ya los ve Finanzas y se avisó a los dos técnicos.` : 'Orden aprobada: ya puede verla Finanzas.') : que === 'RETENER' ? 'Orden retenida.' : 'Orden excluida.')) === true;
   };
   // El administrador registra el pago por el técnico: se guarda y la orden queda lista para aprobarse (el pago leído se actualiza al instante).
-  const registrarPago = async (item, { valor = null, nota = '', pagaDespues = false }) => {
+  const registrarPago = async (item, { valor = null, nota = '', pagaDespues = false, fotos = [] }) => {
     try {
-      const r = await registrarPagoPorAdmin(item.orden, { valor, nota, pagaDespues }, { por: usuario });
+      const r = await registrarPagoPorAdmin(item.orden, { valor, nota, pagaDespues, fotos }, { por: usuario });
       if (r.repetida) return r;
       setPagosLeidos((previos) => ({ ...previos, [String(item.orden.id)]: r.resumen }));
       setToastMsg?.({ type: 'success', text: pagaDespues ? 'Queda anotado que el cliente paga después: la orden ya se puede aprobar.' : 'Pago registrado a nombre del técnico: la orden ya se puede aprobar.' });
@@ -310,7 +310,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
         <RegistrarPagoOficinaModal
           orden={registrandoPago.orden}
           cuentasEmpresa={normalizarFormasPago(formasPago)}
-          onRegistrar={(valor, nota) => registrarPago(registrandoPago, { valor, nota })}
+          onRegistrar={(valor, nota, fotos) => registrarPago(registrandoPago, { valor, nota, fotos })}
           onPagaDespues={({ nota }) => registrarPago(registrandoPago, { nota, pagaDespues: true })}
           onClose={() => setRegistrandoPago(null)}
         />

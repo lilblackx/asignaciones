@@ -7,7 +7,7 @@ import { legible } from '../../utils/nombreTecnico';
 
 // Solo el ADMIN, desde Revisión: registra el pago del cliente de una orden a nombre del técnico, cuando el técnico no lo ha registrado y la orden está esperando para aprobarse. Pide escribir por qué lo registra
 // la oficina y queda marcado en la orden, en el pago y en el historial ("registrado por la oficina a nombre del técnico"). Si el cliente todavía no pagó, también puede dejarlo como "paga después".
-// `orden`: la orden con su técnico; `cuentasEmpresa`: las formas de pago de la empresa ya normalizadas; `onRegistrar(valor, nota)` y `onPagaDespues({ nota })` guardan y devuelven { ok }, { repetida } o { error }.
+// `orden`: la orden con su técnico; `cuentasEmpresa`: las formas de pago de la empresa ya normalizadas; `onRegistrar(valor, nota, fotos)` y `onPagaDespues({ nota })` guardan y devuelven { ok }, { repetida } o { error }.
 export default function RegistrarPagoOficinaModal({ orden, cuentasEmpresa = [], onRegistrar, onPagaDespues, onClose }) {
   // Si al crear la orden se acordó "Pagada", los datos del pago ya están anotados en la orden: el formulario se abre con ellos.
   const pagoAcordado = orden.cobroAcordado?.modo === 'PAGADA'
@@ -39,8 +39,9 @@ export default function RegistrarPagoOficinaModal({ orden, cuentasEmpresa = [], 
             notaEtiqueta="¿Por qué lo registras tú?"
             guardarTexto="Registrar el pago"
             confirmar={false}
-            onGuardar={async (valor, nota) => {
-              const r = await onRegistrar(valor, nota);
+            comprobantes="opcional"
+            onGuardar={async (valor, nota, fotos) => {
+              const r = await onRegistrar(valor, nota, fotos);
               if (r?.ok) onClose();
               return r;
             }}

@@ -4,6 +4,7 @@ import { useAuth } from './hooks/useAuth';
 import { useControlRemoto } from './hooks/useControlRemoto';
 import { useEstacion } from './hooks/useEstacion';
 import App from './App.jsx';
+import { PuedeVerComprobantes } from './utils/contextoComprobantes';
 
 // Cada rol de solo lectura tiene su propia pantalla, que se descarga solo si ese rol inicia sesión. Con esos roles la
 // app de oficina y técnicos ni se monta (no consulta datos que las reglas les niegan) y su código no cambia.
@@ -19,6 +20,9 @@ const PANTALLAS = { [ROLES.ALMACEN]: AlmacenApp, [ROLES.PROMOTORA]: PromotoraApp
 // está aquí: App lo pinta con el módulo de Materiales que ya tiene cargado.
 const MODULOS_ADMIN = { FINANZAS: FinanzasApp, PROMOTORA: PromotoraApp, INFRAESTRUCTURA: InfraestructuraApp, ADMINISTRACION: AdministracionApp };
 
+// Los comprobantes de pago los ven el ADMIN, Administración, Finanzas y el técnico de la orden (ver storage.rules).
+const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];
+
 export default function Root() {
   const auth = useAuth();
   // Aquí y no dentro de cada pantalla: así llega a todos los roles.
@@ -26,11 +30,14 @@ export default function Root() {
   useEstacion(auth);
   const [modulo, setModulo] = useState(null);
   const Pantalla = PANTALLAS[auth.role];
+  const verComprobantes = ROLES_QUE_VEN_COMPROBANTES.includes(auth.role);
   if (Pantalla) {
     return (
-      <Suspense fallback={<div className="min-h-dvh bg-zinc-950" />}>
-        <Pantalla auth={auth} />
-      </Suspense>
+      <PuedeVerComprobantes.Provider value={verComprobantes}>
+        <Suspense fallback={<div className="min-h-dvh bg-zinc-950" />}>
+          <Pantalla auth={auth} />
+        </Suspense>
+      </PuedeVerComprobantes.Provider>
     );
   }
   const esAdmin = auth.role === ROLES.ADMIN;
@@ -44,5 +51,9 @@ export default function Root() {
       </Suspense>
     ) : null;
   };
-  return <App auth={auth} moduloActivo={esAdmin ? modulo : null} onAbrirModulo={setModulo} renderModulo={renderModulo} />;
+  return (
+    <PuedeVerComprobantes.Provider value={verComprobantes}>
+      <App auth={auth} moduloActivo={esAdmin ? modulo : null} onAbrirModulo={setModulo} renderModulo={renderModulo} />
+    </PuedeVerComprobantes.Provider>
+  );
 }

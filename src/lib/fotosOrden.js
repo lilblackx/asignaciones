@@ -1,3 +1,4 @@
+import { nombreDeComprobante, rutaComprobante } from '../utils/comprobante';
 import { arrayUnion, collection, doc } from 'firebase/firestore';
 import { updateDoc } from './medidorFirestore.js';
 import { db, app, appId } from './firebase';
@@ -121,6 +122,32 @@ async function subirConReintento(modulo, storage, ticketId, indice, ahora, blob)
     } catch (error) {
       ultimoError = error;
       console.error(`No se pudo subir la foto (intento ${intento + 1} de ${INTENTOS_POR_FOTO}):`, error?.code || error);
+      if (!sePuedeReintentar(error?.code)) break;
+    }
+  }
+  throw new ErrorDeFotos(textoErrorDeSubida(ultimoError?.code));
+}
+
+// Sube el comprobante de una parte del pago (una imagen ya reducida) a `comprobantes/{id de la orden}/` y devuelve el nombre del archivo, que es lo que guarda el pago (ver utils/comprobante).
+export async function subirComprobante(ticketId, indice, blob, ahora = Date.now()) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ErrorDeFotos('No se pudo subir el comprobante: no tienes conexión a internet. Conéctate e inténtalo de nuevo.');
+  let almacenamiento;
+  try {
+    almacenamiento = await cargarStorage();
+  } catch (error) {
+    console.error('No se pudo cargar Cloud Storage:', error);
+    throw new ErrorDeFotos('No se pudo preparar la subida del comprobante: revisa tu conexión e inténtalo de nuevo.');
+  }
+  const { modulo, storage } = almacenamiento;
+  let ultimoError;
+  for (let intento = 0; intento < INTENTOS_POR_FOTO; intento += 1) {
+    const nombre = nombreDeComprobante(indice, ahora + intento);
+    try {
+      await subirUnaFoto(modulo, storage, rutaComprobante(ticketId, nombre), blob);
+      return nombre;
+    } catch (error) {
+      ultimoError = error;
+      console.error(`No se pudo subir el comprobante (intento ${intento + 1} de ${INTENTOS_POR_FOTO}):`, error?.code || error);
       if (!sePuedeReintentar(error?.code)) break;
     }
   }

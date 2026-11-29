@@ -35,6 +35,25 @@ service firebase.storage {
         && ordenDe(ticketId).tecnico == perfilDe(request.auth.uid).tecnicoAsociado;
     }
 
+    // Comprobantes del pago del cliente (ver src/utils/comprobante.js). Los ven ADMIN, ADMINISTRACION, FINANZAS y el técnico de la orden (USUARIO no). Los sube el técnico de la orden ya pre-finalizada o finalizada, o la oficina
+    // que registra o corrige el pago (ADMIN y ADMINISTRACION, aunque la orden ya esté archivada). Nadie los cambia ni los borra: el bucket los borra a los 60 días.
+    match /comprobantes/{ticketId}/{archivo} {
+      allow read: if perfilActivo()
+        && (perfilDe(request.auth.uid).role in ['ADMIN', 'ADMINISTRACION', 'FINANZAS']
+          || esTecnicoDeLaOrden(ticketId));
+
+      allow create: if resource == null
+        && perfilActivo()
+        && (perfilDe(request.auth.uid).role in ['ADMIN', 'ADMINISTRACION']
+          || (esTecnicoDeLaOrden(ticketId) && ordenDe(ticketId).estado in ['PRE-FINALIZADO', 'FINALIZADO']))
+        && archivo.matches('^[A-Za-z0-9._-]{1,76}[.]jpg$')
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size > 0
+        && request.resource.size <= 1024 * 1024;
+
+      allow update, delete: if false;
+    }
+
     match /ordenes/{ticketId}/{archivo} {
       allow read: if perfilActivo()
         && (perfilDe(request.auth.uid).role in ['ADMIN', 'USUARIO', 'ADMINISTRACION', 'FINANZAS']

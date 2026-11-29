@@ -154,7 +154,7 @@ check('las reglas de Firestore aceptan el motivo de la aprobación sin detalles'
 const archivosFuente = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivosFuente(`${dir}/${e.name}`) : /\.jsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
 const fuentes = archivosFuente('src');
 const usosDelHook = fuentes.flatMap((f) => [...leer(f).matchAll(/useUrlsDeFotos\(([^;\r\n]*)\)/g)].map((m) => ({ f, arg: m[1] }))).filter((u) => !u.f.endsWith('useUrlsDeFotos.js'));
-check('las fotos no se piden de entrada: todo uso de useUrlsDeFotos va condicionado y es solo en FotosDeOrden y VerFotosOrden', [usosDelHook.map((u) => u.f.split('/').pop()).sort(), usosDelHook.every((u) => /^(cerca|pedidas) \? /.test(u.arg))], [['FotosDeOrden.jsx', 'VerFotosOrden.jsx'], true]);
+check('las fotos no se piden de entrada: todo uso de useUrlsDeFotos va condicionado y es solo en FotosDeOrden, VerComprobante y VerFotosOrden', [usosDelHook.map((u) => u.f.split('/').pop()).sort(), usosDelHook.every((u) => /^(cerca|pedidas|pedido) \? /.test(u.arg))], [['FotosDeOrden.jsx', 'VerComprobante.jsx', 'VerFotosOrden.jsx'], true]);
 check('solo el hook y el campo de fotos del técnico llaman a urlDeFoto', fuentes.filter((f) => /urlDeFoto\(/.test(leer(f)) && !f.endsWith('fotosOrden.js')).map((f) => f.split('/').pop()).sort(), ['SelectorFotos.jsx', 'useUrlsDeFotos.js']);
 // --- Elegir y subir las fotos desde el teléfono: galería, otra app o la cámara de la app ---
 check('al elegir solo se rechaza lo que dice no ser imagen: un PDF o un video sí; sin tipo, "octet-stream" (algunas apps) y las imágenes de cualquier formato se intentan abrir', [

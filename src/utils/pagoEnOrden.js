@@ -26,6 +26,8 @@ const limpiarParte = (p) => ({
   cuentaEmpresa: p.cuentaEmpresa || '',
   referencia: p.referencia || '',
   pagadoEn: p.pagadoEn,
+  // Solo si la parte lo trae: la copia de un pago mixto debe quedar igual que la del documento de pago (ver las reglas).
+  ...(p.comprobante ? { comprobante: p.comprobante } : {}),
 });
 
 // El resumen que se guarda en la orden y en el cobro, a partir del documento de `pagosOrdenes` (lo que devuelven armarPagoRegistrado y armarPagoPendiente, o el documento ya corregido).

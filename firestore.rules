@@ -140,7 +140,7 @@ service cloud.firestore {
     // Una parte del pago. `matches` comprueba a la vez que sea texto y su largo, y las comparaciones del monto fallan si no es número: cada expresión cuenta,
     // porque Firestore corta la petición a las 1.000 y un pago mixto trae hasta 4 partes.
     function pagoItemValido(item) {
-      return item.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn'])
+      return item.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn', 'comprobante'])
         && item.moneda.matches('BS|USD')
         && item.forma.matches('Pago móvil|Transferencia|Punto de venta|Efectivo|Zelle|Binance|Otro')
         && item.monto > 0 && item.monto <= 999999999
@@ -1114,21 +1114,27 @@ service cloud.firestore {
           && p.tipoTrabajo.matches('(?s).{0,60}')
           && p.falla.matches('(?s).{0,100}')
           && p.tipoVisita.matches('(?s).{0,60}')
-          && p.estado.matches('PENDIENTE_COBRO|POR_CONCILIAR|CONCILIADO|SIN_COBRAR')
           && (p.cobro == null || (p.cobro is map && p.cobro.keys().hasOnly(['monto', 'moneda']) && p.cobro.monto is number && p.cobro.monto > 0 && p.cobro.moneda in ['BS', 'USD']))
           && (p.pago == null || pagoItemValido(p.pago))
           && (p.get('pagos', null) == null || (p.pago != null && pagosListaValida(p.pagos, p.pago)))
-          && p.referenciaClave.matches('[a-z0-9_]{0,200}')
-          && (p.get('referenciasClaves', null) == null || (p.referenciasClaves is list && p.referenciasClaves.size() <= 4))
           && p.nota.matches('(?s).{0,300}')
-          && p.notaAdministracion.matches('(?s).{0,300}')
           && (p.compartidoCon == null || (p.compartidoCon is map && p.compartidoCon.keys().hasOnly(['id', 'codigo'])
             && p.compartidoCon.id is string && p.compartidoCon.id.size() > 0 && p.compartidoCon.id.size() <= 200 && p.compartidoCon.codigo is string && p.compartidoCon.codigo.size() <= 40))
           && p.monedaDistinta is bool && p.diferencia is bool
-          && p.registradoPor.matches('(?s).{0,100}')
+          && p.registradoEn is int && p.creadoEn is int && p.actualizadoEn is int
+          && p.historial is list;
+      }
+
+      // Lo que solo hace falta revisar al actualizar: al crear ya lo fijan pagoNuevoBien y creaElPago, y repetirlo se comía el margen de las 1.000 expresiones de un pago de 4 partes.
+      function pagoActualizadoValido() {
+        let p = request.resource.data;
+        return p.estado.matches('PENDIENTE_COBRO|POR_CONCILIAR|CONCILIADO|SIN_COBRAR')
+          && p.notaAdministracion.matches('(?s).{0,300}')
           && p.conciliadoPor.matches('(?s).{0,100}')
-          && p.registradoEn is int && p.conciliadoEn is int && p.creadoEn is int && p.actualizadoEn is int
-          && p.historial is list && p.historial.size() >= 1 && p.historial.size() <= 100;
+          && p.conciliadoEn is int
+          && p.historial.size() <= 100
+          && p.referenciaClave.matches('[a-z0-9_]{0,200}')
+          && (p.get('referenciasClaves', null) == null || (p.referenciasClaves is list && p.referenciasClaves.size() <= 4));
       }
 
       function refsCount(pagos) {
@@ -1176,6 +1182,14 @@ service cloud.firestore {
         return orden.tecnico == tec && orden.estado in ['PRE-FINALIZADO', 'FINALIZADO'];
       }
 
+      // El pago que registra el TECNICO lleva el comprobante (ver utils/comprobante) en cada parte que no es en efectivo. Las reglas solo miran las dos primeras partes: revisar las cuatro no deja margen en las
+      // 1.000 expresiones de un pago de 4 partes. La app lo exige en todas; el archivo (JPEG de hasta 1 MB) lo vigila storage.rules.
+      function comprobantesDelTecnico(p) {
+        return p.pago == null
+          || ((p.pago.forma == 'Efectivo' || 'comprobante' in p.pago)
+            && (p.get('pagos', null) == null || p.pagos[1].forma == 'Efectivo' || 'comprobante' in p.pagos[1]));
+      }
+
       // Quién crea un pago, con una sola lectura del perfil (cada expresión cuenta para el tope de las 1.000):
       //  - El TECNICO, solo el de su propia orden, ya pre-finalizada o finalizada, y sin la marca de la oficina.
       //  - El ADMIN, a nombre del técnico y marcado como tal (cuando el técnico no lo registra y la orden espera en Revisión). No mira la orden: puede estar ya archivada en un Cierre y es justo cuando hace falta.
@@ -1184,7 +1198,7 @@ service cloud.firestore {
         let p = request.resource.data;
         let perfil = get(profilePath(appId)).data;
         return (perfil.role == 'TECNICO'
-            ? (p.tecnico == perfil.tecnicoAsociado && ordenListaParaPago(appId, perfil.tecnicoAsociado) && !('aNombreDelTecnico' in p))
+            ? (p.tecnico == perfil.tecnicoAsociado && ordenListaParaPago(appId, perfil.tecnicoAsociado) && !('aNombreDelTecnico' in p) && comprobantesDelTecnico(p))
             : (perfil.role == 'ADMIN' && p.get('aNombreDelTecnico', false) == true))
           && sesionConPerfil(perfil)
           && p.registradoPor == perfil.get('username', '')
@@ -1206,6 +1220,7 @@ service cloud.firestore {
 
       allow update: if resource != null && corrigeElPago(appId)
         && pagoOrdenValido()
+        && pagoActualizadoValido()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'pago', 'pagos', 'referenciaClave', 'referenciasClaves', 'monedaDistinta', 'diferencia', 'conciliadoPor', 'conciliadoEn', 'notaAdministracion', 'actualizadoEn', 'historial'])
         && request.resource.data.historial.size() > resource.data.historial.size()
         && request.resource.data.historial.hasAll(resource.data.historial);

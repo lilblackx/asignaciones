@@ -1,3 +1,5 @@
+import { subirComprobante } from './fotosOrden';
+import { conNombresDeComprobante } from '../utils/comprobante';
 import { arrayUnion, collection, doc } from 'firebase/firestore';
 import { getDoc, runTransaction, updateDoc, writeBatch } from './medidorFirestore.js';
 import { db, appId } from './firebase';
@@ -61,12 +63,21 @@ async function guardarPago(ticket, documento, { por, ahora }) {
   return { ok: true, documento, enCola: !aTiempo };
 }
 
+// Sube los comprobantes elegidos (`fotos[i]`: la imagen de la parte i, o null) y devuelve el pago con el nombre de cada uno en su parte. Si uno no sube, no se guarda nada.
+async function subirComprobantes(ticketId, valor, fotos, ahora) {
+  const nombres = [];
+  for (let i = 0; i < (fotos || []).length; i += 1) nombres[i] = fotos[i] ? await subirComprobante(ticketId, i, fotos[i], ahora) : '';
+  return conNombresDeComprobante(valor, nombres);
+}
+
 // El técnico registra el pago del cliente. Devuelve { ok: true, documento, enCola } o { repetida: { ticketId, codigo } } si alguna referencia ya está en otra orden.
-export async function registrarPagoCliente(ticket, valor, { por, ahora = Date.now(), cobro }) {
-  const documento = armarPagoRegistrado(ticket, valor, { por, ahora, cobro });
-  const claves = clavesDePago(documento);
+export async function registrarPagoCliente(ticket, valor, { por, ahora = Date.now(), cobro, fotos = [] }) {
+  // La referencia repetida se revisa antes de subir nada.
+  const claves = clavesDePago(valor);
   const ajena = await primeraReferenciaAjena(claves, ticket.id);
   if (ajena) return { repetida: ajena };
+  const conComprobantes = await subirComprobantes(ticket.id, valor, fotos, ahora);
+  const documento = armarPagoRegistrado(ticket, conComprobantes, { por, ahora, cobro });
   try {
     return await guardarPago(ticket, documento, { por, ahora });
   } catch (error) {
@@ -88,10 +99,15 @@ export async function registrarPagoPendiente(ticket, { nota, compartidoCon = nul
 // El ADMIN registra el pago de una orden a nombre del técnico (Revisión: la orden espera el pago y el técnico no lo registra). `valor` es lo que devuelve parsePagoCliente (con la nota que explica por qué) o, con `pagaDespues`,
 // solo la nota. Queda a nombre del técnico de la orden, marcado como registrado por la oficina. La orden puede estar ya archivada en un Cierre: entonces solo se guarda el documento de pago (la orden ya no está para
 // llevar la copia; Revisión lo lee de aquí). Devuelve { ok: true, documento, resumen, enCola } o { repetida } si alguna referencia ya está en otra orden.
-export async function registrarPagoPorAdmin(ticket, { valor = null, nota = '', pagaDespues = false }, { por, ahora = Date.now() }) {
+export async function registrarPagoPorAdmin(ticket, { valor = null, nota = '', pagaDespues = false, fotos = [] }, { por, ahora = Date.now() }) {
+  if (!pagaDespues) {
+    const repetida = await primeraReferenciaAjena(clavesDePago(valor), ticket.id);
+    if (repetida) return { repetida };
+  }
+  const conComprobantes = pagaDespues ? valor : await subirComprobantes(ticket.id, valor, fotos, ahora);
   const documento = pagaDespues
     ? armarPagoPendiente(ticket, { nota }, { por, ahora, aNombreDelTecnico: true })
-    : armarPagoRegistrado(ticket, { ...valor, nota: nota || valor?.nota || '' }, { por, ahora, aNombreDelTecnico: true });
+    : armarPagoRegistrado(ticket, { ...conComprobantes, nota: nota || valor?.nota || '' }, { por, ahora, aNombreDelTecnico: true });
   const claves = clavesDePago(documento);
   const ajena = await primeraReferenciaAjena(claves, ticket.id);
   if (ajena) return { repetida: ajena };
@@ -117,7 +133,8 @@ export async function leerResumenDePago(ticketId) {
 // El ADMIN corrige el pago de una orden (o registra el que el técnico dejó como "paga después"). Todo dentro de una transacción que vuelve a leer el pago (dos personas a la vez no se pisan): actualiza el
 // documento de pago, la reserva de sus referencias (si cambiaron: las nuevas se reservan y las viejas se liberan; si alguna ya está en otra orden se puede repetir porque la nota explica por qué), la copia en la orden y la
 // del cobro. Una orden ya archivada en un Cierre conserva su copia anterior. Devuelve { ok: true } o { error, campo }.
-export async function corregirPagoCliente(ticketId, { valor, nota = '' }, { por, ahora = Date.now() }) {
+export async function corregirPagoCliente(ticketId, { valor: valorSinSubir, nota = '', fotos = [] }, { por, ahora = Date.now() }) {
+  const valor = await subirComprobantes(ticketId, valorSinSubir, fotos, ahora);
   const previo = await getDoc(docPago(ticketId));
   if (!previo.exists()) return { error: 'Este pago ya no existe.' };
   const clavesPrevias = clavesDePago(previo.data());

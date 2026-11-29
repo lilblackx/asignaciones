@@ -6,7 +6,11 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { conSesionReciente } from './sesion-prueba.mjs';
 import { armarCobro } from '../src/utils/cobrosClientes.js';
 import { resumenDePago } from '../src/utils/pagoEnOrden.js';
-import { armarConciliacion, armarCorreccion, armarCorreccionAdmin, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, claveReferencia, clavesDePago, parsePagoCliente } from '../src/utils/pagoCliente.js';
+import { armarConciliacion, armarCorreccion, armarCorreccionAdmin, armarDevolucion, armarPagoPendiente, armarPagoRegistrado, armarSinCobrar, claveReferencia, clavesDePago, parsePagoCliente as parseSinComprobante } from '../src/utils/pagoCliente.js';
+
+// Como lo escribe el técnico: cada parte que no es en efectivo lleva su comprobante.
+const conComprobante = (parte, i = 0) => (parte.forma === 'Efectivo' || 'comprobante' in parte ? parte : { ...parte, comprobante: `p${i + 1}-abc123.jpg` });
+const parsePagoCliente = (entrada, opciones) => parseSinComprobante(entrada.pagos ? { ...entrada, pagos: entrada.pagos.map(conComprobante) } : conComprobante(entrada), opciones);
 
 const APP_ID = 'default-app-id';
 const testEnv = await initializeTestEnvironment({
@@ -476,6 +480,31 @@ await check('la oficina emite el cobro de una orden que ya trae un pago de 4 par
   const resumen = resumenDePago(await leerDoc(pagos, 'mix7'));
   await testEnv.withSecurityRulesDisabled(async (ctx) => cobrosC(ctx).doc('mix7').delete());
   await assertSucceeds(cobrosC(como('usuario-uid')).doc('mix7').set(armarCobro({ ...ordenDe('mix7'), pagoCliente: resumen }, { por: 'usuario', ahora: AHORA })));
+});
+
+// --- El comprobante del pago ---
+await check('el técnico no registra un pago sin comprobante (salvo en efectivo)', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { for (const id of ['comp1', 'comp2', 'comp4']) await base(ctx).collection('tickets').doc(id).set({ codigo: id.toUpperCase(), nombre: `Cliente ${id}`, tipoTrabajo: 'AVERÍA', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' }); });
+  await assertFails(registrar(como('gerardo-uid'), registro('comp1', { extra: { comprobante: '', referencia: '900001' } })));
+});
+await check('en efectivo sí, sin comprobante', () => assertSucceeds(registrar(como('gerardo-uid'), registro('comp2', { extra: { forma: 'Efectivo', banco: '', referencia: '', comprobante: '' } }))));
+const loteDe = (id, v) => {
+  const doc = armarPagoRegistrado(ordenDe(id), v, { por: 'gerardo', ahora: AHORA });
+  const ctx = como('gerardo-uid');
+  const lote = ctx.firestore().batch();
+  lote.set(pagos(ctx).doc(id), doc);
+  for (const clave of clavesDePago(doc)) lote.set(refs(ctx).doc(clave), reserva(doc));
+  return lote.commit();
+};
+await check('en un pago mixto, basta que falte el de la segunda parte para rechazarlo; con todos, el de 4 partes pasa', async () => {
+  const v = cuatroValor('77');
+  const sinUno = v.pagos.map((p, i) => (i === 1 ? (({ comprobante: _, ...resto }) => resto)(p) : p));
+  await assertFails(loteDe('comp4', { ...v, pagos: sinUno }));
+  await assertSucceeds(loteDe('comp4', v));
+});
+await check('el ADMIN lo registra por el técnico sin comprobante', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { await base(ctx).collection('tickets').doc('comp5').set({ codigo: 'COMP5', tipoTrabajo: 'AVERÍA', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' }); });
+  await assertSucceeds(registrar(como('admin-uid'), armarPagoRegistrado(ordenDe('comp5'), { ...valor({ comprobante: '', referencia: '900005' }), nota: 'Lo envió por WhatsApp' }, { por: 'admin', ahora: AHORA, aNombreDelTecnico: true })));
 });
 
 await testEnv.cleanup();

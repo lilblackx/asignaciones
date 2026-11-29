@@ -7,6 +7,7 @@
 //   POR_CONCILIAR    el técnico registró el pago
 //   CONCILIADO       lo conciliaron en el flujo anterior
 //   SIN_COBRAR       lo marcaron sin cobrar en el flujo anterior
+import { MENSAJE_FALTA_COMPROBANTE, esNombreDeComprobante, exigeComprobante } from './comprobante.js';
 import { MAX_BANCO, MAX_NOTA, MAX_REFERENCIA, MAX_TITULAR, MONEDA_BS, MONEDA_USD, esZelle, exigeReferencia, fechaHoraDeMarca, marcaDeFechaHora } from './datosPago.js';
 import { CAMPOS_POR_TIPO, TIPO_BINANCE, TIPO_CUENTA, TIPO_PAGO_MOVIL, TIPO_ZELLE, TITULO_POR_TIPO } from './formasPago.js';
 import { montoDelCampo } from './montoCalculadora.js';
@@ -123,7 +124,7 @@ const redondear = (n) => Math.round(n * 100) / 100;
 // --- Lo que escribe quien registra el pago ---
 
 // Valida una sola parte de pago (moneda, forma, monto, banco, titular, cuenta de la empresa, referencia, fecha y hora).
-function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, referencia, fecha, hora } = {}, { cuentas = [], cuentasEmpresa = null, ahora = Date.now() } = {}) {
+function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, referencia, fecha, hora, comprobante } = {}, { cuentas = [], cuentasEmpresa = null, ahora = Date.now() } = {}) {
   if (moneda !== MONEDA_BS && moneda !== MONEDA_USD) return { error: 'Elige la moneda del pago.', campo: 'moneda' };
   if (!formasDeCliente(moneda).includes(forma)) return { error: 'Elige la forma de pago.', campo: 'forma' };
   const m = parseMontoBs(montoDelCampo(monto));
@@ -149,6 +150,8 @@ function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, r
     parte: {
       moneda, forma, monto: redondear(m.valor), banco: bancoFinal, titular: exigeTitularCliente(forma) ? titularLimpio : '', cuentaEmpresa: aplicaCuentaEmpresa(forma) ? cuenta : '',
       referencia: referenciaFinal, pagadoEn,
+      // El que la parte ya tenía guardado (al corregir un pago); en efectivo no queda ninguno.
+      ...(exigeComprobante(forma) && esNombreDeComprobante(comprobante) ? { comprobante } : {}),
     },
   };
 }
@@ -157,7 +160,8 @@ function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, r
 // -> { valor: { pago, pagos?, nota, monedaDistinta, diferencia } } o { error, campo, indice? }.
 //   cuentas / cuentasEmpresa: las cuentas de la empresa; si no hay ninguna cargada el campo no se pide.
 //   cobro: lo esperado ({ monto, moneda } o null): si el monto difiere (en la misma moneda) la nota es obligatoria.
-export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = null, cobro = null, ahora = Date.now() } = {}) {
+// `pideComprobante` (el técnico): cada parte que no es en efectivo debe traer su comprobante, ya guardado (`comprobante`) o recién elegido (`tieneFoto`).
+export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = null, cobro = null, ahora = Date.now(), pideComprobante = false } = {}) {
   const esMixto = Array.isArray(entrada?.pagos);
   const lista = esMixto ? entrada.pagos : [entrada];
   if (esMixto && lista.length === 0) return { error: 'Agrega al menos una forma de pago.', campo: 'forma', indice: 0 };
@@ -168,6 +172,7 @@ export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = 
   for (let i = 0; i < lista.length; i++) {
     const r = parsePartePago(lista[i], { cuentas: esMixto ? [] : cuentas, cuentasEmpresa, ahora });
     if (r.error) return esMixto ? { ...r, indice: i } : r;
+    if (pideComprobante && exigeComprobante(r.parte.forma) && !r.parte.comprobante && !lista[i]?.tieneFoto) return { error: MENSAJE_FALTA_COMPROBANTE, campo: 'comprobante', ...(esMixto ? { indice: i } : {}) };
     const clave = claveReferencia(r.parte.forma, r.parte.banco, r.parte.referencia);
     if (clave) {
       if (clavesUsadas.has(clave)) return { error: 'No repitas la misma referencia en dos partes de este pago.', campo: 'referencia', ...(esMixto ? { indice: i } : {}) };

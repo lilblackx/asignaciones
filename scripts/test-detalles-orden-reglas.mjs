@@ -159,6 +159,35 @@ await check('Storage: no borra la foto de una orden que ya no está finalizada',
   await assertFails(archivo('gerardo-uid', `ordenes/g2/01-${CORRIDA}.jpg`).delete());
 });
 
+// --- Storage: los comprobantes de pago ---
+const subirComp = (uid, ruta) => archivo(uid, ruta).put(new Uint8Array(200), { contentType: 'image/jpeg' }).then((r) => r);
+await check('Storage: el técnico sube el comprobante de su orden pre-finalizada o finalizada', async () => {
+  await assertSucceeds(subirComp('gerardo-uid', `comprobantes/gp/p1-${CORRIDA}.jpg`));
+  await assertSucceeds(subirComp('gerardo-uid', `comprobantes/g1/p1-${CORRIDA}.jpg`));
+});
+await check('Storage: no en la orden de otro técnico', () => assertFails(subirComp('gerardo-uid', `comprobantes/r1/p1-${CORRIDA}.jpg`)));
+await check('Storage: ADMIN y Administración también suben (aunque la orden ya esté archivada)', async () => {
+  await assertSucceeds(subirComp('admin-uid', `comprobantes/archivada/p1-${CORRIDA}.jpg`));
+  await assertSucceeds(subirComp('admon-uid', `comprobantes/g1/p2-${CORRIDA}.jpg`));
+});
+await check('Storage: USUARIO, Finanzas y Almacén no suben', async () => {
+  for (const uid of ['usuario-uid', 'finanzas-uid', 'almacen-uid']) await assertFails(subirComp(uid, `comprobantes/g1/p3-${CORRIDA}-${uid}.jpg`));
+});
+await check('Storage: un comprobante de más de 1 MB o que no es JPEG se rechaza', async () => {
+  await assertFails(archivo('gerardo-uid', `comprobantes/g1/p4-${CORRIDA}.jpg`).put(new Uint8Array(1024 * 1024 + 1), { contentType: 'image/jpeg' }).then((r) => r));
+  await assertFails(archivo('gerardo-uid', `comprobantes/g1/p5-${CORRIDA}.jpg`).put(new Uint8Array(200), { contentType: 'image/png' }).then((r) => r));
+});
+await check('Storage: los ven ADMIN, Administración, Finanzas y el técnico de la orden', async () => {
+  for (const uid of ['admin-uid', 'admon-uid', 'finanzas-uid', 'gerardo-uid']) await assertSucceeds(archivo(uid, `comprobantes/g1/p1-${CORRIDA}.jpg`).getDownloadURL());
+});
+await check('Storage: no los ven USUARIO, Almacén, Infraestructura ni otro técnico', async () => {
+  for (const uid of ['usuario-uid', 'almacen-uid', 'infra-hist-uid', 'reinel-uid']) await assertFails(archivo(uid, `comprobantes/g1/p1-${CORRIDA}.jpg`).getDownloadURL());
+});
+await check('Storage: nadie lo cambia ni lo borra', async () => {
+  await assertFails(subirComp('gerardo-uid', `comprobantes/g1/p1-${CORRIDA}.jpg`));
+  for (const uid of ['gerardo-uid', 'admin-uid']) await assertFails(archivo(uid, `comprobantes/g1/p1-${CORRIDA}.jpg`).delete());
+});
+
 await testEnv.cleanup();
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

@@ -205,16 +205,17 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   const avisoPagoGuardado = (r, texto) => setToastMsg(r.enCola
     ? { type: 'error', duration: 9000, text: 'Sin respuesta del servidor: el pago quedó en cola y se enviará cuando vuelva la conexión.' }
     : { type: 'success', text: texto });
-  const registrarPagoDeOrden = async (ticket, valor) => {
+  const registrarPagoDeOrden = async (ticket, valor, fotos = []) => {
     if (!firebaseUser) return { error: 'No hay sesión iniciada.' };
     try {
-      const r = await registrarPagoCliente(ticket, valor, { por: currentUser, cobro: cobroEsperadoDe(ticket) });
+      const r = await registrarPagoCliente(ticket, valor, { por: currentUser, cobro: cobroEsperadoDe(ticket), fotos });
       if (r.repetida) return r;
       if (cobroInmediato?.id === ticket.id) setCobroInmediato(null);
       avisoPagoGuardado(r, 'Pago registrado.');
       return { ok: true };
     } catch (error) {
       console.error('No se pudo registrar el pago del cliente:', error);
+      if (error instanceof ErrorDeFotos) return { error: error.message, campo: 'comprobante' };
       return { error: 'No se pudo guardar el pago. Revisa tu conexión e intenta de nuevo.' };
     }
   };

@@ -5,7 +5,7 @@ import BotonCerrar from '../BotonCerrar';
 
 // Solo el ADMIN: corrige los datos del pago que registró el técnico o, si el técnico dejó "el cliente paga después", registra el pago que sí se hizo. Siempre pide escribir qué se corrigió y queda en el historial
 // del pago, de la orden y del cobro con su nombre y la hora (el pago que ve cada pantalla se actualiza solo). A diferencia del técnico, no pide confirmar: la nota explica el cambio.
-// `cobro`: el cobro con su `pagoCliente`; `cuentasEmpresa`: las formas de pago de la empresa ya normalizadas; `onCorregir(valor, nota)` guarda y devuelve { ok } o { error, campo }.
+// `cobro`: el cobro con su `pagoCliente`; `cuentasEmpresa`: las formas de pago de la empresa ya normalizadas; `onCorregir(valor, nota, fotos)` guarda y devuelve { ok } o { error, campo }.
 export default function CorregirPagoModal({ cobro, cuentasEmpresa = [], onCorregir, onClose }) {
   const p = pagoClienteDe(cobro);
   const registrando = p?.tipo !== TIPO_PAGO.PAGO;
@@ -36,8 +36,9 @@ export default function CorregirPagoModal({ cobro, cuentasEmpresa = [], onCorreg
             notaEtiqueta={registrando ? '¿Por qué registras el pago?' : '¿Qué corregiste?'}
             guardarTexto={registrando ? 'Registrar el pago' : 'Guardar la corrección'}
             confirmar={false}
-            onGuardar={async (valor, nota) => {
-              const r = await onCorregir(valor, nota);
+            comprobantes="opcional"
+            onGuardar={async (valor, nota, fotos) => {
+              const r = await onCorregir(valor, nota, fotos);
               if (r?.ok) onClose();
               return r;
             }}

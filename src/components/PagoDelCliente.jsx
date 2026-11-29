@@ -6,6 +6,7 @@ import { faltaElPago, partesDePago, textoMontosPago } from '../utils/pagoCliente
 import { TIPO_PAGO, avisosDePago, lineaDePago, pagoClienteDe, pagoVisibleEnFinanzas } from '../utils/pagoEnOrden';
 import { EtiquetaFalta } from './FaltaPorCompletar';
 import { legible } from '../utils/nombreTecnico';
+import VerComprobante from './VerComprobante';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -50,7 +51,8 @@ function Fila({ etiqueta, children }) {
 
 // Los datos de un pago ({ tipo, pago, pagos?, nota, compartidoCon, monedaDistinta, diferencia }, ver utils/pagoEnOrden), uno por uno: el monto grande y debajo la forma de pago, el banco, el titular, la referencia, la
 // cuenta de la empresa donde llegó, cuándo se pagó y la nota. En pagos mixtos muestra el total por moneda y cada parte por separado. La usan el detalle del pago en cada pantalla y la confirmación del técnico antes de registrarlo.
-export function FichaDelPago({ pago: p, copiable = false }) {
+// `ticketId` (con el pago ya guardado): cada parte con comprobante muestra su botón para verlo.
+export function FichaDelPago({ pago: p, copiable = false, ticketId = '' }) {
   if (!p) return null;
   const avisos = avisosDePago(p);
   const partes = p.tipo === TIPO_PAGO.PAGO ? partesDePago(p) : [];
@@ -77,6 +79,7 @@ export function FichaDelPago({ pago: p, copiable = false }) {
                     <div className={copiable ? 'col-span-full min-w-0' : 'min-w-0'}>{copiable ? <FilaCopiable etiqueta="Referencia" valor={parte.referencia} /> : <Fila etiqueta="Referencia">{parte.referencia}</Fila>}</div>
                     <div className="col-span-full min-w-0"><Fila etiqueta="Cuenta de la empresa">{parte.cuentaEmpresa}</Fila></div>
                     <div className="col-span-full min-w-0"><Fila etiqueta="Pagado el">{fechaHora(parte.pagadoEn)}</Fila></div>
+                    {ticketId && parte.comprobante && <div className="col-span-full min-w-0"><VerComprobante ticketId={ticketId} nombre={parte.comprobante} titulo={`Pago ${idx + 1} · ${parte.forma}`} /></div>}
                   </div>
                 </div>
               ))}
@@ -92,6 +95,7 @@ export function FichaDelPago({ pago: p, copiable = false }) {
               <div className={copiable ? 'col-span-2 min-w-0' : 'min-w-0'}>{copiable ? <FilaCopiable etiqueta="Referencia" valor={p.pago.referencia} /> : <Fila etiqueta="Referencia">{p.pago.referencia}</Fila>}</div>
               <div className="col-span-2 min-w-0"><Fila etiqueta="Cuenta de la empresa">{p.pago.cuentaEmpresa}</Fila></div>
               <div className="col-span-2 min-w-0"><Fila etiqueta="Pagado el">{fechaHora(p.pago.pagadoEn)}</Fila></div>
+              {ticketId && p.pago.comprobante && <div className="col-span-2 min-w-0"><VerComprobante ticketId={ticketId} nombre={p.pago.comprobante} titulo={p.pago.forma} /></div>}
             </div>
           </>
         )
@@ -119,7 +123,7 @@ export default function PagoDelCliente({ orden, bloque = false, tamano = 'normal
     return (
       <div className={`rounded-campo border px-3 py-2.5 ${tono.caja} ${className}`}>
         <p className="text-sm font-black text-foreground">Pago del cliente <span className="font-bold text-card-foreground">({p.aNombreDelTecnico ? `registrado por la oficina (${p.registradoPor || 'administrador'}) a nombre de ${legible(orden.tecnico || '') || 'el técnico'}` : `registrado por ${legible(orden.tecnico || '') || p.registradoPor || 'el técnico'}`})</span></p>
-        <div className="mt-2"><FichaDelPago pago={p} copiable /></div>
+        <div className="mt-2"><FichaDelPago pago={p} copiable ticketId={orden.ticketId || orden.id} /></div>
         <p className="mt-2 text-xs text-card-foreground">
           {p.registradoEn ? `Registrado el ${fechaHora(p.registradoEn)}` : ''}
           {p.corregidoPor ? ` · Corregido por ${p.corregidoPor}${p.corregidoEn ? ` · ${fechaHora(p.corregidoEn)}` : ''}` : ''}

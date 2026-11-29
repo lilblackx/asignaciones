@@ -1,4 +1,4 @@
-import { useImperativeHandle, useMemo, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CheckCircle2, Clock, Link2, Plus, Trash2 } from 'lucide-react';
 import Colapsable from './Colapsable';
@@ -17,6 +17,10 @@ import { montoCalculadora, montoDelCampo, montoParaCampo } from '../utils/montoC
 import { TIPO_PAGO } from '../utils/pagoEnOrden';
 import Aviso from './Aviso';
 import Segmentado from './Segmentado';
+import ComprobanteCampo from './ComprobanteCampo';
+import { comprimirFoto } from '../lib/fotosOrden';
+import { noEsImagen } from '../utils/detallesOrden';
+import { exigeComprobante } from '../utils/comprobante';
 import {
   MAX_PAGOS_MIXTOS, MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, clavesDePago, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
 } from '../utils/pagoCliente';
@@ -30,9 +34,16 @@ const MensajeError = ({ texto }) => <Colapsable>{texto && <p role="alert" classN
 // 5696 -> "5.696,00"; 5696.5 -> "5.696,50" (el monto se escribe como en una calculadora, ver montoCalculadora).
 const montoComoTexto = montoParaCampo;
 
+let contadorDePartes = 0;
+// Identifica a cada parte aunque se quite otra: la imagen se reduce en segundo plano y debe volver a la suya.
+const nuevaClave = () => { contadorDePartes += 1; return contadorDePartes; };
+
 function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
   if (inicial) {
     return {
+      clave: nuevaClave(),
+      comprobante: inicial.comprobante || '',
+      foto: null,
       moneda: inicial.moneda || fallbackMoneda,
       forma: inicial.forma || '',
       monto: montoComoTexto(inicial.monto),
@@ -44,6 +55,9 @@ function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
     };
   }
   return {
+    clave: nuevaClave(),
+    comprobante: '',
+    foto: null,
     moneda: fallbackMoneda,
     forma: '',
     monto: fallbackMonto,
@@ -62,6 +76,8 @@ function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
 //   cuentasEmpresa: las formas de pago de la empresa ya normalizadas (para elegir en qué cuenta llegó el pago).
 //   valoresIniciales: un pago ya registrado ({ moneda, forma, monto, ... }) o una lista de pagos ([...]) para corregirlo.
 //   onGuardar(valor, nota): guarda; devuelve undefined/{ ok } si se guardó, { error, campo } si el servidor rechazó algo, o { repetida: { ticketId, codigo } } si alguna referencia ya está en otra orden.
+//   comprobantes: 'obligatorio' (el técnico) u 'opcional' (la oficina) muestran el campo del comprobante en cada parte que no es en efectivo (ver utils/comprobante); onGuardar recibe entonces, como tercer dato,
+//   las imágenes elegidas en el orden de las partes. Sin esta opción no se pide.
 //   onPagaDespues({ nota, compartidoCon? }): solo el técnico ("el cliente paga después" y "pagó junto con otra orden"); devuelve { ok } o { error }. Sin esta función no aparecen esos botones.
 //   otrasOrdenes: [{ id, codigo, nombre }] otras órdenes del mismo cliente, para "pagó junto con otra orden".
 //   permitirPagarDespues: false en las instalaciones (el cliente siempre paga de una vez): no hay "el cliente paga después"; "pagó junto con otra orden" sigue saliendo si la referencia ya está en otra orden.
@@ -72,6 +88,7 @@ function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
 export default function FormularioPagoCliente({
   ticket = null, cobro = null, cuentasEmpresa = [], valoresIniciales = null, ocupado = false, onGuardar = null, onPagaDespues = null, otrasOrdenes = [],
   guardarTexto = 'Registrar pago', idPrefijo = 'pc', notaObligatoria = false, permitirPagarDespues = true, notaEtiqueta = 'Nota', incrustado = false, verificarReferencia = null, confirmar = true, ref = null,
+  comprobantes = null,
 }) {
   const [partes, setPartes] = useState(() => {
     const lista = Array.isArray(valoresIniciales) ? valoresIniciales : valoresIniciales ? [valoresIniciales] : [];
@@ -156,14 +173,42 @@ export default function FormularioPagoCliente({
   const hayMontoEnVivo = partes.every((p) => String(p.monto).trim() !== '');
   const diferencia = Boolean(cobro) && !monedaDistinta && hayMontoEnVivo && Math.abs(totalMonedaCobro - cobro.monto) > 0.005;
 
-  const validar = () => parsePagoCliente({ pagos: partes, nota }, { cuentasEmpresa, cobro });
+  const validar = () => parsePagoCliente({ pagos: partes.map((p) => ({ ...p, tieneFoto: p.foto?.estado === 'lista' })), nota }, { cuentasEmpresa, cobro, pideComprobante: comprobantes === 'obligatorio' });
+
+  // Las miniaturas locales se liberan al cambiarlas y al cerrar el formulario.
+  const urlsVivas = useRef(new Set());
+  const montado = useRef(true);
+  useEffect(() => {
+    const urls = urlsVivas.current;
+    montado.current = true;
+    return () => { montado.current = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, []);
+  const ponerFoto = (clave, foto) => setPartes((prev) => prev.map((p) => (p.clave === clave && (foto === null || foto.estado === 'preparando' || p.foto?.pedido === foto.pedido) ? { ...p, foto } : p)));
+  const elegirComprobante = async (clave, archivo) => {
+    const pedido = nuevaClave();
+    limpiarAvisos();
+    ponerFoto(clave, { estado: 'preparando', pedido });
+    try {
+      if (noEsImagen(archivo)) throw new Error('No se pudo usar: solo se pueden subir imágenes.');
+      const blob = await comprimirFoto(archivo);
+      if (!montado.current) return;
+      const url = URL.createObjectURL(blob);
+      urlsVivas.current.add(url);
+      ponerFoto(clave, { estado: 'lista', pedido, blob, url });
+    } catch (e) {
+      console.error('No se pudo preparar el comprobante:', e);
+      ponerFoto(clave, { estado: 'error', pedido, mensaje: e?.message?.startsWith('No se pudo') ? e.message : 'No se pudo leer esta imagen. Elige otra.' });
+    }
+  };
+  const fotosElegidas = () => partes.map((p) => (comprobantes && exigeComprobante(p.forma) && p.foto?.estado === 'lista' ? p.foto.blob : null));
+  const preparandoFoto = partes.some((p) => p.foto?.estado === 'preparando');
   const mostrarRepetida = (r) => { setRepetida(r); setOtraElegida(String(r.ticketId)); };
 
   // Guarda el pago ya validado. Devuelve true si quedó guardado.
   const guardarPago = async (valor, nota) => {
     setGuardando(true);
     try {
-      const respuesta = await onGuardar(valor, nota);
+      const respuesta = await onGuardar(valor, nota, fotosElegidas());
       if (respuesta?.repetida) { mostrarRepetida(respuesta.repetida); return false; }
       if (respuesta?.error) { setError({ texto: respuesta.error, campo: respuesta.campo }); return false; }
       return true;
@@ -198,6 +243,7 @@ export default function FormularioPagoCliente({
   };
 
   const guardar = async () => {
+    if (preparandoFoto) { setError({ texto: 'Espera a que termine de prepararse el comprobante.', campo: 'comprobante' }); return false; }
     const r = validar();
     if (r.error) { setError({ texto: r.error, campo: r.campo, indice: r.indice }); return false; }
     if (notaObligatoria && !nota.trim()) { setError({ texto: 'Escribe la nota.', campo: 'nota' }); return false; }
@@ -366,6 +412,22 @@ export default function FormularioPagoCliente({
                     {!esMixto && <Colapsable>{diferencia && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El monto es distinto al cobro: escribe en la nota por qué.</p>}</Colapsable>}
                   </div>
 
+                  <Colapsable>{comprobantes && exigeComprobante(parte.forma) && (
+                    <div>
+                      <ComprobanteCampo
+                        id={idP('comprobante')}
+                        ticketId={ticket?.ticketId || ticket?.id}
+                        foto={parte.foto}
+                        guardado={parte.comprobante}
+                        obligatorio={comprobantes === 'obligatorio'}
+                        bloqueado={bloqueado}
+                        onElegir={(archivo) => elegirComprobante(parte.clave, archivo)}
+                        onQuitar={() => ponerFoto(parte.clave, null)}
+                      />
+                      <MensajeError texto={textoError('comprobante', indice)} />
+                    </div>
+                  )}</Colapsable>
+
                   <div className="grid grid-cols-1 gap-3">
                     <div className="min-w-0">
                       <label htmlFor={idP('fecha')} className={ETIQUETA_CAMPO}>Fecha</label>
@@ -457,7 +519,7 @@ export default function FormularioPagoCliente({
       )}
 
       {porConfirmar && (
-        <ConfirmarPagoModal ticket={ticket} decision={porConfirmar.decision} cobro={cobro} isSubmitting={guardando} onCancel={() => setPorConfirmar(null)} onConfirm={aceptarConfirmacion} />
+        <ConfirmarPagoModal ticket={ticket} decision={porConfirmar.decision} cobro={cobro} comprobantes={porConfirmar.decision.tipo === TIPO_PAGO.PAGO ? fotosElegidas().map((b, i) => (b ? partes[i].foto.url : '')) : []} isSubmitting={guardando} onCancel={() => setPorConfirmar(null)} onConfirm={aceptarConfirmacion} />
       )}
     </div>
   );
