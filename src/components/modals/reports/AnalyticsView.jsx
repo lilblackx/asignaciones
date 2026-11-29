@@ -31,14 +31,14 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <Award className="w-4 h-4 text-amber-500" /> Productividad por Técnico
           </h3>
-          <div role="group" aria-label="Tipo de trabajo" className="flex gap-1 p-0.5 rounded-campo bg-secondary">
+          <div role="group" aria-label="Tipo de trabajo" className="flex gap-1 p-0.5 rounded-campo bg-secondary max-sm:w-full">
             {pestañas.map(([clave, texto]) => (
               <button
                 key={clave}
                 type="button"
                 aria-pressed={tipoProductividad === clave}
                 onClick={() => setTipoProductividad(clave)}
-                className={`px-2.5 py-1 rounded-campo text-etiqueta font-bold transition-colors ${tipoProductividad === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`px-2.5 py-1 max-sm:flex-auto max-sm:px-1.5 rounded-campo text-etiqueta font-bold transition-colors ${tipoProductividad === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 {texto}
               </button>

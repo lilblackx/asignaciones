@@ -242,7 +242,7 @@ export default function EstacionesView({ enPagina = false, onClose }) {
             {estaciones.cargado && !estaciones.error && visibles.length === 0 && (
               <EstadoVacio compacto icono={MonitorSmartphone} titulo={soloEnLinea ? 'No hay estaciones en línea ahora' : 'Ninguna estación reportó en los últimos 7 días'} />
             )}
-            <ul className={`grid gap-3 ${enPagina ? 'xl:grid-cols-2 xl:items-start' : ''}`}>
+            <ul className={`grid grid-cols-1 gap-3 ${enPagina ? 'xl:grid-cols-2 xl:items-start' : ''}`}>
               {visibles.map((e) => <Estacion key={e.id} e={e} ahora={ahora} />)}
             </ul>
           </section>
