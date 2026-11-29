@@ -195,13 +195,13 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
           ) : (
             <>
               {conciliacion.corregidos.length > 0 && (
-                <Aviso nivel="info" role="status" titulo={`${conciliacion.corregidos.length === 1 ? 'Se corrigió 1 cobro que estaba desactualizado' : `Se corrigieron ${conciliacion.corregidos.length} cobros que estaban desactualizados`}`}>
+                <Aviso plegable nivel="atencion" role="status" titulo={`${conciliacion.corregidos.length === 1 ? 'Se corrigió 1 cobro que estaba desactualizado' : `Se corrigieron ${conciliacion.corregidos.length} cobros que estaban desactualizados`}`}>
                   <ul className="space-y-0.5">{conciliacion.corregidos.slice(0, 8).map((a) => <li key={a.marca}><strong>{a.codigo}</strong>: {TEXTO_ARREGLO[a.tipo]}</li>)}</ul>
                   {conciliacion.corregidos.length > 8 && <p>y {conciliacion.corregidos.length - 8} más.</p>}
                 </Aviso>
               )}
               {conciliacion.fallidos.length > 0 && (
-                <Aviso nivel="error" role="alert" titulo={`${conciliacion.fallidos.length === 1 ? '1 cobro está desactualizado y no se pudo corregir' : `${conciliacion.fallidos.length} cobros están desactualizados y no se pudieron corregir`}`}>
+                <Aviso plegable nivel="error" role="alert" titulo={`${conciliacion.fallidos.length === 1 ? '1 cobro está desactualizado y no se pudo corregir' : `${conciliacion.fallidos.length} cobros están desactualizados y no se pudieron corregir`}`}>
                   {conciliacion.fallidos.map((a) => a.codigo).join(', ')}. Se vuelve a intentar solo; si sigue igual, avisa al administrador antes de cargarlos.
                 </Aviso>
               )}
