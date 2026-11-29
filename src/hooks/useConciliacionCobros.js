@@ -4,10 +4,9 @@ import { aplicarArreglo, consultaOrdenesCerradas, docDeCobro, docPagoGuardado } 
 import { cobroQueFalta, porConciliar, resumenDelPagoGuardado } from '../utils/conciliarCobros';
 import { pagoClienteDe } from '../utils/pagoEnOrden';
 
-// Cada cuánto se vuelve a preguntar por el pago de los cobros que no lo muestran.
-const REVISAR_CADA_MS = 10 * 60 * 1000;
-// Al volver a la pestaña también, pero no antes de esto: Administración cambia de pestaña a cada rato para copiar en el portal y cada vuelta cuesta lecturas.
-const ESPERA_AL_VOLVER_MS = 5 * 60 * 1000;
+// Cada cuánto, como mucho, se vuelve a preguntar por el pago de todos los cobros que no lo muestran: con la pestaña a la vista o al volver a ella. Entre vueltas solo se pregunta
+// por los cobros nuevos. Cada vuelta cuesta una lectura por cobro, y Administración cambia de pestaña a cada rato para copiar en el portal.
+const REVISAR_CADA_MS = 30 * 60 * 1000;
 
 // La red de seguridad de Administración (ver utils/conciliarCobros): con la pantalla abierta compara los cobros con sus órdenes cerradas y con sus pagos, y corrige lo que quedó distinto.
 // Devuelve los cobros para mostrar (con el pago aunque todavía no se haya podido copiar), lo corregido en esta sesión y lo que no se pudo corregir.
@@ -20,16 +19,18 @@ export function useConciliacionCobros({ firebaseUser, cobros, cargado, por }) {
   const [vuelta, setVuelta] = useState(0);
   const intentados = useRef(new Set());
   const comprobadas = useRef(new Set());
+  // Por cuáles cobros ya se preguntó en esta vuelta.
+  const consultados = useRef({ vuelta: 0, ids: new Set() });
 
   useEffect(() => {
     let ultima = Date.now();
-    const repetir = (espera) => {
+    const repetir = (espera = 0) => {
       if (document.visibilityState !== 'visible' || Date.now() - ultima < espera) return;
       ultima = Date.now();
       setVuelta((v) => v + 1);
     };
-    const reloj = setInterval(() => repetir(0), REVISAR_CADA_MS);
-    const alVolver = () => repetir(ESPERA_AL_VOLVER_MS);
+    const reloj = setInterval(() => repetir(), REVISAR_CADA_MS);
+    const alVolver = () => repetir(REVISAR_CADA_MS);
     document.addEventListener('visibilitychange', alVolver);
     return () => { clearInterval(reloj); document.removeEventListener('visibilitychange', alVolver); };
   }, []);
@@ -41,17 +42,21 @@ export function useConciliacionCobros({ firebaseUser, cobros, cargado, por }) {
       (e) => console.error('No se pudieron leer las órdenes para revisar los cobros:', e));
   }, [firebaseUser]);
 
-  // El pago guardado de cada cobro que no lo muestra: una lectura por cobro, y otra vez en cada vuelta mientras siga sin aparecer.
+  // El pago guardado de cada cobro que no lo muestra: una lectura al aparecer el cobro, y otra en cada vuelta mientras siga sin aparecer.
   const sinCopia = useMemo(() => cobros.filter((c) => !c.anulado && !pagoClienteDe(c)).map((c) => c.id).sort().join('|'), [cobros]);
   useEffect(() => {
-    if (!firebaseUser || !sinCopia) return undefined;
-    let vigente = true;
-    Promise.all(sinCopia.split('|').map((id) => getDoc(docPagoGuardado(id)).then((s) => (s.exists() ? [id, s.data()] : null)).catch(() => null)))
+    if (!firebaseUser || !sinCopia) return;
+    if (consultados.current.vuelta !== vuelta) consultados.current = { vuelta, ids: new Set() };
+    const { ids } = consultados.current;
+    const nuevos = sinCopia.split('|').filter((id) => !ids.has(id));
+    if (nuevos.length === 0) return;
+    nuevos.forEach((id) => ids.add(id));
+    // La respuesta se guarda aunque la lista cambie mientras llega: no se vuelve a preguntar por ese cobro hasta la próxima vuelta. Si la lectura falla, se pregunta en el siguiente cambio.
+    Promise.all(nuevos.map((id) => getDoc(docPagoGuardado(id)).then((s) => (s.exists() ? [id, s.data()] : null)).catch(() => { ids.delete(id); return null; })))
       .then((pares) => {
         const hallados = pares.filter(Boolean);
-        if (vigente && hallados.length > 0) setPagos((previos) => ({ ...previos, ...Object.fromEntries(hallados) }));
+        if (hallados.length > 0) setPagos((previos) => ({ ...previos, ...Object.fromEntries(hallados) }));
       });
-    return () => { vigente = false; };
   }, [firebaseUser, sinCopia, vuelta]);
 
   // Órdenes finalizadas que llevan cobro y no están entre los cobros a la vista: se comprueba una vez si de verdad no lo tienen.
