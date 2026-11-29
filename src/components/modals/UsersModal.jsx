@@ -19,7 +19,7 @@ import EstadoVacio from '../EstadoVacio';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
-const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ...(ADMINISTRACION_ACTIVA ? [ROLES.ADMINISTRACION] : []), ROLES.ADMIN].map(r => ({ value: r, label: etiquetaRol(r) }));
+const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ...(ADMINISTRACION_ACTIVA ? [ROLES.ADMINISTRACION] : []), ROLES.CAJA, ROLES.ADMIN].map(r => ({ value: r, label: etiquetaRol(r) }));
 // El nombre del rol va en el campo y su explicación en la lista (antes todo en una línea, que se cortaba con "...").
 const ROL_NUEVO_ITEMS = [
   { value: ROLES.USUARIO, label: etiquetaRol(ROLES.USUARIO), descripcion: 'Sin Técnicos, Usuarios ni Tasa y pagos' },
@@ -29,17 +29,18 @@ const ROL_NUEVO_ITEMS = [
   { value: ROLES.FINANZAS, label: etiquetaRol(ROLES.FINANZAS), descripcion: 'Cobros, pago a técnicos y reportes; no toca las órdenes' },
   { value: ROLES.INFRAESTRUCTURA, label: etiquetaRol(ROLES.INFRAESTRUCTURA), descripcion: 'Ve las instalaciones con su NAP y puerto' },
   ...(ADMINISTRACION_ACTIVA ? [{ value: ROLES.ADMINISTRACION, label: etiquetaRol(ROLES.ADMINISTRACION), descripcion: 'Concilia los pagos de los clientes; no toca las órdenes' }] : []),
+  { value: ROLES.CAJA, label: etiquetaRol(ROLES.CAJA), descripcion: 'Recibe el efectivo de los técnicos; no toca las órdenes' },
   { value: ROLES.ADMIN, label: etiquetaRol(ROLES.ADMIN), descripcion: 'Acceso total' }
 ];
 const SELECT_FORM_CLASS = claseSelector('grande');
 
-const ORDEN_ROLES = [ROLES.ADMIN, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION];
+const ORDEN_ROLES = [ROLES.ADMIN, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const claseRol = (rol) => (rol === ROLES.ADMIN
   ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
   : rol === ROLES.TECNICO
     ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-    : [ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION].includes(rol)
+    : [ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA].includes(rol)
       ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'
       : 'bg-secondary text-secondary-foreground');
 

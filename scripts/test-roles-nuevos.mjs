@@ -164,7 +164,7 @@ check('las reglas no dan escritura a los roles nuevos', /allow (create|update|de
 check('FINANZAS solo escribe en las colecciones de Finanzas', /allow (create|update|delete|write)[^;]*isFinanzasRole/.test(reglas), false);
 check('las colecciones de Finanzas se escriben con llevaFinanzas', ['tarifasPago', 'pagosTecnicos', 'ordenesPagadas'].every((c) => new RegExp(`match /artifacts/\\{appId\\}/public/data/${c}/[^}]*\\}[\\s\\S]*?allow (create|update|delete)[^;]*llevaFinanzas`).test(reglas)), true);
 const worker = leer('../cf-worker/src/index.js');
-check('el Worker acepta los roles nuevos al crear usuarios', /ROLES_VALIDOS = \['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION'\]/.test(worker), true);
+check('el Worker acepta los roles nuevos al crear usuarios', /ROLES_VALIDOS = \['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA'\]/.test(worker), true);
 // INFRAESTRUCTURA con permiso de historial (puedeVerHistorial): el permiso solo vale en ese rol, en la sesión, en el Worker y en las reglas.
 check('el permiso de historial viene de la sesión y solo vale para INFRAESTRUCTURA', /puedeVerHistorial: profile\?\.role === 'INFRAESTRUCTURA' && profile\?\.puedeVerHistorial === true/.test(leer('../src/hooks/useAuth.js')), true);
 check('el Worker guarda el permiso de historial solo en INFRAESTRUCTURA', /puedeVerHistorial: \{ booleanValue: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true \}/.test(worker), true);

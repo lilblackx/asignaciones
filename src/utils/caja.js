@@ -1,0 +1,146 @@
+// Caja: el efectivo que el cliente le dio al técnico tiene que entregarse en la oficina antes de que la orden se pueda aprobar en Revisión. Vale para todo pago con alguna parte en efectivo (la parte en
+// efectivo de un pago mixto también), lo registre el técnico o la oficina por él. La persona de Caja (rol CAJA, o el ADMIN) anota cuánto recibió, en un documento aparte por orden
+// (`cajaRecibos`, id = id de la orden); si no coincide con lo registrado, escribe el motivo y la orden pasa a Revisión marcada con la diferencia. El pago del cliente no cambia.
+// Funciones puras: las usan la pantalla de Caja, Revisión y las pruebas.
+import { partesDePago, MONEDA_BS, MONEDA_USD } from './pagoCliente.js';
+import { pagoClienteDe, TIPO_PAGO } from './pagoEnOrden.js';
+import { montoDelCampo } from './montoCalculadora.js';
+import { formatoMontoBs, parseMontoBs, textoMonto } from './cobro.js';
+import { diaDe } from './totalesMes.js';
+
+// Desde qué día (Caracas) pasa por Caja el efectivo: los pagos registrados desde entonces. Debe ser el día en que se publica el módulo: con una fecha anterior, las órdenes en efectivo que ya
+// estaban esperando en Revisión quedarían frenadas. Para probar con otra fecha en local: VITE_CAJA_DESDE=AAAA-MM-DD en .env.development.local.
+export const FECHA_INICIO_CAJA = import.meta.env?.VITE_CAJA_DESDE ?? '2026-11-29';
+// Lo recibido se ve de los últimos DIAS_DE_CAJA días. Lo pendiente se ve siempre, tenga la antigüedad que tenga (ver ventanaDeCaja y la marca).
+export const DIAS_DE_CAJA = 60;
+// La marca (config/caja, `desde`) puede quedarse hasta estos días atrás de la ventana normal sin volver a guardarla: así no se vuelve a leer todo cada día.
+export const HOLGURA_DE_LA_MARCA_DIAS = 7;
+const DIA_MS = 86400000;
+const inicioDelDia = (iso) => Date.parse(`${iso}T00:00:00-04:00`);
+export const inicioDeCaja = (desde = FECHA_INICIO_CAJA) => inicioDelDia(desde) || 0;
+export const MAX_MOTIVO_CAJA = 300;
+
+const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// Lo que se pagó en efectivo, por moneda: { USD, BS }, o null si el pago no tiene efectivo. `pago`: el resumen `pagoCliente` o el documento de pagosOrdenes.
+export function efectivoDe(pago) {
+  const totales = { [MONEDA_USD]: 0, [MONEDA_BS]: 0 };
+  for (const parte of partesDePago(pago)) {
+    if (parte?.forma === 'Efectivo' && parte.moneda in totales) totales[parte.moneda] = redondear(totales[parte.moneda] + (Number(parte.monto) || 0));
+  }
+  return totales[MONEDA_USD] > 0 || totales[MONEDA_BS] > 0 ? totales : null;
+}
+
+// ¿Este pago (el documento o su resumen) pasa por Caja? Con efectivo y registrado desde que existe el módulo.
+export function pasaPorCaja(pago, { desde = FECHA_INICIO_CAJA } = {}) {
+  const registrado = Number(pago?.registradoEn) || 0;
+  return Boolean(efectivoDe(pago)) && registrado > 0 && diaDe(registrado) >= desde;
+}
+
+// "10 $ + 1.500 Bs"; "0" si no hay nada.
+export function textoEfectivo(montos) {
+  const partes = [montos?.[MONEDA_USD] > 0 && textoMonto(formatoMontoBs(montos[MONEDA_USD]), MONEDA_USD), montos?.[MONEDA_BS] > 0 && textoMonto(formatoMontoBs(montos[MONEDA_BS]), MONEDA_BS)].filter(Boolean);
+  return partes.join(' + ') || '0';
+}
+
+const igual = (a, b) => redondear(a?.[MONEDA_USD]) === redondear(b?.[MONEDA_USD]) && redondear(a?.[MONEDA_BS]) === redondear(b?.[MONEDA_BS]);
+export const esperadoDelRecibo = (r) => ({ [MONEDA_USD]: Number(r?.esperadoUsd) || 0, [MONEDA_BS]: Number(r?.esperadoBs) || 0 });
+export const recibidoDelRecibo = (r) => ({ [MONEDA_USD]: Number(r?.recibidoUsd) || 0, [MONEDA_BS]: Number(r?.recibidoBs) || 0 });
+
+// ¿La recepción sigue valiendo para este pago? Sí, si se anotó sobre el mismo efectivo, o si es posterior al último cambio que se conoce del pago (la copia de una orden archivada puede ser más vieja que el
+// pago que vio Caja). Si la oficina corrige el pago después y cambia el efectivo, Caja tiene que recibirlo otra vez.
+export function recepcionVigente(recibo, pago) {
+  const efectivo = efectivoDe(pago);
+  if (!recibo || !efectivo) return false;
+  if (igual(esperadoDelRecibo(recibo), efectivo)) return true;
+  return Number(recibo.en) >= (Number(pago?.corregidoEn) || Number(pago?.registradoEn) || Infinity);
+}
+
+// 'PENDIENTE' (falta recibir), 'RECIBIDO' o '' (no pasa por Caja).
+export function estadoDeCaja(pago, recibo, opciones) {
+  if (!pasaPorCaja(pago, opciones)) return '';
+  return recepcionVigente(recibo, pago) ? 'RECIBIDO' : 'PENDIENTE';
+}
+
+export const MENSAJE_PENDIENTE_CAJA = 'Pendiente por aprobación de caja';
+
+// Lo que frena la aprobación en Revisión: '' si no le falta Caja. `orden` con su `pagoCliente`; `recibo`: el de esa orden, o null/undefined si no hay (o todavía no se ha leído).
+export function motivoSinCaja(orden, recibo, opciones) {
+  const pago = pagoClienteDe(orden);
+  if (!pago || pago.tipo !== TIPO_PAGO.PAGO || estadoDeCaja(pago, recibo, opciones) !== 'PENDIENTE') return '';
+  return `${MENSAJE_PENDIENTE_CAJA}: falta que Caja reciba ${textoEfectivo(efectivoDe(pago))} en efectivo.`;
+}
+
+// Un monto recibido puede ser 0 (no entregó nada en esa moneda). { valor } | { error }
+function leerRecibido(texto) {
+  const limpio = String(montoDelCampo(texto) ?? '').trim();
+  if (limpio === '' || /^0+([.,]0+)?$/.test(limpio)) return { valor: 0 };
+  const m = parseMontoBs(limpio);
+  return m.error ? { error: m.error.replace('a cobrar', 'recibido') } : { valor: redondear(m.valor) };
+}
+
+// La recepción que se guarda. `pago`: el documento de pagosOrdenes; `escrito`: { usd, bs } como se escriben en el campo; `motivo` (obligatorio si no coincide); `previo`: la recepción anterior, si la hay.
+// Devuelve { datos } o { error, campo }.
+export function armarRecibo(pago, { usd = '', bs = '', motivo = '' } = {}, { por, ahora, previo = null }) {
+  const esperado = efectivoDe(pago);
+  if (!esperado) return { error: 'Este pago no tiene efectivo.', campo: 'usd' };
+  const recibido = {};
+  for (const [moneda, texto, campo] of [[MONEDA_USD, usd, 'usd'], [MONEDA_BS, bs, 'bs']]) {
+    if (!(esperado[moneda] > 0)) { recibido[moneda] = 0; continue; }
+    const r = leerRecibido(texto);
+    if (r.error) return { error: r.error, campo };
+    recibido[moneda] = r.valor;
+  }
+  const diferencia = !igual(esperado, recibido);
+  const nota = String(motivo || '').replace(/\s+/g, ' ').trim();
+  if (diferencia && !nota) return { error: 'El monto recibido es distinto: escribe por qué.', campo: 'motivo' };
+  if (nota.length > MAX_MOTIVO_CAJA) return { error: `El motivo es demasiado largo (máximo ${MAX_MOTIVO_CAJA} caracteres).`, campo: 'motivo' };
+  const detalle = `Recibido ${textoEfectivo(recibido)}${diferencia ? ` de ${textoEfectivo(esperado)}. Motivo: ${nota}` : ''}`;
+  return {
+    datos: {
+      ticketId: String(pago.ticketId),
+      codigo: String(pago.codigo || '').slice(0, 40),
+      tecnico: String(pago.tecnico || '').slice(0, 100),
+      esperadoUsd: esperado[MONEDA_USD],
+      esperadoBs: esperado[MONEDA_BS],
+      recibidoUsd: recibido[MONEDA_USD],
+      recibidoBs: recibido[MONEDA_BS],
+      diferencia,
+      motivo: diferencia ? nota : '',
+      por,
+      en: ahora,
+      historial: [...(previo?.historial || []), { en: ahora, por, detalle }].slice(-20),
+    },
+  };
+}
+
+// La lista de Caja: cada pago con efectivo con su recepción. `pagos`: documentos de pagosOrdenes; `recibos`: { id de la orden: recibo }.
+export function filasDeCaja(pagos, recibos, opciones) {
+  return (pagos || [])
+    .filter((p) => pasaPorCaja(p, opciones))
+    .map((p) => {
+      const recibo = recibos?.[String(p.ticketId)] || null;
+      return { id: String(p.ticketId), pago: p, recibo, estado: estadoDeCaja(p, recibo, opciones), efectivo: efectivoDe(p) };
+    })
+    .sort((a, b) => (Number(a.pago.registradoEn) || 0) - (Number(b.pago.registradoEn) || 0));
+}
+
+// La pantalla no lee toda la historia: lee desde la `marca`, una fecha antes de la cual se comprobó que no queda ningún efectivo por recibir (sin marca, desde que existe el módulo).
+// `hoy`: "AAAA-MM-DD". Devuelve { normal, desde }: `normal`, el principio de los últimos DIAS_DE_CAJA días; `desde`, desde dónde hay que leer.
+export function ventanaDeCaja(hoy, marca, { inicio = inicioDeCaja() } = {}) {
+  const normal = Math.max(inicio, inicioDelDia(hoy) - DIAS_DE_CAJA * DIA_MS);
+  return { normal, desde: Math.max(inicio, Math.min(normal, Number(marca) > 0 ? Number(marca) : inicio)) };
+}
+
+// La marca que corresponde a lo leído: el día del efectivo pendiente más antiguo o, si ninguno es anterior a la ventana normal, el principio de esta. `filas`: TODO lo leído, sin filtrar.
+export function marcaQueCorresponde(filas, { normal, inicio = inicioDeCaja() }) {
+  const pendientes = (filas || []).filter((f) => f.estado === 'PENDIENTE').map((f) => inicioDelDia(diaDe(Number(f.pago.registradoEn))));
+  return Math.max(inicio, Math.min(normal, ...pendientes));
+}
+
+// ¿Hay que guardarla? Sí la primera vez y siempre que tenga que retroceder; para adelantarla, solo cuando la ventana guardada ya sobra en más de HOLGURA_DE_LA_MARCA_DIAS.
+export const debeGuardarMarca = (guardada, nueva) => !(Number(guardada) > 0) || nueva < guardada || nueva - guardada > HOLGURA_DE_LA_MARCA_DIAS * DIA_MS;
+
+export function sumaEfectivo(filas, montos = (f) => f.efectivo) {
+  return (filas || []).reduce((t, f) => ({ [MONEDA_USD]: redondear(t[MONEDA_USD] + (montos(f)?.[MONEDA_USD] || 0)), [MONEDA_BS]: redondear(t[MONEDA_BS] + (montos(f)?.[MONEDA_BS] || 0)) }), { [MONEDA_USD]: 0, [MONEDA_BS]: 0 });
+}

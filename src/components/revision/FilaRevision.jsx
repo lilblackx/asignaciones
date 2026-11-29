@@ -1,3 +1,4 @@
+import { MENSAJE_PENDIENTE_CAJA, efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
 import { CheckCircle2, PauseCircle, Pencil, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import BuscadorOrden from '../BuscadorOrden';
@@ -8,7 +9,7 @@ import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
 import { tieneDetalles } from '../../utils/detallesOrden';
-import { ETIQUETA_REVISION, MAX_MOTIVO_REVISION, motivoNoAprobable, motivoSinDetalles, motivoSinPago, textoEscaladaRevision } from '../../utils/revisionPagos';
+import { ETIQUETA_REVISION, MAX_MOTIVO_REVISION, motivoNoAprobable, motivoSinCaja, motivoSinDetalles, motivoSinPago, textoEscaladaRevision } from '../../utils/revisionPagos';
 import { parseMontoAjuste } from '../../utils/ajustes';
 import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
 import { buscarOrdenesGarantia, datosGarantia } from '../../utils/garantia';
@@ -93,7 +94,10 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const bloqueo = estado === 'APROBADA' ? '' : motivoNoAprobable(item);
   const sinPago = estado === 'APROBADA' ? '' : motivoSinPago(item);
   const sinDetalles = estado === 'APROBADA' ? '' : motivoSinDetalles(item);
-  const problema = bloqueo || sinPago || sinDetalles;
+  const sinCaja = estado === 'APROBADA' || sinPago ? '' : motivoSinCaja(item);
+  const problema = bloqueo || sinPago || sinCaja || sinDetalles;
+  // Lo que anotó Caja, si el pago llevaba efectivo y la recepción sigue valiendo.
+  const recibo = item.caja && recepcionVigente(item.caja, item.orden.pagoCliente) ? item.caja : null;
   const esGarantiaDeOtro = Boolean(item.garantiaDe);
   const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre || '';
   const conceptos = [{ value: '', label: item.conceptoOriginal ? `Sin cambio (${nombreConcepto(item.conceptoOriginal)})` : 'Elige el concepto' }, ...CONCEPTOS_PAGO.map((c) => ({ value: c.id, label: c.nombre }))];
@@ -126,15 +130,19 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {item.corregida && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Corregida: {[item.revision?.tecnicoCorregido && `técnico ${item.revision.tecnicoCorregido} (era ${item.tecnicoOriginal})`, item.revision?.conceptoCorregido && `concepto ${nombreConcepto(item.revision.conceptoCorregido)}${item.conceptoOriginal ? ` (era ${nombreConcepto(item.conceptoOriginal)})` : ''}`].filter(Boolean).join(' · ')}</p>}
           {item.cambioDespues && <p className="text-xs font-bold text-amber-800 dark:text-amber-300">La orden cambió después de revisarse: hay que revisarla otra vez.</p>}
           {sinPago && <Aviso nivel="atencion" compact titulo="Falta el pago del cliente">Lo registra el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</Aviso>}
+          {sinCaja && <Aviso nivel="atencion" compact titulo={MENSAJE_PENDIENTE_CAJA}>Falta que Caja reciba {textoEfectivo(efectivoDe(item.orden.pagoCliente))} en efectivo. No se puede aprobar hasta entonces.</Aviso>}
           {sinDetalles && !sinPago && <Aviso nivel="atencion" compact>{sinDetalles}</Aviso>}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
+          {recibo && (recibo.diferencia
+            ? <Aviso nivel="atencion" compact titulo="Caja recibió un monto distinto">Recibió {textoEfectivo(recibidoDelRecibo(recibo))} de {textoEfectivo(esperadoDelRecibo(recibo))} en efectivo ({recibo.por}). Motivo: {recibo.motivo}</Aviso>
+            : <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>)}
           <VerFotosOrden orden={item.orden} className="mt-0.5" />
           {item.revision?.motivo && <p className={TEXTO_SUAVE}>Motivo: {item.revision.motivo} · {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision && <p className={TEXTO_SUAVE}>Aprobada por {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision?.sinDetalles && !tieneDetalles(item.orden) && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Aprobada sin los detalles de la orden (fotos): {item.revision.sinDetalles}</p>}
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className={`${CHIP} ${CHIP_ESTADO[estado]}`}>{ETIQUETA_REVISION[estado]}</span>
+          <span className={`${CHIP} ${sinCaja && estado === 'PENDIENTE' ? 'bg-orange-700 text-white' : CHIP_ESTADO[estado]}`}>{sinCaja && estado === 'PENDIENTE' ? 'Pendiente de caja' : ETIQUETA_REVISION[estado]}</span>
           <span className="text-right">
             <span className="block text-sm font-bold tabular-nums text-foreground">{dolares(precio)}</span>
             {tasa > 0 && <span className="block text-xs font-bold tabular-nums text-muted-foreground">{bolivares(aBs(precio, tasa))}</span>}

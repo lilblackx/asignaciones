@@ -13,12 +13,13 @@ const PromotoraApp = lazy(() => import('./components/PromotoraApp'));
 const FinanzasApp = lazy(() => import('./components/FinanzasApp'));
 const InfraestructuraApp = lazy(() => import('./components/InfraestructuraApp'));
 const AdministracionApp = lazy(() => import('./components/AdministracionApp'));
+const CajaApp = lazy(() => import('./components/CajaApp'));
 
-const PANTALLAS = { [ROLES.ALMACEN]: AlmacenApp, [ROLES.PROMOTORA]: PromotoraApp, [ROLES.FINANZAS]: FinanzasApp, [ROLES.INFRAESTRUCTURA]: InfraestructuraApp, [ROLES.ADMINISTRACION]: AdministracionApp };
+const PANTALLAS = { [ROLES.ALMACEN]: AlmacenApp, [ROLES.PROMOTORA]: PromotoraApp, [ROLES.FINANZAS]: FinanzasApp, [ROLES.INFRAESTRUCTURA]: InfraestructuraApp, [ROLES.ADMINISTRACION]: AdministracionApp, [ROLES.CAJA]: CajaApp };
 
 // Los módulos que el ADMINISTRADOR abre desde el menú lateral de la oficina: se ven dentro del marco, a la derecha del menú (la oficina sigue montada, oculta, con su estado). Almacén no
 // está aquí: App lo pinta con el módulo de Materiales que ya tiene cargado.
-const MODULOS_ADMIN = { FINANZAS: FinanzasApp, PROMOTORA: PromotoraApp, INFRAESTRUCTURA: InfraestructuraApp, ADMINISTRACION: AdministracionApp };
+const MODULOS_ADMIN = { FINANZAS: FinanzasApp, PROMOTORA: PromotoraApp, INFRAESTRUCTURA: InfraestructuraApp, ADMINISTRACION: AdministracionApp, CAJA: CajaApp };
 
 // Los comprobantes de pago los ven el ADMIN, Administración, Finanzas y el técnico de la orden (ver storage.rules).
 const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];

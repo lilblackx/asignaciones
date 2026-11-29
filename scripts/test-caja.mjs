@@ -1,0 +1,79 @@
+// Prueba Caja (utils/caja): qué pagos pasan por ella, lo que se anota al recibir, cuándo deja de valer y cómo frena la aprobación en Revisión. No necesita el emulador.
+// Uso: `node scripts/test-caja.mjs`.
+import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
+import { aprobarPendientes, armarRevision, motivoSinCaja as barrera } from '../src/utils/revisionPagos.js';
+
+let failures = 0;
+function check(name, actual, esperado) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(esperado);
+  if (a === e) console.log(`PASS  ${name}`);
+  else { failures++; console.log(`FAIL  ${name}\n      esperado ${e}\n      llegó    ${a}`); }
+}
+
+const desde = { desde: '2026-11-20' };
+const EN = Date.parse('2026-11-25T10:00:00-04:00');
+const parte = (forma, moneda, monto) => ({ forma, moneda, monto, banco: '', referencia: '', cuentaEmpresa: '', pagadoEn: EN });
+const pagoDe = (partes, extra = {}) => ({ tipo: 'PAGO', pago: partes[0], ...(partes.length > 1 ? { pagos: partes } : {}), registradoEn: EN, ...extra });
+const efectivo = pagoDe([parte('Efectivo', 'USD', 10)]);
+const mixto = pagoDe([parte('Pago móvil', 'BS', 3000), parte('Efectivo', 'USD', 5), parte('Efectivo', 'BS', 1500.5)]);
+const movil = pagoDe([parte('Pago móvil', 'BS', 5696)]);
+
+check('el efectivo se suma por moneda, también el de un pago mixto', [efectivoDe(efectivo), efectivoDe(mixto), efectivoDe(movil)], [{ USD: 10, BS: 0 }, { USD: 5, BS: 1500.5 }, null]);
+check('pasan por Caja los pagos con efectivo desde que existe el módulo', [pasaPorCaja(efectivo, desde), pasaPorCaja(mixto, desde), pasaPorCaja(movil, desde), pasaPorCaja({ ...efectivo, registradoEn: Date.parse('2026-11-19T23:00:00-04:00') }, desde)], [true, true, false, false]);
+check('el texto del efectivo', [textoEfectivo(efectivoDe(mixto)), textoEfectivo({ USD: 0, BS: 0 })], ['5 $ + 1.500,5 Bs', '0']);
+
+const documento = { ...efectivo, ticketId: 'o1', codigo: 'A1', tecnico: 'GERARDO MOLERO' };
+const opciones = { por: 'caja', ahora: EN + 1000 };
+const completo = armarRecibo(documento, { usd: '10,00' }, opciones).datos;
+check('recibido completo: sin diferencia ni motivo', [completo.esperadoUsd, completo.recibidoUsd, completo.diferencia, completo.motivo, completo.historial.length], [10, 10, false, '', 1]);
+check('un monto distinto exige motivo', armarRecibo(documento, { usd: '8,00' }, opciones).campo, 'motivo');
+const menos = armarRecibo(documento, { usd: '8,00', motivo: 'Entregó 8 $' }, opciones).datos;
+check('con motivo queda marcado con la diferencia', [menos.recibidoUsd, menos.diferencia, menos.motivo], [8, true, 'Entregó 8 $']);
+check('no entregó nada también se puede anotar, con motivo', armarRecibo(documento, { usd: '0,00', motivo: 'No lo entregó' }, opciones).datos.recibidoUsd, 0);
+check('un monto mal escrito no se guarda', armarRecibo(documento, { usd: 'abc', motivo: 'x' }, opciones).campo, 'usd');
+
+check('sin recepción está pendiente; con ella, recibido', [estadoDeCaja(efectivo, null, desde), estadoDeCaja(efectivo, completo, desde), estadoDeCaja(movil, null, desde)], ['PENDIENTE', 'RECIBIDO', '']);
+check('con diferencia también cuenta como recibido y la orden sigue', estadoDeCaja(efectivo, menos, desde), 'RECIBIDO');
+const corregido = pagoDe([parte('Efectivo', 'USD', 15)], { corregidoEn: EN + 5000 });
+check('si el pago se corrige después y cambia el efectivo, hay que recibirlo otra vez', [recepcionVigente(completo, corregido), estadoDeCaja(corregido, completo, desde)], [false, 'PENDIENTE']);
+check('una copia más vieja del pago (orden archivada) no invalida la recepción posterior', recepcionVigente({ ...completo, esperadoUsd: 12, en: EN + 9000 }, efectivo), true);
+
+const orden = { id: 'o1', codigo: 'A1', estado: 'FINALIZADO', tecnico: 'GERARDO MOLERO', pagoCliente: efectivo };
+check('el motivo que se ve', motivoSinCaja(orden, null, desde).startsWith(`${MENSAJE_PENDIENTE_CAJA}: falta que Caja reciba 10 $`), true);
+check('recibida, o pagada de otra forma, no la frena', [motivoSinCaja(orden, completo, desde), motivoSinCaja({ ...orden, pagoCliente: movil }, null, desde), motivoSinCaja({ ...orden, pagoCliente: { tipo: 'DESPUES', pago: null, registradoEn: EN } }, null, desde)], ['', '', '']);
+
+// Revisión usa la fecha real del módulo: un pago registrado hoy mismo.
+const HOY = Date.now();
+const ordenHoy = { ...orden, pagoCliente: { ...efectivo, registradoEn: HOY } };
+const item = { clave: 'o1', orden: ordenHoy, tecnico: 'GERARDO MOLERO', tecnicoOriginal: 'GERARDO MOLERO', concepto: 'AVERIA', conceptoOriginal: 'AVERIA', estadoRevision: 'PENDIENTE', dia: '2026-11-25', firma: 'f' };
+const recibida = { ...item, caja: { ...completo, en: HOY + 1 } };
+check('Revisión no la aprueba mientras Caja no reciba', [armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY }).error?.startsWith(MENSAJE_PENDIENTE_CAJA), Boolean(barrera(item))], [true, true]);
+check('aunque se pida aprobar sin detalles', armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY, sinDetalles: 'motivo' }).error?.startsWith(MENSAJE_PENDIENTE_CAJA), true);
+check('con la recepción sigue el flujo normal', armarRevision(recibida, 'APROBAR', { por: 'admin', ahora: HOY }).datos?.estado, 'APROBADA');
+check('se puede retener o excluir aunque falte Caja', [armarRevision(item, 'RETENER', { por: 'admin', ahora: HOY, motivo: 'revisar' }).datos?.estado, armarRevision(item, 'EXCLUIR', { por: 'admin', ahora: HOY, motivo: 'no va' }).datos?.estado], ['RETENIDA', 'EXCLUIDA']);
+const bloque = aprobarPendientes([item, { ...recibida, clave: 'o2' }], { por: 'admin', ahora: HOY });
+check('aprobar en bloque deja fuera la que espera a Caja y dice por qué', [bloque.documentos.map((d) => d.id), bloque.omitidas.map((o) => o.sinCaja)], [['o2'], [true]]);
+
+const filas = filasDeCaja([{ ...documento, ticketId: 'o2', registradoEn: EN + 10 }, documento, { ...movil, ticketId: 'o3' }], { o1: completo }, desde);
+check('la lista de Caja: solo lo que lleva efectivo, lo más viejo primero y con su estado', filas.map((f) => [f.id, f.estado]), [['o1', 'RECIBIDO'], ['o2', 'PENDIENTE']]);
+check('la suma por recibir', sumaEfectivo(filas.filter((f) => f.estado === 'PENDIENTE')), { USD: 10, BS: 0 });
+
+// --- Lo pendiente sale siempre, tenga la antigüedad que tenga ---
+const dia = (iso) => Date.parse(`${iso}T00:00:00-04:00`);
+const inicio = dia('2026-01-01');
+const HOY_ISO = '2026-12-01';
+const normal = dia('2026-10-02');
+check('sin marca se lee desde que existe el módulo', ventanaDeCaja(HOY_ISO, 0, { inicio }), { normal, desde: inicio });
+check('con un pendiente viejo se lee desde su día', ventanaDeCaja(HOY_ISO, dia('2026-03-10'), { inicio }).desde, dia('2026-03-10'));
+check('con la marca al día, solo los últimos 60', [ventanaDeCaja(HOY_ISO, normal, { inicio }).desde, ventanaDeCaja(HOY_ISO, dia('2026-11-20'), { inicio }).desde], [normal, normal]);
+check('nunca antes de que existiera el módulo', ventanaDeCaja('2026-01-10', dia('2025-01-01'), { inicio }), { normal: inicio, desde: inicio });
+const fila = (estado, iso) => ({ estado, pago: { registradoEn: dia(iso) + 15 * 3600000 } });
+check('la marca es el día del pendiente más antiguo', marcaQueCorresponde([fila('RECIBIDO', '2026-02-01'), fila('PENDIENTE', '2026-03-10'), fila('PENDIENTE', '2026-11-01')], { normal, inicio }), dia('2026-03-10'));
+check('lo ya recibido no la retiene, y un pendiente reciente tampoco', marcaQueCorresponde([fila('RECIBIDO', '2026-02-01'), fila('PENDIENTE', '2026-11-01')], { normal, inicio }), normal);
+check('sin nada pendiente, la ventana normal', marcaQueCorresponde([], { normal, inicio }), normal);
+check('se guarda la primera vez y siempre que retrocede', [debeGuardarMarca(0, normal), debeGuardarMarca(normal, dia('2026-03-10'))], [true, true]);
+check('para adelantarla espera a que sobren más de 7 días (no se relee todo cada día)', [debeGuardarMarca(normal, normal), debeGuardarMarca(normal, normal + 7 * 86400000), debeGuardarMarca(normal, normal + 8 * 86400000)], [false, false, true]);
+
+if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
+console.log('\nTodas las pruebas pasaron');

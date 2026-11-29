@@ -64,6 +64,7 @@ await upsertUser({ username: 'tecnico2', password: 'Tecnico1234', nombre: 'Reine
 await upsertUser({ username: 'almacen', password: 'Almacen1234', nombre: 'Almacén Demo', role: 'ALMACEN' });
 await upsertUser({ username: 'finanzas', password: 'Finanzas1234', nombre: 'Finanzas Demo', role: 'FINANZAS' });
 await upsertUser({ username: 'administracion', password: 'Administracion1234', nombre: 'Administración Demo', role: 'ADMINISTRACION' });
+await upsertUser({ username: 'caja', password: 'Caja1234', nombre: 'Caja Demo', role: 'CAJA' });
 await upsertUser({ username: 'infra', password: 'Infra1234', nombre: 'Infraestructura Demo', role: 'INFRAESTRUCTURA' });
 await upsertUser({ username: 'promotora', password: 'Promotora1234', nombre: 'Promotora Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Sariana'] });
 await upsertUser({ username: 'promotora2', password: 'Promotora1234', nombre: 'Promotor Demo', role: 'PROMOTORA', puedeCrearVentas: true, promotoraNombres: ['Alexis Añez'] });

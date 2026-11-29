@@ -95,6 +95,11 @@ service cloud.firestore {
       return esRol(appId, 'ADMINISTRACION');
     }
 
+    // CAJA recibe el efectivo que entregan los técnicos (cajaRecibos, más abajo): lee los pagos y escribe solo sus recepciones. El ADMIN también.
+    function isCajaRole(appId) {
+      return esRol(appId, 'CAJA');
+    }
+
     function llevaAdministracion(appId) {
       return isAdminUser(appId) || isAdministracionRole(appId);
     }
@@ -1206,7 +1211,7 @@ service cloud.firestore {
       }
 
       // FINANZAS ve el pago, completo y en cualquier estado, de una instalación y de un cambio de equipo (y de ningún otro tipo de orden). Va con igualdades para que sus consultas por tipo se puedan comprobar.
-      allow read: if llevaAdministracion(appId) || isUsuarioRole(appId) || (isTecnicoRole(appId) && resource.data.tecnico == tecnicoAsociado(appId))
+      allow read: if llevaAdministracion(appId) || isCajaRole(appId) || isUsuarioRole(appId) || (isTecnicoRole(appId) && resource.data.tecnico == tecnicoAsociado(appId))
         || (isFinanzasRole(appId) && (resource.data.tipoTrabajo == 'INSTALACIÓN' || resource.data.tipoTrabajo == 'CAMBIO DE EQUIPO' || resource.data.tipoVisita == 'CAMBIO_EQUIPO'));
       // INFRAESTRUCTURA con permiso de historial lee el pago de una orden por su id (no la lista), para el Detalle de la orden del historial.
       allow get: if infraVeHistorial(appId);
@@ -1225,6 +1230,44 @@ service cloud.firestore {
         && request.resource.data.historial.size() > resource.data.historial.size()
         && request.resource.data.historial.hasAll(resource.data.historial);
       allow delete: if false;
+    }
+
+    // Lo que Caja recibió en efectivo por una orden (ver src/utils/caja.js; el id es el de la orden y de su pago). Lo escriben CAJA y ADMIN, siempre a su nombre y sobre un pago que existe; si lo recibido no es
+    // lo registrado, con motivo. CAJA solo vuelve a escribir una recepción si el efectivo del pago cambió; corregir o anular una ya hecha es del ADMIN. Lo leen CAJA y ADMIN (Revisión).
+    match /artifacts/{appId}/public/data/cajaRecibos/{ticketId} {
+      function reciboValido(appId) {
+        let r = request.resource.data;
+        return r.keys().hasOnly(['ticketId', 'codigo', 'tecnico', 'esperadoUsd', 'esperadoBs', 'recibidoUsd', 'recibidoBs', 'diferencia', 'motivo', 'por', 'en', 'historial'])
+          && r.ticketId == ticketId
+          && r.codigo is string && r.codigo.size() <= 40
+          && r.tecnico is string && r.tecnico.size() <= 100
+          && r.esperadoUsd is number && r.esperadoUsd >= 0 && r.esperadoBs is number && r.esperadoBs >= 0
+          && r.esperadoUsd + r.esperadoBs > 0
+          && r.recibidoUsd is number && r.recibidoUsd >= 0 && r.recibidoUsd <= 999999999
+          && r.recibidoBs is number && r.recibidoBs >= 0 && r.recibidoBs <= 999999999
+          && r.diferencia == (r.recibidoUsd != r.esperadoUsd || r.recibidoBs != r.esperadoBs)
+          && r.motivo is string && r.motivo.size() <= 300 && (r.diferencia == false || r.motivo.size() > 0)
+          && r.por == usuarioFinanzas(appId) && r.por != ''
+          && r.en is int
+          && r.historial is list && r.historial.size() >= 1 && r.historial.size() <= 20
+          && exists(/databases/$(database)/documents/artifacts/$(appId)/public/data/pagosOrdenes/$(ticketId));
+      }
+      // `resource == null`: la pantalla lee la recepción dentro de la transacción antes de crearla.
+      allow read: if isAdminUser(appId) || isCajaRole(appId);
+      allow create: if (isAdminUser(appId) || isCajaRole(appId)) && reciboValido(appId);
+      allow update: if reciboValido(appId)
+        && (isAdminUser(appId)
+          || (isCajaRole(appId) && (request.resource.data.esperadoUsd != resource.data.esperadoUsd || request.resource.data.esperadoBs != resource.data.esperadoBs)));
+      allow delete: if isAdminUser(appId);
+    }
+
+    // Desde dónde lee la pantalla de Caja (`desde`, ver ventanaDeCaja en src/utils/caja.js): la fecha antes de la cual ya no queda efectivo por recibir. La escriben CAJA (aquí) y el ADMIN (por la regla general de config).
+    match /artifacts/{appId}/public/data/config/caja {
+      allow create, update: if isCajaRole(appId)
+        && request.resource.data.keys().hasOnly(['desde', 'por', 'en'])
+        && request.resource.data.desde is int && request.resource.data.desde >= 0 && request.resource.data.desde <= request.time.toMillis()
+        && request.resource.data.por == usuarioFinanzas(appId)
+        && request.resource.data.en is int;
     }
 
     // Las referencias de pago ya usadas (un documento por referencia, con la forma de pago, el banco y el número ya normalizados como id): así dos técnicos no pueden

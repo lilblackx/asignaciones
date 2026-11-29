@@ -92,16 +92,17 @@ export const TIPOS_POR_TRABAJO = {
 // ALMACEN: solo ve el módulo de Materiales. PROMOTORA: solo ve el estado de las instalaciones. Ninguno de los dos edita nada.
 // FINANZAS: ve los cobros y los reportes de las órdenes (sin tocarlas) y lleva la conciliación de cobros y el pago a técnicos.
 // INFRAESTRUCTURA: ve las instalaciones realizadas con la NAP y el puerto de cada cliente nuevo (solo lectura).
+// CAJA: recibe el efectivo que entregan los técnicos (ver utils/caja); lee los pagos y escribe solo sus recepciones.
 // ADMINISTRACION: concilia los pagos que los clientes hacen por las órdenes (ve las órdenes en solo lectura y escribe solo esos pagos).
 // Cómo se muestra cada rol, con mayúscula inicial. El valor guardado en el perfil (y que usan las reglas) no cambia: PROMOTORA se ve "Ventas".
-const ETIQUETAS_ROL = { ADMIN: 'Admin', USUARIO: 'Usuario', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Ventas', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
+const ETIQUETAS_ROL = { CAJA: 'Caja', ADMIN: 'Admin', USUARIO: 'Usuario', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Ventas', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
 export const etiquetaRol = (rol) => ETIQUETAS_ROL[rol] || rol;
 
 // El módulo y el rol ADMINISTRACION (conciliar los pagos de los clientes). En false no hay menú, ni cuenta que crear, ni avisos; el técnico igual registra el pago de cada orden y
 // FINANZAS lo ve en su sección "Pagos de clientes" (siempre como "Registrado"). En true hay que crear la cuenta en Usuarios.
 export const ADMINISTRACION_ACTIVA = true;
 
-export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION' };
+export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA' };
 
 // Firebase Auth requires an email-shaped identifier. Usuarios inician sesión solo
 // con su nombre de usuario; este dominio ficticio nunca recibe correos reales.
