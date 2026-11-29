@@ -1,0 +1,94 @@
+/* El scrollbar de toda la app, en un solo sitio: una línea fina color arena (el gris cálido del fondo), sin pista ni flechas, que engorda al pasar el cursor y se marca más al arrastrarla.
+   Se aplica solo a todo lo que se desplaza (página, listas, ventanas y menús): ningún componente tiene que pedirlo. Los colores se cambian en las variables de aquí abajo.
+   Es el scrollbar del navegador con otro aspecto: la rueda, el dedo, el teclado y los lectores de pantalla siguen igual. En el celular el sistema puede dibujar el suyo, que aparece solo al deslizar. */
+:root {
+  /* En reposo se distingue del fondo y de las tarjetas con al menos 3:1. */
+  --scroll-thumb: #8f8174;
+  --scroll-thumb-hover: #6b5d51;
+  --scroll-thumb-active: #4a3f36;
+}
+.dark,
+html:has(#root > .dark) {
+  --scroll-thumb: #7d7065;
+  --scroll-thumb-hover: #b3a497;
+  --scroll-thumb-active: #d1c5ba;
+}
+
+/* El fondo de la página va también en <html>: como la barra no tiene pista, sin esto quedaba detrás una franja blanca. El tema oscuro cuelga de un contenedor de la app, no de <html>. */
+html {
+  background-color: var(--background);
+}
+html:has(#root > .dark) {
+  background-color: #0c0a09;
+}
+
+/* Chrome, Brave, Edge y Safari. Aquí no se declaran scrollbar-width ni scrollbar-color: con ellos Chrome ignora estas reglas y vuelve al scrollbar del sistema. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Separado de las puntas para no chocar con las esquinas redondeadas de las ventanas y tarjetas. */
+::-webkit-scrollbar-track:vertical { margin-block: 10px; }
+::-webkit-scrollbar-track:horizontal { margin-inline: 10px; }
+::-webkit-scrollbar-button {
+  display: none;
+}
+/* La zona que se agarra mide los 12 px; lo que se ve son 4 px, porque el borde es transparente. */
+::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 9999px;
+  min-height: 48px;
+  min-width: 48px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+  border-width: 2px;
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scroll-thumb-active);
+  border-width: 2px;
+}
+
+/* Firefox: solo admite el color (la forma es la suya). Se deja el ancho normal, para que se pueda agarrar sin dificultad. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+
+/* Quien pide más contraste en su sistema lo ve en negro (o blanco, en oscuro) y siempre grueso. */
+@media (prefers-contrast: more) {
+  :root {
+    --scroll-thumb: #000000;
+    --scroll-thumb-hover: #000000;
+    --scroll-thumb-active: #000000;
+  }
+  .dark,
+  html:has(#root > .dark) {
+    --scroll-thumb: #ffffff;
+    --scroll-thumb-hover: #ffffff;
+    --scroll-thumb-active: #ffffff;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-width: 2px;
+  }
+}
+@media (forced-colors: active) {
+  ::-webkit-scrollbar-thumb {
+    background-color: CanvasText;
+  }
+}
+
+/* Excepción: la lista de módulos del menú lateral va sin barra (un degradado sobre el pie avisa de que sigue; la rueda, el dedo y el teclado la mueven). */
+.lista-menu {
+  scrollbar-width: none;
+}
+.lista-menu::-webkit-scrollbar {
+  display: none;
+}
