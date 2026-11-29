@@ -9,6 +9,7 @@ import Boton from '../Boton';
 import Interruptor from '../Interruptor';
 import { legible } from '../../utils/nombreTecnico';
 import SelectMenu from '../SelectMenu';
+import ContenidoConPie from '../ContenidoConPie';
 import EstadoVacio from '../EstadoVacio';
 import { CAMPO_FORMULARIO, ETIQUETA_CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
 
@@ -105,6 +106,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-4xl max-h-[90dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={Users} titulo="Técnicos" onClose={onClose} enPagina={enPagina} />
         <div className={`flex-1 overflow-y-auto bg-fondo p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
+          <ContenidoConPie activo={enPagina}>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
 
             {/* Los técnicos: una tarjeta por persona, con su avatar de color, el interruptor de activo y (solo quien gestiona los envíos) su nombre en el inventario. */}
@@ -227,6 +229,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
               </form>
             </div>
           </div>
+          </ContenidoConPie>
         </div>
       </div>
     </Modal>

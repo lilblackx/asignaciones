@@ -5,6 +5,7 @@ import EncabezadoModulo from '../EncabezadoModulo';
 import FormasPagoEditor from './FormasPagoEditor';
 import { diasDesactualizada } from '../../utils/tasa';
 import Spinner from '../Spinner';
+import PieVersion from '../PieVersion';
 import Boton from '../Boton';
 import { TARJETA, TITULO_SECCION, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
@@ -165,6 +166,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
             </div>
           </div>
         )}
+        {enPagina && <PieVersion className="mt-auto shrink-0" />}
       </div>
     </Modal>
   );

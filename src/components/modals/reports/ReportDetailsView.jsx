@@ -1,3 +1,4 @@
+import ContenidoConPie from '../../ContenidoConPie';
 import { FileText, MessageSquareText, Wrench } from 'lucide-react';
 import NombreTecnico from '../../NombreTecnico';
 import BotonExportar from '../../BotonExportar';
@@ -19,7 +20,7 @@ function EstadoOrden({ ticket }) {
   );
 }
 
-export default function ReportDetailsView({ report, getTecnicoColor, onBack, onClose }) {
+export default function ReportDetailsView({ report, getTecnicoColor, onBack, onClose, enPagina = false }) {
   const conCanceladas = report.canceladas !== undefined;
   return (
     <>
@@ -34,6 +35,7 @@ export default function ReportDetailsView({ report, getTecnicoColor, onBack, onC
       />
 
       <div className={`p-6 overflow-y-auto flex-1 bg-fondo ${CENTRADO_AMPLIO}`}>
+        <ContenidoConPie activo={enPagina}>
         <button onClick={onBack} className="lg:hidden mb-4 text-xs font-bold bg-card border border-input hover:bg-secondary text-foreground px-3 py-1.5 rounded-boton transition-colors">← Volver al historial</button>
         <div className="bg-card p-5 rounded-card border border-border shadow-sm mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
@@ -146,6 +148,7 @@ export default function ReportDetailsView({ report, getTecnicoColor, onBack, onC
             </div>
           ))}
         </div>
+        </ContenidoConPie>
       </div>
     </>
   );

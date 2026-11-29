@@ -3,6 +3,7 @@ import { ChevronDown, LocateFixed, PauseCircle, Route, Settings, UserX } from 'l
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
+import PieVersion from './PieVersion';
 import EstadoSistema from './EstadoSistema';
 import { TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { FUNCIONES } from '../utils/funciones';
@@ -182,6 +183,7 @@ export default function ConfiguracionView({ funciones, cargado, error, onCambiar
           </div>
           </div>
         </div>
+        {enPagina && <PieVersion className="mt-auto shrink-0" />}
       </div>
     </Modal>
   );

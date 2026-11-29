@@ -1,6 +1,7 @@
 import { BarChart, Search, X } from 'lucide-react';
 import ReportDetailsView from './reports/ReportDetailsView';
 import ArchivedSearchResults from './reports/ArchivedSearchResults';
+import ContenidoConPie from '../ContenidoConPie';
 import ReportsHistoryView from './reports/ReportsHistoryView';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
@@ -33,6 +34,7 @@ export default function ReportsModal({
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-4xl max-h-[90dvh] overflow-hidden border border-border flex flex-col ${PANEL_COMPLETO}`}>
         {selectedReportForDetails ? (
           <ReportDetailsView
+            enPagina={enPagina}
             report={selectedReportForDetails}
             getTecnicoColor={getTecnicoColor}
             onBack={() => setSelectedReportForDetails(null)}
@@ -43,6 +45,7 @@ export default function ReportsModal({
             <EncabezadoModulo Icono={BarChart} titulo="Cierre diario" onClose={closeModal} enPagina={enPagina} />
 
             <div className={`p-6 overflow-y-auto flex-1 bg-fondo ${CENTRADO_AMPLIO}`}>
+              <ContenidoConPie activo={enPagina}>
               <ReportsHistoryView
                 reports={reports}
                 hasMoreReports={hasMoreReports}
@@ -73,6 +76,7 @@ export default function ReportsModal({
                   />
                 ) : null}
               />
+              </ContenidoConPie>
             </div>
           </>
         )}

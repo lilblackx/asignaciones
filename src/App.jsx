@@ -673,7 +673,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   };
 
   const encabezadoMarco = { nombre: currentUserName || currentUser, rol: role, isDarkMode, setIsDarkMode, handleLogout, onAbrirMenu: () => setIsSidebarOpen(true) };
-  const enMarco = (titulo, Icono, hijo, contexto = '') => (isAdmin ? <PaginaMarco titulo={titulo} Icono={Icono} contexto={contexto} encabezado={encabezadoMarco}>{hijo}</PaginaMarco> : hijo);
+  // Los módulos que se desplazan por dentro ponen ellos el pie, al final de su lista.
+  const CON_PIE_DENTRO = ['Configuración', 'Técnicos', 'Usuarios', 'Cierre diario', 'Reportes', 'Historial de órdenes', 'Tasa y pagos', 'Envíos al inventario', 'Estaciones'];
+  const enMarco = (titulo, Icono, hijo, contexto = '') => (isAdmin ? <PaginaMarco titulo={titulo} Icono={Icono} contexto={contexto} encabezado={encabezadoMarco} pieDentro={CON_PIE_DENTRO.includes(titulo)}>{hijo}</PaginaMarco> : hijo);
 
   if (!authReady) {
     return <LoadingScreen isDarkMode={isDarkMode} connectionError={connectionError} />;

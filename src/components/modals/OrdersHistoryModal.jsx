@@ -23,6 +23,7 @@ import { BUSCADOR, CAMPO_FECHA, SELECTOR } from '../estilos';
 import { fallaVisible } from '../../utils/fallaVisible';
 import { oracion } from '../../utils/oracion';
 import EstadoVacio from '../EstadoVacio';
+import ContenidoConPie from '../ContenidoConPie';
 import { FilaDeslizable } from '../BarraFiltros';
 
 const PAGE_SIZE = 25;
@@ -197,7 +198,8 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
           </div>
         </div>
 
-        <div className={`p-4 sm:p-6 overflow-y-auto flex-1 bg-fondo space-y-3 ${CENTRADO_AMPLIO}`}>
+        <div className={`p-4 sm:p-6 overflow-y-auto flex-1 bg-fondo ${CENTRADO_AMPLIO}`}>
+          <ContenidoConPie activo={enPagina} className="space-y-3">
           {/* El encabezado de las columnas (solo PC), alineado con las filas. */}
           {shown.length > 0 && (
             <div className="hidden lg:flex gap-3 px-4 text-etiqueta font-bold text-muted-foreground">
@@ -286,6 +288,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
           {filtered.length > 0 && currentPage >= totalPages - 1 && (
             <AvisoCargarAnteriores variante="lista" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
           )}
+          </ContenidoConPie>
         </div>
 
         {totalPages > 1 && (

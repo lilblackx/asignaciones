@@ -27,6 +27,7 @@ import { useRegistroVnTa } from '../../hooks/useRegistroVnTa';
 import { rangoDe } from '../../utils/periodoReporte';
 import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import ContenidoConPie from '../ContenidoConPie';
 
 // Los reportes, agrupados por tema. Para sumar uno: agrega aquí su entrada y su vista más abajo.
 //   documento(contexto): el contenido del PDF y del Word (ver modelosReporte.js). contexto = { eventos, ordenes, rango, tecnico, metaHoras, contadores, tickets, ventana, ahora, generadoPor }.
@@ -236,6 +237,7 @@ export default function ReportesModal({
           )}
 
           <main className={`flex-1 min-w-0 overflow-y-auto bg-fondo px-4 sm:px-6 pb-6 ${enPagina ? '' : 'lg:pt-1'} ${CENTRADO_AMPLIO}`}>
+            <ContenidoConPie activo={enPagina}>
             <FiltrosReporte
               soloAcciones={reporte.sinFiltros}
               periodo={periodo}
@@ -289,6 +291,7 @@ export default function ReportesModal({
                 />
               )}
             </div>
+            </ContenidoConPie>
           </main>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, Refre
 import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
+import PieVersion from './PieVersion';
 import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
 import Spinner from './Spinner';
@@ -453,6 +454,7 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
             )}
           </section>
         </div>
+        {enPagina && <PieVersion className="mt-auto shrink-0" />}
       </div>
       {corrigiendo && <CorregirEnvioModal envio={corrigiendo} usuario={usuario} onReenviar={onReenviar} onClose={() => setCorrigiendo(null)} />}
     </Modal>

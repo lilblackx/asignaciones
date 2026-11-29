@@ -12,6 +12,7 @@ import { EN_LINEA_MS, avisosDePantalla, enLinea, haceCuanto, ordenarEstaciones }
 import { CUOTA_GRATIS, UMBRALES_PROYECTO } from '../utils/usoFirestore';
 import Aviso from './Aviso';
 import Cargando from './Cargando';
+import PieVersion from './PieVersion';
 import EstadoVacio from './EstadoVacio';
 import { etiquetaRol } from '../constants';
 
@@ -247,6 +248,7 @@ export default function EstacionesView({ enPagina = false, onClose }) {
             </ul>
           </section>
         </div>
+        {enPagina && <PieVersion className="mt-auto shrink-0" />}
       </div>
     </Modal>
   );

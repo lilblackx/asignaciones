@@ -266,7 +266,8 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
           )}
         </main>
         {plantillaDe && <PlantillaFinalModal orden={{ codigo: plantillaDe.codigo, nombre: plantillaDe.cliente }} texto={plantillaDe.plantilla} onCopy={copiar} onClose={() => setPlantillaDe(null)} />}
-        <PieVersion />
+        {/* En el Historial el pie va al final de la lista (ver ContenidoConPie): aquí quedaría siempre a la vista. */}
+        {!verHistorial && <PieVersion />}
       </div>
     </div>
   );

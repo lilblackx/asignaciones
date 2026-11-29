@@ -16,6 +16,7 @@ import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA,
 import Boton from '../Boton';
 import Chip from '../Chip';
 import EstadoVacio from '../EstadoVacio';
+import ContenidoConPie from '../ContenidoConPie';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -281,6 +282,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
         <EncabezadoModulo Icono={ShieldCheck} titulo="Usuarios" onClose={onClose} enPagina={enPagina} />
 
         <div className={`flex-1 overflow-y-auto bg-fondo p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
+          <ContenidoConPie activo={enPagina}>
           <div className={`grid gap-4 lg:items-start ${nuevoAbierto ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
           {/* Cuentas */}
           <section aria-label="Cuentas" className={`${TARJETA} overflow-hidden`}>
@@ -583,6 +585,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
           </section>
           )}
           </div>
+          </ContenidoConPie>
         </div>
       </div>
     </Modal>

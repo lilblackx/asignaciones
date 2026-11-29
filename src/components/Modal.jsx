@@ -10,7 +10,8 @@ const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), textarea:not([disab
 export const PANEL_COMPLETO = 'lg:max-w-none lg:h-dvh lg:max-h-dvh lg:rounded-none lg:border-0';
 // Rellena los costados del cuerpo para centrar el contenido con un ancho máximo (80 rem / 48 rem), sin tocar el relleno en móvil.
 // El mismo módulo como página dentro del marco del administrador (`enPagina`): ocupa el alto de la pantalla bajo el encabezado de la app, sin ventana ni borde.
-export const PANEL_PAGINA = 'w-full h-[calc(100dvh-96px-2rem)] overflow-y-auto bg-fondo flex flex-col';
+// `relative`: lo oculto con posición absoluta (los textos para lectores de pantalla, las casillas de los interruptores) queda dentro del panel; si se salía, alargaba la página con un tramo en blanco.
+export const PANEL_PAGINA = 'relative w-full h-[calc(100dvh-96px)] overflow-y-auto bg-fondo flex flex-col';
 // El amplio coincide con el encabezado de la página (EncabezadoSimple: 1400 px centrado con 1,5 rem de relleno): el contenido empieza donde empieza el título, en cualquier ancho de pantalla.
 export const CENTRADO_AMPLIO = 'lg:px-[max(1.5rem,calc((100%-1400px)/2+1.5rem))]';
 export const CENTRADO_ESTRECHO = 'lg:px-[max(1.5rem,calc((100%-48rem)/2))]';
