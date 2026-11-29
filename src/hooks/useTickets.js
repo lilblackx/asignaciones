@@ -1,3 +1,4 @@
+import { NOMBRE_VALIDACION_NAP, errorFotosNap, esValidacionNap, parseValidacionNap, textoPuertosNap, validacionNapCompleta } from '../utils/validacionNap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, query, where } from 'firebase/firestore';
 import { onSnapshot, setDoc, updateDoc, runTransaction } from '../lib/medidorFirestore.js';
@@ -37,7 +38,7 @@ import { llamarInventario, marcarEnvioInventario } from '../lib/inventario';
 import { emitirCobro, sincronizarCobroDeOrden } from '../lib/cobrosClientes';
 import { registrarPagoCliente, registrarPagoPendiente } from '../lib/pagosOrdenes';
 import { avisarCambioDeOrden } from '../lib/avisosOrdenPagada';
-import { ErrorDeFotos, subirDetallesDeOrden } from '../lib/fotosOrden';
+import { ErrorDeFotos, subirDetallesDeOrden, subirFotos } from '../lib/fotosOrden';
 import { faltanDetalles, tieneDetalles } from '../utils/detallesOrden';
 import { avisoDeCobro } from '../utils/cobrosClientes';
 import { cobroEsperadoDe, debePedirPagoCobro, debePedirPagoInstalacion, faltaElPago, piensaPagoCliente } from '../utils/pagoCliente';
@@ -795,7 +796,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   const createTicket = async (formData, extra = null) => {
     if (!firebaseUser || creandoRef.current) return;
     // Toda orden lleva el teléfono del cliente: el formulario lo exige y aquí se vuelve a comprobar.
-    if (!tieneTelefono(formData.telefono)) {
+    // Una validación de NAP no tiene cliente: solo se le exige la zona o dirección.
+    const validacionNap = esValidacionNap(formData.tipoTrabajo);
+    if (validacionNap && !String(formData.direccion || '').trim()) {
+      setToastMsg({ type: 'error', text: 'Escribe la zona o dirección de la NAP.' });
+      return false;
+    }
+    if (!validacionNap && !tieneTelefono(formData.telefono)) {
       setToastMsg({ type: 'error', text: MENSAJE_TELEFONO_OBLIGATORIO });
       return false;
     }
@@ -854,9 +861,12 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const datosPromotora = esInstalacion ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
     const nota = limpiarNotaCosto(costoNota);
     const datosPlan = esInstalacion && plan ? { ...fotoDePlan(plan), ...parseCostoInstalacion(costo, costoMoneda).valor, ...(nota ? { costoNota: nota } : {}) } : {};
+    // En una validación de NAP no se guarda lo que haya quedado escrito en campos del cliente que ya no se ven (se cambió el tipo de trabajo a mitad del formulario).
+    const sinCliente = esValidacionNap(formData.tipoTrabajo) ? { cedula: '', telefono: '', plantillaOriginal: '' } : null;
     const armarTicket = (codigo) => ({
       ...datosOrden,
-      nombre: nombrePersona(formData.nombre),
+      ...sinCliente,
+      nombre: sinCliente ? NOMBRE_VALIDACION_NAP : nombrePersona(formData.nombre),
       direccion: direccionCliente(formData.direccion),
       ...datosPromotora,
       ...datosPlan,
@@ -925,7 +935,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     }
 
     // Toda orden lleva el teléfono del cliente. Los técnicos no lo editan, así que no se les exige.
-    if (role !== 'TECNICO' && !tieneTelefono(editingTicket.telefono)) {
+    if (role !== 'TECNICO' && !esValidacionNap(editingTicket.tipoTrabajo) && !tieneTelefono(editingTicket.telefono)) {
       setToastMsg({ type: 'error', text: MENSAJE_TELEFONO_OBLIGATORIO });
       return false;
     }
@@ -980,6 +990,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     if (role === 'TECNICO' && editingTicket.estado === 'PRE-FINALIZADO' && originalTicket?.estado !== 'PRE-FINALIZADO'
       && esInstalacion(editingTicket.tipoTrabajo) && (!instalacionCompleta(editingTicket) || errorConectoresInstalacion(editingTicket.instalacion?.conectores) || errorSerialCaja(editingTicket.instalacion?.serial))) {
       setToastMsg({ type: 'error', text: 'En una instalación llena el serial, la VLAN, la NAP, el puerto, el metraje del drop, la posteadura, los puertos disponibles y los conectores usados con el botón "Pre-finalizar".' });
+      return false;
+    }
+
+    // Tampoco una validación de NAP sin los datos de la caja y sus fotos.
+    if (role === 'TECNICO' && editingTicket.estado === 'PRE-FINALIZADO' && originalTicket?.estado !== 'PRE-FINALIZADO'
+      && esValidacionNap(editingTicket.tipoTrabajo) && !validacionNapCompleta(editingTicket)) {
+      setToastMsg({ type: 'error', text: 'En una validación de NAP llena sus datos y sube las fotos con el botón "Pre-finalizar".' });
       return false;
     }
 
@@ -1130,7 +1147,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
 
   // `montoBs`: cobro que se le informa al técnico en este momento (solo con conector interno); se deja en el historial.
   // `instalacion`: serial, VLAN, posteadura, NAP y puerto que llena el técnico al instalar (ver utils/instalacion).
-  const preFinalizarTicket = async (ticket, { nap, observacionTecnico, potenciaDbm, potencia1490Dbm, tipoVisita, metrosCable, metrajeInicial, metrajeFinal, conectorExterno, conectorInterno, conectoresUsados, serialEquipo, tipoEquipoNuevo, vlanVisita, montoBs, instalacion } = {}) => {
+  const preFinalizarTicket = async (ticket, { nap, observacionTecnico, potenciaDbm, potencia1490Dbm, tipoVisita, metrosCable, metrajeInicial, metrajeFinal, conectorExterno, conectorInterno, conectoresUsados, serialEquipo, tipoEquipoNuevo, vlanVisita, montoBs, instalacion, validacionNap, fotos, onProgreso } = {}) => {
     if (!firebaseUser || !ticket) return;
 
     if (!(observacionTecnico || '').trim()) {
@@ -1225,10 +1242,31 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       ? datosVlanVisita(tipoVisita, vlanVisita)
       : {};
 
+    // Validación de NAP: la nomenclatura, el tamaño, los puertos y las fotos son obligatorios. Las fotos se suben antes de guardar: si no suben, la orden sigue pendiente.
+    let camposValidacionNap = {};
+    if (esValidacionNap(ticket.tipoTrabajo)) {
+      const caja = parseValidacionNap({ nap, ...validacionNap });
+      const errorCaja = caja.error ? Object.values(caja.errores)[0] : errorFotosNap(fotos);
+      if (errorCaja) {
+        setToastMsg({ type: 'error', text: errorCaja });
+        return false;
+      }
+      try {
+        const { finales } = await subirFotos(ticket.id, fotos, onProgreso);
+        const { capacidad, libres, ocupados } = caja.valor;
+        camposValidacionNap = { validacionNap: { capacidad, libres, ocupados, fotos: finales } };
+      } catch (error) {
+        console.error('No se pudieron subir las fotos de la NAP:', error);
+        setToastMsg({ type: 'error', duration: 12000, text: error instanceof ErrorDeFotos ? error.message : 'No se pudo subir las fotos. Revisa tu conexión e inténtalo de nuevo (las fotos se conservan).' });
+        return false;
+      }
+    }
+
     let detalle = 'Marcado como PRE-FINALIZADO';
     detalle += ` | Obs: ${observacionTecnico.trim()}`;
     if (nap && nap.trim()) detalle += ` | NAP: ${nap.trim()}`;
     detalle += detalleInstalacion(datosInstalacion);
+    if (camposValidacionNap.validacionNap) detalle += ` | ${textoPuertosNap(camposValidacionNap)} | Fotos: ${camposValidacionNap.validacionNap.fotos.length}`;
     if (potenciaDbm != null) detalle += ` | Potencia: ${potenciaDbm} dBm`;
     if (potencia1490Dbm != null) detalle += ` | ONU Rx 1490 nm: ${potencia1490Dbm} dBm`;
     if (esRecableado(tipoVisita)) {
@@ -1263,6 +1301,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       ...camposConectores,
       ...camposSerialEquipo,
       ...camposVlanVisita,
+      ...camposValidacionNap,
       // `null` borra lo registrado antes si el técnico lo vació; solo se toca en una instalación.
       ...(reporteInstalacion ? { instalacion: datosInstalacion } : {}),
       // Al pre-finalizar termina el viaje: si la devuelven, el técnico vuelve a avisar que sale.

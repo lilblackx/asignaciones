@@ -58,7 +58,7 @@ check('SmartOLT: el valor que se aplica al formulario es el mismo que el normali
 
 // --- Al guardar ---
 const tickets = leer('../src/hooks/useTickets.js');
-check('al crear una orden se guarda el nombre y la dirección normalizados', /nombre: nombrePersona\(formData\.nombre\),\s*direccion: direccionCliente\(formData\.direccion\)/.test(tickets), true);
+check('al crear una orden se guarda el nombre y la dirección normalizados', /nombre: sinCliente \? NOMBRE_VALIDACION_NAP : nombrePersona\(formData\.nombre\),\s*direccion: direccionCliente\(formData\.direccion\)/.test(tickets), true);
 check('al editar una orden también', /nombre: nombrePersona\(editingTicket\.nombre\), direccion: direccionCliente\(editingTicket\.direccion\)/.test(tickets), true);
 check('el resumen del historial del cierre automático (Worker) los normaliza', /nombre: \{ stringValue: nombrePersona\(f\.nombre\?\.stringValue\) \}/.test(leer('../cf-worker/src/index.js')) && /direccion: \{ stringValue: direccionCliente\(f\.direccion\?\.stringValue\) \}/.test(leer('../cf-worker/src/index.js')), true);
 check('la plantilla de la promotora se guarda tal cual (no se normaliza lo pegado)', /plantillaOriginal:\s*direccionCliente|plantillaOriginal:\s*nombrePersona/.test(tickets), false);

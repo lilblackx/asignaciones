@@ -3,12 +3,12 @@ import { Camera } from 'lucide-react';
 import VisorFotos from './VisorFotos';
 import Spinner from './Spinner';
 import { useUrlsDeFotos } from '../hooks/useUrlsDeFotos';
-import { fotosDe } from '../utils/detallesOrden';
+import { fotosVisibles } from '../utils/detallesOrden';
 
 // Botón discreto "Ver detalles (N fotos)" para listas donde no conviene mostrar las fotos de entrada (como la Revisión de órdenes): no se pide nada hasta que se toca, y entonces se abren todas en el visor de la app.
 // Sin fotos en la orden no se muestra. Las que el bucket ya borró (a los 60 días) se avisan en el botón.
 export default function VerFotosOrden({ orden, className = '' }) {
-  const fotos = fotosDe(orden);
+  const fotos = fotosVisibles(orden);
   const [pedidas, setPedidas] = useState(false);
   const [abierta, setAbierta] = useState(null);
   const urls = useUrlsDeFotos(pedidas ? fotos.map((f) => f.ruta) : []);

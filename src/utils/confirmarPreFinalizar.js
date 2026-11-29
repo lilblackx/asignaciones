@@ -12,7 +12,15 @@ export function datosParaConfirmar(extra) {
   const agregar = (etiqueta, valor, destacado = false) => { if (valor !== '' && valor !== null && valor !== undefined) filas.push({ etiqueta, valor: String(valor), destacado }); };
   const inst = extra.instalacion;
 
-  if (inst) {
+  const caja = extra.validacionNap;
+
+  if (caja) {
+    agregar('Nomenclatura de la NAP', extra.nap, true);
+    agregar('Tamaño de la NAP', `${caja.capacidad} puertos`);
+    agregar('Puertos libres', caja.libres);
+    agregar('Puertos ocupados', caja.ocupados);
+    agregar('Fotos', extra.fotos?.length);
+  } else if (inst) {
     agregar('Serial', inst.serial, true);
     agregar('VLAN', inst.vlan);
     agregar('NAP y puerto', extra.nap);

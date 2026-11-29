@@ -6,7 +6,7 @@ import { ETIQUETA_CAMPO } from '../estilos';
 // "Volver" va primero para que sea el botón con el cursor al abrir: un toque o un Enter de más no pre-finaliza por error.
 // `datos`: lo que se va a enviar (ver utils/confirmarPreFinalizar: serial, VLAN, NAP, metraje...), para que el técnico lo revise; el serial sale grande.
 // `pago` (una instalación): el pago del cliente que el técnico anotó (ver FormularioPagoCliente); se le muestra para que lo revise, porque una vez enviado solo el administrador puede corregirlo.
-export default function ConfirmPreFinalizarModal({ ticket, visita, datos = [], isSubmitting, onCancel, onConfirm }) {
+export default function ConfirmPreFinalizarModal({ ticket, visita, datos = [], isSubmitting, avance = '', onCancel, onConfirm }) {
   return (
     <DialogoConfirmacion
       nivel="atencion"
@@ -31,6 +31,7 @@ export default function ConfirmPreFinalizarModal({ ticket, visita, datos = [], i
           ))}
         </div>
       )}
+      {avance && <p role="status" className="text-sm font-black text-foreground">{avance}</p>}
       <p>Pasa a revisión de la oficina y ya no podrás cambiarla. Si te equivocaste, solo la oficina puede devolvértela.</p>
     </DialogoConfirmacion>
   );

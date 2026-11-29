@@ -127,10 +127,8 @@ async function subirConReintento(modulo, storage, ticketId, indice, ahora, blob)
   throw new ErrorDeFotos(textoErrorDeSubida(ultimoError?.code));
 }
 
-// Guarda los detalles de la orden: `fotos` es la lista final en orden, cada una { tipo: 'guardada', ruta, bytes } (ya está en el bucket) o { tipo: 'nueva', archivo } (se reduce y se sube). La orden guarda solo las rutas.
-// Sirve para subirlos la primera vez y para corregirlos (quitar o cambiar fotos). `onProgreso(hechas, total)` avisa cada foto nueva subida.
-// Devuelve { ok: true, detalles, enCola } o lanza el error. Con la orden ya guardada se borran del bucket las fotos que se quitaron; las que se subieron y no llegaron a la orden quedan huérfanas y el bucket las borra a los 60 días.
-export async function subirDetallesDeOrden(ticket, fotos, { por, onProgreso = () => {} }) {
+// Sube a Cloud Storage las fotos nuevas de una orden; las ya guardadas se conservan. Devuelve las rutas finales en orden (la orden la guarda quien llama) o lanza un ErrorDeFotos.
+export async function subirFotos(ticketId, fotos, onProgreso = () => {}) {
   // Sin conexión no hay nada que intentar: se dice de una vez en lugar de esperar a que se agoten los intentos.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ErrorDeFotos('No se pudo subir: no tienes conexión a internet. Conéctate e inténtalo de nuevo (las fotos se conservan).');
   let almacenamiento;
@@ -150,11 +148,19 @@ export async function subirDetallesDeOrden(ticket, fotos, { por, onProgreso = ()
     if (f.tipo !== 'nueva') { finales.push({ ruta: f.ruta, bytes: f.bytes }); continue; }
     // La foto ya viene reducida (se prepara al elegirla); si no, se reduce aquí.
     const blob = f.blob || await comprimirFoto(f.archivo);
-    const ruta = await subirConReintento(modulo, storage, ticket.id, i, ahora, blob);
+    const ruta = await subirConReintento(modulo, storage, ticketId, i, ahora, blob);
     finales.push({ ruta, bytes: blob.size });
     hechas += 1;
     onProgreso(hechas, nuevas);
   }
+  return { modulo, storage, finales, ahora, nuevas };
+}
+
+// Guarda los detalles de la orden: `fotos` es la lista final en orden, cada una { tipo: 'guardada', ruta, bytes } (ya está en el bucket) o { tipo: 'nueva', archivo } (se reduce y se sube). La orden guarda solo las rutas.
+// Sirve para subirlos la primera vez y para corregirlos (quitar o cambiar fotos). `onProgreso(hechas, total)` avisa cada foto nueva subida.
+// Devuelve { ok: true, detalles, enCola } o lanza el error. Con la orden ya guardada se borran del bucket las fotos que se quitaron; las que se subieron y no llegaron a la orden quedan huérfanas y el bucket las borra a los 60 días.
+export async function subirDetallesDeOrden(ticket, fotos, { por, onProgreso = () => {} }) {
+  const { modulo, storage, finales, ahora, nuevas } = await subirFotos(ticket.id, fotos, onProgreso);
   const detalles = armarDetalles(finales, { por, ahora });
   const valido = validarDetalles(detalles, ticket.id);
   if (valido.error) throw new ErrorDeFotos(`No se pudo subir: ${valido.error} (código: validación). Avisa a la oficina.`);

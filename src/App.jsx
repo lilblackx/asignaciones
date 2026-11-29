@@ -1,3 +1,4 @@
+import { esValidacionNap } from './utils/validacionNap';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES, siguienteColorTecnico } from './constants';
 import { normalizarUbicacion } from './utils/ubicacion';
@@ -517,7 +518,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         setToastMsg({ type: 'aviso', duration: 9000, text: 'Orden creada sin la plantilla de la promotora: no se podrá copiar la plantilla hasta que la pegues desde Editar.' });
       }
       // Una instalación sin técnico aún no tiene número ("IS"): el mensaje al cliente sale cuando lo tenga.
-      if (!esCodigoSinNumero(nuevoTicket.codigo)) {
+      // Una validación de NAP no tiene cliente a quien escribirle.
+      if (!esCodigoSinNumero(nuevoTicket.codigo) && !esValidacionNap(nuevoTicket.tipoTrabajo)) {
         // La ventana "Orden creada" ya lo dice: el aviso flotante de éxito le tapaba el botón.
         if (!ordenSinPlantilla(nuevoTicket)) setToastMsg(null);
         setOrdenCreada(nuevoTicket);
@@ -557,6 +559,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     // Conector interno: el cobro se informa ya (y queda en el historial de la orden).
     const monto = avisaCobroAlPreFinalizar(extra.tipoVisita) ? montoBsDe(tasaConfig) : null;
     const ok = await preFinalizarTicket(ticket, { ...extra, montoBs: monto });
+    // Validación de NAP que no se pudo enviar (las fotos no subieron): el formulario sigue abierto, con las fotos, para reintentar.
+    if (!ok && esValidacionNap(ticket.tipoTrabajo)) return { reintentar: true };
     // Ya se guardó: el borrador de esta orden no hace falta. Si no se pudo, queda para recuperarlo al volver a abrirla.
     if (ok) olvidarBorrador(currentUser, ticket.id);
     // Un punto de ubicación al pre-finalizar (la última ubicación conocida del técnico, sin avisos).

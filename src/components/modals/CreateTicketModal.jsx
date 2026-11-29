@@ -1,3 +1,4 @@
+import { esValidacionNap } from '../../utils/validacionNap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, MapPin, Repeat, Star } from 'lucide-react';
 import { MENSAJE_UBICACION_OBLIGATORIA, normalizarCoordenadasNap, normalizarUbicacion } from '../../utils/ubicacion';
@@ -65,13 +66,15 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
     setTimeout(() => { primerInvalido.current?.focus(); primerInvalido.current = null; }, 0);
   };
   const esInstalacion = formData.tipoTrabajo?.toUpperCase().includes('INSTAL');
+  // Validación de NAP: sin datos del cliente, solo la zona o dirección.
+  const esValidacion = esValidacionNap(formData.tipoTrabajo);
   // Instalación con plantilla de la promotora pegada: ya trae todos los datos y el
   // cliente es nuevo (aún no existe en la OLT), así que SmartOLT no se consulta solo.
   const plantillaPegada = Boolean(esInstalacion && formData.plantillaOriginal?.trim());
   const clienteSmartOlt = useClienteSmartOlt({
     cedula: formData.cedula,
     formData,
-    autoBuscar: !plantillaPegada,
+    autoBuscar: !plantillaPegada && !esValidacion,
     onApply: (campos) => Object.entries(campos).forEach(([name, value]) => handleCreateChange({ target: { name, value, type: 'text' } })),
   });
   const opcionesTipo = TIPOS_POR_TRABAJO[formData.tipoTrabajo] || [];
@@ -124,7 +127,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
     [formData.cedula, tickets, archivados]
   );
   // Orden todavía abierta del mismo cliente: pide confirmación antes de crear.
-  const ticketDuplicado = historial.abiertas[0] || null;
+  const ticketDuplicado = esValidacion ? null : historial.abiertas[0] || null;
   // Una garantía (del mismo técnico) lleva el código de la orden original: las del cliente que se pueden reutilizar, y el error si falta. Con el check "Garantía de otro técnico" es una
   // orden nueva para otro técnico: no se pide ni se reutiliza el código de la original y toma un número nuevo de su tipo.
   const esGarantiaTipo = esTipoGarantia(formData.tipoTrabajo);
@@ -132,7 +135,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
   const codigosOriginales = useMemo(() => (usaCodigoOriginal ? codigosParaGarantia(ordenesGarantia, formData.cedula) : []), [usaCodigoOriginal, ordenesGarantia, formData.cedula]);
   const errorCodigo = errorCodigoGarantia(formData.tipoTrabajo, formData.codigo, codigosOriginales, formData.garantiaDe);
   // Reincidencia: solo tiene sentido si esto no es una instalación nueva.
-  const reincidencias = esInstalacion ? [] : historial.recientes;
+  const reincidencias = esInstalacion || esValidacion ? [] : historial.recientes;
   const reincidenciaMuyReciente = reincidencias.some(r => r.dias <= REINCIDENCIA_MUY_RECIENTE_DIAS);
 
   // Al elegir o escribir el código de la orden original, la garantía se asigna al técnico de esa orden (si sigue en la lista de técnicos). Se aplica una vez por código: después se puede cambiar a mano.
@@ -205,9 +208,9 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
 
   // Los datos obligatorios de texto: el navegador deja pasar uno con solo espacios, y aquí no.
   const veFalta = (falta) => falta && intentoGuardar;
-  const faltaCedula = !formData.cedula?.trim();
-  const faltaNombre = !formData.nombre?.trim();
-  const faltaTelefono = !formData.telefono?.trim();
+  const faltaCedula = !esValidacion && !formData.cedula?.trim();
+  const faltaNombre = !esValidacion && !formData.nombre?.trim();
+  const faltaTelefono = !esValidacion && !formData.telefono?.trim();
   const faltaDireccion = !formData.direccion?.trim();
   const faltaPromotor = esInstalacion && !claveNombre(formData.promotora || '');
   const faltaPlan = esInstalacion && !plan;
@@ -283,6 +286,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
 
         <form onSubmit={onSubmit} onInvalidCapture={alInvalidar} onInput={() => { if (mensajeInvalido) setMensajeInvalido(''); }} className="flex flex-col min-h-0 flex-1">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-5 gap-x-2 gap-y-3 content-start">
+            {!esValidacion && (
+            <>
             <Seccion primera>Cliente</Seccion>
             <CedulaField
               variant="create"
@@ -342,10 +347,13 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               {veFalta(faltaTelefono) && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
             </div>
 
+            </>
+            )}
+
             <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-direccion" className={ETIQUETA}>Dirección{OBLIGATORIO}</label>
+              <label htmlFor="tk-direccion" className={ETIQUETA}>{esValidacion ? 'Zona o dirección' : 'Dirección'}{OBLIGATORIO}</label>
               <input id="tk-direccion" required type="text" maxLength="200" name="direccion" value={formData.direccion} onChange={handleCreateChange} aria-invalid={veFalta(faltaDireccion) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaDireccion) ? 'error' : 'normal')} />
-              {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
+              {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>{esValidacion ? 'Escribe la zona o dirección de la NAP.' : 'Escribe la dirección del cliente.'}</p>}
             </div>
 
             <Seccion>Trabajo</Seccion>
@@ -369,7 +377,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               emptyOptionLabel="N/A"
             />
 
-            <div className="col-span-1 sm:col-span-3 space-y-0.5">
+            {!esValidacion && <div className="col-span-1 sm:col-span-3 space-y-0.5">
               <label htmlFor="tk-falla" className={ETIQUETA}>Tipo{opcionesTipo.length > 0 && OBLIGATORIO}</label>
               <SelectMenu
                 id="tk-falla"
@@ -382,8 +390,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
                 chevronClassName="w-3.5 h-3.5 right-2"
               />
               {mostrarFaltaTipo && <p role="alert" className={AVISO}>Elige un tipo.</p>}
-            </div>
-            <div className="col-span-1 sm:col-span-2 space-y-0.5">
+            </div>}
+            <div className={`${esValidacion ? 'col-span-2 sm:col-span-5' : 'col-span-1 sm:col-span-2'} space-y-0.5`}>
               <label htmlFor="tk-codigo" className={ETIQUETA}>Código{OPCIONAL}</label>
               <input id="tk-codigo" type="text" maxLength="7" name="codigo" placeholder={usaCodigoOriginal && codigosOriginales.length ? 'Original' : 'Auto'} value={formData.codigo} onChange={handleCreateChange} className={`${CAMPO_ORDEN} uppercase placeholder:normal-case placeholder:text-muted-foreground`} />
             </div>
@@ -430,7 +438,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               </p>
             )}
 
-            <GarantiaField
+            {!esValidacion && <GarantiaField
               suave
               wrapperClassName="col-span-2 sm:col-span-5"
               idPrefix="tk"
@@ -443,7 +451,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               ordenes={ordenesGarantia}
               tecnico={formData.tecnico}
               cedula={formData.cedula}
-            />
+            />}
 
             {tipoUsaPlantillaPromotora(formData.tipoTrabajo) && (
               <div className="col-span-2 sm:col-span-5 space-y-0.5">

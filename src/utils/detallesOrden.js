@@ -1,3 +1,4 @@
+import { fotosNapDe } from './validacionNap.js';
 import { diaDe } from './totalesMes.js';
 import { faltaElPago } from './pagoCliente.js';
 import { esInstalacion } from './instalacion.js';
@@ -43,6 +44,8 @@ export function dimensionesReducidas(ancho, alto, maximo = LADO_MAXIMO_FOTO) {
 }
 
 export const fotosDe = (ticket) => (Array.isArray(ticket?.detallesOrden?.fotos) ? ticket.detallesOrden.fotos.filter((f) => f && typeof f.ruta === 'string' && f.ruta) : []);
+// Las fotos que se muestran de una orden: las de sus detalles o, en una validación de NAP, las de la caja.
+export const fotosVisibles = (ticket) => (fotosDe(ticket).length > 0 ? fotosDe(ticket) : fotosNapDe(ticket));
 // ¿Tiene los detalles completos? Las 7 fotos, o las de 2 a 6 que se subieron antes de que se pidieran siempre 7. `sieteDesde`: el día del cambio (se cambia solo en las pruebas).
 export function tieneDetalles(ticket, { sieteDesde = FECHA_SIETE_FOTOS } = {}) {
   const n = fotosDe(ticket).length;

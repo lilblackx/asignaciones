@@ -1,3 +1,4 @@
+import { esValidacionNap } from '../../utils/validacionNap';
 import { observacionParaTecnico } from '../../utils/observacion';
 import { useMemo, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
@@ -59,11 +60,15 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
     setTimeout(() => { primerInvalido.current?.focus(); primerInvalido.current = null; }, 0);
   };
   const veFalta = (falta) => intentoGuardar && falta;
-  const faltaNombre = !isTecnico && !String(editingTicket.nombre || '').trim();
-  const faltaCedula = !isTecnico && !String(editingTicket.cedula || '').trim();
+  // Una validación de NAP creada sin cliente no muestra ni exige sus datos (las anteriores, que sí los tienen, se editan como siempre). Se decide al abrir, para que los campos no desaparezcan mientras se borran.
+  const [teniaCliente] = useState(() => Boolean(editingTicket.cedula || editingTicket.telefono));
+  const esValidacion = esValidacionNap(editingTicket.tipoTrabajo);
+  const sinCliente = esValidacion && !teniaCliente;
+  const faltaNombre = !isTecnico && !sinCliente && !String(editingTicket.nombre || '').trim();
+  const faltaCedula = !isTecnico && !sinCliente && !String(editingTicket.cedula || '').trim();
   const faltaDireccion = !isTecnico && !String(editingTicket.direccion || '').trim();
   const faltaCodigo = !isTecnico && !String(editingTicket.codigo || '').trim();
-  const faltaTelefono = !isTecnico && !String(editingTicket.telefono || '').trim();
+  const faltaTelefono = !isTecnico && !sinCliente && !String(editingTicket.telefono || '').trim();
   const esInstalacion = editingTicket.tipoTrabajo?.toUpperCase().includes('INSTAL');
   // El plan es obligatorio solo si la orden ya guardaba uno; en las anteriores es opcional. '' deja la orden como está: con su plan guardado, aunque ese plan haya cambiado o ya no exista.
   const [planAlAbrir] = useState(() => (editingTicket.planNombre ? { etiqueta: `Mantener: ${editingTicket.planNombre}` } : null));
@@ -111,7 +116,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   // pre-finalizada o finalizada. Se decide al abrir, con la orden como estaba: cambiar el estado o el trabajo en el formulario
   // no hace desaparecer ni cambiar la sección.
   const [ordenAlAbrir] = useState(editingTicket);
-  const [conDatosTecnico] = useState(() => !isTecnico && tieneDatosDelTecnico(editingTicket));
+  const [conDatosTecnico] = useState(() => !isTecnico && !esValidacionNap(editingTicket.tipoTrabajo) && tieneDatosDelTecnico(editingTicket));
   // La observación del técnico aparece cuando ya la escribió o cuando la orden ya pasó por sus manos (para poder corregirla).
   const conObservacionTecnico = Boolean(ordenAlAbrir.observacionTecnico) || ordenAlAbrir.estado === 'PRE-FINALIZADO' || ordenAlAbrir.estado === 'FINALIZADO';
   const instalacionAlAbrir = trabajoEsInstalacion(ordenAlAbrir.tipoTrabajo);
@@ -253,12 +258,14 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
         <div className="encabezado-d bg-black px-4 py-3 border-b-2 border-red-600 flex justify-between items-center gap-3 shrink-0">
           <div>
             <h2 className="text-sm font-black text-white">{isTecnico ? 'Detalles / pre-finalizar' : 'Editar orden'}</h2>
-            <p className="text-xs text-zinc-300 mt-1">Cliente: {editingTicket.nombre}</p>
+            <p className="text-xs text-zinc-300 mt-1">{sinCliente ? editingTicket.direccion : `Cliente: ${editingTicket.nombre}`}</p>
           </div>
           <BotonCerrar onClick={onClose} />
         </div>
         <form onSubmit={onSubmit} onInvalidCapture={alInvalidar} onInput={() => { if (mensajeInvalido) setMensajeInvalido(''); }} className="flex flex-col min-h-0 flex-1">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 gap-x-2 gap-y-3 content-start">
+          {!sinCliente && (
+          <>
           <Seccion primera>Cliente</Seccion>
           <div className="col-span-2 space-y-0.5">
             <label htmlFor="ed-nombre" className={ETIQUETA}>Nombre{OBLIGATORIO}</label>
@@ -287,7 +294,9 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
             />
             {veFalta(faltaTelefono) && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
           </div>
-          <Seccion>Trabajo</Seccion>
+          </>
+          )}
+          <Seccion primera={sinCliente}>Trabajo</Seccion>
           <TipoTrabajoField
             variant="create"
             wrapperClassName="col-span-1 space-y-0.5"
@@ -408,7 +417,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           )}
           <Seccion>Ubicación y red</Seccion>
           <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-direccion" className={ETIQUETA}>Dirección{OBLIGATORIO}</label>
+            <label htmlFor="ed-direccion" className={ETIQUETA}>{sinCliente ? 'Zona o dirección' : 'Dirección'}{OBLIGATORIO}</label>
             <input id="ed-direccion" disabled={isTecnico} required type="text" maxLength="200" name="direccion" value={editingTicket.direccion || ''} onChange={handleEditChange} aria-invalid={veFalta(faltaDireccion) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaDireccion) ? 'error' : 'normal')} />
             {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
           </div>

@@ -1,3 +1,5 @@
+import DatosValidacionNap from '../DatosValidacionNap';
+import { datosNapDe, esValidacionNap, fotosNapDe } from '../../utils/validacionNap';
 import { textoMetrajeConMarcas } from '../../utils/metraje';
 import { observacionEsInterna, observacionParaTecnico } from '../../utils/observacion';
 import PagoDelCliente from '../PagoDelCliente';
@@ -24,7 +26,7 @@ import { valoresGuardados } from '../../utils/valoresCliente';
 import CancelacionAviso from '../CancelacionAviso';
 import FotosDeOrden from '../FotosDeOrden';
 import AprobacionSinDetalles from '../AprobacionSinDetalles';
-import { fotosDe } from '../../utils/detallesOrden';
+import { fotosVisibles } from '../../utils/detallesOrden';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import { fallaVisible } from '../../utils/fallaVisible';
@@ -109,7 +111,7 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             </Seccion>
           )}
 
-          <Seccion icono={User} titulo="Cliente">
+          <Seccion icono={User} titulo={esValidacionNap(ticket.tipoTrabajo) && !ticket.cedula ? 'Lugar' : 'Cliente'}>
             <Dato etiqueta="Nombre">{ticket.nombre}</Dato>
             <Dato etiqueta="Cédula / RIF">
               {ticket.cedula && (
@@ -153,7 +155,13 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             {!hayDatosTecnico && <Dato etiqueta="NAP">{ticket.nap}</Dato>}
           </Seccion>
 
-          {hayDatosTecnico && (
+          {datosNapDe(ticket) && (
+            <Seccion icono={Cable} titulo="Validación de NAP">
+              <DatosValidacionNap ticket={ticket} />
+            </Seccion>
+          )}
+
+          {hayDatosTecnico && !datosNapDe(ticket) && (
             <Seccion icono={Cable} titulo="Lo que cargó el técnico">
               <Dato etiqueta="NAP y puerto">{napConPuerto(ticket.nap, datos.puerto)}</Dato>
               <Dato etiqueta="Serial">{datos.serial}</Dato>
@@ -179,8 +187,8 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
           {pagoClienteDe(ticket) && <PagoDelCliente orden={ticket} bloque />}
 
           {/* Solo la oficina ve las fotos (el técnico las corrige desde su lista) y se piden cuando esta sección entra en pantalla, no al abrir el detalle. */}
-          {verCobro && fotosDe(ticket).length > 0 && (
-            <Seccion icono={Camera} titulo="Detalles de la orden (fotos)">
+          {verCobro && fotosVisibles(ticket).length > 0 && (
+            <Seccion icono={Camera} titulo={fotosNapDe(ticket).length > 0 ? 'Fotos de la NAP' : 'Detalles de la orden (fotos)'}>
               <FotosDeOrden ticket={ticket} />
             </Seccion>
           )}

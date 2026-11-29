@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import VisorFotos from './VisorFotos';
 import { useUrlsDeFotos } from '../hooks/useUrlsDeFotos';
-import { fotosDe } from '../utils/detallesOrden';
+import { fotosVisibles } from '../utils/detallesOrden';
 
 // Las fotos de los "Detalles de la orden" que subió el técnico (ver utils/detallesOrden). Cada una se pide a Cloud Storage con la sesión de quien mira; tocarla la abre grande en el visor de la propia app
 // (sin salir a otra pestaña ni ofrecer descargarla), y desde ahí se pasa de una a otra. A los 60 días el bucket las borra solas: entonces se ve "Foto vencida" en lugar de una imagen rota.
@@ -23,13 +23,14 @@ function useCercaDePantalla(referencia) {
 }
 
 export default function FotosDeOrden({ ticket }) {
-  const fotos = fotosDe(ticket);
+  const fotos = fotosVisibles(ticket);
   const zona = useRef(null);
   const cerca = useCercaDePantalla(zona);
   const urls = useUrlsDeFotos(cerca ? fotos.map((f) => f.ruta) : []);
   const [abierta, setAbierta] = useState(null);
   if (fotos.length === 0) return null;
-  const { subidoPor, subidoEn } = ticket.detallesOrden;
+  // Las de una validación de NAP no tienen quién ni cuándo aparte: son las del pre-finalizado.
+  const { subidoPor, subidoEn } = ticket.detallesOrden || {};
   // Las que se pueden mostrar en el visor, con su número en la lista.
   const disponibles = fotos.map((f, i) => ({ ruta: f.ruta, url: urls[f.ruta], titulo: `Foto ${i + 1}` })).filter((f) => f.url);
   return (
@@ -55,7 +56,7 @@ export default function FotosDeOrden({ ticket }) {
           );
         })}
       </div>
-      {abierta !== null && <VisorFotos titulo="Detalles de la orden" subtitulo={`${ticket.codigo || 'S/C'}${ticket.nombre ? ` - ${ticket.nombre}` : ''}`} fotos={disponibles} indice={abierta} onCambiar={setAbierta} onClose={() => setAbierta(null)} />}
+      {abierta !== null && <VisorFotos titulo="Fotos de la orden" subtitulo={`${ticket.codigo || 'S/C'}${ticket.nombre ? ` - ${ticket.nombre}` : ''}`} fotos={disponibles} indice={abierta} onCambiar={setAbierta} onClose={() => setAbierta(null)} />}
     </div>
   );
 }

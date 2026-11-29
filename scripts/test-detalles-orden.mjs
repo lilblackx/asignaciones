@@ -139,7 +139,7 @@ check('lo que pide fotos sale siempre de faltanDetalles (que exige la instalaci�
 ], [true, true, true, true, true, true]);
 const hook = leer('src/hooks/useTickets.js');
 check('useTickets: lo que el técnico debe completar incluye las órdenes sin detalles y sube las fotos', [hook.includes('|| faltanDetalles(t)'), hook.includes('subirDetallesDeOrden(ticket, fotos')], [true, true]);
-check('el técnico corrige las fotos desde su lista (tabla y celular) en un modal propio', [leer('src/components/TicketsTable.jsx').includes('onCorregirFotos(ticket)'), leer('src/components/TicketsMobileList.jsx').includes('Corregir fotos'), leer('src/App.jsx').includes('<CorregirDetallesModal'), leer('src/components/DetallesOrdenCampo.jsx').includes('Cambiar la foto'), leer('src/components/DetallesOrdenCampo.jsx').includes('Quitar la foto')], [true, true, true, true, true]);
+check('el técnico corrige las fotos desde su lista (tabla y celular) en un modal propio', [leer('src/components/TicketsTable.jsx').includes('onCorregirFotos(ticket)'), leer('src/components/TicketsMobileList.jsx').includes('Corregir fotos'), leer('src/App.jsx').includes('<CorregirDetallesModal'), leer('src/components/SelectorFotos.jsx').includes('Cambiar la foto'), leer('src/components/SelectorFotos.jsx').includes('Quitar la foto')], [true, true, true, true, true]);
 check('las listas del técnico muestran el botón de subir los detalles', [leer('src/components/TicketsTable.jsx').includes('pendienteDelTecnico(ticket)'), leer('src/components/TicketsMobileList.jsx').includes('Subir detalles')], [true, true]);
 check('el cierre del día no archiva una orden a la que le faltan los detalles (la regla está en resumenCierre y la usa useReports)', [leer('src/utils/resumenCierre.js').includes('!faltaElPago(t) && !faltanDetalles(t)'), leer('src/hooks/useReports.js').includes('entraEnCierre(t)')], [true, true]);
 check('Revisión muestra el motivo y bloquea la aprobación, salvo "Aprobar sin detalles" con motivo', [leer('src/components/revision/FilaRevision.jsx').includes('motivoSinDetalles(item)'), leer('src/components/revision/FilaRevision.jsx').includes('Aprobar sin detalles'), leer('src/utils/revisionPagos.js').includes('motivoSinPago(efectivo)')], [true, true, true]);
@@ -155,7 +155,7 @@ const archivosFuente = (dir) => readdirSync(dir, { withFileTypes: true }).flatMa
 const fuentes = archivosFuente('src');
 const usosDelHook = fuentes.flatMap((f) => [...leer(f).matchAll(/useUrlsDeFotos\(([^;\r\n]*)\)/g)].map((m) => ({ f, arg: m[1] }))).filter((u) => !u.f.endsWith('useUrlsDeFotos.js'));
 check('las fotos no se piden de entrada: todo uso de useUrlsDeFotos va condicionado y es solo en FotosDeOrden y VerFotosOrden', [usosDelHook.map((u) => u.f.split('/').pop()).sort(), usosDelHook.every((u) => /^(cerca|pedidas) \? /.test(u.arg))], [['FotosDeOrden.jsx', 'VerFotosOrden.jsx'], true]);
-check('solo el hook y el campo de fotos del técnico llaman a urlDeFoto', fuentes.filter((f) => /urlDeFoto\(/.test(leer(f)) && !f.endsWith('fotosOrden.js')).map((f) => f.split('/').pop()).sort(), ['DetallesOrdenCampo.jsx', 'useUrlsDeFotos.js']);
+check('solo el hook y el campo de fotos del técnico llaman a urlDeFoto', fuentes.filter((f) => /urlDeFoto\(/.test(leer(f)) && !f.endsWith('fotosOrden.js')).map((f) => f.split('/').pop()).sort(), ['SelectorFotos.jsx', 'useUrlsDeFotos.js']);
 // --- Elegir y subir las fotos desde el teléfono: galería, otra app o la cámara de la app ---
 check('al elegir solo se rechaza lo que dice no ser imagen: un PDF o un video sí; sin tipo, "octet-stream" (algunas apps) y las imágenes de cualquier formato se intentan abrir', [
   { type: 'application/pdf' }, { type: 'video/mp4' }, { type: '' }, { type: 'application/octet-stream' }, { type: 'image/jpeg' }, { type: 'image/webp' }, { type: 'image/heic' }, {},
@@ -171,9 +171,11 @@ check('todos los errores llevan su código para poder decir cuál fue, y un perm
 ], [true, true, false, false, true]);
 check('la subida trabada y la mala señal dicen que las fotos se conservan', [textoErrorDeSubida('subida/sin-avance'), textoErrorDeSubida('storage/unknown'), textoErrorDeSubida('otro')].every((t) => t.includes('se conservan')), true);
 const campo = leer('src/components/DetallesOrdenCampo.jsx');
+const selector = leer('src/components/SelectorFotos.jsx');
+const seleccion = leer('src/hooks/useFotosElegidas.js');
 const fotosLib = leer('src/lib/fotosOrden.js');
-check('la cámara tiene su botón propio ("Tomar foto", capture=environment) y la galería otro que deja elegir varias, sin que quepa duda', [campo.includes('capture="environment"'), campo.includes('Tomar foto'), campo.includes('> Galería'), campo.includes('type="file" accept="image/*" multiple')], [true, true, true, true]);
-check('cada foto se reduce al elegirla (una por vez), se ve la que no se pudo abrir y no se sube con fotos marcadas ni mientras se preparan', [campo.includes('comprimirFoto(archivo)'), campo.includes("estado: 'error'"), campo.includes('conError > 0'), campo.includes('disabled={subiendo || preparando || !huboCambios}'), campo.includes('cola.current = cola.current.then')], [true, true, true, true, true]);
+check('la cámara tiene su botón propio ("Tomar foto", capture=environment) y la galería otro que deja elegir varias, sin que quepa duda', [selector.includes('capture="environment"'), selector.includes('Tomar foto'), selector.includes('> Galería'), selector.includes('type="file" accept="image/*" multiple')], [true, true, true, true]);
+check('cada foto se reduce al elegirla (una por vez), se ve la que no se pudo abrir y no se sube con fotos marcadas ni mientras se preparan', [seleccion.includes('comprimirFoto(archivo)'), seleccion.includes("estado: 'error'"), campo.includes('conError > 0'), campo.includes('disabled={subiendo || preparando || !huboCambios}'), seleccion.includes('cola.current = cola.current.then')], [true, true, true, true, true]);
 check('al subir se usa la foto ya reducida, con reintento y vigilante de subida trabada, sin conexión se avisa de una vez, y el texto del error llega al técnico', [
   fotosLib.includes('f.blob || await comprimirFoto(f.archivo)'), fotosLib.includes('uploadBytesResumable'), fotosLib.includes("code: 'subida/sin-avance'"), fotosLib.includes('INTENTOS_POR_FOTO'), fotosLib.includes('navigator.onLine === false'),
   leer('src/hooks/useTickets.js').includes('error instanceof ErrorDeFotos'),
@@ -182,7 +184,7 @@ check('la foto se abre con respaldos (orientación, sin opciones, etiqueta img) 
 check('el botón de guardar las fotos no se apaga con menos de 7 (parecería que no hace nada): al tocarlo dice cuántas faltan y qué botones usar', [campo.includes('disabled={subiendo || preparando || !huboCambios}'), campo.includes('fotos.length < MIN_FOTOS) { setError('), campo.includes('toca «Tomar foto» o «Galería»')], [true, true, true]);
 check('el Historial de órdenes ya no repite el historial de cambios afuera: se ve dentro del Detalle completo', [leer('src/components/modals/OrdersHistoryModal.jsx').includes('HistorialTimeline'), leer('src/components/modals/DetalleOrdenModal.jsx').includes('<HistorialTimeline ticket={ticket} />')], [false, true]);
 check('las fotos solo las ve la oficina y solo se piden cuando la sección entra en pantalla; se abren en el visor de la app, no en otra pestaña', [
-  leer('src/components/modals/DetalleOrdenModal.jsx').includes('verCobro && fotosDe(ticket).length > 0'),
+  leer('src/components/modals/DetalleOrdenModal.jsx').includes('verCobro && fotosVisibles(ticket).length > 0'),
   leer('src/components/FotosDeOrden.jsx').includes('cerca ? fotos.map((f) => f.ruta) : []'), leer('src/components/FotosDeOrden.jsx').includes('IntersectionObserver'),
   leer('src/components/FotosDeOrden.jsx').includes('<VisorFotos'), leer('src/components/FotosDeOrden.jsx').includes('target="_blank"'),
 ], [true, true, true, true, false]);

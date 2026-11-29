@@ -32,7 +32,7 @@ const modal = leer('../src/components/modals/PreFinalizarModal.jsx');
 const confirmacion = leer('../src/components/modals/ConfirmPreFinalizarModal.jsx');
 const alEnviar = modal.slice(modal.indexOf('const handleSubmit'), modal.indexOf('const confirmarPreFinalizar'));
 check('el formulario NO envía directo: al confirmar solo abre la confirmación (setPorConfirmar)', alEnviar.includes('setPorConfirmar(') && !alEnviar.includes('onConfirm('), true);
-check('solo "Sí, pre-finalizar" envía la orden (confirmarPreFinalizar llama a onConfirm)', modal.slice(modal.indexOf('const confirmarPreFinalizar')).split('};')[0].includes('onConfirm(ticket, porConfirmar)'), true);
+check('solo "Sí, pre-finalizar" envía la orden (confirmarPreFinalizar llama a onConfirm)', modal.slice(modal.indexOf('const confirmarPreFinalizar')).split('};')[0].includes('onConfirm(ticket, porConfirmar.fotos ? { ...porConfirmar, onProgreso: setFotosSubidas } : porConfirmar)'), true);
 check('la confirmación recibe los datos que se envían (y ya no el pago, que se registra al finalizar la oficina)', modal.includes('datos={datosParaConfirmar(porConfirmar)}') && !modal.includes('pago={porConfirmar'), true);
 // Los botones viven en el diálogo común (modals/DialogoConfirmacion): ahí "Volver" va primero en el DOM, y la confirmación de pre-finalizar lo usa.
 const dialogo = leer('../src/components/modals/DialogoConfirmacion.jsx');

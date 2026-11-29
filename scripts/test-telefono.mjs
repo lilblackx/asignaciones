@@ -64,7 +64,7 @@ const crearHook = hook.slice(hook.indexOf('const createTicket = async'), hook.in
 check('al guardar una orden nueva se vuelve a comprobar el teléfono', /!tieneTelefono\(formData\.telefono\)[\s\S]*return false/.test(crearHook), true);
 check('la comprobación va antes de bloquear el doble clic', crearHook.indexOf('tieneTelefono') < crearHook.indexOf('creandoRef.current = true'), true);
 const editarHook = hook.slice(hook.indexOf('const updateTicket = async'), hook.indexOf('const originalTicket = base'));
-check("al editar, la oficina debe dejar el teléfono (el técnico no)", /role !== 'TECNICO' && !tieneTelefono\(editingTicket\.telefono\)[\s\S]*return false/.test(editarHook), true);
+check("al editar, la oficina debe dejar el teléfono (el técnico no)", /role !== 'TECNICO' && !esValidacionNap\(editingTicket\.tipoTrabajo\) && !tieneTelefono\(editingTicket\.telefono\)[\s\S]*return false/.test(editarHook), true);
 
 const app = leer('../src/App.jsx');
 const crearApp = app.slice(app.indexOf('const handleCreateSubmit'), app.indexOf('const handleEditChange'));

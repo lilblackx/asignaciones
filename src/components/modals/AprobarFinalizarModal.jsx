@@ -1,3 +1,6 @@
+import DatosValidacionNap from '../DatosValidacionNap';
+import FotosDeOrden from '../FotosDeOrden';
+import { datosNapDe, esValidacionNap, validacionNapCompleta } from '../../utils/validacionNap';
 import { textoMetrajeConMarcas } from '../../utils/metraje';
 import { useState } from 'react';
 import { Banknote, Cable, CheckCheck, CircleAlert, Eye, Undo2, User, Wrench } from 'lucide-react';
@@ -97,6 +100,7 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
   // Pendiente = finalizar directo; pre-finalizada = aprobar. Devolver solo existe al aprobar.
   const finalizando = ticket.estado === 'PENDIENTE';
   const faltantes = faltantesInstalacion(ticket);
+  const faltaNap = esValidacionNap(ticket.tipoTrabajo) && !validacionNapCompleta(ticket);
   const exigeValores = exigeValoresCliente(ticket);
   const ofreceValores = ofreceValoresCliente(ticket);
   const valoresLeidos = parseValoresCliente({ olt: oltTexto, onu: onuTexto });
@@ -216,6 +220,9 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
   );
   const faltantesNode = (
     <>
+          {faltaNap && (
+            <Aviso nivel="error" role="alert" compact titulo="Faltan datos de la NAP">La nomenclatura, el tamaño, los puertos o las fotos.{finalizando ? ' Si la finalizas así, no quedarán registrados.' : ''}</Aviso>
+          )}
           {faltantes.length > 0 && (
             <Aviso nivel="error" role="alert" compact titulo="Faltan datos de la instalación">{faltantes.join(', ')}.{finalizando ? ' Si la finalizas así, no quedarán registrados.' : ''}</Aviso>
           )}
@@ -228,7 +235,19 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
             {ticket.creado && <span className="text-card-foreground">Creado por: <span className="font-bold">{ticket.creado}</span></span>}
           </div>
   );
-  const autorizarNode = (
+  const validacionNapNode = (
+    <>
+      {datosNapDe(ticket) && (
+        <section aria-label="Validación de NAP" className="bg-sunken border border-border rounded-campo p-3 space-y-3">
+          <h3 className="text-xs font-black text-foreground">Validación de NAP</h3>
+          <DatosValidacionNap ticket={ticket} />
+          <FotosDeOrden ticket={ticket} />
+        </section>
+      )}
+    </>
+  );
+  // Una validación de NAP sin cliente no tiene datos de cliente que copiar: lo suyo está en su propio bloque.
+  const autorizarNode = esValidacionNap(ticket.tipoTrabajo) && !ticket.cedula ? null : (
           <DatosParaAutorizar ticket={ticket} onCopy={onCopy} paraAutorizar={hayEquipo} />
   );
   const recableadoNode = (
@@ -385,6 +404,7 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
           {aviso}
           {faltantesNode}
           {resumenNode}
+          {validacionNapNode}
           {autorizarNode}
           {recableadoNode}
           {conectorNode}

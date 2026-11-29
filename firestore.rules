@@ -122,6 +122,19 @@ service cloud.firestore {
         && d.subidoEn is int;
     }
 
+    // Lo que anota el técnico en una validación de NAP (`validacionNap`, ver utils/validacionNap): 8 o 16 puertos, cuántos libres y ocupados y de 4 a 5 fotos (se revisan la primera, la cuarta y la última).
+    function validacionNapValida(v, docId) {
+      return v is map
+        && v.keys().hasOnly(['capacidad', 'libres', 'ocupados', 'fotos'])
+        && v.keys().hasAll(['capacidad', 'libres', 'ocupados', 'fotos'])
+        && v.capacidad in [8, 16]
+        && v.libres is int && v.libres >= 0
+        && v.ocupados is int && v.ocupados >= 0
+        && v.libres + v.ocupados <= v.capacidad
+        && v.fotos is list && v.fotos.size() >= 4 && v.fotos.size() <= 5
+        && fotoDetalleValida(v.fotos[0], docId) && fotoDetalleValida(v.fotos[3], docId) && fotoDetalleValida(v.fotos[v.fotos.size() - 1], docId);
+    }
+
     // La copia resumida del pago del cliente (`pagoCliente`, ver utils/pagoEnOrden) que el técnico deja en su orden y en el cobro: PAGO (con sus datos), DESPUES (el cliente paga después) o JUNTO (pagó junto con
     // otra orden). El documento que manda es el de pagosOrdenes (más abajo); esta copia solo se muestra.
     // Una parte del pago. `matches` comprueba a la vez que sea texto y su largo, y las comparaciones del monto fallan si no es número: cada expresión cuenta,
@@ -376,12 +389,18 @@ service cloud.firestore {
         let user = perfil.get('username', '');
         let cambios = request.resource.data.diff(resource.data).affectedKeys();
         return resource.data.tecnico == tec
-          && cambios.hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'vlanVisita', 'instalacion', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
+          && cambios.hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'vlanVisita', 'instalacion', 'validacionNap', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
           && (!cambios.hasAny(['pagoCliente'])
             || (!('pagoCliente' in resource.data)
               && resource.data.estado in ['PRE-FINALIZADO', 'FINALIZADO']
               && pagoClienteValido(appId, docId, request.resource.data.pagoCliente)
               && request.resource.data.pagoCliente.registradoPor == user))
+          && (!cambios.hasAny(['validacionNap'])
+            || (resource.data.tipoTrabajo == 'VALIDACION NAP' && resource.data.estado == 'PENDIENTE'
+              && validacionNapValida(request.resource.data.validacionNap, docId)))
+          // Una validación de NAP no se pre-finaliza sin la nomenclatura ni los datos de la caja.
+          && (!(resource.data.get('tipoTrabajo', '') == 'VALIDACION NAP' && resource.data.estado == 'PENDIENTE' && request.resource.data.estado == 'PRE-FINALIZADO')
+            || (request.resource.data.get('validacionNap', null) != null && request.resource.data.get('nap', '') != ''))
           && (!cambios.hasAny(['detallesOrden'])
             || (resource.data.estado == 'FINALIZADO'
               && detallesOrdenValido(request.resource.data.detallesOrden, docId)

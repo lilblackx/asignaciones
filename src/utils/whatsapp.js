@@ -1,3 +1,4 @@
+import { datosNapDe, esValidacionNap } from './validacionNap.js';
 import { TIPOS_POR_TRABAJO } from '../constants.js';
 import { extraerUbicacionDeTexto, getUbicacionUrl, normalizarCoordenadasNap } from './ubicacion.js';
 import { normalizarNegritas } from './negritas.js';
@@ -16,6 +17,7 @@ import { direccionCliente, nombrePersona } from './datosCliente.js';
 // con la tasa de hoy una orden vieja. Sin él, el monto sale de la tasa vigente.
 // `moneda` ('USD'): el cobro registrado es en dólares y la plantilla lo dice así ("30$").
 export function generarMensajeWhatsApp(ticket, tasaConfig, montoBsFijo = null, moneda = null) {
+  if (esValidacionNap(ticket.tipoTrabajo)) return mensajeValidacionNap(ticket);
   const montoBs = montoBsFijo || calcularMontoBs(tasaConfig);
   const avisoCobro = `Cliente debe cancelar ${montoBs || ''}${montoBsFijo && moneda === 'USD' ? '$' : 'Bs'}. Si la falla es interna.`;
   const observacionVisible = ticket.observacionInterna === false && ticket.observacion ? ticket.observacion.trim() : '';
@@ -34,6 +36,28 @@ export function generarMensajeWhatsApp(ticket, tasaConfig, montoBsFijo = null, m
     `Materiales Utilizados: ${ticket.materiales || ''}`,
     `Operador: ${ticket.creadoNombre || ticket.creado || ''}`,
     `Observaciones: ${observaciones}`,
+    ...(enlace || enlaceNap ? [''] : []),
+    ...(enlace ? [`*Ubicación:* ${enlace}`] : []),
+    ...(enlaceNap ? [`*Ubicación NAP:* ${enlaceNap}`] : []),
+  ].join('\n');
+}
+
+// La plantilla de una validación de NAP: sin cliente ni cobro.
+function mensajeValidacionNap(ticket) {
+  const caja = datosNapDe(ticket);
+  const observacion = ticket.observacionInterna === false && ticket.observacion ? ticket.observacion.trim() : '';
+  const enlaceNap = normalizarCoordenadasNap(ticket.napCoordenadas).enlace;
+  const enlace = getUbicacionUrl(ticket.ubicacion);
+  return [
+    ticket.codigo || '',
+    'Validación de NAP',
+    `Dirección: ${ticket.direccion || ''}`,
+    `NAP: ${ticket.nap || ''}`,
+    `Tamaño: ${caja ? `${caja.capacidad} puertos` : ''}`,
+    `Puertos libres: ${caja ? caja.libres : ''}`,
+    `Puertos ocupados: ${caja ? caja.ocupados : ''}`,
+    `Operador: ${ticket.creadoNombre || ticket.creado || ''}`,
+    ...(observacion ? [`Observaciones: ${observacion}`] : []),
     ...(enlace || enlaceNap ? [''] : []),
     ...(enlace ? [`*Ubicación:* ${enlace}`] : []),
     ...(enlaceNap ? [`*Ubicación NAP:* ${enlaceNap}`] : []),

@@ -37,6 +37,10 @@ import { claseArea, claseCampo } from '../estilos';
 import { guardarBorrador, leerBorrador, olvidarBorrador, versionDeOrden } from '../../utils/borradorPrefinalizar';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
+import SelectorFotos from '../SelectorFotos';
+import ValidacionNapCampos from './ValidacionNapCampos';
+import { textoFotosConError, useFotosElegidas } from '../../hooks/useFotosElegidas';
+import { MAX_FOTOS_NAP, MIN_FOTOS_NAP, datosNapDe, errorFotosNap, esValidacionNap, fotosNapDe, parseValidacionNap } from '../../utils/validacionNap';
 import { oracion } from '../../utils/oracion';
 
 const marcaTexto = (v) => (v == null ? '' : String(v));
@@ -45,12 +49,17 @@ const marcaTexto = (v) => (v == null ? '' : String(v));
 function valoresDelTicket(ticket) {
   // La NAP y el puerto van en dos campos y son obligatorios con conector externo, drop atenuado y en las instalaciones (ver pideNapPuertoVisita); ahí una NAP "SN" (o vacía) no sirve: el técnico debe escribir la real.
   // En la reconexión son opcionales, pero un "SN" también se muestra vacío.
-  const pideNapPuerto = pideNapPuertoVisita(ticket?.tipoVisita) || napPuertoOpcional(ticket?.tipoVisita) || trabajoEsInstalacion(ticket?.tipoTrabajo);
+  // Validación de NAP: la nomenclatura es la NAP entera (sin puerto).
+  const validacion = esValidacionNap(ticket?.tipoTrabajo);
+  const pideNapPuerto = validacion || pideNapPuertoVisita(ticket?.tipoVisita) || napPuertoOpcional(ticket?.tipoVisita) || trabajoEsInstalacion(ticket?.tipoTrabajo);
   const separado = separarNapPuerto(ticket?.nap);
   const conectoresInst = normalizarConectoresInstalacion(ticket?.instalacion?.conectores);
   const cantidades = cantidadesConector(ticket);
   return {
     nap: pideNapPuerto && napSinDato(separado.nap) ? '' : separado.nap,
+    capacidad: marcaTexto(datosNapDe(ticket)?.capacidad),
+    libres: marcaTexto(datosNapDe(ticket)?.libres),
+    ocupados: marcaTexto(datosNapDe(ticket)?.ocupados),
     puerto: separado.puerto,
     // Instalación: lo que la plantilla de la promotora trae vacío (ver utils/instalacion).
     serial: ticket?.instalacion?.serial || '',
@@ -142,9 +151,17 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   // Los datos ya validados que se guardarán si el técnico confirma; mientras haya algo aquí se ve el aviso de confirmación.
   const [porConfirmar, setPorConfirmar] = useState(null);
   const [obsError, setObsError] = useState('');
+  // Validación de NAP. Las fotos viven aquí (no en el paso) para que no se pierdan al cambiar de paso; no van en el borrador.
+  const [capacidad, setCapacidad] = useState(ini.capacidad);
+  const [libres, setLibres] = useState(ini.libres);
+  const [ocupados, setOcupados] = useState(ini.ocupados);
+  const [cajaErrores, setCajaErrores] = useState({});
+  const [fotosError, setFotosError] = useState('');
+  const [fotosSubidas, setFotosSubidas] = useState(0);
+  const seleccionFotos = useFotosElegidas(fotosNapDe(ticket), MAX_FOTOS_NAP, `Son máximo ${MAX_FOTOS_NAP} fotos: se quedaron las primeras.`);
 
   // Borrador: lo escrito se guarda en el teléfono medio segundo después del último cambio (ver utils/borradorPrefinalizar). Mientras se envía no se toca: al terminar, la app lo borra.
-  const escrito = { nap, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, vlanVisita };
+  const escrito = { nap, capacidad, libres, ocupados, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, vlanVisita };
   const escritoTexto = JSON.stringify(escrito);
   useEffect(() => {
     if (!usuario || !ticket || isSubmitting) return undefined;
@@ -154,14 +171,16 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
 
   // Los pasos del formulario (ver utils/pasosPreFinalizar): una instalación siempre tiene los mismos; en una visita dependen del tipo que se elige en el primer paso.
   const ordenEsInstalacion = trabajoEsInstalacion(ticket?.tipoTrabajo);
-  const claves = pasosDePreFinalizar({ instalacion: ordenEsInstalacion, tipoVisita: ordenEsInstalacion ? '' : tipoVisitaElegido });
+  const ordenEsValidacion = esValidacionNap(ticket?.tipoTrabajo);
+  const claves = pasosDePreFinalizar({ instalacion: ordenEsInstalacion, validacionNap: ordenEsValidacion, tipoVisita: ordenEsInstalacion ? '' : tipoVisitaElegido });
   const nav = usePasosAsistente(claves);
 
   if (!ticket) return null;
 
   // En una instalación no aplica el tipo de visita (conectores, recableado): se oculta y no se guarda.
   const esInstalacion = trabajoEsInstalacion(ticket.tipoTrabajo);
-  const tipoVisita = esInstalacion ? '' : tipoVisitaElegido;
+  const esValidacion = ordenEsValidacion;
+  const tipoVisita = esInstalacion || esValidacion ? '' : tipoVisitaElegido;
   const visitaConNapPuerto = pideNapPuertoVisita(tipoVisita);
   const napOpcional = napPuertoOpcional(tipoVisita);
   const recableado = esRecableado(tipoVisita);
@@ -215,9 +234,16 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     const errorNap = faltaNap ? 'Indica la nomenclatura real de la NAP (no vale "SN").' : napOpcionalLeida?.error || '';
     const errorVisita = errorTipoVisita(ticket.tipoTrabajo, tipoVisita);
     const faltaObs = !observacion.trim();
+    const caja = esValidacion ? parseValidacionNap({ nap, capacidad, libres, ocupados }) : null;
+    const errorFotos = !esValidacion ? '' : seleccionFotos.conError > 0 ? textoFotosConError(seleccionFotos.conError) : seleccionFotos.preparando ? 'Espera a que las fotos terminen de prepararse.' : errorFotosNap(seleccionFotos.fotos);
     const idConectorInst = { externoVerde: 'pf-cant-ext-verde', internoVerde: 'pf-cant-int-verde', internoAzul: 'pf-cant-int-azul' }[conectoresInst?.campo];
     const problemas = [
       [errorVisita, 'orden', 'pf-tipo-visita'],
+      [caja?.errores.nap, 'nap', 'pf-vn-nap'],
+      [caja?.errores.capacidad, 'nap', 'pf-vn-capacidad-8'],
+      [caja?.errores.libres, 'nap', 'pf-vn-libres'],
+      [caja?.errores.ocupados, 'nap', 'pf-vn-ocupados'],
+      [errorFotos, 'fotos', 'pf-vn-tomar'],
       [metrosParseados?.errores?.inicial, 'datos', 'pf-metros-inicial'],
       [metrosParseados?.errores?.final, 'datos', 'pf-metros-final'],
       [vlanVisitaParseada?.error, 'datos', 'pf-vlan-visita'],
@@ -236,7 +262,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       [potenciaParseada.error, 'cierre', 'pf-potencia'],
       [faltaObs, 'cierre', 'pf-obs'],
     ].filter(([hay]) => Boolean(hay)).map(([, paso, id]) => ({ paso, id }));
-    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, vlanVisitaParseada, instalacion, conectoresInst, errorNap, faltaPuerto, napOpcionalLeida, errorVisita, faltaObs, problemas };
+    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, vlanVisitaParseada, instalacion, conectoresInst, errorNap, faltaPuerto, napOpcionalLeida, errorVisita, faltaObs, caja, errorFotos, problemas };
   };
 
   // Muestra los problemas de los pasos indicados (todos si no se indica ninguno); los demás errores en pantalla no se tocan.
@@ -244,6 +270,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const aplicarErrores = (ev, pasosDestino = null) => {
     const en = (...pasos) => !pasosDestino || pasos.some((p) => pasosDestino.includes(p));
     if (en('orden')) setTipoVisitaError(ev.errorVisita);
+    if (en('nap')) setCajaErrores(ev.caja?.errores || {});
+    if (en('fotos')) setFotosError(ev.errorFotos);
     if (en('datos')) {
       setMetrosError(ev.metrosParseados?.errores || {});
       setSerialEquipoError(ev.serialEquipoParseado?.error || '');
@@ -297,11 +325,12 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       irAlPaso(primero.paso, () => document.getElementById(primero.id)?.focus());
       return;
     }
-    const { metrosParseados, cantidades, serialEquipoParseado, vlanVisitaParseada, instalacion, conectoresInst, napOpcionalLeida } = ev;
+    const { metrosParseados, cantidades, serialEquipoParseado, vlanVisitaParseada, instalacion, conectoresInst, napOpcionalLeida, caja } = ev;
     // Con todo en orden no se guarda todavía: primero se pide confirmar (ver ConfirmPreFinalizarModal).
     setPorConfirmar({
       // Solo estas visitas piden NAP y puerto (en la reconexión, opcionales); en las demás la orden conserva la NAP que ya traía.
-      nap: visitaConNapPuerto ? unirNapPuerto(nap, puerto) : napOpcionalLeida ? napOpcionalLeida.valor : esInstalacion ? napConPuerto(nap, puerto) : (ticket?.nap || ''),
+      ...(caja ? { validacionNap: { capacidad: caja.valor.capacidad, libres: caja.valor.libres, ocupados: caja.valor.ocupados }, fotos: seleccionFotos.paraSubir() } : {}),
+      nap: caja ? caja.valor.nap : visitaConNapPuerto ? unirNapPuerto(nap, puerto) : napOpcionalLeida ? napOpcionalLeida.valor : esInstalacion ? napConPuerto(nap, puerto) : (ticket?.nap || ''),
       ...(instalacion ? { instalacion: { ...instalacion.datos, conectores: conectoresInst.valor } } : {}),
       observacionTecnico: observacion,
       potenciaDbm: potenciaParseada.valor ?? null,
@@ -316,8 +345,11 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
 
   const confirmarPreFinalizar = async () => {
     setIsSubmitting(true);
-    await onConfirm(ticket, porConfirmar);
+    setFotosSubidas(0);
+    const resultado = await onConfirm(ticket, porConfirmar.fotos ? { ...porConfirmar, onProgreso: setFotosSubidas } : porConfirmar);
     setIsSubmitting(false);
+    // Una validación de NAP que no se pudo enviar (sin señal para las fotos) deja el formulario abierto: las fotos se conservan para reintentar.
+    if (resultado?.reintentar) setPorConfirmar(null);
   };
 
   const encabezado = (
@@ -357,7 +389,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   );
   const bloqueTipoVisita = (
     <>
-          {!esInstalacion && (
+          {!esInstalacion && !esValidacion && (
           <div className="space-y-1">
             <label htmlFor="pf-tipo-visita" className="text-xs font-bold text-card-foreground ml-1">
               Tipo de visita <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
@@ -609,6 +641,35 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
           <Aviso nivel="atencion" icono={AlertCircle} compact>Esta orden quedará en estado <strong>pre-finalizada</strong> para que el administrador u operador revise y realice la finalización definitiva.</Aviso>
   );
 
+  const faltanFotos = Math.max(0, MIN_FOTOS_NAP - seleccionFotos.fotos.length);
+  // El error se quita solo apenas se corrige (p. ej. al agregar la foto que faltaba).
+  const avisoFotos = seleccionFotos.aviso || (fotosError && evaluacion.errorFotos);
+  const bloqueFotosNap = (
+    <div className="space-y-3">
+      <SelectorFotos
+        seleccion={seleccionFotos}
+        bloqueado={isSubmitting}
+        idTomar="pf-vn-tomar"
+        apremia={faltanFotos > 0 && Boolean(avisoFotos)}
+        textoCuenta={`${seleccionFotos.fotos.length} de ${MAX_FOTOS_NAP} fotos${faltanFotos > 0 ? ` · faltan al menos ${faltanFotos}` : ' · completas'}`}
+      />
+      {avisoFotos && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 text-center">{avisoFotos}</p>}
+    </div>
+  );
+  const bloqueCajaNap = (
+    <ValidacionNapCampos
+      nap={nap}
+      capacidad={capacidad}
+      libres={libres}
+      ocupados={ocupados}
+      errores={cajaErrores}
+      onCambio={(campo, v) => {
+        ({ nap: setNap, capacidad: setCapacidad, libres: setLibres, ocupados: setOcupados })[campo](v);
+        if (cajaErrores[campo]) setCajaErrores((e) => ({ ...e, [campo]: undefined }));
+      }}
+    />
+  );
+
   // El contenido de cada paso. Si la oficina devolvió la orden, su motivo se ve completo en el primer paso y resumido en los demás.
   const aviso = <DevolucionAviso ticket={ticket} compact />;
   const contenidoDelPaso = {
@@ -628,6 +689,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       </>
     ),
     equipo: <>{aviso}{bloqueEquipoInstalacion}</>,
+    nap: <>{aviso}{bloqueCajaNap}</>,
+    fotos: <>{aviso}{bloqueFotosNap}</>,
     cable: <>{aviso}{bloqueCableInstalacion}</>,
     datos: (
       <>
@@ -658,9 +721,13 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
 
   // Qué le dice la pantalla al técnico para seguir (va justo debajo del indicador de pasos).
   const indicacion = {
-    orden: esInstalacion
+    orden: esValidacion
+      ? 'Revisa la orden y toca «Siguiente» para cargar los datos de la NAP.'
+      : esInstalacion
       ? 'Revisa la orden y toca «Siguiente» para cargar los datos del equipo.'
       : tipoVisita ? 'Revisa la orden y toca «Siguiente» para cargar los datos de la visita.' : 'Revisa la orden y elige el tipo de visita para seguir.',
+    nap: 'Anota la nomenclatura, el tamaño y los puertos de la NAP.',
+    fotos: `Sube de ${MIN_FOTOS_NAP} a ${MAX_FOTOS_NAP} fotos de la NAP.`,
     equipo: 'Anota el serial del equipo, la VLAN y la NAP con su puerto.',
     cable: 'Anota el metraje del drop, la posteadura, los puertos disponibles y los conectores que usaste.',
     datos: 'Anota los datos de esta visita.',
@@ -705,6 +772,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
         visita={etiquetaVisita}
         datos={datosParaConfirmar(porConfirmar)}
         isSubmitting={isSubmitting}
+        avance={isSubmitting && porConfirmar.fotos ? `Subiendo las fotos: ${fotosSubidas} de ${porConfirmar.fotos.filter((f) => f.tipo === 'nueva').length}. No cierres la app.` : ''}
         onCancel={() => setPorConfirmar(null)}
         onConfirm={confirmarPreFinalizar}
       />

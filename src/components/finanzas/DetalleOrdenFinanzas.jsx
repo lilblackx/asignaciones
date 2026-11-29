@@ -1,3 +1,5 @@
+import DatosValidacionNap from '../DatosValidacionNap';
+import { datosNapDe } from '../../utils/validacionNap';
 import { ClipboardList } from 'lucide-react';
 import VentanaFinanzas from './VentanaFinanzas';
 import { BOTON } from './estilos';
@@ -15,7 +17,7 @@ import InsigniaJM from '../InsigniaJM';
 import PagoDelCliente from '../PagoDelCliente';
 import CobroClienteDetalle from '../CobroClienteDetalle';
 import FotosDeOrden from '../FotosDeOrden';
-import { fotosDe } from '../../utils/detallesOrden';
+import { fotosVisibles } from '../../utils/detallesOrden';
 import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
@@ -98,9 +100,16 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
 
           {!registro && <PagoDelCliente orden={orden} bloque paraFinanzas={!verTodoPago} />}
 
-          {!registro && fotosDe(orden).length > 0 && (
+          {!registro && datosNapDe(orden) && (
             <div className="rounded-campo border border-border px-3 py-2.5 space-y-1.5">
-              <p className={ETIQUETA}>Detalles de la orden (fotos del técnico)</p>
+              <p className={ETIQUETA}>Validación de NAP</p>
+              <DatosValidacionNap ticket={orden} />
+            </div>
+          )}
+
+          {!registro && fotosVisibles(orden).length > 0 && (
+            <div className="rounded-campo border border-border px-3 py-2.5 space-y-1.5">
+              <p className={ETIQUETA}>Fotos del técnico</p>
               <FotosDeOrden ticket={orden} />
             </div>
           )}

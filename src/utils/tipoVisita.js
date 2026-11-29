@@ -18,6 +18,7 @@
 // - Drop atenuado, configuración de router, fuente averiada, mudanza interna y retiro de equipos: solo se registra el tipo de visita,
 //   sin datos extra.
 
+import { esValidacionNap } from './validacionNap.js';
 import { esInstalacion, parseSerial, parseVlan } from './instalacion.js';
 import { napSinDato, separarNapPuerto, unirNapPuerto } from './napPuerto.js';
 import { textoMarcas } from './metraje.js';
@@ -89,7 +90,7 @@ export const TIPOS_VISITA = [
 // El tipo de visita es obligatorio al pre-finalizar cualquier orden que no sea una instalación (que no lo lleva): el técnico escoge uno de los tipos, sin opción "Ninguno".
 // '' si está bien; si no, el mensaje.
 export const errorTipoVisita = (tipoTrabajo, tipoVisita) => (
-  esInstalacion(tipoTrabajo) || TIPOS_VISITA.some((t) => t.value && t.value === tipoVisita) ? '' : 'Elige el tipo de visita.'
+  esInstalacion(tipoTrabajo) || esValidacionNap(tipoTrabajo) || TIPOS_VISITA.some((t) => t.value && t.value === tipoVisita) ? '' : 'Elige el tipo de visita.'
 );
 
 // Solo estas visitas piden la NAP y el puerto, en dos campos y obligatorios (con el conector externo, el drop atenuado y el recableado se llega a la caja del cliente); en el resto
