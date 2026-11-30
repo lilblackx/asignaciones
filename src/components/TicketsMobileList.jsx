@@ -62,11 +62,13 @@ export default function TicketsMobileList({
   cerradasEnBusqueda = 0,
   onIniciarViaje,
   onLlegue,
-  onCancelarViaje
+  onCancelarViaje,
+  // La lista es la del celular y se oculta en PC (ahí va la tabla). "Ver como técnico" la muestra en cualquier ancho.
+  siempreVisible = false
 }) {
   if (filteredTickets.length === 0) {
     return (
-      <div className="lg:hidden bg-card rounded-card shadow-card">
+      <div className={`${siempreVisible ? '' : 'lg:hidden '}bg-card rounded-card shadow-card`}>
         {isTecnico && !hasAnyTickets ? (
           <EstadoVacio icono={Wrench} titulo="No tienes asignaciones en este momento">Cuando te asignen una orden, aparecerá aquí.</EstadoVacio>
         ) : isTecnico ? (
@@ -79,7 +81,7 @@ export default function TicketsMobileList({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:hidden">
+    <div className={`grid grid-cols-1 gap-5${siempreVisible ? '' : ' lg:hidden'}`}>
       {filteredTickets.map((ticket, index) => {
         const hayTelefono = parseTelefonos(ticket.telefono).some(t => getEnlaceLlamada(t) || getEnlaceWhatsApp(t));
         const enlaceUbicacion = getEnlaceNavegacion(ticket.ubicacion);

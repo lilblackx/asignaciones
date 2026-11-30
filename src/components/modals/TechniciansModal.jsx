@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ListOrdered, RefreshCw, Trash2, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, ListOrdered, RefreshCw, Trash2, Users } from 'lucide-react';
 import { COLOR_PALETTE, estiloTecnico, siguienteColorTecnico } from '../../constants';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
@@ -25,7 +25,7 @@ function mergeOrden(ordenGuardado, technicians) {
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/s+/g, ' ').trim().toUpperCase();
 
-export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, onClose, enPagina = false }) {
+export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, onClose, enPagina = false, onVerComo }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [ordenLocal, setOrdenLocal] = useState(() => mergeOrden(ordenTurno, technicians));
@@ -158,6 +158,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                           ariaDescribedBy={`recibe-${t.id}`}
                         />
                       </div>
+                      {onVerComo && (
+                        <Boton icono={Eye} tamano="compacto" className="w-full" onClick={() => onVerComo(t)} aria-label={`Ver como ${t.name}`}>Ver como este técnico</Boton>
+                      )}
                       {verInventario && (
                         <div className="space-y-1 min-w-0 border-t border-border pt-3">
                           <p className="text-xs font-bold text-muted-foreground">Nombre en el inventario</p>

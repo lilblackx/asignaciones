@@ -14,7 +14,9 @@ export default function FiltersBar({
   tipoFilter, setTipoFilter,
   sortBy, setSortBy,
   technicians,
-  isTecnico = false
+  isTecnico = false,
+  // Para una segunda barra en la misma página ("Ver como técnico"): sus campos no repiten los id de la lista principal.
+  prefijoId = ''
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const limpiarFiltros = () => {
@@ -61,9 +63,9 @@ export default function FiltersBar({
       <div className="flex gap-2">
         <div className="relative flex-1 min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-          <label htmlFor="ticket-search" className="sr-only">Buscar órdenes</label>
+          <label htmlFor={`${prefijoId}ticket-search`} className="sr-only">Buscar órdenes</label>
           <input
-            id="ticket-search"
+            id={`${prefijoId}ticket-search`}
             type="search"
             placeholder="Nombre, código o cédula..."
             className={BUSCADOR}
@@ -94,18 +96,18 @@ export default function FiltersBar({
           <div className={`grid gap-2.5 ${isTecnico ? 'grid-cols-2' : 'grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:grid-cols-3'}`}>
             <div className={`flex flex-col gap-1 min-w-0 ${isTecnico ? '' : 'max-md:col-span-2'}`}>
               <span className={ETIQUETA}>Estado</span>
-              <SelectMenu id="status-filter" ariaLabel="Filtrar por estado" icon={Filter} value={statusFilter} onChange={setStatusFilter} items={statusItems} />
+              <SelectMenu id={`${prefijoId}status-filter`} ariaLabel="Filtrar por estado" icon={Filter} value={statusFilter} onChange={setStatusFilter} items={statusItems} />
             </div>
             <div className="flex flex-col gap-1 min-w-0">
               <span className={ETIQUETA}>Trabajo</span>
-              <SelectMenu id="tipo-filter" ariaLabel="Filtrar por tipo de trabajo" icon={Wrench} value={tipoFilter} onChange={setTipoFilter} items={tipoItems} />
+              <SelectMenu id={`${prefijoId}tipo-filter`} ariaLabel="Filtrar por tipo de trabajo" icon={Wrench} value={tipoFilter} onChange={setTipoFilter} items={tipoItems} />
             </div>
             {/* Para TECNICO, sus órdenes ya están aisladas a él mismo: ordenar u
                 filtrar "por técnico" no tiene sentido (siempre sería él). */}
             {!isTecnico && (
               <div className="flex flex-col gap-1 min-w-0">
                 <span className={ETIQUETA}>Ordenar</span>
-                <SelectMenu id="sort-by" ariaLabel="Ordenar por" icon={ArrowDownAZ} value={sortBy} onChange={setSortBy} items={sortItems} />
+                <SelectMenu id={`${prefijoId}sort-by`} ariaLabel="Ordenar por" icon={ArrowDownAZ} value={sortBy} onChange={setSortBy} items={sortItems} />
               </div>
             )}
           </div>

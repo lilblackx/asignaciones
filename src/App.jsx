@@ -6,6 +6,7 @@ import { avisoTasaDesactualizada, montoBsDe } from './utils/tasa';
 import { avisaCobroAlPreFinalizar } from './utils/tipoVisita';
 import { monedaDe, tieneCobroFinal } from './utils/cobro';
 import { enInfraestructura } from './utils/infraestructura';
+import { ordenesDelTecnico } from './utils/ordenesDelTecnico';
 import TasaIndicador from './components/TasaIndicador';
 import AvisoNotificaciones from './components/AvisoNotificaciones';
 import TituloLista from './components/TituloLista';
@@ -80,6 +81,7 @@ const CreateTicketModal = lazy(() => import('./components/modals/CreateTicketMod
 const EditTicketModal = lazy(() => import('./components/modals/EditTicketModal'));
 const TechniciansModal = lazy(() => import('./components/modals/TechniciansModal'));
 const UsersModal = lazy(() => import('./components/modals/UsersModal'));
+const VerComoTecnico = lazy(() => import('./components/VerComoTecnico'));
 const ConfiguracionView = lazy(() => import('./components/ConfiguracionView'));
 const UbicacionView = lazy(() => import('./components/UbicacionView'));
 const RutaDelDiaModal = lazy(() => import('./components/modals/RutaDelDiaModal'));
@@ -255,9 +257,10 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
   // Para TECNICO: solo sus propias órdenes. Para otros: todos los tickets.
   // Lo que está esperando a infraestructura sale de su lista: no puede atenderlo hasta que la oficina lo resuelva.
-  const ticketsParaVer = isTecnico && tecnicoAsociado
-    ? tickets.filter(t => t.tecnico?.toUpperCase() === tecnicoAsociado.toUpperCase() && !enInfraestructura(t))
-    : tickets;
+  const ticketsParaVer = isTecnico && tecnicoAsociado ? ordenesDelTecnico(tickets, tecnicoAsociado) : tickets;
+  // "Ver como" (solo ADMIN, desde Técnicos): la lista de ese técnico, en solo lectura.
+  const [verComo, setVerComo] = useState(null);
+  const avisarSoloLectura = () => setToastMsg({ type: 'aviso', text: 'Solo lectura: esa acción solo la hace el técnico.' });
 
   // Para el estado vacío: si el técnico no tiene ninguna orden ACTIVA (aunque
   // sí tenga historial de finalizadas/canceladas), la vista por defecto ("TODOS"
@@ -957,10 +960,22 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             ordenTurno={ordenTurno}
             tecnicoSugerido={tecnicoSugerido}
             onGuardarOrden={guardarOrdenSeguro}
+            onVerComo={isAdmin ? setVerComo : undefined}
             enPagina={isAdmin}
             onClose={cerrarVentana(setIsAddTechModalOpen)}
           />
         ))}
+
+        {isAdmin && verComo && (
+          <VerComoTecnico
+            tecnico={technicians.find((t) => t.id === verComo.id) || verComo}
+            tickets={tickets}
+            getTecnicoColor={getTecnicoColor}
+            ahora={ahora}
+            onSoloLectura={avisarSoloLectura}
+            onClose={() => setVerComo(null)}
+          />
+        )}
 
         {abierta('USUARIOS', isUsersModalOpen) && enMarco('Usuarios', ShieldCheck, (
           <UsersModal
