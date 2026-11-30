@@ -13,10 +13,7 @@ import { napSinDato, separarNapPuerto } from './napPuerto.js';
 import { calcularMetraje, textoMetrajeConMarcas } from './metraje.js';
 import { esInstalacion, limpiarPostes, napConPuerto, validarInstalacion } from './instalacion.js';
 import { errorConectoresInstalacion, normalizarConectoresInstalacion, parseConectoresInstalacion, textoConectoresInstalacion } from './conectoresInstalacion.js';
-import {
-  cantidadesConector, esRecableado, colorConectorExterno, colorConectorInterno, datosConectores, datosSerialEquipo, datosVlanVisita, errorTipoEquipoNuevo, esCambioEquipo, esConfigVlan, etiquetaTipoVisita,
-  llevaConectores, parseCantidadesConector, parseSerialEquipo, parseVlanVisita, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado,
-} from './tipoVisita.js';
+import { TIPO_MUDANZA_EXTERNA, esDropExistente, llevaCable, nombreDatosCable, cantidadesConector, colorConectorExterno, colorConectorInterno, datosConectores, datosSerialEquipo, datosVlanVisita, errorTipoEquipoNuevo, esCambioEquipo, esConfigVlan, etiquetaTipoVisita, llevaConectores, parseCantidadesConector, parseSerialEquipo, parseVlanVisita, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado } from './tipoVisita.js';
 
 export const ESTADOS_CON_DATOS_DEL_TECNICO = ['PRE-FINALIZADO', 'FINALIZADO'];
 
@@ -50,6 +47,7 @@ export function formularioDatosTecnico(ticket) {
     intVerde: numero(conectores.interno.verde),
     intAzul: numero(conectores.interno.azul),
     tipoVisita: texto(ticket?.tipoVisita),
+    dropExistente: esDropExistente(ticket),
     colorExterno: colorConectorExterno(ticket?.conectorExterno),
     colorInterno: colorConectorInterno(ticket?.conectorInterno),
     cantVerde: numero(cantidades.verde),
@@ -129,10 +127,12 @@ function validarVisitaEditada(ticket, f) {
   const errores = {};
   // Recableado: el total sale de las marcas inicial y final; uno anterior a las marcas conserva su total mientras no se escriban.
   let metros = null;
-  if (esRecableado(tipo)) {
+  if (tipo === TIPO_MUDANZA_EXTERNA && f.dropExistente) {
+    metros = { valor: 0 };
+  } else if (llevaCable(tipo)) {
     const hayMarcas = Boolean(texto(f.metrajeInicial).trim() || texto(f.metrajeFinal).trim());
     const teniaMarcas = ticket?.metrajeInicial != null || ticket?.metrajeFinal != null;
-    if (!hayMarcas && !teniaMarcas && esRecableado(ticket?.tipoVisita) && ticket?.metrosCable != null) {
+    if (!hayMarcas && !teniaMarcas && llevaCable(ticket?.tipoVisita) && ticket?.metrosCable > 0) {
       metros = { valor: ticket.metrosCable };
     } else {
       const calculo = calcularMetraje(f.metrajeInicial, f.metrajeFinal);
@@ -188,7 +188,7 @@ export function cambiosDatosTecnico(antes, despues) {
   si(texto(antes?.tipoVisita) !== texto(despues?.tipoVisita), `Tipo de visita: ${etiquetaTipoVisita(despues?.tipoVisita) || 'Ninguno'}`);
   const recableadoAntes = partesRecableado(antes).join(', ');
   const recableadoDespues = partesRecableado(despues).join(', ');
-  si(recableadoAntes !== recableadoDespues, `Recableado: ${recableadoDespues || 'Sin datos'}`);
+  si(recableadoAntes !== recableadoDespues, `${nombreDatosCable(despues?.tipoVisita)}: ${recableadoDespues || 'Sin datos'}`);
   const conectorAntes = textoConectorVisita(antes);
   const conectorDespues = textoConectorVisita(despues);
   si(conectorAntes !== conectorDespues && conectorDespues !== '', conectorDespues);

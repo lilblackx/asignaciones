@@ -5,7 +5,7 @@ import SerialEquipoCampo from './SerialEquipoCampo';
 import VlanVisitaCampo from './VlanVisitaCampo';
 import MetrajeInicialFinal from './MetrajeInicialFinal';
 import { MAX_LARGO_POSTE, MAX_LARGO_PUERTOS_DISPONIBLES, MAX_LARGO_SERIAL, MAX_POSTES } from '../../utils/instalacion';
-import { TIPOS_VISITA, avisaCobroAlPreFinalizar, esCambioEquipo, esConfigVlan, esRecableado, esVisitaConector, pideSerialEquipo } from '../../utils/tipoVisita';
+import { TEXTO_DROP_EXISTENTE, TIPO_MUDANZA_EXTERNA, llevaCable, TIPOS_VISITA, avisaCobroAlPreFinalizar, esCambioEquipo, esConfigVlan, esVisitaConector, pideSerialEquipo } from '../../utils/tipoVisita';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { esSerialOlt, evaluarSerialCaja, serialParaOlt } from '../../utils/serialOlt';
 import { SELECTOR_ORDEN, claseCampo } from '../estilos';
@@ -152,7 +152,7 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
             />
           </div>
 
-          {esRecableado(tipoVisita) && (
+          {llevaCable(tipoVisita) && (
             <div className="col-span-2 space-y-3">
               <div className="space-y-1">
                 <p className={claseEtiqueta}>Metraje del cable <span className="font-normal text-muted-foreground">marca inicial y final del cable</span></p>
@@ -166,8 +166,15 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
                   errorInicial={errores.metrajeInicial}
                   errorFinal={errores.metrajeFinal}
                   totalGuardado={ticketMetros && !form.metrajeInicial && !form.metrajeFinal ? ticketMetros : null}
+                  deshabilitado={tipoVisita === TIPO_MUDANZA_EXTERNA && form.dropExistente === true}
                   compacto
                 />
+                {tipoVisita === TIPO_MUDANZA_EXTERNA && (
+                  <label htmlFor="ed-drop-existente" className="flex items-center gap-2.5 min-h-11 cursor-pointer">
+                    <input id="ed-drop-existente" type="checkbox" checked={form.dropExistente === true} onChange={(e) => onChange({ dropExistente: e.target.checked, ...(e.target.checked ? { metrajeInicial: '', metrajeFinal: '' } : {}) })} className="w-5 h-5 shrink-0 accent-red-600" />
+                    <span className="text-xs font-bold text-card-foreground">{TEXTO_DROP_EXISTENTE}</span>
+                  </label>
+                )}
               </div>
               <ConectoresRecableado colorExterno={form.colorExterno} colorInterno={form.colorInterno} onExterno={(v) => onChange({ colorExterno: v })} onInterno={(v) => onChange({ colorInterno: v })} />
             </div>

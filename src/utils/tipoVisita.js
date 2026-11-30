@@ -15,6 +15,7 @@
 // - Configuración de VLAN: el técnico indica el número de VLAN configurada (1 a 4094; obligatorio). Se guarda en `vlanVisita`.
 // - Reconexión: el técnico indica el serial del equipo (obligatorio, el mismo formato y verificación que el del cambio de equipo). Se guarda en `serialEquipo`; no lleva tipo de equipo,
 //   ni genera cobro ni envío al inventario. La NAP y el puerto son opcionales.
+// - Mudanza externa: pide lo mismo que el recableado (NAP y puerto, metraje y conectores); en vez del metraje se puede marcar "Drop existente". No genera cobro.
 // - Drop atenuado, configuración de router, fuente averiada, mudanza interna y retiro de equipos: solo se registra el tipo de visita,
 //   sin datos extra.
 
@@ -32,6 +33,7 @@ export const TIPO_DROP_ATENUADO = 'DROP_ATENUADO';
 export const TIPO_CONFIG_ROUTER = 'CONFIG_ROUTER';
 export const TIPO_FUENTE_AVERIADA = 'FUENTE_AVERIADA';
 export const TIPO_MUDANZA_INTERNA = 'MUDANZA_INTERNA';
+export const TIPO_MUDANZA_EXTERNA = 'MUDANZA_EXTERNA';
 export const TIPO_CONFIG_VLAN = 'CONFIG_VLAN';
 export const TIPO_RECONEXION = 'RECONEXION';
 // Visitas combinadas con cambio de equipo: la orden lleva un solo tipo de visita, así que el técnico elige la combinación en el mismo desplegable. Hacen lo de su visita de base
@@ -51,6 +53,15 @@ export const tipoBase = (tipoVisita) => COMBINADOS[tipoVisita] || tipoVisita;
 export const esCombinadoConCambio = (tipoVisita) => Object.hasOwn(COMBINADOS, tipoVisita);
 export const esRecableado = (tipoVisita) => tipoBase(tipoVisita) === TIPO_RECABLEADO;
 export const TIPO_RETIRO_EQUIPOS = 'RETIRO_EQUIPOS';
+// Visitas en las que se tiende cable: el recableado (y su combinación) y la mudanza externa. Piden lo mismo (NAP y puerto, metraje inicial y final y, si los hubo, conectores) y gastan material del
+// inventario. Para el PAGO y la consulta del cobro cuenta solo `esRecableado`: la mudanza externa no se paga como recableado.
+export const llevaCable = (tipoVisita) => esRecableado(tipoVisita) || tipoVisita === TIPO_MUDANZA_EXTERNA;
+// Mudanza externa reusando el drop que ya estaba (como el "metraje existente" de una instalación): no se piden metros ni se descuenta cable; los conectores sí. Se guarda con `metrosCable: 0` y sin marcas
+// (un metraje escrito nunca da 0, ver utils/metraje).
+export const TEXTO_DROP_EXISTENTE = 'Drop existente';
+export const esDropExistente = (t) => t?.tipoVisita === TIPO_MUDANZA_EXTERNA && t.metrosCable === 0;
+// El nombre con que se presentan esos datos.
+export const nombreDatosCable = (tipoVisita) => (tipoVisita === TIPO_MUDANZA_EXTERNA ? 'Mudanza externa' : 'Recableado');
 
 export const ETIQUETA_TIPO_VISITA = {
   [TIPO_CONECTOR_EXTERNO]: 'Conector externo',
@@ -61,6 +72,7 @@ export const ETIQUETA_TIPO_VISITA = {
   [TIPO_CONFIG_ROUTER]: 'Configuración de router',
   [TIPO_FUENTE_AVERIADA]: 'Fuente averiada',
   [TIPO_MUDANZA_INTERNA]: 'Mudanza interna',
+  [TIPO_MUDANZA_EXTERNA]: 'Mudanza externa',
   [TIPO_CONFIG_VLAN]: 'Configuración de VLAN',
   [TIPO_RECONEXION]: 'Reconexión',
   [TIPO_RECABLEADO_CAMBIO_EQUIPO]: 'Recableado + cambio de equipo',
@@ -79,6 +91,7 @@ export const TIPOS_VISITA = [
   { value: TIPO_CONFIG_ROUTER, label: ETIQUETA_TIPO_VISITA[TIPO_CONFIG_ROUTER] },
   { value: TIPO_FUENTE_AVERIADA, label: ETIQUETA_TIPO_VISITA[TIPO_FUENTE_AVERIADA] },
   { value: TIPO_MUDANZA_INTERNA, label: ETIQUETA_TIPO_VISITA[TIPO_MUDANZA_INTERNA] },
+  { value: TIPO_MUDANZA_EXTERNA, label: ETIQUETA_TIPO_VISITA[TIPO_MUDANZA_EXTERNA] },
   { value: TIPO_CONFIG_VLAN, label: ETIQUETA_TIPO_VISITA[TIPO_CONFIG_VLAN] },
   { value: TIPO_RECONEXION, label: ETIQUETA_TIPO_VISITA[TIPO_RECONEXION] },
   { value: TIPO_RECABLEADO_CAMBIO_EQUIPO, label: ETIQUETA_TIPO_VISITA[TIPO_RECABLEADO_CAMBIO_EQUIPO] },
@@ -95,7 +108,7 @@ export const errorTipoVisita = (tipoTrabajo, tipoVisita) => (
 
 // Solo estas visitas piden la NAP y el puerto, en dos campos y obligatorios (con el conector externo, el drop atenuado y el recableado se llega a la caja del cliente); en el resto
 // de visitas (conector interno, cambio de equipo, configuración de router, fuente averiada) no se piden y la orden conserva la NAP que ya traía. Las instalaciones los piden aparte.
-export const pideNapPuertoVisita = (tipoVisita) => tipoVisita === TIPO_CONECTOR_EXTERNO || tipoVisita === TIPO_DROP_ATENUADO || esRecableado(tipoVisita);
+export const pideNapPuertoVisita = (tipoVisita) => tipoVisita === TIPO_CONECTOR_EXTERNO || tipoVisita === TIPO_DROP_ATENUADO || llevaCable(tipoVisita);
 
 // '' si la visita no los pide o `nap` (el texto de la orden, "NAP 08 - Puerto 3") trae una NAP real y el puerto; si no, el mensaje.
 export function errorNapPuertoVisita(tipoVisita, nap) {
@@ -180,7 +193,7 @@ export const esVisitaConector = (tipoVisita) => tipoVisita === TIPO_CONECTOR_EXT
 export const generaCobro = (tipoVisita) => esVisitaConector(tipoVisita);
 
 // Tipos de visita en los que el técnico registra conectores (recableado o visita de conector).
-export const llevaConectores = (tipoVisita) => esRecableado(tipoVisita) || esVisitaConector(tipoVisita);
+export const llevaConectores = (tipoVisita) => llevaCable(tipoVisita) || esVisitaConector(tipoVisita);
 
 // ¿Cuándo ve el técnico el aviso de cobro? Con conector interno, apenas pre-finaliza (el cobro se
 // le informa al cliente en el momento); en las demás visitas con cobro, hasta que se finaliza la orden.
@@ -270,14 +283,14 @@ export const errorCantidadesConector = (tipoVisita, conectores) =>
   parseCantidadesConector(tipoVisita, { verde: String(conectores?.verde ?? ''), azul: String(conectores?.azul ?? '') }).error || '';
 
 // Datos de metros y conectores tal como se guardan en la orden:
-//   - Recableado: metros y los conectores que se hayan marcado (opcionales).
+//   - Recableado y mudanza externa: metros y los conectores que se hayan marcado (opcionales).
 //   - Visita de conector: las cantidades por color (`conectoresUsados`) y, por compatibilidad, el color si solo se
 //     usó uno (el externo siempre es verde).
 //   - Cualquier otro tipo: todo queda vacío.
 // `null`/'' (y no omitir el campo) es lo que permite borrar un valor anterior.
 export function datosConectores(tipoVisita, { metros, metrajeInicial, metrajeFinal, conectorExterno, conectorInterno, conectores } = {}) {
   const vacios = { metrosCable: null, metrajeInicial: null, metrajeFinal: null, conectorExterno: '', conectorInterno: '', conectoresUsados: null };
-  if (tipoBase(tipoVisita) === TIPO_RECABLEADO) {
+  if (llevaCable(tipoVisita)) {
     return { ...vacios, metrosCable: metros ?? null, metrajeInicial: metrajeInicial ?? null, metrajeFinal: metrajeFinal ?? null, conectorExterno: colorConectorExterno(conectorExterno), conectorInterno: colorConectorInterno(conectorInterno) };
   }
   if (tipoBase(tipoVisita) === TIPO_CONECTOR_EXTERNO) {
@@ -326,7 +339,8 @@ export const tieneDatosRecableado = (t) => Boolean(t) && (t.metrosCable != null 
 export function partesRecableado(t) {
   if (!t) return [];
   const partes = [];
-  if (t.metrosCable != null) partes.push(`${t.metrosCable} m de cable${textoMarcas(t) ? ` (${textoMarcas(t)})` : ''}`);
+  if (esDropExistente(t)) partes.push(TEXTO_DROP_EXISTENTE);
+  else if (t.metrosCable != null) partes.push(`${t.metrosCable} m de cable${textoMarcas(t) ? ` (${textoMarcas(t)})` : ''}`);
   if (t.conectorExterno) partes.push(`Conector externo: ${ETIQUETA_COLOR[t.conectorExterno] || t.conectorExterno}`);
   if (t.conectorInterno) partes.push(`Conector interno: ${ETIQUETA_COLOR[t.conectorInterno] || t.conectorInterno}`);
   return partes;

@@ -1,6 +1,6 @@
 import { textoConectoresInstalacion } from './conectoresInstalacion.js';
 import { textoMetrajeConMarcas } from './metraje.js';
-import { esCambioEquipo, esConfigVlan, esReconexion, esRecableado, esVisitaConector, pideNapPuertoVisita, napPuertoOpcional, textoConectorVisita } from './tipoVisita.js';
+import { TEXTO_DROP_EXISTENTE, esDropExistente, llevaCable, esCambioEquipo, esConfigVlan, esReconexion, esVisitaConector, pideNapPuertoVisita, napPuertoOpcional, textoConectorVisita } from './tipoVisita.js';
 import { napSinDato } from './napPuerto.js';
 
 // Lo que el técnico va a enviar al pre-finalizar, para que lo revise en la confirmación antes de mandarlo (una vez enviado solo la oficina puede devolverle la orden). Recibe lo que arma el formulario
@@ -36,7 +36,7 @@ export function datosParaConfirmar(extra) {
     if (esReconexion(extra.tipoVisita) && !esCambioEquipo(extra.tipoVisita)) agregar('Serial del equipo', extra.serialEquipo, true);
     if (esConfigVlan(extra.tipoVisita)) agregar('VLAN configurada', extra.vlanVisita, true);
     if (pideNapPuertoVisita(extra.tipoVisita) || (napPuertoOpcional(extra.tipoVisita) && !napSinDato(extra.nap))) agregar('NAP y puerto', extra.nap);
-    if (esRecableado(extra.tipoVisita)) agregar('Metros de cable', extra.metrosCable != null ? textoMetrajeConMarcas(extra.metrosCable, extra) : '');
+    if (llevaCable(extra.tipoVisita)) agregar('Metros de cable', esDropExistente(extra) ? `${TEXTO_DROP_EXISTENTE} (no se descuenta cable)` : extra.metrosCable != null ? textoMetrajeConMarcas(extra.metrosCable, extra) : '');
     if (esVisitaConector(extra.tipoVisita)) agregar('Conectores usados', textoConectorVisita(extra).replace(/^Conectores?:?\s*/i, ''));
   }
   if (extra.potenciaDbm !== null && extra.potenciaDbm !== undefined) agregar('Potencia óptica', `${extra.potenciaDbm} dBm`);

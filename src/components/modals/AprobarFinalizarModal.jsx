@@ -12,7 +12,7 @@ import ConfirmModal from './ConfirmModal';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { faltantesInstalacion } from '../../utils/instalacion';
 import { evaluarPotencia } from '../../utils/potencia';
-import { avisaCobroAlPreFinalizar, esRecableado, tieneDatosRecableado } from '../../utils/tipoVisita';
+import { TEXTO_DROP_EXISTENTE, esDropExistente, llevaCable, nombreDatosCable, avisaCobroAlPreFinalizar, tieneDatosRecableado } from '../../utils/tipoVisita';
 import { COBRO_EXONERADO, conceptoCobro, llevaCobro, resolverCobro, textoMonto } from '../../utils/cobro';
 import { cobroPrecargado, consultaCobroDe, respuestaVigente, textoRespuesta } from '../../utils/consultaCobro';
 import DatosParaAutorizar from './DatosParaAutorizar';
@@ -252,19 +252,19 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
   );
   const recableadoNode = (
     <>
-          {esRecableado(ticket.tipoVisita) && (
+          {llevaCable(ticket.tipoVisita) && (
             <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-campo p-3 space-y-1.5 text-xs text-amber-900 dark:text-amber-200">
-              <p className="flex items-center gap-2 font-black"><Cable className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" /> Recableado</p>
+              <p className="flex items-center gap-2 font-black"><Cable className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" /> {nombreDatosCable(ticket.tipoVisita)}</p>
               {tieneDatosRecableado(ticket)
                 ? (
                   <div className="ml-6 space-y-1.5">
-                    {ticket.metrosCable != null && <p className="font-bold">{textoMetrajeConMarcas(ticket.metrosCable, ticket)} de cable</p>}
+                    {ticket.metrosCable != null && <p className="font-bold">{esDropExistente(ticket) ? `${TEXTO_DROP_EXISTENTE} (sin cable nuevo)` : `${textoMetrajeConMarcas(ticket.metrosCable, ticket)} de cable`}</p>}
                     {[['Conector externo', ticket.conectorExterno], ['Conector interno', ticket.conectorInterno]].filter(([, color]) => color).map(([nombre, color]) => (
                       <p key={nombre} className="flex flex-wrap items-center gap-2 font-bold">{nombre} <InsigniaConector color={color} /></p>
                     ))}
                   </div>
                 )
-                : <p className="ml-6 italic">Sin datos del recableado.</p>}
+                : <p className="ml-6 italic">Sin datos de {nombreDatosCable(ticket.tipoVisita).toLowerCase()}.</p>}
               {ticket.metrosCable != null && !ticket.conectorExterno && !ticket.conectorInterno && <p className="ml-6 text-etiqueta opacity-80">Sin conectores registrados.</p>}
             </div>
           )}

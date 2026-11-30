@@ -1,5 +1,5 @@
 import { POTENCIA_MIN_DBM } from './potencia';
-import { ETIQUETA_COLOR, etiquetaTipoVisita } from './tipoVisita';
+import { esDropExistente, ETIQUETA_COLOR, etiquetaTipoVisita } from './tipoVisita';
 import { conectoresPorColor } from './consumoMateriales';
 import { TIPO_PAGO, pagoClienteDe, textoDelPago } from './pagoEnOrden';
 import { partesDePago } from './pagoCliente';
@@ -46,7 +46,7 @@ const COLUMNAS = [
   ['Tipo equipo nuevo', t => t.tipoEquipoNuevo],
   ['Serial del equipo (cambio o reconexión)', t => t.serialEquipo],
   // Recableado: los metros de la visita; instalación: el metraje registrado al instalar.
-  ['Metros de cable', t => t.metrosCable ?? (t.instalacion?.metrajeExistente === true ? 'Existente' : (t.instalacion?.metraje ?? ''))],
+  ['Metros de cable', t => (esDropExistente(t) ? 'Existente' : t.metrosCable) ?? (t.instalacion?.metrajeExistente === true ? 'Existente' : (t.instalacion?.metraje ?? ''))],
   ['Conector externo', t => ETIQUETA_COLOR[t.conectorExterno] || ''],
   ['Conector interno', t => ETIQUETA_COLOR[t.conectorInterno] || ''],
   // Cantidad de conectores usados por color (visitas de conector y recableados); vacío si no hubo.

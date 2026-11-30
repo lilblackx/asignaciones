@@ -11,7 +11,7 @@ const MAX_POSTES = 20;
 const CAMPOS = {
   nap: 's', puerto: 's', serial: 's', vlan: 's', metrajeInicial: 's', metrajeFinal: 's', metrajeExiste: 'b', puertosDisponibles: 's', postes: 'a',
   instExternoVerde: 's', instInternoVerde: 's', instInternoAzul: 's', tipoVisita: 's', observacion: 's', potencia: 's', potencia1490: 's',
-  metrosInicial: 's', metrosFinal: 's', colorExterno: 's', colorInterno: 's', cantVerde: 's', cantAzul: 's', serialEquipo: 's', tipoEquipo: 's', vlanVisita: 's',
+  metrosInicial: 's', metrosFinal: 's', dropExiste: 'b', colorExterno: 's', colorInterno: 's', cantVerde: 's', cantAzul: 's', serialEquipo: 's', tipoEquipo: 's', vlanVisita: 's',
 };
 
 // Solo los campos conocidos y con el tipo correcto: lo guardado puede venir de una versión vieja o estar dañado.

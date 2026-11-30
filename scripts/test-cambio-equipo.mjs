@@ -2,7 +2,7 @@
 // (src/utils/tipoVisita.js). No necesita el emulador. Uso: `npm run test:equipo`.
 import {
   ETIQUETA_TIPO_VISITA, TIPOS_VISITA, TIPOS_VISITA_OBLIGATORIO, TIPO_CAMBIO_EQUIPO, TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_DROP_ATENUADO, TIPO_RECABLEADO,
-  TIPO_CONFIG_ROUTER, TIPO_CONFIG_VLAN, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS,
+  TIPO_CONFIG_ROUTER, TIPO_CONFIG_VLAN, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS,
   datosSerialEquipo, datosVlanVisita, errorVlanVisita, parseVlanVisita, errorNapPuertoVisita, errorTipoEquipoNuevo, errorTipoVisita, esCambioEquipo, etiquetaTipoVisita, generaCobro, llevaConectores, parseSerialEquipo, pideNapPuertoVisita,
 } from '../src/utils/tipoVisita.js';
 import { readFileSync } from 'node:fs';
@@ -40,6 +40,23 @@ check('la VLAN se guarda normalizada solo en la configuración de VLAN (en otro 
 check('mudanza interna: en la lista, con etiqueta, sin serial ni conectores ni cobro ni NAP',
   [TIPOS_VISITA.find(t => t.value === TIPO_MUDANZA_INTERNA)?.label, etiquetaTipoVisita(TIPO_MUDANZA_INTERNA), esCambioEquipo(TIPO_MUDANZA_INTERNA), llevaConectores(TIPO_MUDANZA_INTERNA), generaCobro(TIPO_MUDANZA_INTERNA), pideNapPuertoVisita(TIPO_MUDANZA_INTERNA)],
   ['Mudanza interna', 'Mudanza interna', false, false, false, false]);
+const { esDropExistente, partesRecableado: partesCable } = await import('../src/utils/tipoVisita.js');
+const { payloadEnvioInventario } = await import('../src/utils/envioInventario.js');
+const { consumoPorTecnico } = await import('../src/utils/consumoMateriales.js');
+const { validarDatosTecnico, formularioDatosTecnico } = await import('../src/utils/edicionDatosTecnico.js');
+const mudanza = { id: 'm1', estado: 'FINALIZADO', tipoTrabajo: 'AVERÍA', tipoVisita: 'MUDANZA_EXTERNA', codigo: 'AS9', tecnico: 'G', nombre: 'C', metrosCable: 0, conectorExterno: 'VERDE', conectorInterno: '', finalizadoEn: 1 };
+check('drop existente: solo en la mudanza externa y con 0 metros', [esDropExistente(mudanza), esDropExistente({ ...mudanza, metrosCable: 20 }), esDropExistente({ ...mudanza, tipoVisita: 'RECABLEADO' })], [true, false, false]);
+check('drop existente: se nombra en vez de los metros', partesCable(mudanza), ['Drop existente', 'Conector externo: Verde']);
+check('drop existente: al inventario van los conectores y 0 de cable', (({ accion, apc, upc, dropMetros }) => [accion, apc, upc, dropMetros])(payloadEnvioInventario(mudanza)), ['averia', 1, 0, 0]);
+check('drop existente sin conectores: no hay nada que enviar', payloadEnvioInventario({ ...mudanza, conectorExterno: '' }), null);
+const consumo = consumoPorTecnico([mudanza]);
+check('drop existente: en Materiales cuenta el conector, sin cable', [consumo.totales.metros, consumo.totales.verde, consumo.filas[0].detalle[0].metros, consumo.filas[0].detalle[0].metrajeExistente], [0, 1, null, true]);
+const editada = formularioDatosTecnico(mudanza);
+check('la oficina la guarda tal cual, sin pedir metros', [editada.dropExistente, validarDatosTecnico(mudanza, editada).datos?.metrosCable], [true, 0]);
+check('si la oficina quita la marca, pide las marcas del cable', Boolean(validarDatosTecnico(mudanza, { ...editada, dropExistente: false }).errores.metrajeInicial), true);
+check('mudanza externa: pide NAP y puerto y registra conectores, sin cobro',
+  [TIPOS_VISITA.find(t => t.value === TIPO_MUDANZA_EXTERNA)?.label, etiquetaTipoVisita(TIPO_MUDANZA_EXTERNA), esCambioEquipo(TIPO_MUDANZA_EXTERNA), llevaConectores(TIPO_MUDANZA_EXTERNA), generaCobro(TIPO_MUDANZA_EXTERNA), pideNapPuertoVisita(TIPO_MUDANZA_EXTERNA)],
+  ['Mudanza externa', 'Mudanza externa', false, true, false, true]);
 check('todas las opciones con valor tienen etiqueta', TIPOS_VISITA.filter(t => t.value).every(t => ETIQUETA_TIPO_VISITA[t.value] === t.label), true);
 check('solo el cambio de equipo pide serial', [TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_RECABLEADO, ''].map(esCambioEquipo), [true, false, false, false]);
 check('ninguna de las dos lleva conectores', [TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO].map(llevaConectores), [false, false]);
@@ -67,10 +84,10 @@ check('un tipo inválido no se guarda', datosSerialEquipo(TIPO_CAMBIO_EQUIPO, 'H
 // --- El tipo de visita es obligatorio al pre-finalizar (menos en instalaciones) ---
 const FALTA = 'Elige el tipo de visita.';
 check('sin tipo de visita no se puede pre-finalizar una avería ni una mudanza', [errorTipoVisita('AVERÍA', ''), errorTipoVisita('AVERÍA', undefined), errorTipoVisita('MUDANZA', '')], [FALTA, FALTA, FALTA]);
-check('con cualquiera de los once tipos sí', [TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_RECABLEADO, TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_CONFIG_ROUTER, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_CONFIG_VLAN, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS].map((t) => errorTipoVisita('AVERÍA', t)), ['', '', '', '', '', '', '', '', '', '', '']);
+check('con cualquiera de los doce tipos sí', [TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_RECABLEADO, TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_CONFIG_ROUTER, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_CONFIG_VLAN, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS].map((t) => errorTipoVisita('AVERÍA', t)), ['', '', '', '', '', '', '', '', '', '', '', '']);
 check('un valor inventado no vale', errorTipoVisita('AVERÍA', 'OTRA_COSA'), FALTA);
 check('las instalaciones no llevan tipo de visita: no se les pide', [errorTipoVisita('INSTALACIÓN', ''), errorTipoVisita('Instalacion', undefined)], ['', '']);
-check('el técnico ve los once tipos y las tres combinaciones con cambio de equipo, sin "Ninguno"', TIPOS_VISITA_OBLIGATORIO.map((t) => t.value), ['CONECTOR_EXTERNO', 'CONECTOR_INTERNO', 'RECABLEADO', 'CAMBIO_EQUIPO', 'DROP_ATENUADO', 'CONFIG_ROUTER', 'FUENTE_AVERIADA', 'MUDANZA_INTERNA', 'CONFIG_VLAN', 'RECONEXION', 'RECABLEADO_CAMBIO_EQUIPO', 'RECONEXION_CAMBIO_EQUIPO', 'CONECTOR_INTERNO_CAMBIO_EQUIPO', 'RETIRO_EQUIPOS']);
+check('el técnico ve los doce tipos y las tres combinaciones con cambio de equipo, sin "Ninguno"', TIPOS_VISITA_OBLIGATORIO.map((t) => t.value), ['CONECTOR_EXTERNO', 'CONECTOR_INTERNO', 'RECABLEADO', 'CAMBIO_EQUIPO', 'DROP_ATENUADO', 'CONFIG_ROUTER', 'FUENTE_AVERIADA', 'MUDANZA_INTERNA', 'MUDANZA_EXTERNA', 'CONFIG_VLAN', 'RECONEXION', 'RECABLEADO_CAMBIO_EQUIPO', 'RECONEXION_CAMBIO_EQUIPO', 'CONECTOR_INTERNO_CAMBIO_EQUIPO', 'RETIRO_EQUIPOS']);
 check('la oficina conserva "Ninguno" al corregir una orden vieja', TIPOS_VISITA[0], { value: '', label: 'Ninguno' });
 
 // --- NAP y puerto solo donde hacen falta ---

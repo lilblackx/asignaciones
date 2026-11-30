@@ -1,7 +1,7 @@
 // Consumo de materiales (metros de cable y conectores) por técnico, de los recableados, las
 // instalaciones y las visitas de conector. Módulo solo para ADMIN. Cuenta las órdenes ya aprobadas (FINALIZADO): es lo
 // que realmente se usó. Las que siguen pre-finalizadas esperando aprobación se informan aparte.
-//   - Recableado: gasta los metros de cable y los conectores que se hayan marcado.
+//   - Recableado y mudanza externa: gastan los metros de cable y los conectores que se hayan marcado.
 //   - Instalación: gasta el metraje de cable que el técnico registró al instalar (es obligatorio) y los conectores que
 //     indicó (externos e internos; aquí solo por color). Las anteriores a que se pidieran no los tienen y cuentan 0.
 //   - Visita de conector (externo o interno): gasta el conector colocado. Las visitas anteriores a
@@ -11,7 +11,7 @@
 // del equipo nuevo.
 import { conectoresDeInstalacion } from './conectoresInstalacion.js';
 import { esInstalacion, metrajeExistente, metrajeInstalacion } from './instalacion.js';
-import { COLOR_AZUL, COLOR_VERDE, cantidadesConector, esCambioEquipo, esRecableado as esTipoRecableado, esVisitaConector } from './tipoVisita.js';
+import { esDropExistente, COLOR_AZUL, COLOR_VERDE, cantidadesConector, esCambioEquipo, esVisitaConector, llevaCable } from './tipoVisita.js';
 
 export const PERIODOS = [
   { id: 'HOY', etiqueta: 'Hoy' },
@@ -39,17 +39,19 @@ export function conectoresPorColor(t) {
 export const totalConectores = (r) => r.verde + r.azul;
 
 const pendienteDeAprobar = (t) => t.estado === 'PRE-FINALIZADO' || t.estado === 'PRE-FINALIZADA';
-const esRecableado = (t) => esTipoRecableado(t?.tipoVisita);
+// Aquí "recableado" es toda visita que tiende cable: también la mudanza externa.
+const esRecableado = (t) => llevaCable(t?.tipoVisita);
 const esCambio = (t) => esCambioEquipo(t?.tipoVisita);
 // Cambio de equipo "puro": el de la visita Cambio de equipo y el de la Reconexión + cambio de equipo. Las combinaciones con recableado o con conector gastan material y se cuentan
 // y se envían como esa avería (con el serial del equipo nuevo): ver payloadEnvioInventario.
 const esCambioPuro = (t) => esCambio(t) && !esRecableado(t) && !esVisitaConector(t?.tipoVisita);
-const tieneMetros = (t) => esRecableado(t) && t.metrosCable != null && Number(t.metrosCable) > 0;
+// Con el drop existente (0 metros) la orden también cuenta: gasta sus conectores.
+const tieneMetros = (t) => esRecableado(t) && t.metrosCable != null && (Number(t.metrosCable) > 0 || esDropExistente(t));
 // Una instalación con su metraje registrado (o con "metraje existente": el drop ya estaba puesto, así que suma la instalación, su serial y sus
 // conectores, pero 0 metros). Las anteriores a que se pidiera el metraje no lo tienen y no suman.
 const tieneMetraje = (t) => !esCambio(t) && esInstalacion(t?.tipoTrabajo) && (metrajeInstalacion(t) != null || metrajeExistente(t));
 // Gasta cable: recableado o instalación. Si no, es una visita de conector (que no gasta cable).
-const gastaCable = (t) => tieneMetros(t) || (tieneMetraje(t) && !metrajeExistente(t));
+const gastaCable = (t) => (tieneMetros(t) && !esDropExistente(t)) || (tieneMetraje(t) && !metrajeExistente(t));
 const metrosDe = (t) => (esRecableado(t) ? Number(t.metrosCable) : (metrajeInstalacion(t) ?? 0));
 // Tipo de la orden para mostrarla: 'RECABLEADO', 'CAMBIO_EQUIPO', 'INSTALACION' o 'VISITA' (de conector).
 const claseDe = (t) => (esRecableado(t) ? 'RECABLEADO' : esCambioPuro(t) ? 'CAMBIO_EQUIPO' : esInstalacion(t?.tipoTrabajo) ? 'INSTALACION' : 'VISITA');
@@ -160,7 +162,7 @@ export function consumoPorTecnico(ordenes, { desde = 0, hasta = Infinity, tecnic
       tipo: t.tipoVisita,
       clase: claseDe(t),
       metros: gastaCable(t) ? metrosDe(t) : null,
-      metrajeExistente: !esRecableado(t) && tieneMetraje(t) && metrajeExistente(t),
+      metrajeExistente: esDropExistente(t) || (!esRecableado(t) && tieneMetraje(t) && metrajeExistente(t)),
       serial: serialDe(t),
       ...conectoresPorColor(t),
     });

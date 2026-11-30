@@ -6,6 +6,7 @@
 //                               de la ONU pasa a "Instalado" en su inventario.
 //   - Cambio de equipo       -> cambio_equipo: el serial del equipo nuevo pasa a "Instalado" (no gasta material).
 //   - Recableado             -> averia: solo el material (drop y conectores), con el motivo "Recableado - Orden #1234".
+//   - Mudanza externa        -> igual que el recableado, con el motivo "Mudanza externa - Orden #1234".
 //   - Visita de conector     -> averia: solo el material, con el motivo "Visita de conector externo - Orden #1234".
 //   - Recableado + cambio de equipo y Conector interno + cambio de equipo -> averia con serial: el material de la avería y, además, el equipo nuevo pasa a "Instalado".
 //   - Reconexión + cambio de equipo -> cambio_equipo (el equipo nuevo pasa a "Instalado"; la reconexión no gasta material).
@@ -85,6 +86,8 @@ export function payloadEnvioInventario(t) {
     return { ...base, accion: ACCION_INSTALACION, serial: serialParaOlt(soloLetrasYNumeros(t.instalacion?.serial)), ...material, dropMetros: Number(t.instalacion?.metraje) || 0, motivo: '' };
   }
   if (esRecableadoFinalizado(t)) {
+    // Con drop existente y sin conectores ni equipo nuevo no hay nada que descontar.
+    if (!Number(t.metrosCable) && !material.apc && !material.upc && !serialDelCambio(t)) return null;
     return { ...base, accion: ACCION_AVERIA, serial: serialDelCambio(t), ...material, dropMetros: Number(t.metrosCable) || 0, motivo: `${etiquetaTipoVisita(t.tipoVisita)} - ${orden}` };
   }
   if (esVisitaConectorFinalizada(t)) {

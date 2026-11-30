@@ -18,7 +18,7 @@ import ConfirmPreFinalizarModal from './ConfirmPreFinalizarModal';
 import { datosParaConfirmar } from '../../utils/confirmarPreFinalizar';
 import { evaluarPotencia, parsePotencia } from '../../utils/potencia';
 import { puedeCapturarPotencia } from '../../utils/senalOnu';
-import { TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita, napPuertoOpcional, parseNapPuertoOpcional } from '../../utils/tipoVisita';
+import { TEXTO_DROP_EXISTENTE, TIPO_MUDANZA_EXTERNA, esDropExistente, llevaCable, TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita, napPuertoOpcional, parseNapPuertoOpcional } from '../../utils/tipoVisita';
 import { conceptoCobro, llevaCobro } from '../../utils/cobro';
 import { consultaCobroDe } from '../../utils/consultaCobro';
 import ConsultaCobroRecableado from './ConsultaCobroRecableado';
@@ -81,6 +81,7 @@ function valoresDelTicket(ticket) {
     // Recableado: metros de cable (obligatorios) y conectores colocados (opcionales). Visita de conector: el color del conector colocado (el interno es obligatorio).
     metrosInicial: marcaTexto(ticket?.metrajeInicial),
     metrosFinal: marcaTexto(ticket?.metrajeFinal),
+    dropExiste: esDropExistente(ticket),
     colorExterno: colorConectorExterno(ticket?.conectorExterno),
     colorInterno: colorConectorInterno(ticket?.conectorInterno),
     // Visita de conector: cuántos conectores verdes y azules usó (texto, como se escribe).
@@ -134,6 +135,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const [potencia1490, setPotencia1490] = useState(ini.potencia1490);
   const [metrosInicial, setMetrosInicial] = useState(ini.metrosInicial);
   const [metrosFinal, setMetrosFinal] = useState(ini.metrosFinal);
+  const [dropExiste, setDropExiste] = useState(ini.dropExiste);
   const [colorExterno, setColorExterno] = useState(ini.colorExterno);
   const [colorInterno, setColorInterno] = useState(ini.colorInterno);
   const [cantVerde, setCantVerde] = useState(ini.cantVerde);
@@ -161,7 +163,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const seleccionFotos = useFotosElegidas(fotosNapDe(ticket), MAX_FOTOS_NAP, `Son máximo ${MAX_FOTOS_NAP} fotos: se quedaron las primeras.`);
 
   // Borrador: lo escrito se guarda en el teléfono medio segundo después del último cambio (ver utils/borradorPrefinalizar). Mientras se envía no se toca: al terminar, la app lo borra.
-  const escrito = { nap, capacidad, libres, ocupados, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, vlanVisita };
+  const escrito = { nap, capacidad, libres, ocupados, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, dropExiste, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, vlanVisita };
   const escritoTexto = JSON.stringify(escrito);
   useEffect(() => {
     if (!usuario || !ticket || isSubmitting) return undefined;
@@ -183,12 +185,14 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const tipoVisita = esInstalacion || esValidacion ? '' : tipoVisitaElegido;
   const visitaConNapPuerto = pideNapPuertoVisita(tipoVisita);
   const napOpcional = napPuertoOpcional(tipoVisita);
-  const recableado = esRecableado(tipoVisita);
+  const recableado = llevaCable(tipoVisita);
   // Recableado: los metros son la diferencia entre el metraje inicial y el final (texto vacío mientras no se pueda calcular).
-  const metrosTotal = totalMetraje(metrosInicial, metrosFinal);
+  // "Drop existente" solo vale en la mudanza externa: la marca puesta no afecta si el técnico cambia de tipo de visita.
+  const conDropExistente = tipoVisita === TIPO_MUDANZA_EXTERNA && dropExiste;
+  const metrosTotal = conDropExistente ? null : totalMetraje(metrosInicial, metrosFinal);
   const metros = metrosTotal != null ? String(metrosTotal) : '';
   // Lo que se resume en la confirmación para que el técnico vea qué está enviando: "Recableado: 250 m".
-  const etiquetaVisita = tipoVisita ? `${etiquetaTipoVisita(tipoVisita)}${recableado && metros ? `: ${metros} m` : ''}` : '';
+  const etiquetaVisita = tipoVisita ? `${etiquetaTipoVisita(tipoVisita)}${conDropExistente ? `: ${TEXTO_DROP_EXISTENTE.toLowerCase()}` : recableado && metros ? `: ${metros} m` : ''}` : '';
   // El cambio de equipo y sus combinaciones (recableado, reconexión o conector interno + cambio de equipo) piden el tipo y el serial del equipo nuevo.
   const cambioEquipo = esCambioEquipo(tipoVisita);
   // El cambio de equipo y la reconexión piden el serial del equipo (obligatorio); el tipo del equipo solo el cambio.
@@ -213,7 +217,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   // y en qué campo (`id`) va el cursor. NAP y puerto están en el paso del equipo (instalación) o en el de los datos (visita).
   const pasoDeNap = esInstalacion ? 'equipo' : 'datos';
   const evaluar = () => {
-    const metrosParseados = recableado ? calcularMetraje(metrosInicial, metrosFinal) : null;
+    const metrosParseados = !recableado ? null : conDropExistente ? { valor: { total: 0 } } : calcularMetraje(metrosInicial, metrosFinal);
     const cantidades = parseCantidadesConector(tipoVisita, { verde: cantVerde, azul: cantAzul });
     const errorCantidad = cantidades.error || '';
     // Además del formato, el serial debe ser el de la etiqueta (PON S/N o GPON...), no la MAC ni un "GOPN" mal escrito.
@@ -462,9 +466,19 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
                   onFinal={(v) => { setMetrosFinal(v); if (metrosError.final) setMetrosError((e) => ({ ...e, final: undefined })); }}
                   errorInicial={metrosError.inicial}
                   errorFinal={metrosError.final}
+                  deshabilitado={conDropExistente}
                 />
+                {tipoVisita === TIPO_MUDANZA_EXTERNA && (
+                  <label htmlFor="pf-drop-existente" className="flex items-start gap-2.5 min-h-11 py-1.5 cursor-pointer">
+                    <input id="pf-drop-existente" type="checkbox" checked={dropExiste} onChange={(e) => { setDropExiste(e.target.checked); if (e.target.checked) { setMetrosInicial(''); setMetrosFinal(''); setMetrosError({}); } }} className="mt-0.5 w-5 h-5 shrink-0 accent-red-600" />
+                    <span className="text-xs text-card-foreground">
+                      <span className="font-bold">{TEXTO_DROP_EXISTENTE}</span>
+                      <span className="block text-etiqueta text-muted-foreground">Marca esto si usaste el drop que ya estaba: no se descuenta cable.</span>
+                    </span>
+                  </label>
+                )}
               </div>
-              {onConsultarCobro && <ConsultaCobroRecableado ticket={ticket} metros={metros} onConsultar={(valor) => onConsultarCobro(ticket, valor)} />}
+              {onConsultarCobro && esRecableado(tipoVisita) && <ConsultaCobroRecableado ticket={ticket} metros={metros} onConsultar={(valor) => onConsultarCobro(ticket, valor)} />}
         </div>
       )}
     </>

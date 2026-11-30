@@ -94,6 +94,7 @@ function FilaTecnico({ fila, abierto, onToggle }) {
                   <p className="font-bold text-foreground truncate">{o.codigo || 'S/C'}{o.nombre ? ` - ${o.nombre}` : ''}</p>
                   <p className="text-etiqueta text-muted-foreground">
                     {fechaCorta(o.fecha)}
+                    {o.tipo === 'MUDANZA_EXTERNA' && ' · Mudanza externa'}
                     {o.clase === 'INSTALACION' && ' · Instalación'}
                     {o.clase === 'CAMBIO_EQUIPO' && ' · Cambio de equipo'}
                     {o.clase === 'VISITA' && ` · Visita de ${etiquetaTipoVisita(o.tipo).toLowerCase()}`}

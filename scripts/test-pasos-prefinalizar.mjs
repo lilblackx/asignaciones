@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { ETIQUETA_PASO_PREFINALIZAR, pasosDePreFinalizar, visitaPideDatos } from '../src/utils/pasosPreFinalizar.js';
 import {
-  TIPO_CAMBIO_EQUIPO, TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_CONECTOR_INTERNO_CAMBIO_EQUIPO, TIPO_CONFIG_ROUTER, TIPO_CONFIG_VLAN, TIPO_DROP_ATENUADO, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_RECABLEADO, TIPO_RECABLEADO_CAMBIO_EQUIPO,
+  TIPO_CAMBIO_EQUIPO, TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_CONECTOR_INTERNO_CAMBIO_EQUIPO, TIPO_CONFIG_ROUTER, TIPO_CONFIG_VLAN, TIPO_DROP_ATENUADO, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_RECABLEADO, TIPO_RECABLEADO_CAMBIO_EQUIPO,
   TIPO_RECONEXION, TIPO_RECONEXION_CAMBIO_EQUIPO, pideNapPuertoVisita,
 } from '../src/utils/tipoVisita.js';
 
@@ -27,6 +27,7 @@ check('conector interno: solo conectores (no pide NAP ni datos)', visita(TIPO_CO
 check('recableado: datos (metraje, consulta de cobro, NAP y puerto) y conectores', visita(TIPO_RECABLEADO), ['orden', 'datos', 'conectores', 'cierre']);
 check('drop atenuado: datos (NAP y puerto) y sin conectores', visita(TIPO_DROP_ATENUADO), ['orden', 'datos', 'cierre']);
 check('cambio de equipo, reconexión y configuración de VLAN: un paso de datos', [TIPO_CAMBIO_EQUIPO, TIPO_RECONEXION, TIPO_CONFIG_VLAN].map(visita), [['orden', 'datos', 'cierre'], ['orden', 'datos', 'cierre'], ['orden', 'datos', 'cierre']]);
+check('la mudanza externa pide lo del recableado: orden, datos, conectores y cierre', visita(TIPO_MUDANZA_EXTERNA), ['orden', 'datos', 'conectores', 'cierre']);
 check('configuración de router, fuente averiada y mudanza interna no piden nada: orden y cierre', [TIPO_CONFIG_ROUTER, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA].map(visita), [['orden', 'cierre'], ['orden', 'cierre'], ['orden', 'cierre']]);
 check('las combinadas con cambio de equipo suman el paso de datos a lo de su visita de base', [TIPO_RECABLEADO_CAMBIO_EQUIPO, TIPO_RECONEXION_CAMBIO_EQUIPO, TIPO_CONECTOR_INTERNO_CAMBIO_EQUIPO].map(visita), [['orden', 'datos', 'conectores', 'cierre'], ['orden', 'datos', 'cierre'], ['orden', 'datos', 'conectores', 'cierre']]);
 check('siempre empieza en orden y termina en cierre, y todos los pasos tienen nombre', [TIPO_CONECTOR_EXTERNO, TIPO_RECABLEADO, '', TIPO_CAMBIO_EQUIPO].every((t) => { const p = visita(t); return p[0] === 'orden' && p[p.length - 1] === 'cierre' && p.every((c) => ETIQUETA_PASO_PREFINALIZAR[c]); }), true);
