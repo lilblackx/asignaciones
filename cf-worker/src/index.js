@@ -4,7 +4,7 @@ import { manejarConsultaCliente, RUTA_CONSULTA } from './consulta-cliente.js';
 import { liberarEquipoInventario, listarTecnicosInventario, manejarInventario, reenviarNotificacion, reintentarPendientes } from './inventario.js';
 import { USUARIOS_INVENTARIO } from '../../src/utils/accesoInventario.js';
 import { inicioDeSesionVigente } from '../../src/utils/sesion.js';
-import { faltaElPago } from '../../src/utils/pagoCliente.js';
+import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
 import { desactivarTecnicosInactivos } from './inactividad.js';
@@ -657,8 +657,8 @@ function incrementosDeCierre(finalizadas, canceladas, ahoraMs, diaCierreMs = aho
 // Equivalente a archivarCierre de useReports: un solo reporte con las órdenes finalizadas y las canceladas, y borra esas órdenes.
 // El reporte y los primeros borrados van en un solo commit (atómico). Devuelve cuántas de cada una archivó.
 async function archivarCierre(env, accessToken, ahoraMs, fecha) {
-  // Una finalizada a la que le falta el pago del cliente no se archiva: se queda viva para que el técnico la vea por registrar (ver faltaElPago).
-  const finalizadas = (await runQuery(env, accessToken, 'estado', 'EQUAL', { stringValue: 'FINALIZADO' }, 'tickets')).filter((t) => !faltaElPago(ordenPlana(t)));
+  // Una finalizada a la que le falta el pago del cliente o las fotos no se archiva: se queda viva para que el técnico la complete (la misma regla del cierre manual, ver utils/resumenCierre).
+  const finalizadas = (await runQuery(env, accessToken, 'estado', 'EQUAL', { stringValue: 'FINALIZADO' }, 'tickets')).filter((t) => entraEnCierre(ordenPlana(t)));
   const canceladas = await runQuery(env, accessToken, 'estado', 'EQUAL', { stringValue: 'CANCELADO' }, 'tickets');
   const tickets = [...finalizadas, ...canceladas];
   if (tickets.length === 0) return { finalizadas: 0, canceladas: 0 };

@@ -403,6 +403,29 @@ check('tareas que arrancan juntas comparten un solo token de Google', peticiones
   const cierre = await cierreConPago(env, AHORA_PAGO);
   comprometidas.push(...commits.flatMap((c) => c.writes || []).filter((w) => w.delete?.includes('/tickets/')).map((w) => w.delete.split('/').pop()));
   check('el cierre archiva la que ya tiene pago y la anterior a que se pidiera, y deja viva la que falta', [cierre.finalizadas, comprometidas.sort()], [2, ['IN10', 'IN60']]);
+
+  // Las fotos: una instalación pagada pero sin sus 7 fotos tampoco se archiva (el caso de la IN101, archivada sin ellas por el cierre automático).
+  const DESPUES_DE_PEDIRLAS = { integerValue: String(Date.parse('2026-11-26T18:35:00-04:00')) };
+  const fotos = (id) => ({ detallesOrden: { mapValue: { fields: { subidoEn: DESPUES_DE_PEDIRLAS, subidoPor: { stringValue: 'reinel' }, fotos: { arrayValue: { values: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ mapValue: { fields: { ruta: { stringValue: `ordenes/${id}/0${i}-a.jpg` }, bytes: { integerValue: '1000' } } } })) } } } } } });
+  const SIN_FOTOS = orden('IN101', { ...conPagoMapa, finalizadoEn: DESPUES_DE_PEDIRLAS });
+  const CON_FOTOS = orden('IN107', { ...conPagoMapa, finalizadoEn: DESPUES_DE_PEDIRLAS, ...fotos('IN107') });
+  const AVERIA = orden('AN1', { tipoTrabajo: { stringValue: 'AVERÍA' }, finalizadoEn: DESPUES_DE_PEDIRLAS });
+  const { cierreAutomatico: cierreConFotos } = await import('../cf-worker/src/index.js?fotos');
+  globalThis.fetchDelCierre = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/config/cierreAutomatico') && (init.method || 'GET') === 'GET') return respuesta({ fields: { activo: { booleanValue: true }, hora: { stringValue: '22:00' }, dias: { arrayValue: { values: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ integerValue: String(d) })) } }, actualizadoEn: { integerValue: '1' } } });
+    if (u.includes('/config/cierreAutomatico')) return respuesta({});
+    if (u.includes(':runQuery')) {
+      const q = JSON.parse(init.body).structuredQuery;
+      if (q.from[0].collectionId === 'tickets') return respuesta((q.where.fieldFilter.value.stringValue === 'FINALIZADO' ? [SIN_FOTOS, CON_FOTOS, AVERIA] : []).map((document) => ({ document })));
+      return respuesta([{}]);
+    }
+    return fetchBase(url, init);
+  };
+  reiniciar();
+  const conFotos = await cierreConFotos(env, Date.parse('2026-11-27T22:05:00-04:00'));
+  const borradas = commits.flatMap((c) => c.writes || []).filter((w) => w.delete?.includes('/tickets/')).map((w) => w.delete.split('/').pop());
+  check('el cierre deja viva la instalación pagada sin fotos; archiva la que tiene las 7 y la avería', [conFotos.finalizadas, borradas.sort()], [2, ['AN1', 'IN107']]);
 }
 // Tasa del euro: si DolarAPI trae un valor imposible (1.006 en vez de 1.006,03) se rechaza, queda la anterior y se avisa una vez por día.
 {

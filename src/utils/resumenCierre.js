@@ -1,8 +1,8 @@
-import { faltaElPago } from './pagoCliente';
-import { faltanDetalles } from './detallesOrden';
+import { faltaElPago } from './pagoCliente.js';
+import { faltanDetalles } from './detallesOrden.js';
 
 // Qué órdenes se lleva el cierre del día: las canceladas y las finalizadas completas. Una finalizada a la que le falta el pago del cliente
-// o los detalles de la orden (fotos) se queda en la lista hasta que los tenga. La usan el cierre (useReports) y la pantalla de Cierre diario.
+// o los detalles de la orden (fotos) se queda en la lista hasta que los tenga. La usan el cierre manual (useReports), el automático (el Worker de avisos) y la pantalla de Cierre diario.
 export const entraEnCierre = (t) => t.estado === 'CANCELADO' || (t.estado === 'FINALIZADO' && !faltaElPago(t) && !faltanDetalles(t));
 
 // Lo que pasaría si se hace el cierre ahora, para mostrarlo antes de confirmar:
