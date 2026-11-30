@@ -18,7 +18,8 @@ const movil = { moneda: 'BS', forma: 'Pago móvil', monto: '5696', banco: 'Banes
 const efectivo = { moneda: 'USD', forma: 'Efectivo', monto: '10', fecha: '2026-11-20', hora: '10:00' };
 const parsear = (entrada, pideComprobante = true) => parsePagoCliente(entrada, { ahora: AHORA, pideComprobante });
 
-check('se exige en toda forma menos efectivo', ['Pago móvil', 'Transferencia', 'Punto de venta', 'Zelle', 'Binance', 'Otro', 'Efectivo', ''].map(exigeComprobante), [true, true, true, true, true, true, false, false]);
+check('al técnico se le exige solo en las instalaciones; en las demás órdenes es opcional', leer('../src/components/modals/CobroResultanteModal.jsx').includes("comprobantes={instalacion ? 'obligatorio' : 'opcional'}"), true);
+check('lo llevan todas las formas menos efectivo', ['Pago móvil', 'Transferencia', 'Punto de venta', 'Zelle', 'Binance', 'Otro', 'Efectivo', ''].map(exigeComprobante), [true, true, true, true, true, true, false, false]);
 check('sin comprobante el técnico no sigue', (({ campo, error }) => [campo, Boolean(error)])(parsear(movil)), ['comprobante', true]);
 check('con la imagen recién elegida sí', Boolean(parsear({ ...movil, tieneFoto: true }).error), false);
 check('en efectivo no se pide', Boolean(parsear(efectivo).error), false);

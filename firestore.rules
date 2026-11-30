@@ -144,6 +144,7 @@ service cloud.firestore {
     // otra orden). El documento que manda es el de pagosOrdenes (más abajo); esta copia solo se muestra.
     // Una parte del pago. `matches` comprueba a la vez que sea texto y su largo, y las comparaciones del monto fallan si no es número: cada expresión cuenta,
     // porque Firestore corta la petición a las 1.000 y un pago mixto trae hasta 4 partes.
+    // Aquí solo se admite el campo `comprobante`; su formato se revisa aparte (ver comprobanteBienFormado y comprobantesDelTecnico), porque revisarlo en las 4 partes no cabe en ese tope.
     function pagoItemValido(item) {
       return item.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn', 'comprobante'])
         && item.moneda.matches('BS|USD')
@@ -154,6 +155,12 @@ service cloud.firestore {
         && item.cuentaEmpresa.matches('(?s).{0,160}')
         && item.referencia.matches('(?s).{0,40}')
         && item.pagadoEn is int;
+    }
+
+    // `comprobante` es el nombre de un archivo, con el mismo formato que utils/comprobante y storage.rules (`matches` rechaza de paso lo que no es texto). Aquí es opcional: solo se revisa si viene. Las reglas de
+    // Firestore no pueden saber si el archivo existe en Storage. Se usa en el pago de una sola parte (el documento y su copia en la orden y el cobro); la copia de un pago mixto es igual a la del documento.
+    function comprobanteBienFormado(item) {
+      return item.get('comprobante', 'sin.jpg').matches('[A-Za-z0-9._-]{1,76}[.]jpg');
     }
 
     function pagosListaValida(lista, primerPago) {
@@ -178,7 +185,7 @@ service cloud.firestore {
         && p.keys().hasOnly(['tipo', 'pago', 'pagos', 'nota', 'compartidoCon', 'monedaDistinta', 'diferencia', 'registradoPor', 'registradoEn', 'aNombreDelTecnico', 'corregidoPor', 'corregidoEn'])
         && p.tipo in ['PAGO', 'DESPUES', 'JUNTO']
         && (p.tipo == 'PAGO') == (p.pago != null)
-        && (p.get('pagos', null) != null ? pagoMixtoCopiado(appId, ordenId, p) : (p.pago == null || pagoItemValido(p.pago)))
+        && (p.get('pagos', null) != null ? pagoMixtoCopiado(appId, ordenId, p) : (p.pago == null || (pagoItemValido(p.pago) && comprobanteBienFormado(p.pago))))
         && p.nota is string && p.nota.size() <= 300
         && (p.compartidoCon == null || (p.compartidoCon is map && p.compartidoCon.keys().hasOnly(['id', 'codigo'])
           && p.compartidoCon.id is string && p.compartidoCon.id.size() > 0 && p.compartidoCon.id.size() <= 200 && p.compartidoCon.codigo is string && p.compartidoCon.codigo.size() <= 40))
@@ -403,6 +410,8 @@ service cloud.firestore {
           && (!cambios.hasAny(['validacionNap'])
             || (resource.data.tipoTrabajo == 'VALIDACION NAP' && resource.data.estado == 'PENDIENTE'
               && validacionNapValida(request.resource.data.validacionNap, docId)))
+          // El tipo de visita lo elige el técnico al pre-finalizar y después ya no lo cambia (solo la oficina): de él depende que FINANZAS vea el pago (ver pagosOrdenes). Reenviar el mismo valor no cuenta como cambio.
+          && (!cambios.hasAny(['tipoVisita']) || resource.data.estado == 'PENDIENTE')
           // Una validación de NAP no se pre-finaliza sin la nomenclatura ni los datos de la caja.
           && (!(resource.data.get('tipoTrabajo', '') == 'VALIDACION NAP' && resource.data.estado == 'PENDIENTE' && request.resource.data.estado == 'PRE-FINALIZADO')
             || (request.resource.data.get('validacionNap', null) != null && request.resource.data.get('nap', '') != ''))
@@ -1153,7 +1162,7 @@ service cloud.firestore {
           && p.tipoVisita.matches('(?s).{0,60}')
           && (p.cobro == null || (p.cobro is map && p.cobro.keys().hasOnly(['monto', 'moneda']) && p.cobro.monto is number && p.cobro.monto > 0 && p.cobro.moneda in ['BS', 'USD']))
           && (p.pago == null || pagoItemValido(p.pago))
-          && (p.get('pagos', null) == null || (p.pago != null && pagosListaValida(p.pagos, p.pago)))
+          && (p.get('pagos', null) == null ? (p.pago == null || comprobanteBienFormado(p.pago)) : (p.pago != null && pagosListaValida(p.pagos, p.pago)))
           && p.nota.matches('(?s).{0,300}')
           && (p.compartidoCon == null || (p.compartidoCon is map && p.compartidoCon.keys().hasOnly(['id', 'codigo'])
             && p.compartidoCon.id is string && p.compartidoCon.id.size() > 0 && p.compartidoCon.id.size() <= 200 && p.compartidoCon.codigo is string && p.compartidoCon.codigo.size() <= 40))
@@ -1214,17 +1223,23 @@ service cloud.firestore {
           );
       }
 
-      function ordenListaParaPago(appId, tec) {
+      // La orden es del técnico y ya admite el pago. El tipo de trabajo y el de visita del pago tienen que ser los de la orden guardada (la app los copia, con '' si la orden no tiene el campo): de ellos depende
+      // que FINANZAS vea el pago, y no se pueden cambiar después (los técnicos no actualizan pagos). Ya iguales a los de la orden, si es una instalación además lleva los comprobantes.
+      // Solo para el técnico: la oficina registra y corrige sin leer la orden, que puede estar archivada o haber cambiado de tipo.
+      function ordenListaParaPago(appId, tec, p) {
         let orden = get(/databases/$(database)/documents/artifacts/$(appId)/public/data/tickets/$(ticketId)).data;
-        return orden.tecnico == tec && orden.estado in ['PRE-FINALIZADO', 'FINALIZADO'];
+        return orden.tecnico == tec && orden.estado in ['PRE-FINALIZADO', 'FINALIZADO']
+          && p.tipoTrabajo == orden.get('tipoTrabajo', '') && p.tipoVisita == orden.get('tipoVisita', '')
+          && (p.tipoTrabajo != 'INSTALACIÓN' || comprobantesDelTecnico(p));
       }
 
-      // El pago que registra el TECNICO lleva el comprobante (ver utils/comprobante) en cada parte que no es en efectivo. Las reglas solo miran las dos primeras partes: revisar las cuatro no deja margen en las
-      // 1.000 expresiones de un pago de 4 partes. La app lo exige en todas; el archivo (JPEG de hasta 1 MB) lo vigila storage.rules.
+      // En una instalación, el pago que registra el TECNICO lleva el comprobante (ver utils/comprobante) en cada parte que no es en efectivo; en los demás tipos de orden es opcional. Las reglas solo miran las dos
+      // primeras partes, y en ellas exigen un nombre bien formado: revisar las cuatro no deja margen en las 1.000 expresiones de un pago de 4 partes. Así, en un pago mixto no se revisa el formato en las partes 3 y 4,
+      // ni en las que son opcionales; en el de una sola parte sí, siempre que venga (ver comprobanteBienFormado). La app lo exige en todas las partes; el archivo (JPEG de hasta 1 MB) lo vigila storage.rules.
       function comprobantesDelTecnico(p) {
         return p.pago == null
-          || ((p.pago.forma == 'Efectivo' || 'comprobante' in p.pago)
-            && (p.get('pagos', null) == null || p.pagos[1].forma == 'Efectivo' || 'comprobante' in p.pagos[1]));
+          || ((p.pago.forma == 'Efectivo' || p.pago.comprobante.matches('[A-Za-z0-9._-]{1,76}[.]jpg'))
+            && (p.get('pagos', null) == null || p.pagos[1].forma == 'Efectivo' || p.pagos[1].comprobante.matches('[A-Za-z0-9._-]{1,76}[.]jpg')));
       }
 
       // Quién crea un pago, con una sola lectura del perfil (cada expresión cuenta para el tope de las 1.000):
@@ -1235,7 +1250,7 @@ service cloud.firestore {
         let p = request.resource.data;
         let perfil = get(profilePath(appId)).data;
         return (perfil.role == 'TECNICO'
-            ? (p.tecnico == perfil.tecnicoAsociado && ordenListaParaPago(appId, perfil.tecnicoAsociado) && !('aNombreDelTecnico' in p) && comprobantesDelTecnico(p))
+            ? (p.tecnico == perfil.tecnicoAsociado && ordenListaParaPago(appId, perfil.tecnicoAsociado, p) && !('aNombreDelTecnico' in p))
             : (perfil.role == 'ADMIN' && p.get('aNombreDelTecnico', false) == true))
           && sesionConPerfil(perfil)
           && p.registradoPor == perfil.get('username', '')

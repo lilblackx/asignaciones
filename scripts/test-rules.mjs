@@ -404,6 +404,10 @@ await check('ADMIN y USUARIO responden la consulta de cobro', async () => {
   await assertSucceeds(camposGerardo(asUsuario()).update({ respuestaCobro: { ...respuesta, valor: 6000, monto: '6.000' } }));
 });
 
+// El tipo de visita solo lo cambia el técnico con la orden pendiente (lo manda al pre-finalizar): para los datos de la visita, la orden vuelve a pendiente.
+const estadoDeCampos = (estado) => testEnv.withSecurityRulesDisabled(async (ctx) => camposGerardo(ctx.firestore()).update({ estado }));
+await estadoDeCampos('PENDIENTE');
+
 await check('TECNICO puede registrar un recableado (metros, conectores, señal 1490 y tipo de visita)', async () => {
   await assertSucceeds(camposGerardo(asTecnico()).update({
     tipoVisita: 'RECABLEADO', metrosCable: 35, conectorExterno: 'VERDE', conectorInterno: 'AZUL', potencia1490Dbm: -23.19
@@ -444,6 +448,12 @@ await check('TECNICO puede registrar un cambio de equipo con el serial del equip
 await check('TECNICO puede registrar una configuración de VLAN con el número de VLAN', async () => {
   await assertSucceeds(camposGerardo(asTecnico()).update({ tipoVisita: 'CONFIG_VLAN', vlanVisita: '100' }));
   await assertSucceeds(camposGerardo(asTecnico()).update({ tipoVisita: 'DROP_ATENUADO', vlanVisita: '' }));
+});
+
+await check('TECNICO NO cambia el tipo de visita de una orden ya pre-finalizada, pero puede reenviar el mismo', async () => {
+  await estadoDeCampos('PRE-FINALIZADO');
+  await assertFails(camposGerardo(asTecnico()).update({ tipoVisita: 'CAMBIO_EQUIPO' }));
+  await assertSucceeds(camposGerardo(asTecnico()).update({ tipoVisita: 'DROP_ATENUADO' }));
 });
 
 await check('TECNICO puede marcar "en camino", "llegué" y cancelarlo en su orden', async () => {

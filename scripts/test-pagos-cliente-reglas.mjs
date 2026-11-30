@@ -482,14 +482,30 @@ await check('la oficina emite el cobro de una orden que ya trae un pago de 4 par
   await assertSucceeds(cobrosC(como('usuario-uid')).doc('mix7').set(armarCobro({ ...ordenDe('mix7'), pagoCliente: resumen }, { por: 'usuario', ahora: AHORA })));
 });
 
-// --- El comprobante del pago ---
-await check('el técnico no registra un pago sin comprobante (salvo en efectivo)', async () => {
-  await testEnv.withSecurityRulesDisabled(async (ctx) => { for (const id of ['comp1', 'comp2', 'comp4']) await base(ctx).collection('tickets').doc(id).set({ codigo: id.toUpperCase(), nombre: `Cliente ${id}`, tipoTrabajo: 'AVERÍA', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' }); });
-  await assertFails(registrar(como('gerardo-uid'), registro('comp1', { extra: { comprobante: '', referencia: '900001' } })));
+// --- El comprobante del pago: obligatorio para el técnico solo si la orden guardada es una instalación ---
+const instalacionDe = (id) => ({ ...ordenDe(id), tipoTrabajo: 'INSTALACIÓN' });
+// Con su costo, el pago lleva además el cobro esperado: es el caso que más expresiones gasta.
+const instalacionConCosto = (id) => ({ ...instalacionDe(id), costoInstalacion: 40, costoMoneda: 'USD' });
+const registroInstalacion = (id, extra) => armarPagoRegistrado(instalacionDe(id), valor(extra), { por: 'gerardo', ahora: AHORA });
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  for (const id of ['comp1', 'comp2', 'comp3', 'comp4']) await ordenes(ctx).doc(id).set({ codigo: id.toUpperCase(), nombre: `Cliente ${id}`, tipoTrabajo: 'INSTALACIÓN', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' });
+  await ordenes(ctx).doc('comp6').set({ codigo: 'COMP6', nombre: 'Cliente comp6', tipoTrabajo: 'AVERÍA', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' });
+  await ordenes(ctx).doc('comp7').set({ ...instalacionConCosto('comp7'), historialEdiciones: [{ detalle: 'creada' }] });
 });
-await check('en efectivo sí, sin comprobante', () => assertSucceeds(registrar(como('gerardo-uid'), registro('comp2', { extra: { forma: 'Efectivo', banco: '', referencia: '', comprobante: '' } }))));
+await check('en una instalación, el técnico no registra un pago sin comprobante (salvo en efectivo)', () => assertFails(registrar(como('gerardo-uid'), registroInstalacion('comp1', { comprobante: '', referencia: '900001' }))));
+await check('en efectivo sí, sin comprobante', () => assertSucceeds(registrar(como('gerardo-uid'), registroInstalacion('comp2', { forma: 'Efectivo', banco: '', referencia: '', comprobante: '' }))));
+await check('en una avería, el técnico sí registra sin comprobante un pago que no es en efectivo', () => {
+  const doc = registro('comp6', { extra: { comprobante: '', referencia: '900006' } });
+  if ('comprobante' in doc.pago) throw new Error('el pago de la prueba no debería traer comprobante');
+  return assertSucceeds(registrar(como('gerardo-uid'), doc));
+});
+await check('en una instalación, decir en el pago que es una avería no quita la exigencia: manda el tipo guardado en la orden', async () => {
+  const doc = registro('comp3', { extra: { comprobante: '', referencia: '900003' } });
+  if (doc.tipoTrabajo !== 'AVERÍA' || 'comprobante' in doc.pago) throw new Error('el pago de la prueba no es el esperado');
+  await assertFails(registrar(como('gerardo-uid'), doc));
+});
 const loteDe = (id, v) => {
-  const doc = armarPagoRegistrado(ordenDe(id), v, { por: 'gerardo', ahora: AHORA });
+  const doc = armarPagoRegistrado(instalacionDe(id), v, { por: 'gerardo', ahora: AHORA });
   const ctx = como('gerardo-uid');
   const lote = ctx.firestore().batch();
   lote.set(pagos(ctx).doc(id), doc);
@@ -502,9 +518,201 @@ await check('en un pago mixto, basta que falte el de la segunda parte para recha
   await assertFails(loteDe('comp4', { ...v, pagos: sinUno }));
   await assertSucceeds(loteDe('comp4', v));
 });
+await check('en una instalación, el pago de 4 partes con sus comprobantes y la copia en la orden cabe en el tope de 1.000 expresiones', () => {
+  const doc = armarPagoRegistrado(instalacionConCosto('comp7'), cuatroValor('I4'), { por: 'gerardo', ahora: AHORA });
+  if (!doc.cobro) throw new Error('el pago de la prueba debería llevar el cobro esperado');
+  return assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
+});
+
+// --- El tipo del pago tiene que ser el de la orden guardada: de él depende que FINANZAS lo vea ---
+const sembrarTipo = (id, campos, estado = 'FINALIZADO') => testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await ordenes(ctx).doc(id).set({ codigo: id.toUpperCase(), nombre: `Cliente ${id}`, tecnico: 'GERARDO MOLERO', estado, ...campos });
+});
+// El pago como lo arma la app a partir de la orden que tiene delante; `cambios` es lo que un cliente modificado escribiría distinto.
+const pagoDeTipo = (id, campos, referencia, cambios = {}) => ({ ...armarPagoRegistrado({ id, codigo: id.toUpperCase(), nombre: `Cliente ${id}`, tecnico: 'GERARDO MOLERO', ...campos }, valor({ referencia, comprobante: 'p1-abc123.jpg' }), { por: 'gerardo', ahora: AHORA }), ...cambios });
+const negado = (doc) => assertFails(registrar(como('gerardo-uid'), doc));
+const aceptado = (doc) => assertSucceeds(registrar(como('gerardo-uid'), doc));
+
+await check('el técnico no disfraza el tipo de trabajo: ni una instalación o un cambio de equipo como avería, ni una avería como instalación', async () => {
+  for (const [id, real, falso] of [['tipo1', 'INSTALACIÓN', 'AVERÍA'], ['tipo2', 'CAMBIO DE EQUIPO', 'AVERÍA'], ['tipo3', 'AVERÍA', 'INSTALACIÓN'], ['tipo4', 'AVERÍA', '']]) {
+    await sembrarTipo(id, { tipoTrabajo: real });
+    await negado(pagoDeTipo(id, { tipoTrabajo: real }, `93000-${id}`, { tipoTrabajo: falso }));
+    // El mismo pago con el tipo de verdad sí entra: lo único que se rechazaba era el tipo.
+    await aceptado(pagoDeTipo(id, { tipoTrabajo: real }, `93000-${id}`));
+  }
+});
+await check('el técnico no disfraza el tipo de visita: ni esconde un cambio de equipo ni se lo inventa a otra visita', async () => {
+  for (const [id, real, falsos] of [['vis1', 'CAMBIO_EQUIPO', ['', 'CONECTOR_INTERNO']], ['vis2', 'CONECTOR_INTERNO', ['', 'CAMBIO_EQUIPO']], ['vis3', '', ['CAMBIO_EQUIPO']]]) {
+    const campos = { tipoTrabajo: 'AVERÍA', tipoVisita: real };
+    await sembrarTipo(id, campos);
+    for (const falso of falsos) await negado(pagoDeTipo(id, campos, `94000-${id}`, { tipoVisita: falso }));
+    await aceptado(pagoDeTipo(id, campos, `94000-${id}`));
+  }
+  await assertSucceeds(pagos(como('finanzas-uid')).doc('vis1').get());
+});
+await check('una orden vieja sin tipo de visita acepta el pago con el campo vacío, pero no uno que se lo invente', async () => {
+  await sembrarTipo('vieja1', { tipoTrabajo: 'AVERÍA' });
+  await negado(pagoDeTipo('vieja1', { tipoTrabajo: 'AVERÍA' }, '950001', { tipoVisita: 'CAMBIO_EQUIPO' }));
+  const doc = pagoDeTipo('vieja1', { tipoTrabajo: 'AVERÍA' }, '950001');
+  if (doc.tipoVisita !== '') throw new Error('la app debería guardar el tipo de visita vacío');
+  await aceptado(doc);
+});
+await check('el cobro inmediato del conector interno: el pago armado con lo que el técnico acaba de enviar al pre-finalizar coincide con la orden', async () => {
+  // Como en la app: la orden de antes de pre-finalizar (sin tipo de visita) más lo que el técnico envió (ver handleConfirmPreFinalizar y mostrarCobroInmediato).
+  const antes = { tipoTrabajo: 'AVERÍA' };
+  const enviado = { tipoVisita: 'CONECTOR_INTERNO' };
+  await sembrarTipo('inm1', { ...antes, ...enviado }, 'PRE-FINALIZADO');
+  await aceptado(pagoDeTipo('inm1', { ...antes, ...enviado, estado: 'PRE-FINALIZADO' }, '960001'));
+});
+await check('"paga después" tampoco admite un tipo distinto al de la orden', async () => {
+  const campos = { tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' };
+  await sembrarTipo('luego1', campos);
+  const doc = armarPagoPendiente({ id: 'luego1', codigo: 'LUEGO1', nombre: 'Cliente luego1', tecnico: 'GERARDO MOLERO', ...campos }, { nota: 'Paga el viernes' }, { por: 'gerardo', ahora: AHORA });
+  await negado({ ...doc, tipoVisita: '' });
+  await negado({ ...doc, tipoTrabajo: 'REVISIÓN' });
+  await aceptado(doc);
+});
+await check('el técnico no cambia el tipo de un pago ya registrado, ni actualizándolo ni volviéndolo a escribir', async () => {
+  const doc = await leerDoc(pagos, 'vis1');
+  await assertFails(pagos(como('gerardo-uid')).doc('vis1').update({ tipoVisita: '' }));
+  await assertFails(pagos(como('gerardo-uid')).doc('vis1').update({ tipoTrabajo: 'REVISIÓN' }));
+  await assertFails(pagos(como('gerardo-uid')).doc('vis1').set({ ...doc, tipoVisita: '' }));
+});
+await check('si la oficina cambia después el tipo de la orden, el pago ya registrado se sigue pudiendo conciliar (sin tocar su tipo)', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ordenes(ctx).doc('vis2').update({ tipoTrabajo: 'REVISIÓN', tipoVisita: 'RECABLEADO' }));
+  const { cambios } = armarConciliacion(await leerDoc(pagos, 'vis2'), {}, { por: 'admon', ahora: AHORA + 20 });
+  await assertFails(pagos(como('admon-uid')).doc('vis2').update({ ...cambios, tipoVisita: 'RECABLEADO' }));
+  await assertSucceeds(pagos(como('admon-uid')).doc('vis2').update(cambios));
+});
 await check('el ADMIN lo registra por el técnico sin comprobante', async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => { await base(ctx).collection('tickets').doc('comp5').set({ codigo: 'COMP5', tipoTrabajo: 'AVERÍA', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' }); });
   await assertSucceeds(registrar(como('admin-uid'), armarPagoRegistrado(ordenDe('comp5'), { ...valor({ comprobante: '', referencia: '900005' }), nota: 'Lo envió por WhatsApp' }, { por: 'admin', ahora: AHORA, aNombreDelTecnico: true })));
+});
+
+// --- El formato de `comprobante`: el nombre de un archivo .jpg (el mismo que piden utils/comprobante y storage.rules). Si el archivo existe en Storage no lo pueden saber las reglas de Firestore. ---
+const COMPROBANTES_MALOS = [
+  ['vacío', ''], ['un número', 123], ['un booleano', true], ['nulo', null], ['un mapa', { nombre: 'p1.jpg' }], ['una lista', ['p1.jpg']],
+  ['una ruta', 'comprobantes/otra/p1.jpg'], ['una ruta hacia arriba', '../p1.jpg'], ['una dirección web', 'https://ejemplo.com/p1.jpg'], ['con barra invertida', 'otra\\p1.jpg'],
+  ['demasiado largo', `${'a'.repeat(77)}.jpg`], ['enorme', `${'a'.repeat(100000)}.jpg`], ['sin nombre', '.jpg'], ['de otra extensión', 'p1.png'], ['sin el punto', 'p1jpg'],
+  ['con texto después', 'p1.jpg.exe'], ['con salto de línea', 'p1.jpg\n'], ['con espacios', 'mi foto.jpg'],
+];
+const conNombre = (doc, nombre) => ({ ...doc, pago: { ...doc.pago, comprobante: nombre } });
+// Una lista de fallos, para que se vea cuál de los valores pasó.
+const todosNegados = async (casos, intento) => {
+  const pasaron = [];
+  for (const [que, malo] of casos) await assertFails(intento(malo)).catch(() => pasaron.push(que));
+  if (pasaron.length > 0) throw new Error(`se aceptó un comprobante: ${pasaron.join(', ')}`);
+};
+
+await check('en una instalación, un comprobante vacío, que no es texto, una ruta o demasiado largo no cuenta; con un nombre válido (hasta 80 letras) sí', async () => {
+  await sembrarTipo('forma1', { tipoTrabajo: 'INSTALACIÓN' });
+  const doc = pagoDeTipo('forma1', { tipoTrabajo: 'INSTALACIÓN' }, '970001');
+  await todosNegados(COMPROBANTES_MALOS, (malo) => registrar(como('gerardo-uid'), conNombre(doc, malo)));
+  await aceptado(conNombre(doc, `${'a'.repeat(76)}.jpg`));
+});
+await check('donde es opcional (avería), si viene también tiene que ser válido, incluso en efectivo; y la oficina cumple lo mismo', async () => {
+  await sembrarTipo('forma2', { tipoTrabajo: 'AVERÍA' });
+  const doc = pagoDeTipo('forma2', { tipoTrabajo: 'AVERÍA' }, '970002');
+  await todosNegados(COMPROBANTES_MALOS, (malo) => registrar(como('gerardo-uid'), conNombre(doc, malo)));
+  await assertFails(registrar(como('gerardo-uid'), { ...doc, referenciaClave: '', pago: { ...doc.pago, forma: 'Efectivo', moneda: 'USD', banco: '', referencia: '', comprobante: '' } }));
+  const oficina = { ...porOficina('forma3', { extra: { referencia: '970003' } }) };
+  await assertFails(registrar(como('admin-uid'), conNombre(oficina, '')));
+  await assertSucceeds(registrar(como('admin-uid'), conNombre(oficina, 'p1-abc123.jpg')));
+  await aceptado(doc);
+});
+// Las partes 3 y 4 de un pago mixto no se revisan: no cabe en el tope de 1.000 expresiones (ver comprobantesDelTecnico en las reglas).
+await check('en un pago de 4 partes de una instalación, un comprobante mal formado en la parte 1 o en la 2 se rechaza; con los 4 válidos pasa', async () => {
+  await sembrar('forma4');
+  await testEnv.withSecurityRulesDisabled(async (ctx) => ordenes(ctx).doc('forma4').update({ tipoTrabajo: 'INSTALACIÓN' }));
+  const doc = armarPagoRegistrado(instalacionDe('forma4'), cuatroValor('F4'), { por: 'gerardo', ahora: AHORA });
+  const conParte = (i, malo) => {
+    const partes = doc.pagos.map((p, j) => (j === i ? { ...p, comprobante: malo } : p));
+    return { ...doc, pago: partes[0], pagos: partes };
+  };
+  for (const i of [0, 1]) {
+    await todosNegados([['vacío', ''], ['un número', 123], ['una ruta', 'otra/p1.jpg'], ['demasiado largo', `${'a'.repeat(77)}.jpg`]].map(([que, v]) => [`${que} en la parte ${i + 1}`, v]),
+      (malo) => registrarMixto(como('gerardo-uid'), conParte(i, malo)));
+  }
+  await assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
+});
+await check('la copia en la orden y en el cobro de un pago simple tampoco admite un comprobante mal formado', async () => {
+  await sembrar('forma5');
+  const doc = registro('forma5', { extra: { referencia: '970005' } });
+  await assertSucceeds(registrar(como('gerardo-uid'), doc));
+  const resumen = resumenDePago(doc);
+  const casos = [['vacío', ''], ['un número', 123], ['una ruta', 'otra/p1.jpg'], ['demasiado largo', `${'a'.repeat(77)}.jpg`]];
+  await todosNegados(casos.map(([que, v]) => [`${que} en la orden`, v]), (malo) => ordenes(como('gerardo-uid')).doc('forma5').update({ pagoCliente: conNombre(resumen, malo) }));
+  await todosNegados(casos.map(([que, v]) => [`${que} en el cobro`, v]), (malo) => cobrosC(como('gerardo-uid')).doc('forma5').update({ pagoCliente: conNombre(resumen, malo) }));
+  await assertSucceeds(ordenes(como('gerardo-uid')).doc('forma5').update({ pagoCliente: resumen }));
+  await assertSucceeds(cobrosC(como('gerardo-uid')).doc('forma5').update({ pagoCliente: resumen }));
+});
+await check('un pago guardado sin comprobante (de antes de pedirlo) se sigue pudiendo conciliar', async () => {
+  const doc = registro('sin-comp', { extra: { referencia: '970006' } });
+  delete doc.pago.comprobante;
+  await testEnv.withSecurityRulesDisabled(async (ctx) => pagos(ctx).doc('sin-comp').set(doc));
+  await assertSucceeds(pagos(como('admon-uid')).doc('sin-comp').update(armarConciliacion(doc, {}, { por: 'admon', ahora: AHORA + 30 }).cambios));
+});
+await check('Administración no corrige con un comprobante mal formado; un pago que ya lo tuviera mal guardado se arregla corrigiendo sus datos', async () => {
+  const doc = conNombre(registro('mal-comp', { extra: { referencia: '970007' } }), 'otra/p1.jpg');
+  await testEnv.withSecurityRulesDisabled(async (ctx) => pagos(ctx).doc('mal-comp').set(doc));
+  // Tal como está guardado no admite cambios, porque cada actualización revisa el pago entero.
+  await assertFails(pagos(como('admon-uid')).doc('mal-comp').update(armarConciliacion(doc, {}, { por: 'admon', ahora: AHORA + 31 }).cambios));
+  // La corrección de la app descarta el nombre que no es válido (parsePagoCliente) y así entra.
+  const corregido = parseSinComprobante({ ...doc.pago, monto: '5696', fecha: '2026-10-28', hora: '10:00', nota: '' }, { ahora: Date.parse('2026-10-28T15:00:00-04:00') }).valor;
+  const { cambios } = armarCorreccionAdmin(doc, { valor: corregido, nota: 'Comprobante mal guardado' }, { por: 'admin', ahora: AHORA + 32 });
+  await assertFails(pagos(como('admin-uid')).doc('mal-comp').update(conNombre(cambios, '')));
+  await assertSucceeds(pagos(como('admin-uid')).doc('mal-comp').update(cambios));
+});
+
+// Una sesión de técnico de varios días (vale hasta 7) cuesta más expresiones en las reglas que miran el rol: es el caso más ajustado frente al tope de 1.000.
+await check('con una sesión de 6 días, el técnico registra el pago de 4 partes de una instalación y el de una parte, con sus copias en la orden y en el cobro', async () => {
+  const viejo = () => testEnv.authenticatedContext('gerardo-uid', { auth_time: Math.floor(Date.now() / 1000) - 6 * 86400 });
+  for (const id of ['sesion4', 'sesion1']) {
+    await sembrar(id);
+    await testEnv.withSecurityRulesDisabled(async (ctx) => ordenes(ctx).doc(id).update({ tipoTrabajo: 'INSTALACIÓN', costoInstalacion: 40, costoMoneda: 'USD' }));
+  }
+  // El paso que falle se nombra en el error.
+  const paso = (nombre, intento) => assertSucceeds(intento).catch((e) => { throw new Error(`${nombre}: ${e.code || e.message}`); });
+  const cuatro = armarPagoRegistrado(instalacionConCosto('sesion4'), cuatroValor('S4'), { por: 'gerardo', ahora: AHORA });
+  await paso('pago de 4 partes', registrarMixto(viejo(), cuatro));
+  await paso('copia de 4 partes en el cobro', cobrosC(viejo()).doc('sesion4').update({ pagoCliente: resumenDePago(cuatro) }));
+  const uno = armarPagoRegistrado(instalacionConCosto('sesion1'), valor({ referencia: '970008' }), { por: 'gerardo', ahora: AHORA });
+  await paso('pago de una parte con sus copias', registrarCompleto(viejo(), uno));
+});
+
+// --- El técnico no cambia el tipo de visita de su orden después de pre-finalizarla (si no, podría reescribirlo y registrar el pago con ese otro tipo) ---
+const ordenTec = (id) => ordenes(como('gerardo-uid')).doc(id);
+const entrada = (detalle) => ({ fecha: 'f', operador: 'gerardo', tipo: 'x', detalle });
+await check('con la orden pendiente el técnico elige y cambia el tipo de visita, y al pre-finalizar manda el que sea', async () => {
+  await sembrarTipo('tv1', { tipoTrabajo: 'AVERÍA', historialEdiciones: [] }, 'PENDIENTE');
+  await assertSucceeds(ordenTec('tv1').update({ tipoVisita: 'CONECTOR_INTERNO' }));
+  await assertSucceeds(ordenTec('tv1').update({ estado: 'PRE-FINALIZADO', tipoVisita: 'CAMBIO_EQUIPO', serialEquipo: 'HWTC1A2B3C4D', tipoEquipoNuevo: 'MRTV', observacionTecnico: 'Listo', historialEdiciones: [entrada('pre')] }));
+});
+await check('pre-finalizada, no lo cambia, no lo vacía y no lo quita', async () => {
+  for (const otro of ['', 'CONECTOR_INTERNO', null]) await assertFails(ordenTec('tv1').update({ tipoVisita: otro }));
+  const { tipoVisita: _, ...sinTipo } = await leerDoc(ordenes, 'tv1');
+  await assertFails(ordenTec('tv1').set(sinTipo));
+});
+await check('ni escondiéndolo junto con otro cambio; así tampoco puede registrar después el pago sin el cambio de equipo', async () => {
+  await assertFails(ordenTec('tv1').update({ tipoVisita: '', observacionTecnico: 'otra', historialEdiciones: [entrada('pre'), entrada('x')] }));
+  await assertFails(registrar(como('gerardo-uid'), pagoDeTipo('tv1', { tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' }, '980001', { tipoVisita: '' })));
+  await assertSucceeds(registrar(como('gerardo-uid'), pagoDeTipo('tv1', { tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' }, '980001')));
+});
+await check('reenviar el mismo tipo de visita (un pre-finalizado repetido) y escribir lo demás de siempre sigue entrando', async () => {
+  await assertSucceeds(ordenTec('tv1').update({ estado: 'PRE-FINALIZADO', tipoVisita: 'CAMBIO_EQUIPO', observacionTecnico: 'Listo' }));
+  await assertSucceeds(ordenTec('tv1').update({ observacionTecnico: 'Corregida', historialEdiciones: [entrada('pre'), entrada('nota')] }));
+  await assertSucceeds(ordenTec('tv1').update({ enCamino: null }));
+});
+await check('en una orden finalizada tampoco, ni se lo pone a una orden vieja que no lo tenía', async () => {
+  await sembrarTipo('tv2', { tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' });
+  await sembrarTipo('tv3', { tipoTrabajo: 'AVERÍA' });
+  await assertFails(ordenTec('tv2').update({ tipoVisita: '' }));
+  for (const nuevo of ['', 'CAMBIO_EQUIPO']) await assertFails(ordenTec('tv3').update({ tipoVisita: nuevo }));
+});
+await check('la oficina sí lo corrige y, si devuelve la orden a pendiente, el técnico vuelve a elegirlo', async () => {
+  await assertSucceeds(ordenes(como('admin-uid')).doc('tv2').update({ tipoVisita: 'CONECTOR_INTERNO' }));
+  await assertSucceeds(ordenes(como('usuario-uid')).doc('tv1').update({ estado: 'PENDIENTE' }));
+  await assertSucceeds(ordenTec('tv1').update({ estado: 'PRE-FINALIZADO', tipoVisita: 'MUDANZA_EXTERNA', metrosCable: 35, metrajeInicial: 100, metrajeFinal: 135, conectorExterno: 'VERDE', conectorInterno: 'AZUL' }));
 });
 
 await testEnv.cleanup();

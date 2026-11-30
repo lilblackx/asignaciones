@@ -238,7 +238,7 @@ export default function CobroResultanteModal({ ticket, restantes = 0, formasPago
               cuentasEmpresa={formas}
               permitirPagarDespues={!instalacion}
               otrasOrdenes={registro.otrasOrdenes}
-              comprobantes="obligatorio"
+              comprobantes={instalacion ? 'obligatorio' : 'opcional'}
               onGuardar={(valor, _nota, fotos) => registro.onRegistrar(ticket, valor, fotos)}
               onPagaDespues={(datos) => registro.onPagaDespues(ticket, datos)}
             />

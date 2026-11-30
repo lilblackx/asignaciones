@@ -180,7 +180,10 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     if (role !== 'TECNICO') return [];
     // También las finalizadas a las que les faltan los detalles de la orden (fotos): el técnico las sube en la misma pantalla.
     const sinPago = tickets.filter(t => t.id !== cobroInmediato?.id && ((!t.pagoCliente && (debePedirPagoCobro(t, false) || debePedirPagoInstalacion(t, false))) || faltanDetalles(t)));
-    const inmediato = cobroInmediato && !tickets.find(t => t.id === cobroInmediato.id)?.pagoCliente ? [cobroInmediato] : [];
+    // El tipo de trabajo y el de visita salen de la orden en vivo: las reglas exigen que el pago lleve los de la orden guardada, y la oficina pudo corregirlos mientras esta pantalla seguía abierta.
+    const viva = cobroInmediato ? tickets.find(t => t.id === cobroInmediato.id) : null;
+    const alDia = viva && viva.estado !== 'PENDIENTE' ? { ...cobroInmediato, tipoTrabajo: viva.tipoTrabajo, tipoVisita: viva.tipoVisita } : cobroInmediato;
+    const inmediato = cobroInmediato && !viva?.pagoCliente ? [alDia] : [];
     return [...inmediato, ...sinPago];
   }, [role, tickets, cobroInmediato]);
   const actualizarCobrosVistos = (fn) => {

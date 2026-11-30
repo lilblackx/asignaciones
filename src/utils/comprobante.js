@@ -6,7 +6,7 @@ const NOMBRE = /^[A-Za-z0-9._-]{1,76}\.jpg$/;
 
 export const esNombreDeComprobante = (nombre) => typeof nombre === 'string' && NOMBRE.test(nombre);
 
-// El técnico lo sube en toda forma de pago menos en efectivo.
+// Las formas de pago que llevan comprobante: todas menos efectivo. Al técnico se le exige solo en las instalaciones (en las demás órdenes es opcional, como para la oficina); las reglas de Firestore hacen lo mismo.
 export const exigeComprobante = (forma) => Boolean(forma) && forma !== 'Efectivo';
 
 export const MENSAJE_FALTA_COMPROBANTE = 'Sube la foto o captura del comprobante de este pago.';
