@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, BarChart, Cable, ChevronsLeft, ChevronsRight, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, Settings, ShieldCheck, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
-import { ADMINISTRACION_ACTIVA, etiquetaRol } from '../constants';
+import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, etiquetaRol } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import { iniciales } from '../utils/nombreTecnico';
 import { usePresencia } from '../hooks/usePresencia';
@@ -55,7 +55,7 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
       { id: 'historial', Icono: History, nombre: 'Historial', accion: () => acciones.modulo('HISTORIAL') },
     ] },
     { titulo: 'Dinero', items: [
-      { id: 'caja', Icono: Banknote, nombre: 'Caja', accion: () => acciones.modulo('CAJA') },
+      ...(CAJA_ACTIVA ? [{ id: 'caja', Icono: Banknote, nombre: 'Caja', accion: () => acciones.modulo('CAJA') }] : []),
       { id: 'revision', Icono: ClipboardCheck, nombre: 'Revisión de órdenes', accion: () => acciones.modulo('REVISION') },
       ...(ADMINISTRACION_ACTIVA ? [{ id: 'administracion', Icono: Landmark, nombre: 'Administración', accion: () => acciones.modulo('ADMINISTRACION') }] : []),
       { id: 'finanzas', Icono: Wallet, nombre: 'Finanzas', accion: () => acciones.modulo('FINANZAS') },

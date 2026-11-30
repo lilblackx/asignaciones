@@ -1,4 +1,5 @@
 import { useRecibosDeCaja } from '../../hooks/useCaja';
+import { CAJA_ACTIVA } from '../../constants';
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, RefreshCw, Search } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO } from '../Modal';
@@ -98,7 +99,8 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
     return () => { vigente = false; };
   }, [idsSinPago, pagosLeidos]);
   // Las recepciones de Caja de lo que se está revisando: una orden se paga y se recibe después de su día, así que basta con las anotadas desde el primer día de la ventana.
-  const caja = useRecibosDeCaja(firebaseUser, Date.parse(`${rangoLectura.desde}T00:00:00-04:00`));
+  // Con Caja apagada no se leen sus recepciones.
+  const caja = useRecibosDeCaja(firebaseUser, CAJA_ACTIVA ? Date.parse(`${rangoLectura.desde}T00:00:00-04:00`) : NaN);
   const todos = useMemo(
     () => sinPagoLeido.map((i) => {
       const conPago = pagosLeidos[String(i.orden?.id)] && !i.orden.pagoCliente ? { ...i, orden: { ...i.orden, pagoCliente: pagosLeidos[String(i.orden.id)] } } : i;

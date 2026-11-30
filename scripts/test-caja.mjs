@@ -2,6 +2,7 @@
 // Uso: `node scripts/test-caja.mjs`.
 import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
 import { aprobarPendientes, armarRevision, motivoSinCaja as barrera } from '../src/utils/revisionPagos.js';
+import { CAJA_ACTIVA } from '../src/constants.js';
 
 let failures = 0;
 function check(name, actual, esperado) {
@@ -11,7 +12,8 @@ function check(name, actual, esperado) {
   else { failures++; console.log(`FAIL  ${name}\n      esperado ${e}\n      llegó    ${a}`); }
 }
 
-const desde = { desde: '2026-11-20' };
+// Las reglas del módulo se prueban encendido (`activa`); lo que hace Revisión, según esté el interruptor CAJA_ACTIVA.
+const desde = { desde: '2026-11-20', activa: true };
 const EN = Date.parse('2026-11-25T10:00:00-04:00');
 const parte = (forma, moneda, monto) => ({ forma, moneda, monto, banco: '', referencia: '', cuentaEmpresa: '', pagadoEn: EN });
 const pagoDe = (partes, extra = {}) => ({ tipo: 'PAGO', pago: partes[0], ...(partes.length > 1 ? { pagos: partes } : {}), registradoEn: EN, ...extra });
@@ -43,17 +45,19 @@ const orden = { id: 'o1', codigo: 'A1', estado: 'FINALIZADO', tecnico: 'GERARDO 
 check('el motivo que se ve', motivoSinCaja(orden, null, desde).startsWith(`${MENSAJE_PENDIENTE_CAJA}: falta que Caja reciba 10 $`), true);
 check('recibida, o pagada de otra forma, no la frena', [motivoSinCaja(orden, completo, desde), motivoSinCaja({ ...orden, pagoCliente: movil }, null, desde), motivoSinCaja({ ...orden, pagoCliente: { tipo: 'DESPUES', pago: null, registradoEn: EN } }, null, desde)], ['', '', '']);
 
+check('con el módulo apagado nada pasa por Caja', [pasaPorCaja(efectivo, { ...desde, activa: false }), estadoDeCaja(efectivo, null, { ...desde, activa: false })], [false, '']);
+
 // Revisión usa la fecha real del módulo: un pago registrado hoy mismo.
 const HOY = Date.now();
 const ordenHoy = { ...orden, pagoCliente: { ...efectivo, registradoEn: HOY } };
 const item = { clave: 'o1', orden: ordenHoy, tecnico: 'GERARDO MOLERO', tecnicoOriginal: 'GERARDO MOLERO', concepto: 'AVERIA', conceptoOriginal: 'AVERIA', estadoRevision: 'PENDIENTE', dia: '2026-11-25', firma: 'f' };
 const recibida = { ...item, caja: { ...completo, en: HOY + 1 } };
-check('Revisión no la aprueba mientras Caja no reciba', [armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY }).error?.startsWith(MENSAJE_PENDIENTE_CAJA), Boolean(barrera(item))], [true, true]);
-check('aunque se pida aprobar sin detalles', armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY, sinDetalles: 'motivo' }).error?.startsWith(MENSAJE_PENDIENTE_CAJA), true);
+check('con Caja encendida Revisión no la aprueba mientras no reciba; apagada no la frena', [Boolean(armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY }).error?.startsWith(MENSAJE_PENDIENTE_CAJA)), Boolean(barrera(item))], [CAJA_ACTIVA, CAJA_ACTIVA]);
+check('lo mismo si se pide aprobar sin detalles', Boolean(armarRevision(item, 'APROBAR', { por: 'admin', ahora: HOY, sinDetalles: 'motivo' }).error?.startsWith(MENSAJE_PENDIENTE_CAJA)), CAJA_ACTIVA);
 check('con la recepción sigue el flujo normal', armarRevision(recibida, 'APROBAR', { por: 'admin', ahora: HOY }).datos?.estado, 'APROBADA');
 check('se puede retener o excluir aunque falte Caja', [armarRevision(item, 'RETENER', { por: 'admin', ahora: HOY, motivo: 'revisar' }).datos?.estado, armarRevision(item, 'EXCLUIR', { por: 'admin', ahora: HOY, motivo: 'no va' }).datos?.estado], ['RETENIDA', 'EXCLUIDA']);
 const bloque = aprobarPendientes([item, { ...recibida, clave: 'o2' }], { por: 'admin', ahora: HOY });
-check('aprobar en bloque deja fuera la que espera a Caja y dice por qué', [bloque.documentos.map((d) => d.id), bloque.omitidas.map((o) => o.sinCaja)], [['o2'], [true]]);
+check('aprobar en bloque deja fuera la que espera a Caja (si está encendida) y dice por qué', [bloque.documentos.map((d) => d.id), bloque.omitidas.map((o) => o.sinCaja)], CAJA_ACTIVA ? [['o2'], [true]] : [['o1', 'o2'], []]);
 
 const filas = filasDeCaja([{ ...documento, ticketId: 'o2', registradoEn: EN + 10 }, documento, { ...movil, ticketId: 'o3' }], { o1: completo }, desde);
 check('la lista de Caja: solo lo que lleva efectivo, lo más viejo primero y con su estado', filas.map((f) => [f.id, f.estado]), [['o1', 'RECIBIDO'], ['o2', 'PENDIENTE']]);

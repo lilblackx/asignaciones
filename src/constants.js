@@ -102,6 +102,10 @@ export const etiquetaRol = (rol) => ETIQUETAS_ROL[rol] || rol;
 // FINANZAS lo ve en su sección "Pagos de clientes" (siempre como "Registrado"). En true hay que crear la cuenta en Usuarios.
 export const ADMINISTRACION_ACTIVA = true;
 
+// El módulo y el rol CAJA (el efectivo se recibe antes de aprobar la orden, ver utils/caja). En false no hay menú ni cuenta que crear, ningún pago pasa por Caja y Revisión no espera por ella.
+// Al encenderla hay que poner antes en FECHA_INICIO_CAJA (utils/caja) el día en que se publica.
+export const CAJA_ACTIVA = false;
+
 export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA' };
 
 // Firebase Auth requires an email-shaped identifier. Usuarios inician sesión solo

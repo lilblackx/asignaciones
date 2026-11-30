@@ -7,6 +7,7 @@ import { pagoClienteDe, TIPO_PAGO } from './pagoEnOrden.js';
 import { montoDelCampo } from './montoCalculadora.js';
 import { formatoMontoBs, parseMontoBs, textoMonto } from './cobro.js';
 import { diaDe } from './totalesMes.js';
+import { CAJA_ACTIVA } from '../constants.js';
 
 // Desde qué día (Caracas) pasa por Caja el efectivo: los pagos registrados desde entonces. Debe ser el día en que se publica el módulo: con una fecha anterior, las órdenes en efectivo que ya
 // estaban esperando en Revisión quedarían frenadas. Para probar con otra fecha en local: VITE_CAJA_DESDE=AAAA-MM-DD en .env.development.local.
@@ -31,8 +32,9 @@ export function efectivoDe(pago) {
   return totales[MONEDA_USD] > 0 || totales[MONEDA_BS] > 0 ? totales : null;
 }
 
-// ¿Este pago (el documento o su resumen) pasa por Caja? Con efectivo y registrado desde que existe el módulo.
-export function pasaPorCaja(pago, { desde = FECHA_INICIO_CAJA } = {}) {
+// ¿Este pago (el documento o su resumen) pasa por Caja? Con el módulo encendido, con efectivo y registrado desde que existe. `activa` se cambia solo en las pruebas.
+export function pasaPorCaja(pago, { desde = FECHA_INICIO_CAJA, activa = CAJA_ACTIVA } = {}) {
+  if (!activa) return false;
   const registrado = Number(pago?.registradoEn) || 0;
   return Boolean(efectivoDe(pago)) && registrado > 0 && diaDe(registrado) >= desde;
 }
