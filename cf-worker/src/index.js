@@ -292,7 +292,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
       nombre: { stringValue: nombreLimpio.slice(0, 100) },
       role: { stringValue: role },
       tecnicoAsociado: role === 'TECNICO' ? { stringValue: String(tecnicoAsociado || '').trim() } : { nullValue: null },
-      puedeCerrar: { booleanValue: role !== 'ADMIN_LECTURA' && puedeCerrar === true },
+      puedeCerrar: { booleanValue: role === 'USUARIO' && puedeCerrar === true },
       promotoraNombres: { arrayValue: { values: nombresPromotora.nombres.map((n) => ({ stringValue: n })) } },
       promotoraClaves: { arrayValue: { values: nombresPromotora.claves.map((c) => ({ stringValue: c })) } },
       verTodasInstalaciones: { booleanValue: veTodas },

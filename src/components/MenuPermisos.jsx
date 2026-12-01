@@ -29,8 +29,10 @@ export default function MenuPermisos({ resumen, opciones = [], acciones = [], ar
     const ancho = Math.min(ANCHO_PANEL, window.innerWidth - MARGEN * 2);
     const izquierda = Math.min(Math.max(MARGEN, r.left), window.innerWidth - ancho - MARGEN);
     const abajo = window.innerHeight - r.bottom;
-    const arriba = abajo < 220 && r.top > abajo;
-    setPos({ left: izquierda, width: ancho, ...(arriba ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+    const arriba = abajo < 320 && r.top > abajo;
+    // Con poco alto el panel no se sale de la pantalla: se desplaza por dentro.
+    const maxHeight = (arriba ? r.top : abajo) - MARGEN - 4;
+    setPos({ left: izquierda, width: ancho, maxHeight, ...(arriba ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
   }, []);
 
   useLayoutEffect(() => { if (abierto) colocar(); }, [abierto, colocar]);
@@ -39,7 +41,8 @@ export default function MenuPermisos({ resumen, opciones = [], acciones = [], ar
     if (!abierto) return undefined;
     const cerrarSiFuera = (e) => { if (!boton.current?.contains(e.target) && !panel.current?.contains(e.target)) setAbierto(false); };
     const teclas = (e) => { if (e.key === 'Escape') { setAbierto(false); boton.current?.focus(); } };
-    const mover = () => setAbierto(false);
+    // Desplazar la página lo cierra (quedaría separado de su botón); desplazar el propio panel, no.
+    const mover = (e) => { if (!panel.current?.contains(e.target)) setAbierto(false); };
     document.addEventListener('pointerdown', cerrarSiFuera);
     document.addEventListener('keydown', teclas);
     window.addEventListener('resize', mover);
@@ -75,7 +78,7 @@ export default function MenuPermisos({ resumen, opciones = [], acciones = [], ar
           role="group"
           aria-label={ariaLabel}
           style={pos}
-          className={`fixed z-[300] rounded-card border border-border bg-card shadow-xl p-1.5 ${saliendo ? 'animate-menu-salida' : 'animate-menu-entrada'} shadow-card`}
+          className={`fixed z-[300] overflow-y-auto overscroll-contain rounded-card border border-border bg-card shadow-xl p-1.5 ${saliendo ? 'animate-menu-salida' : 'animate-menu-entrada'} shadow-card`}
         >
           {sinNada && <p className="px-2.5 py-2 text-xs text-muted-foreground">{vacio}</p>}
           {opciones.map((o) => (

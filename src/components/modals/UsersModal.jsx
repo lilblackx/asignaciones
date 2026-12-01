@@ -11,6 +11,7 @@ import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import SelectMenu from '../SelectMenu';
 
 import Spinner from '../Spinner';
+import DialogoConfirmacion from './DialogoConfirmacion';
 
 import MenuPermisos from '../MenuPermisos';
 import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector, ETIQUETA_CAMPO } from '../estilos';
@@ -36,6 +37,11 @@ const ROL_NUEVO_ITEMS = [
   { value: ROLES.ADMIN_LECTURA, label: etiquetaRol(ROLES.ADMIN_LECTURA), descripcion: 'Ve todo lo del administrador; no cambia, exporta ni copia nada' }
 ];
 const SELECT_FORM_CLASS = claseSelector('grande');
+// Lo que de verdad abre cada casilla según las reglas (firestore.rules), no solo lo que dice su nombre. Se usa en el menú de permisos y en el formulario.
+const AYUDA_CIERRE = 'Ejecuta el cierre del día y ve los anteriores. También permite borrar órdenes y cierres, manejar cobros a clientes, configurar el cierre automático y enviar al inventario.';
+const AYUDA_VER_TODAS = 'Ve las instalaciones de todas las promotoras y las estadísticas del mes. También permite crear, cambiar y borrar planes.';
+const AYUDA_CASILLA = 'text-etiqueta text-muted-foreground ml-1';
+const descripcionRol = (rol) => ROL_NUEVO_ITEMS.find((r) => r.value === rol)?.descripcion || '';
 
 const ORDEN_ROLES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -49,6 +55,34 @@ const claseRol = (rol) => (rol === ROLES.ADMIN || rol === ROLES.ADMIN_LECTURA
 
 const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false };
 
+export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConfirm }) {
+  const darAdmin = rol === ROLES.ADMIN;
+  const pierdeCierre = usuario.role === ROLES.USUARIO && usuario.puedeCerrar === true;
+  return (
+    <DialogoConfirmacion
+      nivel={!rol || darAdmin ? 'error' : 'atencion'}
+      icono={rol ? ShieldCheck : Ban}
+      titulo={rol ? '¿Cambiar el rol?' : '¿Deshabilitar la cuenta?'}
+      subtitulo={`${usuario.nombre || usuario.username} (@${usuario.username})`}
+      confirmLabel={rol ? 'Cambiar rol' : 'Deshabilitar'}
+      procesando={procesando}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {rol ? (
+        <>
+          <p>Pasa de <strong>{etiquetaRol(usuario.role)}</strong> a <strong>{etiquetaRol(rol)}</strong>.</p>
+          <p>{etiquetaRol(rol)}: {descripcionRol(rol)}.{darAdmin && ' Incluye usuarios, pagos y configuración.'}</p>
+          {pierdeCierre && <p>Se le quita «Realizar cierres».</p>}
+          {rol === ROLES.USUARIO && <p>Entra sin «Realizar cierres». Si debe cerrar, márcalo después en Permisos.</p>}
+        </>
+      ) : (
+        <p>No podrá usar la app hasta que la habilites de nuevo.</p>
+      )}
+    </DialogoConfirmacion>
+  );
+}
+
 export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
   const soloLectura = useSoloLectura();
   const [roleEditId, setRoleEditId] = useState(null);
@@ -61,6 +95,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
   // El formulario de "Nuevo usuario" solo se ve cuando se pide: la lista ocupa todo el ancho el resto del tiempo.
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
   const [promError, setPromError] = useState('');
+  // Lo que espera confirmación: un cambio de rol de los que se aplican al elegirlo (`rol`) o deshabilitar una cuenta.
+  const [porConfirmar, setPorConfirmar] = useState(null);
 
   const cancelRoleEdit = () => {
     setRoleEditId(null);
@@ -109,9 +145,16 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
       return;
     }
     cancelRoleEdit();
-    setTogglingId(u.id);
-    await setUserRole(u.id, role, null);
+    setPorConfirmar({ usuario: u, rol: role });
+  };
+
+  const aplicarConfirmado = async () => {
+    const { usuario, rol } = porConfirmar;
+    setTogglingId(usuario.id);
+    if (rol) await setUserRole(usuario.id, rol, null);
+    else await setUserDisabled(usuario.id, true);
     setTogglingId(null);
+    setPorConfirmar(null);
   };
 
   const saveTechRole = async (userId) => {
@@ -192,9 +235,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     setNuevoAbierto(false);
   };
 
-  const onToggleDisabled = async (id, disabled) => {
-    setTogglingId(id);
-    await setUserDisabled(id, disabled);
+  // Habilitar se aplica directo; deshabilitar saca a alguien de la app y se confirma.
+  const onToggleDisabled = async (u) => {
+    if (!u.disabled) { setPorConfirmar({ usuario: u }); return; }
+    setTogglingId(u.id);
+    await setUserDisabled(u.id, false);
     setTogglingId(null);
   };
 
@@ -232,7 +277,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     if (u.role === ROLES.USUARIO) {
       return {
         resumen: u.puedeCerrar ? 'Puede cerrar' : 'Sin permisos',
-        opciones: [{ clave: 'cierre', etiqueta: 'Realizar cierres', ayuda: 'Puede ejecutar el cierre del día.', marcado: u.puedeCerrar === true, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeCerrar(u.id, v) }],
+        opciones: [{ clave: 'cierre', etiqueta: 'Realizar cierres', ayuda: AYUDA_CIERRE, marcado: u.puedeCerrar === true, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeCerrar(u.id, v) }],
         acciones: [],
       };
     }
@@ -244,7 +289,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
       return {
         resumen: activos.length ? activos.join(' · ') : 'Sin permisos',
         opciones: [
-          { clave: 'todas', etiqueta: 'Ver todas las instalaciones', ayuda: 'Ve las de todas las promotoras, no solo las de su nombre.', marcado: verTodas, deshabilitado: ocupado, onCambiar: (v) => cambiarVerTodas(u, v) },
+          { clave: 'todas', etiqueta: 'Ver todas las instalaciones', ayuda: AYUDA_VER_TODAS, marcado: verTodas, deshabilitado: ocupado, onCambiar: (v) => cambiarVerTodas(u, v) },
           { clave: 'ventas', etiqueta: 'Crear ventas', ayuda: 'Puede crear instalaciones nuevas desde su pantalla.', marcado: creaVentas, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeCrearVentas(u.id, v) },
         ],
         acciones: [{ clave: 'nombres', etiqueta: 'Nombres en las plantillas', detalle: nombres.length ? nombres.join(' · ') : verTodas ? 'Sin nombre' : 'Sin nombre: no ve nada', onClick: () => startPromEdit(u) }],
@@ -280,6 +325,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     .sort((a, b) => ORDEN_ROLES.indexOf(a.role) - ORDEN_ROLES.indexOf(b.role) || String(a.nombre || a.username).localeCompare(String(b.nombre || b.username), 'es'));
 
   return (
+    <>
     <Modal enPagina={enPagina} onClose={onClose} zIndexClass="z-[60]" completa>
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-6xl max-h-[94dvh] flex flex-col overflow-hidden border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={ShieldCheck} titulo="Usuarios" onClose={onClose} enPagina={enPagina} />
@@ -370,7 +416,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                         variante={u.disabled ? 'secundario' : 'peligro'}
                         tamano="compacto"
                         icono={u.disabled ? CheckCircle2 : Ban}
-                        onClick={() => onToggleDisabled(u.id, !u.disabled)}
+                        onClick={() => onToggleDisabled(u)}
                         disabled={togglingId === u.id}
                         aria-label={u.disabled ? `Habilitar ${u.username}` : `Deshabilitar ${u.username}`}
                         title={u.disabled ? 'Habilitar' : 'Deshabilitar'}
@@ -412,6 +458,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                         <input type="checkbox" checked={verTodasDraft} onChange={(e) => { setVerTodasDraft(e.target.checked); setPromError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
                         Ver todas las instalaciones
                       </label>
+                      <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
                       <input
                         type="text"
                         value={promDraft}
@@ -551,6 +598,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     <input type="checkbox" checked={newUser.verTodasInstalaciones} onChange={(e) => { setNewUser({ ...newUser, verTodasInstalaciones: e.target.checked }); setUserError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
                     Ver todas las instalaciones
                   </label>
+                  <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
                   <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
                     <input type="checkbox" checked={newUser.puedeCrearVentas} onChange={(e) => setNewUser({ ...newUser, puedeCrearVentas: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
                     Puede crear ventas
@@ -572,10 +620,13 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
               )}
 
               {newUser.role === ROLES.USUARIO && (
-                <label className="flex items-center gap-2 text-sm font-bold text-card-foreground ml-1 cursor-pointer">
-                  <input type="checkbox" checked={newUser.puedeCerrar} onChange={(e) => setNewUser({ ...newUser, puedeCerrar: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                  Permitir realizar cierres
-                </label>
+                <div className="space-y-1">
+                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground ml-1 cursor-pointer">
+                    <input type="checkbox" checked={newUser.puedeCerrar} onChange={(e) => setNewUser({ ...newUser, puedeCerrar: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
+                    Permitir realizar cierres
+                  </label>
+                  <p className={AYUDA_CASILLA}>{AYUDA_CIERRE}</p>
+                </div>
               )}
 
               {userError && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{userError}</p>}
@@ -592,5 +643,9 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
         </div>
       </div>
     </Modal>
+    {porConfirmar && (
+      <ConfirmacionUsuario {...porConfirmar} procesando={togglingId === porConfirmar.usuario.id} onCancel={() => setPorConfirmar(null)} onConfirm={aplicarConfirmado} />
+    )}
+    </>
   );
 }

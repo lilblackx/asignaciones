@@ -62,7 +62,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
       nombre: nombreCompleto,
       role,
       tecnicoAsociado: role === 'TECNICO' ? (tecnicoAsociado || '').trim() : null,
-      puedeCerrar: role !== 'ADMIN_LECTURA' && !!puedeCerrar,
+      puedeCerrar: role === 'USUARIO' && !!puedeCerrar,
       ...datosPromotora(role, promotoraNombres),
       verTodasInstalaciones: role === 'PROMOTORA' && verTodasInstalaciones === true,
       puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true,
@@ -110,8 +110,12 @@ export function useUsers(firebaseUser, setToastMsg, role) {
   };
 
   const setUserDisabled = async (userId, disabled) => {
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { disabled });
-    setToastMsg({ type: 'success', text: disabled ? 'Usuario deshabilitado.' : 'Usuario habilitado.' });
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { disabled });
+      setToastMsg({ type: 'success', text: disabled ? 'Usuario deshabilitado.' : 'Usuario habilitado.' });
+    } catch {
+      setToastMsg({ type: 'error', text: 'No se pudo cambiar el estado del usuario.' });
+    }
   };
 
   const updateUserNombre = async (userId, nombre) => {
@@ -133,7 +137,8 @@ export function useUsers(firebaseUser, setToastMsg, role) {
         role,
         tecnicoAsociado: role === 'TECNICO' ? (tecnicoAsociado || '').trim() : null,
         ...datosPromotora(role, promotoraNombres),
-        ...(role === 'ADMIN_LECTURA' && { puedeCerrar: false }),
+        // "Realizar cierres" es del rol Usuario: al cambiar de rol se quita siempre, para que no quede un permiso que la pantalla ya no muestra. Quien vuelva a Usuario lo recibe marcando la casilla.
+        puedeCerrar: false,
         // Dejar de ser PROMOTORA quita el "ve todas"; siéndolo, se guarda lo que marcó el administrador.
         verTodasInstalaciones: role === 'PROMOTORA' && verTodas === true,
         // Dejar de ser PROMOTORA también quita el permiso de crear ventas; siéndolo, no se toca aquí (va aparte, en su botón).
