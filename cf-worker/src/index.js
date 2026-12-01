@@ -4,6 +4,7 @@ import { manejarConsultaCliente, RUTA_CONSULTA } from './consulta-cliente.js';
 import { liberarEquipoInventario, listarTecnicosInventario, manejarInventario, reenviarNotificacion, reintentarPendientes } from './inventario.js';
 import { USUARIOS_INVENTARIO } from '../../src/utils/accesoInventario.js';
 import { inicioDeSesionVigente } from '../../src/utils/sesion.js';
+import { ACCIONES_USUARIO, cambiosDeUsuario, quitaUnAdministrador } from '../../src/utils/cambiosUsuario.js';
 import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
@@ -208,6 +209,7 @@ async function handleResetPassword(request, env, headers, callerUid) {
     }
 
     await adminResetPassword(env, accessToken, targetUserId, newPassword);
+    await registrarAuditoria(env, accessToken, { por: callerUid, usuarioId: targetUserId, usuario: valorPlano(targetDoc.fields?.username) ?? '', accion: 'clave' });
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -310,10 +312,118 @@ async function handleCreateUser(request, env, headers, callerUid) {
       await borrarCuentaAuth(env, accessToken, uid).catch(() => {});
       throw err;
     }
+    await registrarAuditoria(env, accessToken, { por: callerUid, usuarioId: uid, usuario: username, accion: 'alta', despues: { role, nombre: nombreLimpio.slice(0, 100) } });
     return json({ ok: true, uid }, 200, headers);
   } catch (err) {
     console.error(err);
     return new Response('No se pudo crear el usuario.', { status: 500, headers });
+  }
+}
+
+// --- Cambios a las cuentas de usuarios (rol, estado, nombre y casillas) ---
+// Antes la app escribía estos campos directo en el perfil. Por el Worker se validan igual que en el alta, no se puede dejar al sistema sin administradores
+// y cada cambio queda en el historial (colección auditoriaUsuarios: solo la escribe el Worker; ninguna regla la abre a la app). Qué campos cambia cada acción
+// lo decide src/utils/cambiosUsuario.js, el mismo código que usa la app en el emulador.
+function valorFirestore(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(valorFirestore) } };
+  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, valorFirestore(x)])) } };
+}
+
+function valorPlano(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(valorPlano);
+  return null;
+}
+
+function escrituraAuditoria(env, entrada) {
+  const campos = { en: Date.now(), ...entrada };
+  return {
+    update: {
+      name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${rutaDatos(env)}/auditoriaUsuarios/${crypto.randomUUID()}`,
+      fields: Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, valorFirestore(v)])),
+    },
+    currentDocument: { exists: false },
+  };
+}
+
+// Para las acciones que ya funcionaban (alta y clave): anotar el cambio no puede estropearlas, así que un fallo aquí solo se registra en el log.
+async function registrarAuditoria(env, accessToken, entrada) {
+  try {
+    const por = await getUserDoc(env, accessToken, entrada.por);
+    await commitFirestore(env, accessToken, [escrituraAuditoria(env, { ...entrada, porUsuario: valorPlano(por?.fields?.username) ?? '' })]);
+  } catch (err) {
+    console.error('No se pudo anotar el cambio de usuario:', err);
+  }
+}
+
+async function handleUpdateUser(request, env, headers, callerUid) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response('JSON inválido', { status: 400, headers });
+  }
+  const { targetUserId, accion, ...datos } = body || {};
+  if (typeof targetUserId !== 'string' || !targetUserId || targetUserId.includes('/') || !ACCIONES_USUARIO.includes(accion)) {
+    return new Response('Datos inválidos.', { status: 400, headers });
+  }
+
+  try {
+    const accessToken = await getGoogleAccessToken(env);
+    const llamador = await getUserDoc(env, accessToken, callerUid);
+    if (!llamador || valorPlano(llamador.fields?.disabled) === true || valorPlano(llamador.fields?.role) !== 'ADMIN') {
+      return new Response('Solo un administrador puede cambiar usuarios.', { status: 403, headers });
+    }
+    const objetivo = await getUserDoc(env, accessToken, targetUserId);
+    if (!objetivo) return new Response('Usuario no encontrado.', { status: 404, headers });
+
+    const perfil = { role: valorPlano(objetivo.fields?.role), disabled: valorPlano(objetivo.fields?.disabled) === true };
+    const { campos, error } = cambiosDeUsuario(accion, datos, perfil);
+    if (error) return new Response(error, { status: 400, headers });
+
+    if (quitaUnAdministrador(perfil, campos)) {
+      const administradores = await runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: 'ADMIN' });
+      const otrosActivos = administradores.filter((d) => d.name !== objetivo.name && valorPlano(d.fields?.disabled) !== true);
+      if (otrosActivos.length === 0) return new Response('No se puede: es el último administrador activo.', { status: 409, headers });
+    }
+
+    const antes = Object.fromEntries(Object.keys(campos).map((k) => [k, valorPlano(objetivo.fields?.[k])]));
+    try {
+      await commitFirestore(env, accessToken, [
+        {
+          update: { name: objetivo.name, fields: Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, valorFirestore(v)])) },
+          updateMask: { fieldPaths: Object.keys(campos) },
+          // Si otro administrador cambió esta cuenta mientras tanto, no se pisa su cambio.
+          currentDocument: objetivo.updateTime ? { updateTime: objetivo.updateTime } : { exists: true },
+        },
+        escrituraAuditoria(env, {
+          por: callerUid,
+          porUsuario: valorPlano(llamador.fields?.username) ?? '',
+          usuarioId: targetUserId,
+          usuario: valorPlano(objetivo.fields?.username) ?? '',
+          accion,
+          antes,
+          despues: campos,
+        }),
+      ]);
+    } catch (err) {
+      if (/FAILED_PRECONDITION|ABORTED/.test(String(err.message))) {
+        return new Response('Esa cuenta cambió mientras tanto. Revisa y vuelve a intentar.', { status: 409, headers });
+      }
+      throw err;
+    }
+    return json({ ok: true }, 200, headers);
+  } catch (err) {
+    console.error(err);
+    return new Response('No se pudo guardar el cambio.', { status: 500, headers });
   }
 }
 
@@ -884,6 +994,9 @@ export default {
     }
     if (pathname === '/admin/create-user') {
       return handleCreateUser(request, env, headers, payload.sub);
+    }
+    if (pathname === '/admin/update-user') {
+      return handleUpdateUser(request, env, headers, payload.sub);
     }
     if (pathname === '/inventario/tecnicos') {
       return listarTecnicosInventario(env, headers, payload.sub, depsInventario);

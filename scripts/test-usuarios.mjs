@@ -23,7 +23,7 @@ const reglas = leer('../firestore.rules');
 check('al crear una cuenta, "Realizar cierres" solo se guarda si es Usuario (app y Worker)', [
   /puedeCerrar: role === 'USUARIO' && !!puedeCerrar,/.test(hook), /puedeCerrar: \{ booleanValue: role === 'USUARIO' && puedeCerrar === true \}/.test(worker),
 ], [true, true]);
-const cambioDeRol = hook.slice(hook.indexOf('const setUserRole'), hook.indexOf('const setUserPuedeCrearVentas'));
+const cambioDeRol = leer('../src/utils/cambiosUsuario.js');
 check('cambiar de rol quita "Realizar cierres" siempre, sin condiciones', /\n {8}puedeCerrar: false,\r?\n/.test(cambioDeRol), true);
 check('un rol que pide datos (Técnico, Ventas) no aplica nada al elegirlo; los demás esperan la confirmación', [
   /setPorConfirmar\(\{ usuario: u, rol: role \}\)/.test(modal), /await setUserRole\(u\.id, role, null\)/.test(modal), /if \(!u\.disabled\) \{ setPorConfirmar\(\{ usuario: u \}\); return; \}/.test(modal),

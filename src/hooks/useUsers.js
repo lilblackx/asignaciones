@@ -6,6 +6,7 @@ import { onSnapshot, setDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { db, appId, firebaseConfig, NOTIFY_WORKER_URL } from '../lib/firebase';
 import { usernameToAuthEmail, normalizeUsername } from '../utils/authEmail';
 import { parseNombresPromotora } from '../utils/promotora';
+import { cambiosDeUsuario, quitaUnAdministrador } from '../utils/cambiosUsuario';
 
 const SECONDARY_APP_NAME = 'user-admin-secondary';
 const USA_EMULADORES = import.meta.env.VITE_USE_EMULATORS === 'true';
@@ -109,66 +110,84 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     }
   };
 
-  const setUserDisabled = async (userId, disabled) => {
+  // Los cambios a una cuenta (rol, estado, nombre y casillas). Producción: los hace el Worker, que los valida, no deja al sistema sin administradores y los anota en el historial.
+  // En el emulador no hay Worker: se escribe el mismo cambio directo, con el mismo código (src/utils/cambiosUsuario.js). Devuelve true si se aplicó; si no, ya mostró el motivo.
+  const aplicarCambio = async (accion, userId, datos, errorPorDefecto) => {
+    if (!USA_EMULADORES) {
+      try {
+        const idToken = await firebaseUser.getIdToken();
+        const res = await fetch(`${NOTIFY_WORKER_URL}/admin/update-user`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ targetUserId: userId, accion, ...datos })
+        });
+        if (!res.ok) {
+          setToastMsg({ type: 'error', text: (await res.text()) || errorPorDefecto });
+          return false;
+        }
+        return true;
+      } catch {
+        setToastMsg({ type: 'error', text: errorPorDefecto });
+        return false;
+      }
+    }
+    const perfil = users.find(u => u.id === userId);
+    const { campos, error } = cambiosDeUsuario(accion, datos, perfil);
+    if (error) {
+      setToastMsg({ type: 'error', text: error });
+      return false;
+    }
+    if (quitaUnAdministrador(perfil, campos) && !users.some(u => u.id !== userId && u.role === 'ADMIN' && u.disabled !== true)) {
+      setToastMsg({ type: 'error', text: 'No se puede: es el último administrador activo.' });
+      return false;
+    }
     try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { disabled });
-      setToastMsg({ type: 'success', text: disabled ? 'Usuario deshabilitado.' : 'Usuario habilitado.' });
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), campos);
+      return true;
     } catch {
-      setToastMsg({ type: 'error', text: 'No se pudo cambiar el estado del usuario.' });
+      setToastMsg({ type: 'error', text: errorPorDefecto });
+      return false;
+    }
+  };
+
+  const setUserDisabled = async (userId, disabled) => {
+    if (await aplicarCambio('deshabilitar', userId, { disabled }, 'No se pudo cambiar el estado del usuario.')) {
+      setToastMsg({ type: 'success', text: disabled ? 'Usuario deshabilitado.' : 'Usuario habilitado.' });
     }
   };
 
   const updateUserNombre = async (userId, nombre) => {
-    const nombreCompleto = (nombre || '').trim();
-    if (!nombreCompleto) return;
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { nombre: nombreCompleto });
-    setToastMsg({ type: 'success', text: 'Nombre actualizado.' });
+    if (!(nombre || '').trim()) return;
+    if (await aplicarCambio('nombre', userId, { nombre }, 'No se pudo cambiar el nombre.')) {
+      setToastMsg({ type: 'success', text: 'Nombre actualizado.' });
+    }
   };
 
   const setUserPuedeCerrar = async (userId, puedeCerrar) => {
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { puedeCerrar });
-    setToastMsg({ type: 'success', text: puedeCerrar ? 'Permiso de cierres otorgado.' : 'Permiso de cierres retirado.' });
+    if (await aplicarCambio('puedeCerrar', userId, { valor: puedeCerrar }, 'No se pudo cambiar el permiso.')) {
+      setToastMsg({ type: 'success', text: puedeCerrar ? 'Permiso de cierres otorgado.' : 'Permiso de cierres retirado.' });
+    }
   };
 
   // `verTodas` (solo PROMOTORA): ventas, ve las instalaciones de todas las promotoras (solo lectura, solo instalaciones).
+  // Cambiar de rol quita siempre «Realizar cierres» (es del rol Usuario), y dejar de ser PROMOTORA o INFRAESTRUCTURA quita sus casillas: lo decide cambiosDeUsuario.
   const setUserRole = async (userId, role, tecnicoAsociado, promotoraNombres, verTodas) => {
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), {
-        role,
-        tecnicoAsociado: role === 'TECNICO' ? (tecnicoAsociado || '').trim() : null,
-        ...datosPromotora(role, promotoraNombres),
-        // "Realizar cierres" es del rol Usuario: al cambiar de rol se quita siempre, para que no quede un permiso que la pantalla ya no muestra. Quien vuelva a Usuario lo recibe marcando la casilla.
-        puedeCerrar: false,
-        // Dejar de ser PROMOTORA quita el "ve todas"; siéndolo, se guarda lo que marcó el administrador.
-        verTodasInstalaciones: role === 'PROMOTORA' && verTodas === true,
-        // Dejar de ser PROMOTORA también quita el permiso de crear ventas; siéndolo, no se toca aquí (va aparte, en su botón).
-        ...(role !== 'PROMOTORA' && { puedeCrearVentas: false }),
-        // Dejar de ser INFRAESTRUCTURA también quita el permiso de historial; siéndolo, no se toca aquí (va aparte, en su casilla).
-        ...(role !== 'INFRAESTRUCTURA' && { puedeVerHistorial: false })
-      });
+    if (await aplicarCambio('rol', userId, { role, tecnicoAsociado, promotoraNombres, verTodas }, 'No se pudo cambiar el rol.')) {
       setToastMsg({ type: 'success', text: 'Rol actualizado.' });
-    } catch {
-      setToastMsg({ type: 'error', text: 'No se pudo cambiar el rol.' });
     }
   };
 
   // Solo PROMOTORA: puede crear ventas (instalaciones nuevas) desde su pantalla.
   const setUserPuedeCrearVentas = async (userId, puedeCrearVentas) => {
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { puedeCrearVentas });
+    if (await aplicarCambio('puedeCrearVentas', userId, { valor: puedeCrearVentas }, 'No se pudo cambiar el permiso.')) {
       setToastMsg({ type: 'success', text: puedeCrearVentas ? 'Ahora puede crear ventas.' : 'Ya no puede crear ventas.' });
-    } catch {
-      setToastMsg({ type: 'error', text: 'No se pudo cambiar el permiso.' });
     }
   };
 
   // Solo INFRAESTRUCTURA: puede ver el historial de órdenes completo, como el administrador (solo lectura).
   const setUserPuedeVerHistorial = async (userId, puedeVerHistorial) => {
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { puedeVerHistorial });
+    if (await aplicarCambio('puedeVerHistorial', userId, { valor: puedeVerHistorial }, 'No se pudo cambiar el permiso.')) {
       setToastMsg({ type: 'success', text: puedeVerHistorial ? 'Ahora puede ver el historial de órdenes.' : 'Ya no puede ver el historial de órdenes.' });
-    } catch {
-      setToastMsg({ type: 'error', text: 'No se pudo cambiar el permiso.' });
     }
   };
 

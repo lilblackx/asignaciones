@@ -112,6 +112,7 @@
     "test:encabezado": "node scripts/test-tabla-encabezado.mjs",
     "test:filarevision": "node scripts/test-fila-revision.mjs",
     "test:usuarios": "node scripts/test-usuarios.mjs",
+    "test:usuariosworker": "node --conditions=workerd scripts/test-usuarios-worker.mjs",
     "test:permisos": "node scripts/test-permisos.mjs",
     "test:permisosreglas": "node scripts/test-permisos-reglas.mjs"
   },
