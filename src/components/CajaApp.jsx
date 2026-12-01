@@ -17,6 +17,7 @@ import RecibirEfectivoModal from './modals/RecibirEfectivoModal';
 import { BUSCADOR } from './estilos';
 import { SELECTOR } from './finanzas/estilos';
 import { useCaja } from '../hooks/useCaja';
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useTema } from '../hooks/useTema';
 import { useToast } from '../hooks/useToast';
 import { useAhora } from '../hooks/useAhora';
@@ -36,12 +37,13 @@ const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, ''
 export default function CajaApp({ auth, onAbrirMenu }) {
   const { firebaseUser, currentUserName, currentUser, role, handleLogout } = auth;
   const esAdmin = role === ROLES.ADMIN;
+  const soloLectura = useSoloLectura();
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
   const ahora = useAhora();
   // Por día, para no volver a suscribirse a cada minuto.
   const hoy = fechaISO(ahora);
-  const { pagos, recibos, cargado, error } = useCaja(firebaseUser, { hoy, usuario: currentUser });
+  const { pagos, recibos, cargado, error } = useCaja(firebaseUser, { hoy, usuario: currentUser, sinGuardar: soloLectura });
 
   const [filtro, setFiltro] = useState('PENDIENTE');
   const [tecnico, setTecnico] = useState('');
@@ -159,7 +161,7 @@ export default function CajaApp({ auth, onAbrirMenu }) {
                             <p className="mt-0.5 text-card-foreground">{f.recibo.por} · {fechaHora(f.recibo.en)}</p>
                           </div>
                         )}
-                        {f.estado === 'PENDIENTE' && <Boton variante="principal" tamano="grande" className="w-full" onClick={() => setAbierta(f)}>Recibir efectivo</Boton>}
+                        {!soloLectura && f.estado === 'PENDIENTE' && <Boton variante="principal" tamano="grande" className="w-full" onClick={() => setAbierta(f)}>Recibir efectivo</Boton>}
                         {f.estado === 'RECIBIDO' && esAdmin && <Boton variante="secundario" tamano="grande" className="w-full" onClick={() => setAnulando(f)}>Anular recepción</Boton>}
                       </li>
                     ))}

@@ -10,7 +10,7 @@ const CON_METADATOS = { includeMetadataChanges: true };
 
 // La pantalla de Caja, en vivo. Lee desde la marca (ver ventanaDeCaja): así el efectivo pendiente sale siempre, tenga la antigüedad que tenga, sin leer toda la historia. La marca solo se cambia con lo que
 // confirmó el servidor. Los pagos se piden por `actualizadoEn` (nunca es anterior al registro): así entra también un pago viejo que la oficina corrige ahora y vuelve a quedar por recibir.
-export function useCaja(firebaseUser, { hoy, usuario }) {
+export function useCaja(firebaseUser, { hoy, usuario, sinGuardar = false }) {
   const [marca, setMarca] = useState({ cargada: false, desde: 0 });
   const [pagos, setPagos] = useState({ desde: null, lista: [], delServidor: false });
   const [recibos, setRecibos] = useState({ desde: null, mapa: {}, delServidor: false });
@@ -56,10 +56,10 @@ export function useCaja(firebaseUser, { hoy, usuario }) {
   const confirmado = alDia && pagos.delServidor && recibos.delServidor;
 
   useEffect(() => {
-    if (!confirmado) return;
+    if (!confirmado || sinGuardar) return;
     const nueva = marcaQueCorresponde(filasDeCaja(pagos.lista, todos), { normal });
     if (debeGuardarMarca(marca.desde, nueva)) guardarMarca(nueva, { por: usuario }).catch((e) => console.error('No se pudo guardar la marca de Caja:', e));
-  }, [confirmado, pagos.lista, todos, normal, marca.desde, usuario]);
+  }, [confirmado, sinGuardar, pagos.lista, todos, normal, marca.desde, usuario]);
 
   // Mientras se vuelve a leer (cambió la marca) se sigue viendo lo anterior.
   const cargado = pagos.desde !== null && recibos.desde !== null;
