@@ -47,6 +47,7 @@
     "seed:detalles": "node scripts/seed-detalles-emulator.mjs",
     "seed:validacionnap": "node scripts/seed-validacion-nap-emulator.mjs",
     "seed:caja": "node scripts/seed-caja-emulator.mjs",
+    "test:volverarriba": "node scripts/test-volver-arriba.mjs",
     "test:rules": "node scripts/test-rules.mjs",
     "test:correlativo": "node scripts/test-correlativo.mjs",
     "test:asignar": "node scripts/test-asignar-tecnico.mjs",

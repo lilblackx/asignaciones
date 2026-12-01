@@ -8,6 +8,7 @@ import { registerSW } from 'virtual:pwa-register'
 import { setSwRegistration } from './lib/swRegistration'
 import { setUpdateAvailable } from './lib/updateAvailable'
 import UpdatePrompt from './components/UpdatePrompt.jsx'
+import BotonVolverArriba from './components/BotonVolverArriba.jsx'
 
 // Registro del Service Worker para habilitar la PWA. El navegador no se entera solo
 // de un despliegue: hay que preguntarle. Se revisa si hay una versión nueva al abrir la
@@ -62,6 +63,7 @@ createRoot(document.getElementById('root')).render(
       <InstallGate>
         <Root />
       </InstallGate>
+      <BotonVolverArriba />
       <UpdatePrompt />
     </ErrorBoundary>
   </StrictMode>,
