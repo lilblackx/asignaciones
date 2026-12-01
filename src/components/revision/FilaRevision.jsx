@@ -1,5 +1,5 @@
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
-import { MENSAJE_PENDIENTE_CAJA, efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
+import { efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
 import { CheckCircle2, PauseCircle, Pencil, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import BuscadorOrden from '../BuscadorOrden';
@@ -101,6 +101,14 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const problema = bloqueo || sinPago || sinCaja || sinDetalles;
   // Lo que anotó Caja, si el pago llevaba efectivo y la recepción sigue valiendo.
   const recibo = item.caja && recepcionVigente(item.caja, item.orden.pagoCliente) ? item.caja : null;
+  // Lo que le falta a la orden (y, si la hay, la diferencia que anotó Caja) va en un solo aviso: con uno se ve su nombre; con varios, cuántos son y el detalle los enumera.
+  const avisos = [
+    sinPago && { titulo: 'Falta el pago', falta: true, texto: <>Lo registra el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</> },
+    sinCaja && { titulo: 'Falta recibir en Caja', falta: true, texto: <>Caja debe recibir {textoEfectivo(efectivoDe(item.orden.pagoCliente))} en efectivo. No se puede aprobar hasta entonces.</> },
+    sinDetalles && !sinPago && { titulo: 'Faltan las fotos', falta: true, texto: <>Las sube el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}. Si no las va a subir, {sinCaja ? 'podrás aprobarla sin ellas, con un motivo, cuando Caja reciba el efectivo.' : 'apruébala sin ellas con un motivo.'}</> },
+    recibo?.diferencia && { titulo: 'Monto distinto en Caja', falta: false, texto: <>Recibió {textoEfectivo(recibidoDelRecibo(recibo))} de {textoEfectivo(esperadoDelRecibo(recibo))} en efectivo ({recibo.por}). Motivo: {recibo.motivo}</> },
+  ].filter(Boolean);
+  const tituloAvisos = avisos.length === 1 ? avisos[0].titulo : avisos.every((a) => a.falta) ? `Faltan ${avisos.length} cosas` : `${avisos.length} avisos`;
   const esGarantiaDeOtro = Boolean(item.garantiaDe);
   const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre || '';
   const conceptos = [{ value: '', label: item.conceptoOriginal ? `Sin cambio (${nombreConcepto(item.conceptoOriginal)})` : 'Elige el concepto' }, ...CONCEPTOS_PAGO.map((c) => ({ value: c.id, label: c.nombre }))];
@@ -132,13 +140,22 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {item.descuento > 0 && item.descuentoDe && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Descuento de {dolares(item.descuento)} de la orden {item.descuentoDe.codigo || 's/c'} ({item.descuentoDe.tecnico}) por esta garantía: se le suma a {legible(item.tecnico)}.</p>}
           {item.corregida && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Corregida: {[item.revision?.tecnicoCorregido && `técnico ${item.revision.tecnicoCorregido} (era ${item.tecnicoOriginal})`, item.revision?.conceptoCorregido && `concepto ${nombreConcepto(item.revision.conceptoCorregido)}${item.conceptoOriginal ? ` (era ${nombreConcepto(item.conceptoOriginal)})` : ''}`].filter(Boolean).join(' · ')}</p>}
           {item.cambioDespues && <p className="text-xs font-bold text-amber-800 dark:text-amber-300">La orden cambió después de revisarse: hay que revisarla otra vez.</p>}
-          {sinPago && <Aviso nivel="atencion" compact titulo="Falta el pago del cliente">Lo registra el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</Aviso>}
-          {sinCaja && <Aviso nivel="atencion" compact titulo={MENSAJE_PENDIENTE_CAJA}>Falta que Caja reciba {textoEfectivo(efectivoDe(item.orden.pagoCliente))} en efectivo. No se puede aprobar hasta entonces.</Aviso>}
-          {sinDetalles && !sinPago && <Aviso nivel="atencion" compact>{sinDetalles}</Aviso>}
+          {avisos.length > 0 && (
+            <Aviso nivel="atencion" compact plegable titulo={tituloAvisos}>
+              {avisos.length === 1 ? <p className="mt-1 text-foreground leading-relaxed">{avisos[0].texto}</p> : (
+                <ul className="mt-2 divide-y divide-amber-300 dark:divide-amber-900/60 border-t border-amber-300 dark:border-amber-900/60">
+                  {avisos.map((a) => (
+                    <li key={a.titulo} className="py-2 last:pb-0.5">
+                      <p className="font-black">{a.titulo}</p>
+                      <p className="mt-0.5 text-foreground leading-relaxed">{a.texto}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Aviso>
+          )}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
-          {recibo && (recibo.diferencia
-            ? <Aviso nivel="atencion" compact titulo="Caja recibió un monto distinto">Recibió {textoEfectivo(recibidoDelRecibo(recibo))} de {textoEfectivo(esperadoDelRecibo(recibo))} en efectivo ({recibo.por}). Motivo: {recibo.motivo}</Aviso>
-            : <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>)}
+          {recibo && !recibo.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>}
           <VerFotosOrden orden={item.orden} className="mt-0.5" />
           {item.revision?.motivo && <p className={TEXTO_SUAVE}>Motivo: {item.revision.motivo} · {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision && <p className={TEXTO_SUAVE}>Aprobada por {item.revision.por}</p>}
@@ -153,13 +170,13 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
         </div>
       </div>
 
-      {/* Una acción principal a la vista (la que sigue en esa orden) y el resto en el menú "⋯": antes eran hasta siete botones iguales por fila. */}
+      {/* A la vista, siempre en este orden: Aprobar (aunque esté apagado), lo que destraba la orden y el menú "⋯" con el resto. */}
       {!soloLectura && <div className="flex flex-wrap items-center gap-2">
-        {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
         {(estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
           <button type="button" onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined} className={`${BOTON_PRINCIPAL_FILA} bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar</button>
         )}
-        {sinDetalles && !sinPago && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
+        {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
+        {sinDetalles && !sinPago && !sinCaja && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
           <button type="button" onClick={() => abrir('SIN_DETALLES')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar sin detalles</button>
         )}
         {garantiaPendiente && (
