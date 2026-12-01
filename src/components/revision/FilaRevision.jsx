@@ -3,6 +3,7 @@ import { MENSAJE_PENDIENTE_CAJA, efectivoDe, esperadoDelRecibo, recepcionVigente
 import { useState } from 'react';
 import { CheckCircle2, PauseCircle, Pencil, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import BuscadorOrden from '../BuscadorOrden';
+import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import SelectMenu from '../SelectMenu';
 import Colapsable from '../Colapsable';
 import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, ETIQUETA_CAMPO } from '../finanzas/estilos';
@@ -38,7 +39,7 @@ const CHIP_ESTADO = {
 // El botón de la acción principal de una fila: 36 px en PC y 44 en celular.
 const BOTON_PRINCIPAL_FILA = 'inline-flex items-center justify-center gap-1.5 min-h-9 max-lg:min-h-11 px-4 rounded-boton text-sm font-bold disabled:cursor-not-allowed disabled:opacity-70 transition-colors';
 
-export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, onAccion, onDeshacer, onVerOrden, onRegistrarPago = null, ordenesBusqueda = [], precioOrigen = () => null, tecnicoDe = (o) => o.tecnico }) {
+export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, onAccion, onDeshacer, onVerOrden, onRegistrarPago = null, ordenesBusqueda = [], precioOrigen = () => null, tecnicoDe = (o) => o.tecnico, cierres = null }) {
   const soloLectura = useSoloLectura();
   const [abierto, setAbierto] = useState(null);
   const [motivo, setMotivo] = useState('');
@@ -232,6 +233,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
                   detalle={(o) => o.tipoTrabajo || ''}
                   ayuda="Escribe el código, el cliente, la cédula o el técnico. Salen primero las órdenes del mismo cliente."
                 />
+                {/* La original puede ser más antigua que el periodo elegido: aquí se pueden seguir cargando cierres aunque el periodo ya esté completo. */}
+                <AvisoCargarAnteriores variante="busqueda" hayMas={cierres?.hayMas} cargando={cierres?.cargando} onCargar={cierres?.onCargar} />
                 {garantia.origen?.id && <p className={`${TEXTO_SUAVE} mt-1`}>{topeOrigen > 0 ? `Esa orden cobra ${dolares(topeOrigen)}: el descuento no puede pasar de ahí.` : 'No se pudo calcular lo que cobra esa orden: revisa bien el monto.'} Si ya se le pagó, el monto se descuenta de su próximo pago.</p>}
               </div>
               <div className="max-w-xs">

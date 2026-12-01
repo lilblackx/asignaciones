@@ -165,6 +165,8 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
             <PanelAdelanto key={`a-${tecnicoGeneral}`} tecnico={tecnicoGeneral} porDescontar={filas.find((f) => f.tecnico === tecnicoGeneral)?.adelantos ?? 0} tasa={tasa} ocupado={ocupado} onGuardar={(entrada, opciones) => onAdelanto(tecnicoGeneral, entrada, opciones)} onVolver={cerrarGeneral} volverTexto="Cancelar" />
           )}
         </div>
+      ) : tecnicos.length === 0 && historial.hasMoreReports ? (
+        <EstadoVacio titulo="Faltan cierres de estas fechas">Hasta que se carguen no se sabe si hay órdenes pagables. Si no se cargan solos, usa el botón de abajo.</EstadoVacio>
       ) : tecnicos.length === 0 ? (
         <EstadoVacio titulo="Ninguna orden pagable en este periodo">Aquí solo aparecen las que Revisión de órdenes ya aprobó: amplía el rango de fechas o aprueba las pendientes en Revisión de órdenes.</EstadoVacio>
       ) : (

@@ -7,6 +7,8 @@ import { aplanarArchivados } from '../../utils/reincidencia';
 import { ETIQUETA_COLOR, etiquetaTipoVisita } from '../../utils/tipoVisita';
 import InsigniaConector from '../InsigniaConector';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
+import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
+import { diaDe } from '../../utils/totalesMes';
 import Colapsable from '../Colapsable';
 import Chip from '../Chip';
 import { TARJETA } from '../estilos';
@@ -127,6 +129,11 @@ export default function MaterialesModal({ tickets, reports, technicians, hasMore
   const [periodo, setPeriodo] = useState('MES');
   const [abierto, setAbierto] = useState(null);
 
+  // Salvo en "Todo", se cargan los cierres hasta cubrir el periodo y el botón solo sale si faltan.
+  const desdeDia = periodo === 'TODO' ? '' : diaDe(inicioPeriodo(periodo));
+  useCargarHastaCubrir({ activo: periodo !== 'TODO', reportes: reports, hayMas: hasMoreReports, cargando: isLoadingReports, onCargarMas: onLoadMore, desdeDia });
+  const quedanPorCargar = periodo === 'TODO' ? hasMoreReports : faltanCierres(reports, hasMoreReports, desdeDia);
+
   const ordenes = useMemo(() => [...tickets, ...aplanarArchivados(reports)], [tickets, reports]);
   const nombresTecnicos = useMemo(() => technicians.map((t) => t.name), [technicians]);
   const { filas, totales, porAprobar } = useMemo(
@@ -168,7 +175,9 @@ export default function MaterialesModal({ tickets, reports, technicians, hasMore
             </Aviso>
           )}
 
-          {filas.length === 0 ? (
+          {filas.length === 0 && periodo !== 'TODO' && quedanPorCargar ? (
+            <EstadoVacio compacto titulo="Faltan cierres de estas fechas">Se cargan solos; si no, usa el botón de abajo.</EstadoVacio>
+          ) : filas.length === 0 ? (
             <EstadoVacio compacto titulo="Sin materiales en este período">No hay recableados, instalaciones, visitas de conector ni cambios de equipo aprobados. Se suman cuando la oficina aprueba la orden; prueba con un rango más amplio.</EstadoVacio>
           ) : (
             <section aria-labelledby="materiales-por-tecnico" className="space-y-2">
@@ -184,7 +193,7 @@ export default function MaterialesModal({ tickets, reports, technicians, hasMore
           <div className="text-etiqueta text-muted-foreground flex flex-wrap items-center justify-between gap-2">
             <span>Incluye las órdenes activas y {reports.length} reporte{reports.length === 1 ? '' : 's'} de cierre cargado{reports.length === 1 ? '' : 's'}.</span>
           </div>
-          <AvisoCargarAnteriores variante="reporte" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMore} />
+          <AvisoCargarAnteriores variante="reporte" hayMas={quedanPorCargar} cargando={isLoadingReports} onCargar={onLoadMore} />
         </div>
   );
 

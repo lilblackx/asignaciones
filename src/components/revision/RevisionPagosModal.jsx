@@ -25,7 +25,7 @@ import { PERIODOS, diaLegible, etiquetaRango, rangoDe } from '../../utils/period
 import { todasLasOrdenes } from '../../utils/gestionTecnicos';
 import { diaDe } from '../../utils/totalesMes';
 import { useRevisionPagos } from '../../hooks/useRevisionPagos';
-import { useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
+import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
 import { useTasaDolar } from '../../hooks/useTasaDolar';
 import BarraFiltros from '../BarraFiltros';
 import Boton from '../Boton';
@@ -76,8 +76,9 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
   // Lo que se lee de Firestore no cambia al pasar entre Pendientes, Hoy, 7 días y Este mes (cada cambio costaría releer todas las revisiones de la ventana): el periodo se filtra aquí, en pantalla.
   const rangoLectura = useMemo(() => rangoDeLectura(rango, Date.parse(`${hoy}T12:00:00-04:00`)), [rango, hoy]);
   const datos = useRevisionPagos({ firebaseUser, activo: true, rango: rangoLectura, setToastMsg });
-  // "Pendientes" tiene que ver todas las órdenes de la ventana: carga los cierres anteriores hasta cubrirla.
-  useCargarHastaCubrir({ activo: periodo === 'POR_REVISAR', reportes: reports, hayMas: hasMoreReports, cargando: isLoadingReports, onCargarMas: onLoadMoreReports, desdeDia: rangoRevision.desde });
+  // Hay que ver todas las órdenes del periodo elegido: se cargan los cierres anteriores hasta cubrir su primer día. El aviso para cargarlos solo sale si todavía faltan.
+  useCargarHastaCubrir({ activo: true, reportes: reports, hayMas: hasMoreReports, cargando: isLoadingReports, onCargarMas: onLoadMoreReports, desdeDia: rango.desde });
+  const faltan = faltanCierres(reports, hasMoreReports, rango.desde);
   const bcv = useTasaDolar();
   const tasa = bcv.tasa;
 
@@ -296,7 +297,9 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           {caja.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Caja: las órdenes en efectivo aparecen como pendientes. Recarga la página.</p>}
           {datos.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudieron leer algunos datos de la revisión. Recarga la página.</p>}
 
-          {secciones.length === 0 ? (
+          {secciones.length === 0 && faltan && rangoRevision.desde <= rangoRevision.hasta ? (
+            <EstadoVacio titulo="Faltan cierres de estas fechas">Hasta que se carguen no se sabe qué falta por revisar. Si no se cargan solos, usa el botón de abajo.</EstadoVacio>
+          ) : secciones.length === 0 ? (
             <EstadoVacio titulo={rangoRevision.desde > rangoRevision.hasta ? 'Este periodo es anterior al corte' : buscando ? (delTecnico.length > 0 ? 'Lo que buscas está en otro estado' : 'Ninguna orden coincide con lo que buscas') : filtroEstado === 'PENDIENTE' ? 'No hay nada pendiente de revisar' : 'No hay órdenes con ese estado'}>
               {rangoRevision.desde > rangoRevision.hasta ? `Se cuenta a partir del ${textoFechaCorte()}.` : buscando ? (delTecnico.length > 0 ? 'Pulsa otra de las cifras de arriba para verlo.' : 'La búsqueda solo recorre el periodo y el técnico elegidos.') : 'En este periodo.'}
             </EstadoVacio>
@@ -318,7 +321,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
                     <h4 className="flex items-center justify-between gap-3 text-sm font-bold text-foreground pb-1 border-b border-input"><span>{g.titulo} · {g.items.length}</span></h4>
                     <ul className="divide-y divide-border">
                       {g.items.map((item) => (
-                        <FilaRevision key={item.clave} item={lista.find((i) => i.clave === item.clave)} precio={precio(item)} tasa={tasa} tecnicos={nombresTecnicos} ocupado={datos.ocupado} onAccion={accion} onDeshacer={(i) => datos.deshacer(i)} ordenesBusqueda={ordenes} precioOrigen={precioOrigen} tecnicoDe={tecnicoDe} onVerOrden={setDetalle} onRegistrarPago={setRegistrandoPago} />
+                        <FilaRevision key={item.clave} item={lista.find((i) => i.clave === item.clave)} precio={precio(item)} tasa={tasa} tecnicos={nombresTecnicos} ocupado={datos.ocupado} onAccion={accion} onDeshacer={(i) => datos.deshacer(i)} ordenesBusqueda={ordenes} precioOrigen={precioOrigen} tecnicoDe={tecnicoDe} onVerOrden={setDetalle} onRegistrarPago={setRegistrandoPago} cierres={{ hayMas: hasMoreReports, cargando: isLoadingReports, onCargar: onLoadMoreReports }} />
                       ))}
                     </ul>
                   </div>
@@ -326,7 +329,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
               </section>
             );
           })}
-          <AvisoHistorial hasMoreReports={hasMoreReports} isLoadingReports={isLoadingReports} onLoadMoreReports={onLoadMoreReports} />
+          <AvisoHistorial hasMoreReports={faltan} isLoadingReports={isLoadingReports} onLoadMoreReports={onLoadMoreReports} />
         </div>
       </div>
 

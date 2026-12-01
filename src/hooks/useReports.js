@@ -74,6 +74,10 @@ export function useReports(firebaseUser, canCerrar, currentUser, tickets, setToa
   // Cuándo terminó la última lectura buena de la primera página: al abrir Reportes, Historial o Cierre dentro de 15 min no se vuelve a leer (solo con `refreshReports(true)`).
   const leidaEn = useRef({ uid: '', en: 0 });
 
+  // `lectura` sube cada vez que se relee la primera página: una tanda anterior pedida antes ya no encaja (dejaría un hueco) y se descarta.
+  const lectura = useRef(0);
+  const pidiendoMas = useRef(false);
+
   const reportsRef = () => collection(db, 'artifacts', appId, 'public', 'data', 'reports');
 
   // Recarga la primera página. También se llama al abrir Reportes/Historial: el
@@ -85,6 +89,7 @@ export function useReports(firebaseUser, canCerrar, currentUser, tickets, setToa
     setIsLoadingReports(true);
     try {
       const snap = await getDocs(query(reportsRef(), orderBy('createdAt', 'desc'), limit(REPORTS_PAGE_SIZE)));
+      lectura.current += 1;
       setReports(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       setLastDoc(snap.docs[snap.docs.length - 1] || null);
       setHasMoreReports(snap.docs.length === REPORTS_PAGE_SIZE);
@@ -92,7 +97,7 @@ export function useReports(firebaseUser, canCerrar, currentUser, tickets, setToa
     } catch (error) {
       console.error('Error al cargar el historial de reportes:', error);
     } finally {
-      setIsLoadingReports(false);
+      if (!pidiendoMas.current) setIsLoadingReports(false);
     }
   }, [firebaseUser, canCerrar]);
 
@@ -104,16 +109,20 @@ export function useReports(firebaseUser, canCerrar, currentUser, tickets, setToa
   }, [refreshReports]);
 
   const loadMoreReports = async () => {
-    if (!lastDoc || isLoadingReports) return;
+    if (!lastDoc || isLoadingReports || pidiendoMas.current) return;
+    pidiendoMas.current = true;
+    const alPedir = lectura.current;
     setIsLoadingReports(true);
     try {
       const snap = await getDocs(query(reportsRef(), orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(REPORTS_PAGE_SIZE)));
+      if (alPedir !== lectura.current) return;
       setReports(prev => [...prev, ...snap.docs.map(d => ({ id: d.id, ...d.data() }))]);
       setLastDoc(snap.docs[snap.docs.length - 1] || lastDoc);
       setHasMoreReports(snap.docs.length === REPORTS_PAGE_SIZE);
     } catch (error) {
       console.error('Error al cargar más reportes:', error);
     } finally {
+      pidiendoMas.current = false;
       setIsLoadingReports(false);
     }
   };

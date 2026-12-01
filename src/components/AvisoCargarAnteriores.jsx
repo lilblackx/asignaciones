@@ -1,6 +1,6 @@
 // El aviso y el botón estándar para leer los cierres más antiguos. Es el único sitio donde se redacta: el historial, las búsquedas y todos los reportes lo usan.
-// Se ve siempre igual, en PC y en celular: texto centrado y debajo el botón "Cargar cierres anteriores". Cada tanda cuesta lecturas de Firestore,
-// así que nada la pide sola: siempre es un botón con nombre claro, nunca un enlace suelto dentro de una frase.
+// Se ve siempre igual, en PC y en celular: texto centrado y debajo el botón "Cargar cierres anteriores". Cada tanda cuesta lecturas de Firestore:
+// solo se piden solas las que hacen falta para las fechas elegidas (ver useCargarHastaCubrir); lo demás es siempre un botón con nombre claro, nunca un enlace suelto dentro de una frase.
 //   variante (solo cambia la frase, no el aspecto):
 //     'lista' / 'vacio' / 'busqueda'  donde se buscan órdenes: al final de la lista, cuando no sale nada o sobre los resultados.
 //     'cierres'                       al final de una lista de cierres (días), donde no se busca una orden.

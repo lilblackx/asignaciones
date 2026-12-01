@@ -9,6 +9,7 @@ import { pagoClienteDe, textoDelPago } from '../../utils/pagoEnOrden';
 import { formatCedula, getEstadoPastel, getTipoTrabajoEstilo } from '../../utils/ticketDisplay';
 import { exportOrdersToCsv, exportResumenTecnicosToCsv } from '../../utils/exportReport';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
+import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import CampoFecha from '../CampoFecha';
@@ -59,6 +60,11 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
   const [plantillaAbierta, setPlantillaAbierta] = useState(null);
   const [detalleAbierto, setDetalleAbierto] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Con fecha "Desde" se cargan los cierres hasta cubrirla y el botón solo sale si faltan. Sin ella se busca en todo el historial: el botón sigue mientras queden cierres.
+  useCargarHastaCubrir({ activo: Boolean(desde), reportes: reports, hayMas: hasMoreReports, cargando: isLoadingReports, onCargarMas: onLoadMoreReports, desdeDia: desde });
+  const quedanPorCargar = desde ? faltanCierres(reports, hasMoreReports, desde) : hasMoreReports;
+  const faltanDelPeriodo = Boolean(desde) && quedanPorCargar;
 
   const allOrders = useMemo(() => {
     const seen = new Set();
@@ -281,12 +287,12 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
           {/* Los cierres más antiguos se leen solo a pedido (cada tanda son lecturas de Firestore): el botón sale al final de la lista, o en lugar de ella si lo buscado no aparece. */}
           {filtered.length === 0 && (
             <div className="text-center text-muted-foreground pb-6 text-sm">
-              <EstadoVacio icono={SearchX} titulo="No se encontraron órdenes">Prueba quitar algún filtro o cambiar lo que buscas.</EstadoVacio>
-              <AvisoCargarAnteriores variante="vacio" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
+              <EstadoVacio icono={SearchX} titulo={faltanDelPeriodo ? 'Faltan cierres de estas fechas' : 'No se encontraron órdenes'}>{faltanDelPeriodo ? 'Se cargan solos; si no, usa el botón de abajo.' : 'Prueba quitar algún filtro o cambiar lo que buscas.'}</EstadoVacio>
+              <AvisoCargarAnteriores variante="vacio" hayMas={quedanPorCargar} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
             </div>
           )}
           {filtered.length > 0 && currentPage >= totalPages - 1 && (
-            <AvisoCargarAnteriores variante="lista" hayMas={hasMoreReports} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
+            <AvisoCargarAnteriores variante="lista" hayMas={quedanPorCargar} cargando={isLoadingReports} onCargar={onLoadMoreReports} />
           )}
           </ContenidoConPie>
         </div>

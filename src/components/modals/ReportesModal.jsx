@@ -28,12 +28,14 @@ import { rangoDe } from '../../utils/periodoReporte';
 import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
 import ContenidoConPie from '../ContenidoConPie';
+import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
 
 // Los reportes, agrupados por tema. Para sumar uno: agrega aquí su entrada y su vista más abajo.
 //   documento(contexto): el contenido del PDF y del Word (ver modelosReporte.js). contexto = { eventos, ordenes, rango, tecnico, metaHoras, contadores, tickets, ventana, ahora, generadoPor }.
 //   exportar(contexto): si el reporte también se puede bajar a CSV, devuelve { texto, nombre }.
 //   usaLog / usaTotales: el reporte lee el registro de activación / los totales mensuales (muestra el botón de actualizar).
 //   sinFiltros: el reporte es del negocio completo y no usa el periodo ni el técnico de arriba.
+//   sinCierres: el reporte no usa las órdenes de los cierres.
 const GRUPOS = [
   {
     titulo: 'Operación',
@@ -96,7 +98,7 @@ const GRUPOS = [
         }),
       },
       {
-        id: 'ACTIVACION', nombre: 'Activación de técnicos', Icono: UserCheck, usaLog: true, documento: documentoActivacion,
+        id: 'ACTIVACION', nombre: 'Activación de técnicos', Icono: UserCheck, usaLog: true, sinCierres: true, documento: documentoActivacion,
         exportar: ({ eventos, rango, tecnico }) => ({
           texto: csvActivacionTecnicos(eventos, { ...rango, tecnico: tecnico || undefined }),
           nombre: `activacion-tecnicos_${rango.desde}_${rango.hasta}.csv`,
@@ -147,7 +149,12 @@ export default function ReportesModal({
 
   // Las órdenes de los reportes de gestión: las vivas y las ya archivadas en los cierres cargados.
   const ordenes = useMemo(() => todasLasOrdenes(tickets, reports), [tickets, reports]);
-  const historial = { hasMoreReports, isLoadingReports, onLoadMoreReports };
+  // Si el periodo empieza antes de los cierres cargados, se cargan los anteriores. Mientras falten, las cifras no están completas y no se exporta.
+  const usaCierres = !reporte.sinFiltros && !reporte.sinCierres;
+  useCargarHastaCubrir({ activo: usaCierres, reportes: reports, hayMas: hasMoreReports, cargando: isLoadingReports, onCargarMas: onLoadMoreReports, desdeDia: rango.desde });
+  const faltan = usaCierres && faltanCierres(reports, hasMoreReports, rango.desde);
+  // La evolución por mes de Causas de avería cuenta todo lo cargado, no solo el periodo: ahí el botón sigue mientras queden cierres en el servidor.
+  const historial = { hasMoreReports: reporteId === 'CAUSAS' ? hasMoreReports : faltan, isLoadingReports, onLoadMoreReports };
 
   // Lo que se baja: PDF y Word en todos los reportes; CSV solo en los que tienen datos tabulares.
   const [exportando, setExportando] = useState(null);
@@ -253,10 +260,12 @@ export default function ReportesModal({
               formatosExportar={formatosExportar}
               onExportar={exportar}
               exportando={exportando}
+              exportarBloqueado={faltan}
             />
             <p className="-mt-2 mb-3 text-etiqueta text-muted-foreground">
               Los datos de Reportes se actualizan cada 15 minutos{reporte.usaLog || reporte.usaTotales ? '; usa Actualizar para ver lo último' : ''}.
             </p>
+            {faltan && <Aviso nivel="atencion" compact className="mb-4">Faltan cierres de estas fechas: las cifras todavía no están completas y Exportar está desactivado. Se cargan solos; si no, usa "Cargar cierres anteriores", al final.</Aviso>}
             {errorExportar && <Aviso nivel="error" compact className="mb-4">{errorExportar}</Aviso>}
             <div key={reporteId} className="animate-fade-in">
               {reporteId === 'RESUMEN' && <ResumenEjecutivoView ordenes={ordenes} eventos={logTecnicos.eventos} contadores={totalesMensuales.contadores} tickets={tickets} rango={rango} tecnico={tecnico} getTecnicoColor={getTecnicoColor} historial={historial} />}
@@ -274,7 +283,7 @@ export default function ReportesModal({
                   rango={rango}
                   tecnico={tecnico}
                   getTecnicoColor={getTecnicoColor}
-                  hasMoreReports={hasMoreReports}
+                  hasMoreReports={historial.hasMoreReports}
                   isLoadingReports={isLoadingReports}
                   onLoadMoreReports={onLoadMoreReports}
                 />

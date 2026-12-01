@@ -27,12 +27,13 @@ function mantenerEnPantalla(menu) {
 //   formatos: ['pdf', 'docx', 'csv'] (los que tiene el reporte): se abre una lista con un toque por formato. ocupado: el formato que se está armando, o null.
 //   grupos: cuando la pantalla tiene más de un reporte para bajar, en vez de `formatos`: [{ clave, titulo, detalle, formatos }]. Se abre un panel con dos pasos: el reporte (desplegable) y el formato
 //     (botones grandes: al tocar uno se descarga). `onElegir` recibe el formato y la clave del reporte. En el celular el panel sale pegado abajo y ocupa el ancho de la pantalla.
+//   bloqueado: el botón queda apagado (quien lo usa explica por qué).
 //   extra: clases que se suman al botón; alinear: de qué lado se abre ('derecha' por defecto: pegado al borde derecho del botón).
 export default function MenuExportar(props) {
   return useSoloLectura() ? null : <Menu {...props} />;
 }
 
-function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'derecha', soloIconoEnMovil = false }) {
+function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'derecha', soloIconoEnMovil = false, bloqueado = false }) {
   const [abierto, setAbierto] = useState(false);
   const [clave, setClave] = useState(grupos?.[0]?.clave);
   const raiz = useRef(null);
@@ -63,7 +64,7 @@ function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'dere
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
-        disabled={Boolean(ocupado)}
+        disabled={Boolean(ocupado) || bloqueado}
         aria-haspopup={conPanel ? 'dialog' : 'menu'}
         aria-expanded={abierto}
         aria-label={soloIconoEnMovil ? 'Exportar' : undefined}

@@ -5,7 +5,7 @@ import { Banknote, RefreshCw } from 'lucide-react';
 import { useToast } from '../hooks/useToast';
 import { useTema } from '../hooks/useTema';
 import { useDatosAlmacen } from '../hooks/useDatosAlmacen';
-import { useCargarHastaCubrir } from '../hooks/useCargarHastaCubrir';
+import { faltanCierres, useCargarHastaCubrir } from '../hooks/useCargarHastaCubrir';
 import { useFinanzas } from '../hooks/useFinanzas';
 import { usePagosFinanzas } from '../hooks/usePagosOrdenes';
 import { useAvisosOrdenPagada } from '../hooks/useAvisosOrdenPagada';
@@ -89,8 +89,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   const finanzas = useFinanzas({ firebaseUser, rango, usuario: currentUser, setToastMsg, soloPendientes });
   // El rango con que se arman las órdenes: con "Por pagar", del día más antiguo de lo aprobado sin pagar a hoy; en los demás periodos, el elegido.
   const rangoItems = useMemo(() => (soloPendientes ? { desde: finanzas.desdePendientes || hoy, hasta: hoy } : rango), [soloPendientes, finanzas.desdePendientes, hoy, rango]);
-  // Para armar esas órdenes hacen falta sus cierres: se cargan los anteriores hasta cubrir el día más antiguo.
-  useCargarHastaCubrir({ activo: soloPendientes, reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
+  // Para armar esas órdenes hacen falta sus cierres: en Técnicos, con cualquier periodo, se cargan los anteriores hasta cubrir su primer día.
+  useCargarHastaCubrir({ activo: seccion === 'PAGOS', reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
   // Lo que pagaron los clientes por instalaciones y cambios de equipo (lo registra el técnico); solo se lee cuando se abre esa sección.
   const avisosOrdenPagada = useAvisosOrdenPagada({ firebaseUser, usuario: currentUser, setToastMsg });
   const pagosClientes = usePagosFinanzas(firebaseUser, seccion === 'CLIENTES' ? rango : SIN_LEER);
@@ -106,7 +106,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   const etiquetaTasa = tasaElegida && !tasaElegida.esHoy ? `tasa del ${etiquetaDia(tasaElegida.dia)}` : '';
   const ordenes = useMemo(() => todasLasOrdenes(tickets, reports), [tickets, reports]);
   const nombresTecnicos = useMemo(() => technicians.map((t) => t.name).filter(Boolean).sort(), [technicians]);
-  const historial = { hasMoreReports: hayMasReportes, isLoadingReports: cargandoReportes, onLoadMoreReports: cargarReportesAnteriores };
+  // El aviso para cargar cierres solo sale si todavía faltan los de las fechas elegidas.
+  const historial = { hasMoreReports: faltanCierres(reports, hayMasReportes, rangoItems.desde), isLoadingReports: cargandoReportes, onLoadMoreReports: cargarReportesAnteriores };
 
   // Lo que se debe cuenta desde la fecha de corte: lo anterior del periodo elegido no se muestra.
   const rangoDeuda = useMemo(() => rangoPagable(rangoItems), [rangoItems]);
