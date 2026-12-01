@@ -1,4 +1,4 @@
-import { AlertTriangle, Banknote, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Aviso from '../Aviso';
 import Boton from '../Boton';
 import { CHIP } from '../estilos';
@@ -37,7 +37,7 @@ export default function FilaCaja({ fila, hoy, onRecibir = null, onAnular = null 
       {/* En celular, la antigüedad y el botón comparten una fila debajo; en PC el botón va en su columna, alineado en todas las órdenes. */}
       <div className="col-span-2 sm:col-span-1 flex items-center justify-between gap-2 sm:justify-end empty:hidden">
         {estado === 'PENDIENTE' && dias > 0 && <span className={`${CHIP} sm:hidden bg-amber-400 text-black`}>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</span>}
-        {estado === 'PENDIENTE' && onRecibir && <Boton variante="secundario" tamano="normal" icono={Banknote} className="ml-auto w-32 sm:w-full" onClick={() => onRecibir(fila)} aria-label={`Recibir el efectivo de la orden ${codigo}`}>Recibir</Boton>}
+        {estado === 'PENDIENTE' && onRecibir && <Boton variante="secundario" tamano="normal" className="ml-auto w-32 sm:w-full" onClick={() => onRecibir(fila)} aria-label={`Recibir el efectivo de la orden ${codigo}`}>Recibir</Boton>}
         {recibida && onAnular && <Boton variante="discreto" tamano="normal" className="ml-auto sm:w-full" onClick={() => onAnular(fila)} aria-label={`Anular la recepción de la orden ${codigo}`}>Anular</Boton>}
       </div>
 

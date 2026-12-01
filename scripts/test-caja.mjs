@@ -1,6 +1,6 @@
 // Prueba Caja (utils/caja): qué pagos pasan por ella, lo que se anota al recibir, cuándo deja de valer y cómo frena la aprobación en Revisión. No necesita el emulador.
 // Uso: `node scripts/test-caja.mjs`.
-import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, antiguedadDeCaja, seccionesDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
+import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, antiguedadDeCaja, desdeDelHistorial, historialDeCaja, tituloDelDia, seccionesDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
 import { aprobarPendientes, armarRevision, motivoSinCaja as barrera } from '../src/utils/revisionPagos.js';
 import { CAJA_ACTIVA } from '../src/constants.js';
 
@@ -29,6 +29,15 @@ const filaDe = (tecnico, registradoEn, id) => ({ id, pago: { tecnico, registrado
 const atrasadas = [filaDe('ANA', 300, 'a1'), filaDe('BETO', 100, 'b1'), filaDe('ANA', 400, 'a2'), filaDe('BETO', 500, 'b2'), filaDe('CARLA', 300, 'c1')];
 const porTecnicoDe = (opciones) => seccionesDeCaja(atrasadas, opciones).map(([nombre, lista]) => `${nombre}:${lista.map((f) => f.id).join('+')}`);
 check('por recibir va primero el técnico con el efectivo más atrasado (a igual atraso, por nombre); en lo demás, por nombre', [porTecnicoDe({ porAtraso: true }), porTecnicoDe()], [['BETO:b1+b2', 'ANA:a1+a2', 'CARLA:c1'], ['ANA:a1+a2', 'BETO:b1+b2', 'CARLA:c1']]);
+const alas = (iso) => Date.parse(`${iso}-04:00`);
+const reciboDe = (en, usd, extra = {}) => ({ codigo: 'X', tecnico: 'ANA', esperadoUsd: usd, esperadoBs: 0, recibidoUsd: usd, recibidoBs: 0, diferencia: false, motivo: '', por: 'caja', en, ...extra });
+const recepciones = { h1: reciboDe(alas('2026-11-27T09:00:00'), 10), h2: reciboDe(alas('2026-11-27T11:00:00'), 5, { tecnico: 'BETO', diferencia: true, esperadoUsd: 8, motivo: 'Faltó' }), h3: reciboDe(alas('2026-11-26T23:50:00'), 20), h4: reciboDe(alas('2026-11-10T10:00:00'), 40, { codigo: 'VIEJA' }) };
+const pagosLeidos = [{ ticketId: 'h1', nombre: 'María Pérez', cedula: '123', pago: { forma: 'Efectivo', moneda: 'USD', monto: 10 }, registradoEn: alas('2026-11-27T08:00:00') }];
+const historial = (opciones) => historialDeCaja(recepciones, pagosLeidos, { desde: '2026-11-21', hasta: '2026-11-27', ...opciones });
+check('historial: lo recibido por día, del más nuevo al más viejo, con el total de cada día y del periodo; lo de antes del periodo no sale', [historial().dias.map((d) => [d.dia, d.filas.map((f) => f.id), d.total.USD]), historial().total.USD, historial().diferencias], [[['2026-11-27', ['h2', 'h1'], 15], ['2026-11-26', ['h3'], 20]], 35, 1]);
+check('historial: filtra por técnico, por diferencia y por cliente; sin el pago leído la recepción sale igual, sin el nombre', [historial({ tecnico: 'BETO' }).filas.map((f) => f.id), historial({ soloDiferencia: true }).filas.map((f) => f.id), historial({ busqueda: 'maria' }).filas.map((f) => f.id), historial({ desde: '2026-11-01', busqueda: 'vieja' }).filas.map((f) => [f.id, f.nombre])], [['h2'], ['h2'], ['h1'], [['h4', '']]]);
+check('historial: dónde empieza cada periodo', ['HOY', '7_DIAS', 'MES', 'TODO'].map((periodo) => desdeDelHistorial(periodo, '2026-11-27')), ['2026-11-27', '2026-11-21', '2026-11-01', '2026-09-29']);
+check('historial: el nombre de cada día', ['2026-11-27', '2026-11-26', '2026-11-20'].map((dia) => tituloDelDia(dia, '2026-11-27')), ['Hoy', 'Ayer', 'Viernes 20/11']);
 check('el texto del efectivo', [textoEfectivo(efectivoDe(mixto)), textoEfectivo({ USD: 0, BS: 0 })], ['5 $ + 1.500,5 Bs', '0']);
 
 const documento = { ...efectivo, ticketId: 'o1', codigo: 'A1', tecnico: 'GERARDO MOLERO' };

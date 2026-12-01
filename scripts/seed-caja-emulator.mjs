@@ -1,6 +1,6 @@
 // Datos de prueba de CAJA (el efectivo antes de Revisión), solo en el emulador local. Requiere `npm run emulators` y haber corrido `npm run seed:emulator` (los usuarios).
 // Uso: `npm run seed:caja`. Corre después de seed-pagos-cliente-emulator.mjs (ese borra todos los pagos). Se puede repetir: reemplaza lo que creó antes.
-// Para ver el módulo en local, en .env.development.local: VITE_CAJA_ACTIVA=si y VITE_CAJA_DESDE=AAAA-MM-DD (una semana atrás o más).
+// Para ver en local los casos de días anteriores, en .env.development.local: VITE_CAJA_DESDE=AAAA-MM-DD (una semana atrás o más).
 process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';

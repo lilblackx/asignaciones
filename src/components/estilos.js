@@ -67,6 +67,9 @@ export const BUSCADOR = 'w-full bg-card border-2 border-input pl-9 pr-10 h-11 ma
 export const BOTON_BARRA = 'shrink-0 inline-flex items-center justify-center gap-1.5 h-11 max-lg:h-12 px-3 rounded-boton border-2 text-sm font-bold transition-colors bg-card disabled:opacity-50 disabled:cursor-not-allowed';
 export const BOTON_BARRA_NORMAL = 'border-input text-foreground hover:border-muted-foreground';
 export const BOTON_BARRA_ACTIVO = 'border-primary text-primary dark:text-ring';
+// Un selector (SelectMenu) al lado del buscador: la misma altura, borde, fondo y esquinas, para que se vean como una sola barra. Con `icon`, el texto le deja sitio. Va con la flecha CHEVRON_BARRA.
+export const SELECTOR_BARRA = 'w-full bg-card border-2 border-input hover:border-muted-foreground focus:border-ring aria-expanded:border-red-600 pl-3 pr-10 h-11 max-lg:h-12 rounded-boton text-sm font-bold text-foreground outline-none transition-colors';
+export const CHEVRON_BARRA = 'w-4 h-4 right-3.5';
 
 
 // --- Botones: variante (el color) y tamaño (la medida) se combinan; ver Boton.jsx.

@@ -11,7 +11,7 @@ import { CAJA_ACTIVA } from '../constants.js';
 
 // Desde qué día (Caracas) pasa por Caja el efectivo: los pagos registrados desde entonces. Debe ser el día en que se publica el módulo: con una fecha anterior, las órdenes en efectivo que ya
 // estaban esperando en Revisión quedarían frenadas. Para probar con otra fecha en local: VITE_CAJA_DESDE=AAAA-MM-DD en .env.development.local.
-export const FECHA_INICIO_CAJA = import.meta.env?.VITE_CAJA_DESDE ?? '2026-11-29';
+export const FECHA_INICIO_CAJA = import.meta.env?.VITE_CAJA_DESDE ?? '2026-12-01';
 // Lo recibido se ve de los últimos DIAS_DE_CAJA días. Lo pendiente se ve siempre, tenga la antigüedad que tenga (ver ventanaDeCaja y la marca).
 export const DIAS_DE_CAJA = 60;
 // La marca (config/caja, `desde`) puede quedarse hasta estos días atrás de la ventana normal sin volver a guardarla: así no se vuelve a leer todo cada día.
@@ -64,13 +64,57 @@ export function estadoDeCaja(pago, recibo, opciones) {
   return recepcionVigente(recibo, pago) ? 'RECIBIDO' : 'PENDIENTE';
 }
 
+const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// "5:18 a. m." en hora de Caracas.
+export const horaDeCaja = (ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true }).format(Number(ms) || 0);
+
+// Los periodos del historial. El último es todo lo que la pantalla tiene leído (DIAS_DE_CAJA días).
+export const PERIODOS_DE_HISTORIAL = [['HOY', 'Hoy'], ['7_DIAS', '7 días'], ['MES', 'Este mes'], ['TODO', `${DIAS_DE_CAJA} días`]];
+// El primer día ("AAAA-MM-DD") de un periodo del historial. `hoy`: "AAAA-MM-DD".
+export function desdeDelHistorial(periodo, hoy) {
+  if (periodo === 'HOY') return hoy;
+  if (periodo === 'MES') return `${hoy.slice(0, 8)}01`;
+  // A mediodía, para que restar días no cambie de fecha.
+  return diaDe(inicioDelDia(hoy) + DIA_MS / 2 - ((periodo === '7_DIAS' ? 7 : DIAS_DE_CAJA) - 1) * DIA_MS);
+}
+// "Hoy", "Ayer" o "viernes 27/11".
+export function tituloDelDia(dia, hoy) {
+  if (dia === hoy) return 'Hoy';
+  if (dia === diaDe(inicioDelDia(hoy) - DIA_MS / 2)) return 'Ayer';
+  const semana = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', weekday: 'long' }).format(inicioDelDia(dia) + DIA_MS / 2);
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+}
+
+// El historial de lo recibido: cada recepción entre `desde` y `hasta` (días, incluidos), de la más nueva a la más vieja y agrupada por el día en que se recibió. Sale de las recepciones, no de los
+// pagos: así está también la de un pago que ya no está entre los leídos (de él solo falta el nombre del cliente). `cambioDespues`: el pago se corrigió y hay que recibirlo otra vez.
+// `recibos`: { id de la orden: recibo }; `pagos`: documentos de pagosOrdenes.
+export function historialDeCaja(recibos, pagos, { desde = '', hasta = '9999-12-31', tecnico = '', busqueda = '', soloDiferencia = false } = {}) {
+  const porOrden = new Map((pagos || []).map((p) => [String(p.ticketId), p]));
+  const buscado = sinTildes(busqueda).trim();
+  const filas = Object.entries(recibos || {})
+    .filter(([, recibo]) => Number(recibo?.en) > 0)
+    .map(([id, recibo]) => {
+      const pago = porOrden.get(id) || null;
+      return { id, recibo, pago, dia: diaDe(Number(recibo.en)), codigo: recibo.codigo || pago?.codigo || 'S/C', tecnico: recibo.tecnico || pago?.tecnico || 'Sin técnico', nombre: pago?.nombre || '', cambioDespues: Boolean(pago) && !recepcionVigente(recibo, pago) };
+    })
+    .filter((f) => f.dia >= desde && f.dia <= hasta && (!tecnico || f.tecnico === tecnico) && (!soloDiferencia || f.recibo.diferencia)
+      && (!buscado || sinTildes([f.codigo, f.nombre, f.tecnico, f.pago?.cedula].filter(Boolean).join(' ')).includes(buscado)))
+    .sort((a, b) => Number(b.recibo.en) - Number(a.recibo.en));
+  const recibido = (f) => recibidoDelRecibo(f.recibo);
+  const dias = [...new Set(filas.map((f) => f.dia))].map((dia) => {
+    const delDia = filas.filter((f) => f.dia === dia);
+    return { dia, filas: delDia, total: sumaEfectivo(delDia, recibido) };
+  });
+  return { filas, dias, total: sumaEfectivo(filas, recibido), diferencias: filas.filter((f) => f.recibo.diferencia).length };
+}
+
 // "hoy, 5:18 a. m.", "ayer, ..." o "27/11, ...", y los días que han pasado (0 = hoy). `hoy`: "AAAA-MM-DD".
 export function antiguedadDeCaja(ms, hoy) {
   const momento = Number(ms) || 0;
   if (!momento) return { cuando: 'sin fecha', dias: 0 };
   const dia = diaDe(momento);
   const dias = Math.max(0, Math.round((inicioDelDia(hoy) - inicioDelDia(dia)) / DIA_MS) || 0);
-  const hora = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true }).format(momento);
+  const hora = horaDeCaja(momento);
   return { cuando: `${dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}`}, ${hora}`, dias };
 }
 

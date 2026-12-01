@@ -103,9 +103,8 @@ export const etiquetaRol = (rol) => ETIQUETAS_ROL[rol] || rol;
 export const ADMINISTRACION_ACTIVA = true;
 
 // El módulo y el rol CAJA (el efectivo se recibe antes de aprobar la orden, ver utils/caja). En false no hay menú ni cuenta que crear, ningún pago pasa por Caja y Revisión no espera por ella.
-// Al encenderla hay que poner antes en FECHA_INICIO_CAJA (utils/caja) el día en que se publica.
-// Para probarla solo en local (`npm run dev`), sin tocar este archivo: VITE_CAJA_ACTIVA=si en .env.development.local. La app publicada no lo lee.
-export const CAJA_ACTIVA = Boolean(import.meta.env?.DEV && import.meta.env?.VITE_CAJA_ACTIVA === 'si');
+// Encendido el 2026-12-01: pasan por Caja los pagos registrados desde FECHA_INICIO_CAJA (utils/caja), que debe ser el día en que se publica.
+export const CAJA_ACTIVA = true;
 
 export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA', ADMIN_LECTURA: 'ADMIN_LECTURA' };
 
