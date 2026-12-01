@@ -97,7 +97,7 @@ export default function RutaDelDiaModal({ paradas, sinPunto, onClose }) {
           )}
 
           {!buscando && sinPunto.length > 0 && (
-            <Aviso nivel="atencion" titulo={sinPunto.length === 1 ? '1 orden no entra en la ruta' : `${sinPunto.length} órdenes no entran en la ruta`}>
+            <Aviso plegable nivel="atencion" titulo={sinPunto.length === 1 ? '1 orden no entra en la ruta' : `${sinPunto.length} órdenes no entran en la ruta`}>
               {sinPunto.map((e) => <span key={e.id} className="block"><span className="font-bold">{e.codigo}{e.nombre ? ` · ${e.nombre}` : ''}:</span> no tiene ubicación del cliente ni de la NAP.</span>)}
             </Aviso>
           )}

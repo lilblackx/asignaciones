@@ -22,7 +22,7 @@ import { saldoAdelanto } from '../../utils/adelantos';
 import { textoAdicional } from '../../utils/adicionales';
 import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
 import { useEsPantallaGrande } from '../../hooks/useEsPantallaGrande';
-import Aviso from '../Aviso';
+import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 
 // La pantalla de pago a técnicos: arriba las cifras y los avisos, y debajo la lista de técnicos a la izquierda y todo lo del técnico elegido a la derecha (en el celular, la lista y,
@@ -77,57 +77,61 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
     <div className="space-y-5">
       {!enDetalleMovil && <ResumenCifras items={cifrasPagos(tecnicos, sumaPagado(Object.values(pagadasPorTecnico)), tasa)} />}
 
-      {!enDetalleMovil && avisosOrdenPagada.length > 0 && (
-        <Aviso nivel="atencion" role="status" titulo={<>{avisosOrdenPagada.length === 1 ? 'Una orden que ya se pagó cambió' : `${avisosOrdenPagada.length} órdenes que ya se pagaron cambiaron`}. Revisa si hay que ajustar lo que se le pagó al técnico.</>}>
-          <ul className="space-y-2">
-            {avisosOrdenPagada.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/60 dark:bg-black/20 px-3 py-2">
-                <span className="min-w-0 flex-1 basis-60">{textoDelAviso(a)} <span className="opacity-75">Cambió el {fechaHoraLegible(a.en)} ({a.por}).</span></span>
-                {!soloLectura && <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>}
-              </li>
-            ))}
-          </ul>
-        </Aviso>
-      )}
-
-      {!enDetalleMovil && esperandoRevision > 0 && (
-        <Aviso nivel="atencion" titulo={<>{esperandoRevision === 1 ? '1 orden espera' : `${esperandoRevision} órdenes esperan`} la revisión de un administrador y todavía no se {esperandoRevision === 1 ? 'puede' : 'pueden'} pagar. Aquí solo aparece lo que ya aprobó.</>} />
-      )}
-
-      {!enDetalleMovil && ordenesSinTecnico.length > 0 && (
-        <Aviso nivel="atencion" titulo={<>{textoOrdenes(ordenesSinTecnico.length)} finalizada{ordenesSinTecnico.length === 1 ? '' : 's'} sin técnico en su ficha: no hay a quién pagarla{ordenesSinTecnico.length === 1 ? '' : 's'}. La oficina debe asignarle el técnico a la orden.{' '}
-              <button type="button" aria-expanded={verSinTecnico} onClick={() => setVerSinTecnico((v) => !v)} className="font-bold underline">{verSinTecnico ? 'Ocultar' : 'Ver cuál'}</button></>}>
-          <Colapsable>{verSinTecnico && (
-            <ul className="divide-y divide-amber-300 dark:divide-amber-900/60">
-              {ordenesSinTecnico.map((item) => (
-                <li key={item.clave} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0"><button type="button" onClick={() => setDetalleOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="font-bold underline">{item.orden.codigo || 'S/C'}</button> · {item.orden.nombre}</span>
-                  <span>{diaLegible(item.dia).slice(0, 5)} · {grupoDePago(item.concepto)}</span>
+      {!enDetalleMovil && (
+        <AvisosAgrupados total={[avisosOrdenPagada, ordenesSinTecnico, sinTipo].filter((a) => a.length > 0).length + (esperandoRevision > 0 ? 1 : 0)}>
+        {avisosOrdenPagada.length > 0 && (
+          <Aviso nivel="atencion" role="status" titulo={<>{avisosOrdenPagada.length === 1 ? 'Una orden que ya se pagó cambió' : `${avisosOrdenPagada.length} órdenes que ya se pagaron cambiaron`}. Revisa si hay que ajustar lo que se le pagó al técnico.</>}>
+            <ul className="space-y-2">
+              {avisosOrdenPagada.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/60 dark:bg-black/20 px-3 py-2">
+                  <span className="min-w-0 flex-1 basis-60">{textoDelAviso(a)} <span className="opacity-75">Cambió el {fechaHoraLegible(a.en)} ({a.por}).</span></span>
+                  {!soloLectura && <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>}
                 </li>
               ))}
             </ul>
-          )}</Colapsable>
-        </Aviso>
-      )}
+          </Aviso>
+        )}
 
-      {!enDetalleMovil && sinTipo.length > 0 && (
-        <Aviso nivel="atencion" titulo={<>{sinTipo.length === 1 ? '1 mudanza finalizada no tiene' : `${sinTipo.length} mudanzas finalizadas no tienen`} tipo (interna o externa) y no se paga{sinTipo.length === 1 ? '' : 'n'} hasta que se lo pongas, porque cada tipo tiene su precio. Elígelo aquí mismo: las órdenes de un cierre ya no se pueden editar.{' '}
-              <button type="button" aria-expanded={verSinTipo} onClick={() => setVerSinTipo((v) => !v)} className="font-bold underline">{verSinTipo ? 'Ocultar' : 'Ver cuáles'}</button></>}>
-          <Colapsable>{verSinTipo && (
-            <ul className="divide-y divide-amber-300 dark:divide-amber-900/60">
-              {sinTipo.map((item) => (
-                <li key={item.clave} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                  <span className="min-w-0 basis-full sm:basis-auto"><span className="font-bold">{item.orden.codigo || 'S/C'}</span> · {item.orden.nombre} · {diaLegible(item.dia).slice(0, 5)} · {item.tecnico === SIN_TECNICO ? 'sin técnico' : item.tecnico}</span>
-                  <span className={soloLectura ? 'hidden' : 'inline-flex gap-2'}>
-                    {['INTERNA', 'EXTERNA'].map((tipo) => (
-                      <button key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`} className={BOTON_FILA}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</button>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}</Colapsable>
-        </Aviso>
+        {esperandoRevision > 0 && (
+          <Aviso nivel="atencion" titulo={<>{esperandoRevision === 1 ? '1 orden espera' : `${esperandoRevision} órdenes esperan`} la revisión de un administrador y todavía no se {esperandoRevision === 1 ? 'puede' : 'pueden'} pagar. Aquí solo aparece lo que ya aprobó.</>} />
+        )}
+
+        {ordenesSinTecnico.length > 0 && (
+          <Aviso nivel="atencion" titulo={<>{textoOrdenes(ordenesSinTecnico.length)} finalizada{ordenesSinTecnico.length === 1 ? '' : 's'} sin técnico en su ficha: no hay a quién pagarla{ordenesSinTecnico.length === 1 ? '' : 's'}. La oficina debe asignarle el técnico a la orden.{' '}
+                <button type="button" aria-expanded={verSinTecnico} onClick={() => setVerSinTecnico((v) => !v)} className="font-bold underline">{verSinTecnico ? 'Ocultar' : 'Ver cuál'}</button></>}>
+            <Colapsable>{verSinTecnico && (
+              <ul className="divide-y divide-amber-300 dark:divide-amber-900/60">
+                {ordenesSinTecnico.map((item) => (
+                  <li key={item.clave} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="min-w-0"><button type="button" onClick={() => setDetalleOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="font-bold underline">{item.orden.codigo || 'S/C'}</button> · {item.orden.nombre}</span>
+                    <span>{diaLegible(item.dia).slice(0, 5)} · {grupoDePago(item.concepto)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}</Colapsable>
+          </Aviso>
+        )}
+
+        {sinTipo.length > 0 && (
+          <Aviso nivel="atencion" titulo={<>{sinTipo.length === 1 ? '1 mudanza finalizada no tiene' : `${sinTipo.length} mudanzas finalizadas no tienen`} tipo (interna o externa) y no se paga{sinTipo.length === 1 ? '' : 'n'} hasta que se lo pongas, porque cada tipo tiene su precio. Elígelo aquí mismo: las órdenes de un cierre ya no se pueden editar.{' '}
+                <button type="button" aria-expanded={verSinTipo} onClick={() => setVerSinTipo((v) => !v)} className="font-bold underline">{verSinTipo ? 'Ocultar' : 'Ver cuáles'}</button></>}>
+            <Colapsable>{verSinTipo && (
+              <ul className="divide-y divide-amber-300 dark:divide-amber-900/60">
+                {sinTipo.map((item) => (
+                  <li key={item.clave} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <span className="min-w-0 basis-full sm:basis-auto"><span className="font-bold">{item.orden.codigo || 'S/C'}</span> · {item.orden.nombre} · {diaLegible(item.dia).slice(0, 5)} · {item.tecnico === SIN_TECNICO ? 'sin técnico' : item.tecnico}</span>
+                    <span className={soloLectura ? 'hidden' : 'inline-flex gap-2'}>
+                      {['INTERNA', 'EXTERNA'].map((tipo) => (
+                        <button key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`} className={BOTON_FILA}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</button>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}</Colapsable>
+          </Aviso>
+        )}
+        </AvisosAgrupados>
       )}
 
       {!enDetalleMovil && (

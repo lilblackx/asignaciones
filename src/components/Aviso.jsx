@@ -8,7 +8,7 @@ import { NIVELES } from './nivelesAviso';
 //   titulo: la frase corta. children: el detalle (opcional).
 //   accion: { etiqueta, onClick, icono?: Icono, deshabilitada?, cargando? } o un nodo ya hecho.
 //   plegable: el detalle y los códigos quedan tras un botón "Ver detalle" (abierto si `abierto`).
-//   compact: para dentro de las listas (tarjetas de orden): menos relleno y letra de 12 px.
+//   compact: para dentro de las listas (tarjetas de orden): menos relleno y letra de 12 px. Con `plegable`, el título y "Ver detalle" van en una sola línea.
 // Los colores salen en claro y oscuro ya medidos a 4.5:1 (texto) y 3:1 (ícono).
 
 // Los códigos de las órdenes de un aviso. Con `onElegir` son botones que filtran la lista; sin él, solo etiquetas. Muestra hasta `maximo` y dice cuántas más hay.
@@ -41,6 +41,7 @@ export default function Aviso({ nivel = 'atencion', titulo, children, codigos, o
   const detalle = titulo ? children : null;
   const hayDetalle = Boolean(detalle) || (codigos && codigos.length > 0);
   const mostrarDetalle = hayDetalle && (!plegable || desplegado);
+  const enUnaLinea = compact && plegable && hayDetalle;
   const tamanoIcono = compact ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
   const boton = accion && typeof accion === 'object' && 'onClick' in accion ? (() => {
@@ -62,21 +63,24 @@ export default function Aviso({ nivel = 'atencion', titulo, children, codigos, o
       <div className="flex items-start gap-2.5">
         <Icono className={`${tamanoIcono} shrink-0 mt-0.5 ${n.icono}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <div className={`${titulo ? 'font-black' : 'font-bold'} leading-snug break-words`}>{textoPrincipal}</div>
-          {plegable && hayDetalle && (
-            <button
-              type="button"
-              aria-expanded={desplegado}
-              aria-controls={idDetalle}
-              onClick={() => setDesplegado((d) => !d)}
-              className="mt-1 -ml-1 px-1 inline-flex items-center gap-1 text-xs font-bold underline underline-offset-2 max-lg:min-h-11"
-            >
-              {desplegado ? 'Ocultar detalle' : 'Ver detalle'}
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${desplegado ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
-          )}
-          {mostrarDetalle && (
-            <div id={idDetalle}>
+          <div className={enUnaLinea ? 'flex items-start gap-2' : undefined}>
+            <div className={`${titulo ? 'font-black' : 'font-bold'} leading-snug break-words ${enUnaLinea ? 'min-w-0' : ''}`}>{textoPrincipal}</div>
+            {plegable && hayDetalle && (
+              <button
+                type="button"
+                aria-expanded={desplegado}
+                aria-controls={idDetalle}
+                onClick={() => setDesplegado((d) => !d)}
+                // En una sola línea, el área para tocar sigue midiendo 44 px en el celular sin hacer más alto el aviso (márgenes negativos).
+                className={`px-1 inline-flex items-center gap-1 text-xs font-bold underline underline-offset-2 max-lg:min-h-11 ${enUnaLinea ? 'shrink-0 leading-snug whitespace-nowrap max-lg:-my-3' : 'mt-1 -ml-1'}`}
+              >
+                {desplegado ? (enUnaLinea ? 'Ocultar' : 'Ocultar detalle') : 'Ver detalle'}
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${desplegado ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {hayDetalle && (
+            <div id={idDetalle} hidden={!mostrarDetalle}>
               {detalle && <div className="leading-snug break-words whitespace-pre-wrap mt-0.5 font-normal">{detalle}</div>}
               <CodigosAviso codigos={codigos} onElegir={onElegirCodigo} compact={compact} />
             </div>
@@ -89,10 +93,10 @@ export default function Aviso({ nivel = 'atencion', titulo, children, codigos, o
   );
 }
 
-// Varios avisos en uno solo que se despliega ("3 avisos por atender"). `abierto` por defecto en PC y cerrado en celular, para que lo importante no quede fuera de la pantalla.
+// Varios avisos en uno solo que se despliega ("3 avisos por atender"). Siempre empieza cerrado, en PC y en celular, para que no le quite espacio a lo que se vino a ver.
 export function AvisosAgrupados({ total, nivel = 'atencion', children, className = '' }) {
   const n = NIVELES[nivel] || NIVELES.atencion;
-  const [abierto, setAbierto] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  const [abierto, setAbierto] = useState(false);
   const id = useId();
   if (!total) return null;
   const Icono = n.Icono;
