@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { conSesionReciente } from './sesion-prueba.mjs';
 import { CASILLAS, PLANTILLAS, puede } from '../src/utils/permisos.js';
+import { armarPagoPendiente } from '../src/utils/pagoCliente.js';
 
 const APP_ID = 'default-app-id';
 const testEnv = await initializeTestEnvironment({
@@ -76,6 +77,8 @@ const SEMILLA = {
   'tickets/venta-ajena': orden({ tipoTrabajo: 'INSTALACIÓN', promotoraClave: 'ajena' }),
   'tickets/los-ajena': orden({ tipoTrabajo: 'AVERÍA', falla: 'LOS', promotoraClave: 'ajena' }),
   'tickets/inst-final': orden({ tipoTrabajo: 'INSTALACIÓN', estado: 'FINALIZADO', promotoraClave: 'ajena' }),
+  // Una orden finalizada a la que le falta su cobro: lo que Administración completa desde su pantalla.
+  'tickets/falta-cobro': orden({ estado: 'FINALIZADO', tecnico: 'NADIE' }),
   'planes/p1': { nombre: 'P1' },
   'planes/plan-venta': { nombre: 'Plan' },
   'bloqueosOrden/b0': { por: 'otro', venceEn: 0 },
@@ -239,6 +242,12 @@ const testigos = [
   borra('revisionPagos/borrable', ['revision.aprobar']),
   borra('ajustesTecnicos/aj1', ['revision.aprobar']),
   { nombre: 'genera un cobro desde la oficina', esperado: alguno('cobros.registrar'), op: (ctx, p) => doc(ctx, 'cobrosClientes/gen').set(cobro({ ticketId: 'gen', creadoPor: p.username })), limpiaDe: () => borrar('cobrosClientes', 'gen') },
+  // El cobro que falta de una orden finalizada lo crean la oficina (cobros.registrar) y Administración (cobros.completarPago, solo si la orden está finalizada y es del mismo técnico).
+  { nombre: 'completa el cobro que falta de una orden finalizada', esperado: alguno('cobros.registrar', 'cobros.completarPago'), op: (ctx, p) => doc(ctx, 'cobrosClientes/falta-cobro').set(cobro({ ticketId: 'falta-cobro', tecnico: 'NADIE', creadoPor: p.username })), limpiaDe: () => borrar('cobrosClientes', 'falta-cobro') },
+  // El pago "paga después" de una orden, a nombre del técnico: lo registra el administrador (pagosCliente.registrarPorTecnico). El técnico registra el suyo sin esa marca y por su cuenta, no por un permiso.
+  crea('registra el pago de una orden a nombre del técnico', 'pagosOrdenes', ['pagosCliente.registrarPorTecnico'], (p, id) => armarPagoPendiente(
+    { id, codigo: 'X1', nombre: 'Cliente', cedula: '12345678', telefono: '0414-1234567', tipoTrabajo: 'AVERÍA', falla: 'LOS', tipoVisita: '', tecnico: 'OTRO', estado: 'FINALIZADO' },
+    { nota: 'El técnico no está' }, { por: p.username, ahora: AHORA, aNombreDelTecnico: true })),
   borra('referenciasPago/borrable', ['cobros.administrar']),
   borra('cajaRecibos/borrable', ['caja.anular']),
   borra('recibosAlmacen/borrable', ['almacen.anular']),
