@@ -1,12 +1,14 @@
 // El margen de las reglas de pagos y cobros, regla por regla: cuánto aguanta cada operación de sus pruebas antes del tope de 1.000 expresiones. Para cada bloque `match`, añade comparaciones de más
 // solo a sus `allow` (después de la condición) y anota con cuántas deja de pasar cada prueba. Así se ve cuál es la regla apretada y cuánto gana un cambio. Necesita `npm run emulators`.
 // No toca firestore.rules ni los datos del emulador (cada corrida usa un proyecto propio).
-// Uso: node scripts/medir-margen-pagos.mjs [ruta de las reglas, por defecto firestore.rules] [--json=salida.json]
+// Uso: node scripts/medir-margen-pagos.mjs [ruta de las reglas, por defecto firestore.rules] [--json=salida.json] [--permisos]
+// Con --permisos, los perfiles de prueba se siembran además con su lista `permisos` (la del catálogo, src/utils/permisos.js), para medir reglas que comprueban permisos en vez del rol.
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const rutaReglas = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'firestore.rules';
 const salidaJson = process.argv.find((a) => a.startsWith('--json='))?.slice(7);
+const conPermisos = process.argv.includes('--permisos');
 const SUITES = ['test-pagos-cliente-reglas.mjs', 'test-cobros-clientes-reglas.mjs'];
 const lista = (nombre, porDefecto) => process.argv.find((a) => a.startsWith(`--${nombre}=`))?.slice(nombre.length + 3).split(',') || porDefecto;
 const BLOQUES = lista('bloques', ['cobrosClientes', 'pagosOrdenes', 'referenciasPago', 'tickets']);
@@ -33,9 +35,13 @@ function fallan(reglas) {
   let total = 0;
   for (const suite of SUITES) {
     serie += 1;
-    const codigo = readFileSync(`scripts/${suite}`, 'utf8')
+    let codigo = readFileSync(`scripts/${suite}`, 'utf8')
       .replace(/seguimientons-f2026[A-Za-z0-9-]*/g, `seguimientons-f2026-${marca}-${serie}`)
       .replace(/(readFileSync\()[^)]*?firestore\.rules['"]/g, `$1'${copiaReglas}'`);
+    if (conPermisos) {
+      codigo = codigo.replace(/^(.*collection\('users'\)\.doc\([^)]*\)\.set\()(\{.*\})(\);\s*)$/gm, '$1conPermisos($2)$3');
+      codigo = "import { permisosDe } from '../src/utils/permisos.js';\nconst conPermisos = (p) => ({ ...p, permisos: permisosDe(p) });\n" + codigo;
+    }
     const copia = `scripts/zz-${marca}-${suite}`;
     writeFileSync(copia, codigo);
     try {
