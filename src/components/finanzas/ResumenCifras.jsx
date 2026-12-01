@@ -2,14 +2,14 @@
 // items: [{ etiqueta, valor, detalle?, clave? }]. Si se pasa `onElegir`, cada cifra es un botón que elige su `clave` (la elegida, `elegida`, va en rojo y subrayada).
 import { TARJETA } from './estilos';
 
-// `variante="tarjetas"`: una tarjeta por cifra, con el número grande (Revisión de órdenes); la elegida lleva borde rojo. Sin ella, la fila única de siempre (Finanzas).
+// `variante="tarjetas"`: una tarjeta por cifra, con el número grande (Revisión de órdenes y Caja); la elegida lleva borde rojo. Un item con `ancha` ocupa toda la fila en el celular. Sin ella, la fila única de siempre (Finanzas).
 export default function ResumenCifras({ items, onElegir, elegida, variante = 'unica' }) {
   if (variante === 'tarjetas') {
     return (
-      <section aria-label="Resumen" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {items.map(({ etiqueta, valor, detalle, clave }) => {
+      <section aria-label="Resumen" className={`grid grid-cols-2 ${items.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+        {items.map(({ etiqueta, valor, detalle, clave, ancha }) => {
           const elegido = Boolean(onElegir) && elegida === clave;
-          const clases = `min-w-0 text-left p-4 bg-card rounded-card shadow-card border-2 ${elegido ? 'border-red-600' : 'border-transparent'}`;
+          const clases = `${ancha ? 'col-span-2 lg:col-span-1 ' : ''}min-w-0 text-left p-4 bg-card rounded-card shadow-card border-2 ${elegido ? 'border-red-600' : 'border-transparent'}`;
           const contenido = (
             <>
               <p className="text-xs font-bold text-muted-foreground">{etiqueta}</p>

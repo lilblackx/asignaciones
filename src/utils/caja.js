@@ -64,6 +64,16 @@ export function estadoDeCaja(pago, recibo, opciones) {
   return recepcionVigente(recibo, pago) ? 'RECIBIDO' : 'PENDIENTE';
 }
 
+// "hoy, 5:18 a. m.", "ayer, ..." o "27/11, ...", y los días que han pasado (0 = hoy). `hoy`: "AAAA-MM-DD".
+export function antiguedadDeCaja(ms, hoy) {
+  const momento = Number(ms) || 0;
+  if (!momento) return { cuando: 'sin fecha', dias: 0 };
+  const dia = diaDe(momento);
+  const dias = Math.max(0, Math.round((inicioDelDia(hoy) - inicioDelDia(dia)) / DIA_MS) || 0);
+  const hora = new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true }).format(momento);
+  return { cuando: `${dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}`}, ${hora}`, dias };
+}
+
 export const MENSAJE_PENDIENTE_CAJA = 'Pendiente por aprobación de caja';
 
 // Lo que frena la aprobación en Revisión: '' si no le falta Caja. `orden` con su `pagoCliente`; `recibo`: el de esa orden, o null/undefined si no hay (o todavía no se ha leído).
@@ -142,6 +152,18 @@ export function marcaQueCorresponde(filas, { normal, inicio = inicioDeCaja() }) 
 
 // ¿Hay que guardarla? Sí la primera vez y siempre que tenga que retroceder; para adelantarla, solo cuando la ventana guardada ya sobra en más de HOLGURA_DE_LA_MARCA_DIAS.
 export const debeGuardarMarca = (guardada, nueva) => !(Number(guardada) > 0) || nueva < guardada || nueva - guardada > HOLGURA_DE_LA_MARCA_DIAS * DIA_MS;
+
+// Las filas agrupadas por técnico: [[nombre, filas]], con las filas en el orden en que llegan. `porAtraso` (lo que está por recibir): primero quien tiene el efectivo registrado hace más tiempo; sin él, por nombre.
+export function seccionesDeCaja(filas, { porAtraso = false } = {}) {
+  const porTecnico = new Map();
+  for (const f of filas || []) {
+    const nombre = f.pago.tecnico || 'Sin técnico';
+    if (!porTecnico.has(nombre)) porTecnico.set(nombre, []);
+    porTecnico.get(nombre).push(f);
+  }
+  const masViejo = (lista) => Math.min(...lista.map((f) => Number(f.pago.registradoEn) || Infinity));
+  return [...porTecnico.entries()].sort(([a, listaA], [b, listaB]) => ((porAtraso && masViejo(listaA) - masViejo(listaB)) || a.localeCompare(b)));
+}
 
 export function sumaEfectivo(filas, montos = (f) => f.efectivo) {
   return (filas || []).reduce((t, f) => ({ [MONEDA_USD]: redondear(t[MONEDA_USD] + (montos(f)?.[MONEDA_USD] || 0)), [MONEDA_BS]: redondear(t[MONEDA_BS] + (montos(f)?.[MONEDA_BS] || 0)) }), { [MONEDA_USD]: 0, [MONEDA_BS]: 0 });

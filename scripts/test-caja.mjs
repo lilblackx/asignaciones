@@ -1,6 +1,6 @@
 // Prueba Caja (utils/caja): qué pagos pasan por ella, lo que se anota al recibir, cuándo deja de valer y cómo frena la aprobación en Revisión. No necesita el emulador.
 // Uso: `node scripts/test-caja.mjs`.
-import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
+import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, antiguedadDeCaja, seccionesDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
 import { aprobarPendientes, armarRevision, motivoSinCaja as barrera } from '../src/utils/revisionPagos.js';
 import { CAJA_ACTIVA } from '../src/constants.js';
 
@@ -23,6 +23,12 @@ const movil = pagoDe([parte('Pago móvil', 'BS', 5696)]);
 
 check('el efectivo se suma por moneda, también el de un pago mixto', [efectivoDe(efectivo), efectivoDe(mixto), efectivoDe(movil)], [{ USD: 10, BS: 0 }, { USD: 5, BS: 1500.5 }, null]);
 check('pasan por Caja los pagos con efectivo desde que existe el módulo', [pasaPorCaja(efectivo, desde), pasaPorCaja(mixto, desde), pasaPorCaja(movil, desde), pasaPorCaja({ ...efectivo, registradoEn: Date.parse('2026-11-19T23:00:00-04:00') }, desde)], [true, true, false, false]);
+const antiguedad = (ms) => antiguedadDeCaja(ms, '2026-11-27');
+check('cuándo se registró: hoy, ayer o la fecha, con los días que lleva', [antiguedad(Date.parse('2026-11-27T05:00:00-04:00')), antiguedad(Date.parse('2026-11-26T23:50:00-04:00')), antiguedad(EN), antiguedad(0)].map((a) => [a.cuando.split(',')[0], a.dias]), [['hoy', 0], ['ayer', 1], ['25/11', 2], ['sin fecha', 0]]);
+const filaDe = (tecnico, registradoEn, id) => ({ id, pago: { tecnico, registradoEn } });
+const atrasadas = [filaDe('ANA', 300, 'a1'), filaDe('BETO', 100, 'b1'), filaDe('ANA', 400, 'a2'), filaDe('BETO', 500, 'b2'), filaDe('CARLA', 300, 'c1')];
+const porTecnicoDe = (opciones) => seccionesDeCaja(atrasadas, opciones).map(([nombre, lista]) => `${nombre}:${lista.map((f) => f.id).join('+')}`);
+check('por recibir va primero el técnico con el efectivo más atrasado (a igual atraso, por nombre); en lo demás, por nombre', [porTecnicoDe({ porAtraso: true }), porTecnicoDe()], [['BETO:b1+b2', 'ANA:a1+a2', 'CARLA:c1'], ['ANA:a1+a2', 'BETO:b1+b2', 'CARLA:c1']]);
 check('el texto del efectivo', [textoEfectivo(efectivoDe(mixto)), textoEfectivo({ USD: 0, BS: 0 })], ['5 $ + 1.500,5 Bs', '0']);
 
 const documento = { ...efectivo, ticketId: 'o1', codigo: 'A1', tecnico: 'GERARDO MOLERO' };
