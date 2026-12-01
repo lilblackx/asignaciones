@@ -44,6 +44,7 @@ const COLUMNAS = [
   ['ONU Rx 1490 nm (dBm)', t => decimalEs(t.potencia1490Dbm)],
   ['Tipo de visita', t => etiquetaTipoVisita(t.tipoVisita)],
   ['Tipo equipo nuevo', t => t.tipoEquipoNuevo],
+  ['Tipo equipo retirado', t => t.tipoEquipoRetirado],
   ['Serial del equipo (cambio o reconexión)', t => t.serialEquipo],
   // Recableado: los metros de la visita; instalación: el metraje registrado al instalar.
   ['Metros de cable', t => (esDropExistente(t) ? 'Existente' : t.metrosCable) ?? (t.instalacion?.metrajeExistente === true ? 'Existente' : (t.instalacion?.metraje ?? ''))],

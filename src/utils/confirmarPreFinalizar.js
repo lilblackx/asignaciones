@@ -29,6 +29,7 @@ export function datosParaConfirmar(extra) {
     agregar('Puertos disponibles en la NAP', inst.puertosDisponibles);
     agregar('Conectores usados', textoConectoresInstalacion(inst.conectores));
   } else {
+    agregar('Tipo de equipo retirado', extra.tipoEquipoRetirado);
     if (esCambioEquipo(extra.tipoVisita)) {
       agregar('Tipo de equipo nuevo', extra.tipoEquipoNuevo);
       agregar('Serial del equipo nuevo', extra.serialEquipo, true);

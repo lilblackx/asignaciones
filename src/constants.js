@@ -106,6 +106,10 @@ export const ADMINISTRACION_ACTIVA = true;
 // Encendido el 2026-12-01: pasan por Caja los pagos registrados desde FECHA_INICIO_CAJA (utils/caja), que debe ser el día en que se publica.
 export const CAJA_ACTIVA = true;
 
+// Almacén recibe los equipos que los técnicos les quitan a los clientes (cambios y retiros de equipo, ver utils/almacen): mientras no los reciba, la orden no se aprueba en Revisión. En false, Almacén
+// es solo Materiales y Revisión no espera por él. Pasan las órdenes finalizadas desde FECHA_INICIO_ALMACEN (utils/almacen), que debe ser el día en que se publica.
+export const ALMACEN_RECIBE_EQUIPOS = true;
+
 export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA', ADMIN_LECTURA: 'ADMIN_LECTURA' };
 
 // Firebase Auth requires an email-shaped identifier. Usuarios inician sesión solo

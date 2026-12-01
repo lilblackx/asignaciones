@@ -93,7 +93,7 @@ const OrdersHistoryModal = lazy(() => import('./components/modals/OrdersHistoryM
 const WhatsAppMessageModal = lazy(() => import('./components/modals/WhatsAppMessageModal'));
 const TasaBcvModal = lazy(() => import('./components/modals/TasaBcvModal'));
 const FormasPagoModal = lazy(() => import('./components/modals/FormasPagoModal'));
-const MaterialesModal = lazy(() => import('./components/modals/MaterialesModal'));
+const ModuloAlmacen = lazy(() => import('./components/almacen/ModuloAlmacen'));
 const PreFinalizarModal = lazy(() => import('./components/modals/PreFinalizarModal'));
 const CobroResultanteModal = lazy(() => import('./components/modals/CobroResultanteModal'));
 const CorregirDetallesModal = lazy(() => import('./components/modals/CorregirDetallesModal'));
@@ -745,7 +745,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {abierta('ALMACEN', false) && enMarco('Almacén', Cable, (
           <Suspense fallback={null}>
-            <MaterialesModal enPagina tickets={tickets} reports={reports} technicians={technicians} hasMoreReports={hasMoreReports} isLoadingReports={isLoadingReports} onLoadMore={loadMoreReports} />
+            <ModuloAlmacen firebaseUser={firebaseUser} usuario={currentUser} esAdmin={isAdmin && !soloLectura} tickets={tickets} reports={reports} hasMoreReports={hasMoreReports} isLoadingReports={isLoadingReports} onLoadMore={loadMoreReports} setToastMsg={setToastMsg} materiales={{ tickets, reports, technicians, hasMoreReports, isLoadingReports, onLoadMore: loadMoreReports }} />
           </Suspense>
         ))}
 

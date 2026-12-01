@@ -11,6 +11,7 @@
 // a inventar datos que van al módulo Materiales y al inventario del almacén.
 import { napSinDato, separarNapPuerto } from './napPuerto.js';
 import { calcularMetraje, textoMetrajeConMarcas } from './metraje.js';
+import { datosTipoRetirado, errorTipoRetirado, pideTipoRetirado } from './almacen.js';
 import { esInstalacion, limpiarPostes, napConPuerto, validarInstalacion } from './instalacion.js';
 import { errorConectoresInstalacion, normalizarConectoresInstalacion, parseConectoresInstalacion, textoConectoresInstalacion } from './conectoresInstalacion.js';
 import { TIPO_MUDANZA_EXTERNA, esDropExistente, llevaCable, nombreDatosCable, cantidadesConector, colorConectorExterno, colorConectorInterno, datosConectores, datosSerialEquipo, datosVlanVisita, errorTipoEquipoNuevo, esCambioEquipo, esConfigVlan, etiquetaTipoVisita, llevaConectores, parseCantidadesConector, parseSerialEquipo, parseVlanVisita, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado } from './tipoVisita.js';
@@ -54,6 +55,8 @@ export function formularioDatosTecnico(ticket) {
     cantAzul: numero(cantidades.azul),
     serialEquipo: texto(ticket?.serialEquipo),
     tipoEquipoNuevo: texto(ticket?.tipoEquipoNuevo),
+    tipoEquipoRetirado: texto(ticket?.tipoEquipoRetirado),
+    tipoTrabajo: texto(ticket?.tipoTrabajo),
     vlanVisita: texto(ticket?.vlanVisita),
   };
 }
@@ -119,7 +122,7 @@ function validarInstalacionEditada(ticket, f) {
 }
 
 const ORDEN_VISITA = [
-  { clave: 'metrajeInicial', id: 'pf-metros-inicial' }, { clave: 'metrajeFinal', id: 'pf-metros-final' }, { clave: 'cantidades', id: (e) => ID_CONECTOR_VISITA[e.campo === 'azul' ? 'azul' : 'verde'] }, { clave: 'tipoEquipoNuevo', id: 'pf-tipo-equipo' }, { clave: 'serialEquipo', id: 'pf-serial-equipo' }, { clave: 'vlanVisita', id: 'pf-vlan-visita' },
+  { clave: 'metrajeInicial', id: 'pf-metros-inicial' }, { clave: 'metrajeFinal', id: 'pf-metros-final' }, { clave: 'cantidades', id: (e) => ID_CONECTOR_VISITA[e.campo === 'azul' ? 'azul' : 'verde'] }, { clave: 'tipoEquipoRetirado', id: 'pf-tipo-retirado' }, { clave: 'tipoEquipoNuevo', id: 'pf-tipo-equipo' }, { clave: 'serialEquipo', id: 'pf-serial-equipo' }, { clave: 'vlanVisita', id: 'pf-vlan-visita' },
 ];
 
 function validarVisitaEditada(ticket, f) {
@@ -150,6 +153,9 @@ function validarVisitaEditada(ticket, f) {
   // El tipo del equipo nuevo es obligatorio, salvo en una orden vieja que ya era cambio de equipo y se arregló sin él (no se bloquea editarla por otra cosa).
   const errorTipoEquipo = errorTipoEquipoNuevo(tipo, f.tipoEquipoNuevo, !(esCambioEquipo(ticket?.tipoVisita) && !ticket?.tipoEquipoNuevo));
   if (errorTipoEquipo) errores.tipoEquipoNuevo = errorTipoEquipo;
+  // Lo mismo con el tipo del equipo retirado: una orden vieja que ya llevaba equipo y no lo tiene no se bloquea.
+  const errorRetirado = errorTipoRetirado(ticket?.tipoTrabajo, tipo, f.tipoEquipoRetirado, { exigir: !(pideTipoRetirado(ticket?.tipoTrabajo, ticket?.tipoVisita) && !ticket?.tipoEquipoRetirado) });
+  if (errorRetirado) errores.tipoEquipoRetirado = errorRetirado;
 
   // Igual que al pre-finalizar: los campos de metros, conectores y serial solo se escriben si el tipo los lleva o si hay
   // que borrar los de un tipo anterior; las demás órdenes no suman campos vacíos.
@@ -159,6 +165,7 @@ function validarVisitaEditada(ticket, f) {
     tipoVisita: tipo,
     ...(conConectores ? datosConectores(tipo, { metros: metros?.valor, metrajeInicial: metros?.inicial, metrajeFinal: metros?.final, conectorExterno: f.colorExterno, conectorInterno: f.colorInterno, conectores: cantidades.valor }) : {}),
     ...(conSerial ? datosSerialEquipo(tipo, f.serialEquipo, f.tipoEquipoNuevo) : {}),
+    ...(pideTipoRetirado(ticket?.tipoTrabajo, tipo) || ticket?.tipoEquipoRetirado ? datosTipoRetirado(ticket?.tipoTrabajo, tipo, f.tipoEquipoRetirado) : {}),
     ...(esConfigVlan(tipo) || ticket?.vlanVisita ? datosVlanVisita(tipo, f.vlanVisita) : {}),
   });
 }
@@ -192,6 +199,7 @@ export function cambiosDatosTecnico(antes, despues) {
   const conectorAntes = textoConectorVisita(antes);
   const conectorDespues = textoConectorVisita(despues);
   si(conectorAntes !== conectorDespues && conectorDespues !== '', conectorDespues);
+  si(texto(antes?.tipoEquipoRetirado) !== texto(despues?.tipoEquipoRetirado), `Tipo de equipo retirado: ${despues?.tipoEquipoRetirado || 'Vacío'}`);
   si(texto(antes?.tipoEquipoNuevo) !== texto(despues?.tipoEquipoNuevo), `Tipo de equipo nuevo: ${despues?.tipoEquipoNuevo || 'Vacío'}`);
   si(texto(antes?.serialEquipo) !== texto(despues?.serialEquipo), `Serial del equipo${esCambioEquipo(despues?.tipoVisita) ? ' nuevo' : ''}: ${despues?.serialEquipo || 'Vacío'}`);
   si(texto(antes?.vlanVisita) !== texto(despues?.vlanVisita), `VLAN configurada: ${despues?.vlanVisita || 'Vacía'}`);

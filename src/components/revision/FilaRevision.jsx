@@ -1,3 +1,4 @@
+import { tipoPorRecibir } from '../../utils/almacen';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
@@ -11,7 +12,7 @@ import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
 import { tieneDetalles } from '../../utils/detallesOrden';
-import { ETIQUETA_REVISION, MAX_MOTIVO_REVISION, motivoNoAprobable, motivoSinCaja, motivoSinDetalles, motivoSinPago, textoEscaladaRevision } from '../../utils/revisionPagos';
+import { ETIQUETA_REVISION, MAX_MOTIVO_REVISION, motivoNoAprobable, motivoSinAlmacen, motivoSinCaja, motivoSinDetalles, motivoSinPago, textoEscaladaRevision } from '../../utils/revisionPagos';
 import { parseMontoAjuste } from '../../utils/ajustes';
 import { montoCalculadora, montoParaCampo } from '../../utils/montoCalculadora';
 import { buscarOrdenesGarantia, datosGarantia } from '../../utils/garantia';
@@ -98,15 +99,18 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const sinPago = estado === 'APROBADA' ? '' : motivoSinPago(item);
   const sinDetalles = estado === 'APROBADA' ? '' : motivoSinDetalles(item);
   const sinCaja = estado === 'APROBADA' || sinPago ? '' : motivoSinCaja(item);
-  const problema = bloqueo || sinPago || sinCaja || sinDetalles;
+  const sinAlmacen = estado === 'APROBADA' ? '' : motivoSinAlmacen(item);
+  const problema = bloqueo || sinPago || sinCaja || sinAlmacen || sinDetalles;
   // Lo que anotó Caja, si el pago llevaba efectivo y la recepción sigue valiendo.
   const recibo = item.caja && recepcionVigente(item.caja, item.orden.pagoCliente) ? item.caja : null;
   // Lo que le falta a la orden (y, si la hay, la diferencia que anotó Caja) va en un solo aviso: con uno se ve su nombre; con varios, cuántos son y el detalle los enumera.
   const avisos = [
     sinPago && { titulo: 'Falta el pago', falta: true, texto: <>Lo registra el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}; si no puede, regístralo tú. No se puede aprobar hasta que esté registrado.</> },
     sinCaja && { titulo: 'Falta recibir en Caja', falta: true, texto: <>Caja debe recibir {textoEfectivo(efectivoDe(item.orden.pagoCliente))} en efectivo. No se puede aprobar hasta entonces.</> },
-    sinDetalles && !sinPago && { titulo: 'Faltan las fotos', falta: true, texto: <>Las sube el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}. Si no las va a subir, {sinCaja ? 'podrás aprobarla sin ellas, con un motivo, cuando Caja reciba el efectivo.' : 'apruébala sin ellas con un motivo.'}</> },
+    sinAlmacen && { titulo: 'Falta recibir en Almacén', falta: true, texto: `Almacén debe recibir el equipo${tipoPorRecibir(item.orden) ? ` ${tipoPorRecibir(item.orden)}` : ''} que el técnico le quitó al cliente. No se puede aprobar hasta entonces.` },
+    sinDetalles && !sinPago && { titulo: 'Faltan las fotos', falta: true, texto: <>Las sube el técnico{item.orden.tecnico ? ` (${legible(item.orden.tecnico)})` : ''}. Si no las va a subir, {sinCaja ? 'podrás aprobarla sin ellas, con un motivo, cuando Caja reciba el efectivo.' : sinAlmacen ? 'podrás aprobarla sin ellas, con un motivo, cuando Almacén reciba el equipo.' : 'apruébala sin ellas con un motivo.'}</> },
     recibo?.diferencia && { titulo: 'Monto distinto en Caja', falta: false, texto: <>Recibió {textoEfectivo(recibidoDelRecibo(recibo))} de {textoEfectivo(esperadoDelRecibo(recibo))} en efectivo ({recibo.por}). Motivo: {recibo.motivo}</> },
+    item.almacen?.diferencia && { titulo: 'Diferencia en Almacén', falta: false, texto: <>{item.almacen.motivo} ({item.almacen.por})</> },
   ].filter(Boolean);
   const tituloAvisos = avisos.length === 1 ? avisos[0].titulo : avisos.every((a) => a.falta) ? `Faltan ${avisos.length} cosas` : `${avisos.length} avisos`;
   const esGarantiaDeOtro = Boolean(item.garantiaDe);
@@ -156,13 +160,14 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           )}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
           {recibo && !recibo.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>}
+          {item.almacen && !item.almacen.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Almacén recibió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''} ({item.almacen.por})</p>}
           <VerFotosOrden orden={item.orden} className="mt-0.5" />
           {item.revision?.motivo && <p className={TEXTO_SUAVE}>Motivo: {item.revision.motivo} · {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision && <p className={TEXTO_SUAVE}>Aprobada por {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision?.sinDetalles && !tieneDetalles(item.orden) && <p className="text-xs font-bold text-sky-800 dark:text-sky-300">Aprobada sin los detalles de la orden (fotos): {item.revision.sinDetalles}</p>}
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className={`${CHIP} ${sinCaja && estado === 'PENDIENTE' ? 'bg-orange-700 text-white' : CHIP_ESTADO[estado]}`}>{sinCaja && estado === 'PENDIENTE' ? 'Pendiente de caja' : ETIQUETA_REVISION[estado]}</span>
+          <span className={`${CHIP} ${(sinCaja || sinAlmacen) && estado === 'PENDIENTE' ? 'bg-orange-700 text-white' : CHIP_ESTADO[estado]}`}>{sinCaja && estado === 'PENDIENTE' ? 'Pendiente de caja' : sinAlmacen && estado === 'PENDIENTE' ? 'Pendiente de almacén' : ETIQUETA_REVISION[estado]}</span>
           <span className="text-right">
             <span className="block text-sm font-bold tabular-nums text-foreground">{dolares(precio)}</span>
             {tasa > 0 && <span className="block text-xs font-bold tabular-nums text-muted-foreground">{bolivares(aBs(precio, tasa))}</span>}
@@ -176,7 +181,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           <button type="button" onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined} className={`${BOTON_PRINCIPAL_FILA} bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar</button>
         )}
         {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
-        {sinDetalles && !sinPago && !sinCaja && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
+        {sinDetalles && !sinPago && !sinCaja && !sinAlmacen && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
           <button type="button" onClick={() => abrir('SIN_DETALLES')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar sin detalles</button>
         )}
         {garantiaPendiente && (

@@ -26,7 +26,7 @@ const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA,
 const ROL_NUEVO_ITEMS = [
   { value: ROLES.USUARIO, label: etiquetaRol(ROLES.USUARIO), descripcion: 'Sin Técnicos, Usuarios ni Tasa y pagos' },
   { value: ROLES.TECNICO, label: etiquetaRol(ROLES.TECNICO), descripcion: 'Sus asignaciones y pre-finalizar' },
-  { value: ROLES.ALMACEN, label: etiquetaRol(ROLES.ALMACEN), descripcion: 'Solo ve Materiales' },
+  { value: ROLES.ALMACEN, label: etiquetaRol(ROLES.ALMACEN), descripcion: 'Recibe los equipos retirados y ve Materiales' },
   { value: ROLES.PROMOTORA, label: etiquetaRol(ROLES.PROMOTORA), descripcion: 'Ve sus instalaciones, o todas con "Ver todas"' },
   { value: ROLES.FINANZAS, label: etiquetaRol(ROLES.FINANZAS), descripcion: 'Cobros, pago a técnicos y reportes; no toca las órdenes' },
   { value: ROLES.INFRAESTRUCTURA, label: etiquetaRol(ROLES.INFRAESTRUCTURA), descripcion: 'Ve las instalaciones con su NAP y puerto' },

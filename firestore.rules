@@ -409,7 +409,7 @@ service cloud.firestore {
         let user = perfil.get('username', '');
         let cambios = request.resource.data.diff(resource.data).affectedKeys();
         return resource.data.tecnico == tec
-          && cambios.hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'vlanVisita', 'instalacion', 'validacionNap', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
+          && cambios.hasOnly(['estado', 'nap', 'napCoordenadas', 'potenciaDbm', 'potencia1490Dbm', 'observacion', 'observacionInterna', 'observacionTecnico', 'pagoCliente', 'consultaCobro', 'tipoVisita', 'metrosCable', 'metrajeInicial', 'metrajeFinal', 'conectorExterno', 'conectorInterno', 'conectoresUsados', 'serialEquipo', 'tipoEquipoNuevo', 'tipoEquipoRetirado', 'vlanVisita', 'instalacion', 'validacionNap', 'enCamino', 'salioEn', 'llegoEn', 'prefinalizadoEn', 'historialEdiciones', 'detallesOrden'])
           && (!cambios.hasAny(['pagoCliente'])
             || (!('pagoCliente' in resource.data)
               && resource.data.estado in ['PRE-FINALIZADO', 'FINALIZADO']
@@ -1313,6 +1313,29 @@ service cloud.firestore {
       allow update: if reciboValido(appId)
         && (isAdminUser(appId)
           || (isCajaRole(appId) && (request.resource.data.esperadoUsd != resource.data.esperadoUsd || request.resource.data.esperadoBs != resource.data.esperadoBs)));
+      allow delete: if isAdminUser(appId);
+    }
+
+    // El equipo que Almacén recibió por una orden con cambio o retiro de equipo (ver src/utils/almacen.js; el id es el de la orden). Solo se marca recibido; si algo no cuadra, con motivo. Lo escriben ALMACEN y
+    // ADMIN, siempre a su nombre; corregirlo o anularlo es del ADMIN. Lo leen ALMACEN y ADMIN (Revisión). No se comprueba la orden: puede estar ya archivada en un cierre.
+    match /artifacts/{appId}/public/data/recibosAlmacen/{ticketId} {
+      function reciboEquipoValido(appId) {
+        let r = request.resource.data;
+        return r.keys().hasOnly(['ticketId', 'codigo', 'tecnico', 'tipoEquipo', 'diferencia', 'motivo', 'por', 'en', 'historial'])
+          && r.ticketId == ticketId
+          && r.codigo is string && r.codigo.size() <= 40
+          && r.tecnico is string && r.tecnico.size() <= 100
+          && r.tipoEquipo in ['', 'MRTV', 'MTV', 'MR', 'SM']
+          && r.diferencia is bool
+          && r.motivo is string && r.motivo.size() <= 300 && (r.diferencia == false || r.motivo.size() > 0)
+          && r.por == usuarioFinanzas(appId) && r.por != ''
+          && r.en is int
+          && r.historial is list && r.historial.size() >= 1 && r.historial.size() <= 20;
+      }
+      // `resource == null`: la pantalla lee la recepción dentro de la transacción antes de crearla.
+      allow read: if isAdminUser(appId) || esRol(appId, 'ALMACEN');
+      allow create: if (isAdminUser(appId) || esRol(appId, 'ALMACEN')) && reciboEquipoValido(appId);
+      allow update: if isAdminUser(appId) && reciboEquipoValido(appId);
       allow delete: if isAdminUser(appId);
     }
 

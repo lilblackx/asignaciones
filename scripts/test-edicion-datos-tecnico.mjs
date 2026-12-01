@@ -127,9 +127,9 @@ r = validarDatosTecnico(cambioEquipo, { ...fc, tipoVisita: '' });
 check('pasar de cambio de equipo a ninguno borra el serial', [r.error, r.datos.tipoVisita, r.datos.serialEquipo], [false, '', '']);
 // Tipo del equipo nuevo (MRTV, MTV, MR o SM): obligatorio al convertir una orden en cambio de equipo; la orden vieja sin tipo se puede seguir editando.
 r = validarDatosTecnico(visita, { ...formularioDatosTecnico(visita), tipoVisita: 'CAMBIO_EQUIPO', serialEquipo: 'ZTEG00112233' });
-check('pasar una orden a cambio de equipo exige el tipo del equipo nuevo', [r.error, r.errores.tipoEquipoNuevo, r.primerCampo], [true, 'Elige el tipo del equipo nuevo.', 'pf-tipo-equipo']);
-r = validarDatosTecnico(visita, { ...formularioDatosTecnico(visita), tipoVisita: 'CAMBIO_EQUIPO', serialEquipo: 'ZTEG00112233', tipoEquipoNuevo: 'SM' });
-check('con el tipo elegido se guarda junto al serial', [r.error, r.datos.serialEquipo, r.datos.tipoEquipoNuevo], [false, 'ZTEG00112233', 'SM']);
+check('pasar una orden a cambio de equipo exige el tipo del equipo retirado y el del nuevo; el cursor va al primero', [r.error, r.errores.tipoEquipoRetirado, r.errores.tipoEquipoNuevo, r.primerCampo], [true, 'Elige el tipo del equipo que retiraste.', 'Elige el tipo del equipo nuevo.', 'pf-tipo-retirado']);
+r = validarDatosTecnico(visita, { ...formularioDatosTecnico(visita), tipoVisita: 'CAMBIO_EQUIPO', serialEquipo: 'ZTEG00112233', tipoEquipoNuevo: 'SM', tipoEquipoRetirado: 'MR' });
+check('con los tipos elegidos se guardan junto al serial', [r.error, r.datos.serialEquipo, r.datos.tipoEquipoNuevo, r.datos.tipoEquipoRetirado], [false, 'ZTEG00112233', 'SM', 'MR']);
 r = validarDatosTecnico(cambioEquipo, formularioDatosTecnico(cambioEquipo));
 check('una orden vieja de cambio de equipo sin tipo se edita sin obligar a ponerlo', [r.error, r.datos?.tipoEquipoNuevo], [false, '']);
 r = validarDatosTecnico({ ...cambioEquipo, tipoEquipoNuevo: 'MR' }, { ...formularioDatosTecnico({ ...cambioEquipo, tipoEquipoNuevo: 'MR' }), tipoEquipoNuevo: '' });

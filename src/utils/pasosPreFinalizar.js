@@ -15,8 +15,9 @@ export const ETIQUETA_PASO_PREFINALIZAR = { orden: 'Orden', equipo: 'Equipo', ca
 // ¿Esta visita tiene datos propios que cargar (aparte de los conectores)? NAP y puerto (conector externo, drop atenuado, recableado), metraje (recableado), serial y tipo de equipo (cambio de equipo, reconexión; esta además muestra NAP y puerto opcionales) o VLAN.
 export const visitaPideDatos = (tipoVisita) => pideNapPuertoVisita(tipoVisita) || esRecableado(tipoVisita) || pideSerialEquipo(tipoVisita) || esConfigVlan(tipoVisita);
 
-export function pasosDePreFinalizar({ instalacion = false, validacionNap = false, tipoVisita = '' } = {}) {
+// `retiraEquipo`: la orden pide el tipo del equipo retirado (ver utils/almacen), que se elige en el paso de datos.
+export function pasosDePreFinalizar({ instalacion = false, validacionNap = false, tipoVisita = '', retiraEquipo = false } = {}) {
   if (instalacion) return ['orden', 'equipo', 'cable', 'cierre'];
   if (validacionNap) return ['orden', 'nap', 'fotos', 'cierre'];
-  return ['orden', ...(visitaPideDatos(tipoVisita) ? ['datos'] : []), ...(llevaConectores(tipoVisita) ? ['conectores'] : []), 'cierre'];
+  return ['orden', ...(visitaPideDatos(tipoVisita) || retiraEquipo ? ['datos'] : []), ...(llevaConectores(tipoVisita) ? ['conectores'] : []), 'cierre'];
 }

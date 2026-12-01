@@ -10,11 +10,11 @@ import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
 import Boton from './Boton';
 import AccionesEncabezado from './AccionesEncabezado';
-import MaterialesModal from './modals/MaterialesModal';
+import ModuloAlmacen from './almacen/ModuloAlmacen';
 import { BOTON_ENCABEZADO } from './estilos';
 import Cargando from './Cargando';
 
-// Pantalla del ALMACÉN: el módulo de Materiales tal como lo ve el admin, a pantalla completa y solo para mirar y contar.
+// Pantalla del ALMACÉN: el módulo de Almacén tal como lo ve el admin, a pantalla completa. Solo escribe las recepciones de equipos (ver utils/almacen); las órdenes no las toca.
 export default function AlmacenApp({ auth }) {
   const { firebaseUser, currentUserName, currentUser, role, handleLogout } = auth;
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
@@ -57,14 +57,16 @@ export default function AlmacenApp({ auth }) {
           ) : !cargado ? (
             <Cargando texto="Cargando materiales..." />
           ) : (
-            <MaterialesModal
-              enPagina
+            <ModuloAlmacen
+              firebaseUser={firebaseUser}
+              usuario={currentUser}
               tickets={tickets}
               reports={reports}
-              technicians={technicians}
               hasMoreReports={hayMasReportes}
               isLoadingReports={cargandoReportes}
               onLoadMore={cargarReportesAnteriores}
+              setToastMsg={setToastMsg}
+              materiales={{ tickets, reports, technicians, hasMoreReports: hayMasReportes, isLoadingReports: cargandoReportes, onLoadMore: cargarReportesAnteriores }}
             />
           )}
         </main>

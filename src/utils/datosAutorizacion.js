@@ -25,6 +25,7 @@ export function datosAutorizacion(ticket) {
     if (texto) lista.push({ clave, etiqueta, valor: texto, ...extra });
   };
 
+  agregar(equipo, 'tipoEquipoRetirado', 'Tipo de equipo retirado', t.tipoEquipoRetirado);
   if (esCambioEquipo(t.tipoVisita)) agregar(equipo, 'tipoEquipoNuevo', 'Tipo de equipo nuevo', t.tipoEquipoNuevo);
   if (esCambioEquipo(t.tipoVisita)) agregar(equipo, 'serialEquipo', 'Serial del equipo nuevo', t.serialEquipo);
   if (esReconexion(t.tipoVisita) && !esCambioEquipo(t.tipoVisita)) agregar(equipo, 'serialEquipo', 'Serial del equipo', t.serialEquipo);

@@ -1,3 +1,4 @@
+import { datosTipoRetirado, errorTipoRetirado, pideTipoRetirado } from '../utils/almacen';
 import { NOMBRE_VALIDACION_NAP, errorFotosNap, esValidacionNap, parseValidacionNap, textoPuertosNap, validacionNapCompleta } from '../utils/validacionNap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, query, where } from 'firebase/firestore';
@@ -1152,7 +1153,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
 
   // `montoBs`: cobro que se le informa al técnico en este momento (solo con conector interno); se deja en el historial.
   // `instalacion`: serial, VLAN, posteadura, NAP y puerto que llena el técnico al instalar (ver utils/instalacion).
-  const preFinalizarTicket = async (ticket, { nap, observacionTecnico, potenciaDbm, potencia1490Dbm, tipoVisita, metrosCable, metrajeInicial, metrajeFinal, conectorExterno, conectorInterno, conectoresUsados, serialEquipo, tipoEquipoNuevo, vlanVisita, montoBs, instalacion, validacionNap, fotos, onProgreso } = {}) => {
+  const preFinalizarTicket = async (ticket, { nap, observacionTecnico, potenciaDbm, potencia1490Dbm, tipoVisita, metrosCable, metrajeInicial, metrajeFinal, conectorExterno, conectorInterno, conectoresUsados, serialEquipo, tipoEquipoNuevo, tipoEquipoRetirado, vlanVisita, montoBs, instalacion, validacionNap, fotos, onProgreso } = {}) => {
     if (!firebaseUser || !ticket) return;
 
     if (!(observacionTecnico || '').trim()) {
@@ -1195,6 +1196,13 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const errorTipoEquipo = errorTipoEquipoNuevo(tipoVisita, tipoEquipoNuevo);
     if (errorTipoEquipo) {
       setToastMsg({ type: 'error', text: errorTipoEquipo });
+      return false;
+    }
+
+    // Cambio o retiro de equipos: el tipo del equipo retirado (el que se entrega en Almacén) es obligatorio.
+    const errorRetirado = esInstalacion(ticket.tipoTrabajo) ? '' : errorTipoRetirado(ticket.tipoTrabajo, tipoVisita, tipoEquipoRetirado);
+    if (errorRetirado) {
+      setToastMsg({ type: 'error', text: errorRetirado });
       return false;
     }
 
@@ -1242,6 +1250,12 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       ? datosSerialEquipo(tipoVisita, serialEquipo, tipoEquipoNuevo)
       : {};
 
+    // El tipo del equipo retirado solo se escribe donde se pide, o para borrar uno anterior.
+    const pideRetirado = !esInstalacion(ticket.tipoTrabajo) && pideTipoRetirado(ticket.tipoTrabajo, tipoVisita);
+    const camposTipoRetirado = tipoVisita !== undefined && (pideRetirado || ticket.tipoEquipoRetirado)
+      ? datosTipoRetirado(ticket.tipoTrabajo, tipoVisita, tipoEquipoRetirado)
+      : {};
+
     // La VLAN de la visita solo se escribe en una configuración de VLAN, o para borrar una anterior.
     const camposVlanVisita = tipoVisita !== undefined && (esConfigVlan(tipoVisita) || ticket.vlanVisita)
       ? datosVlanVisita(tipoVisita, vlanVisita)
@@ -1285,6 +1299,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       if (camposVlanVisita.vlanVisita) detalle += ` | VLAN: ${camposVlanVisita.vlanVisita}`;
       if (serialEquipoParseado) detalle += esCambioEquipo(tipoVisita) ? ` | Equipo nuevo: ${tipoEquipoNuevo} | Serial del equipo nuevo: ${serialEquipoParseado.valor}` : ` | Serial del equipo: ${serialEquipoParseado.valor}`;
     }
+    if (camposTipoRetirado.tipoEquipoRetirado) detalle += ` | Equipo retirado: ${camposTipoRetirado.tipoEquipoRetirado}`;
     if (avisaCobroAlPreFinalizar(tipoVisita)) detalle += detalleCobro(montoBs, COBRO_VISITA, false);
 
     const nuevaEdicion = {
@@ -1305,6 +1320,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       tipoVisita: tipoVisita !== undefined ? tipoVisita : (ticket.tipoVisita || ''),
       ...camposConectores,
       ...camposSerialEquipo,
+      ...camposTipoRetirado,
       ...camposVlanVisita,
       ...camposValidacionNap,
       // `null` borra lo registrado antes si el técnico lo vació; solo se toca en una instalación.

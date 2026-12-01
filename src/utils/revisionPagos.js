@@ -11,6 +11,7 @@
 //   firma: huella de lo que decide el pago de esa orden (técnico, tipo de trabajo, cobro, estado, día y concepto). Si la orden cambia después, la firma ya no coincide y la
 //   aprobación (y las correcciones) dejan de valer: vuelve a "Pendiente".
 import { motivoSinCaja as motivoDeCaja } from './caja.js';
+import { motivoSinAlmacen as motivoDeAlmacen } from './almacen.js';
 import { CONCEPTOS_PAGO, SIN_TECNICO, escaladasSinConcepto, mudanzasSinTipo, ordenesFueraDelCorte, ordenesPagables } from './finanzas.js';
 import { ajustesDeOrden, idsAjustesDeOrden } from './ajustes.js';
 import { RESULTADO_CERRADA, RESULTADO_DEVUELTA } from './infraestructura.js';
@@ -112,6 +113,9 @@ export const motivoSinPago = (item) => (faltaElPago(item?.orden)
 // El efectivo tiene que haber pasado por Caja (ver utils/caja). `item.caja` es la recepción de esa orden (la pone la pantalla); sin ella, la orden sigue pendiente de Caja.
 export const motivoSinCaja = (item) => motivoDeCaja(item?.orden, item?.caja);
 
+// En un cambio o retiro de equipo, Almacén tiene que haber recibido el equipo (ver utils/almacen). `item.almacen` es la recepción de esa orden (la pone la pantalla); sin ella, sigue pendiente.
+export const motivoSinAlmacen = (item) => motivoDeAlmacen(item?.orden, item?.almacen);
+
 // Lo mismo con los detalles de la orden (las 7 fotos que sube el técnico, ver utils/detallesOrden): sin ellos la orden no se aprueba, salvo que el administrador la apruebe una por una escribiendo el motivo
 // (`sinDetalles` de armarRevision; la aprobación en bloque no lo hace). '' si no faltan.
 export const motivoSinDetalles = (item) => (faltanDetalles(item?.orden) ? `${textoFaltanDetalles(item.orden.tecnico)} No se puede aprobar hasta que los suba, o apruébala sin ellos con un motivo.` : '');
@@ -191,7 +195,7 @@ export function armarRevision(item, accion, { por, ahora, motivo = '', correccio
   // Aprobar sin los detalles de la orden (fotos): solo con un motivo; `sinDetalles` en null es "no se pidió" (la aprobación en bloque) y la orden se queda esperándolos.
   let textoSinDetalles = '';
   if (estado === 'APROBADA') {
-    const problema = motivoNoAprobable(efectivo) || motivoSinPago(efectivo) || motivoSinCaja(efectivo);
+    const problema = motivoNoAprobable(efectivo) || motivoSinPago(efectivo) || motivoSinCaja(efectivo) || motivoSinAlmacen(efectivo);
     if (problema) return { error: problema };
     const faltan = motivoSinDetalles(efectivo);
     if (faltan) {
@@ -244,7 +248,7 @@ export function aprobarPendientes(revisados, { por, ahora }) {
     // Lo escalado a infraestructura se aprueba una por una: quien revisa tiene que ver su alerta.
     if (item.escalada) { omitidas.push({ item, motivo: 'Está escalada a infraestructura: apruébala una por una.', escalada: true }); continue; }
     const r = armarRevision(item, 'APROBAR', { por, ahora });
-    if (r.error) omitidas.push({ item, motivo: r.error, ...(motivoSinPago(item) && !motivoNoAprobable(item) ? { sinPago: true } : motivoSinCaja(item) && !motivoNoAprobable(item) ? { sinCaja: true } : motivoSinDetalles(item) && !motivoNoAprobable(item) ? { sinDetalles: true } : {}) }); else documentos.push(r);
+    if (r.error) omitidas.push({ item, motivo: r.error, ...(motivoSinPago(item) && !motivoNoAprobable(item) ? { sinPago: true } : motivoSinCaja(item) && !motivoNoAprobable(item) ? { sinCaja: true } : motivoSinAlmacen(item) && !motivoNoAprobable(item) ? { sinAlmacen: true } : motivoSinDetalles(item) && !motivoNoAprobable(item) ? { sinDetalles: true } : {}) }); else documentos.push(r);
   }
   return { documentos, omitidas };
 }

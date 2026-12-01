@@ -1,3 +1,5 @@
+import TipoRetiradoCampo from './TipoRetiradoCampo';
+import { datosTipoRetirado, errorTipoRetirado, pideTipoRetirado } from '../../utils/almacen';
 import { observacionParaTecnico } from '../../utils/observacion';
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, MapPin, Plug, Tag, Wrench } from 'lucide-react';
@@ -90,6 +92,8 @@ function valoresDelTicket(ticket) {
     // Cambio de equipo: serial del equipo nuevo (obligatorio).
     serialEquipo: ticket?.serialEquipo || '',
     tipoEquipo: ticket?.tipoEquipoNuevo || '',
+    // Cambio o retiro de equipos: el tipo del equipo retirado, el que se entrega en Almacén (obligatorio).
+    tipoRetirado: ticket?.tipoEquipoRetirado || '',
     // Configuración de VLAN: el número de VLAN configurada (obligatorio).
     vlanVisita: ticket?.vlanVisita || '',
   };
@@ -144,6 +148,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const [serialEquipoError, setSerialEquipoError] = useState('');
   const [tipoEquipo, setTipoEquipo] = useState(ini.tipoEquipo);
   const [tipoEquipoError, setTipoEquipoError] = useState('');
+  const [tipoRetirado, setTipoRetirado] = useState(ini.tipoRetirado);
+  const [tipoRetiradoError, setTipoRetiradoError] = useState('');
   const [vlanVisita, setVlanVisita] = useState(ini.vlanVisita);
   const [vlanVisitaError, setVlanVisitaError] = useState('');
   const [tipoVisitaError, setTipoVisitaError] = useState('');
@@ -163,7 +169,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const seleccionFotos = useFotosElegidas(fotosNapDe(ticket), MAX_FOTOS_NAP, `Son máximo ${MAX_FOTOS_NAP} fotos: se quedaron las primeras.`);
 
   // Borrador: lo escrito se guarda en el teléfono medio segundo después del último cambio (ver utils/borradorPrefinalizar). Mientras se envía no se toca: al terminar, la app lo borra.
-  const escrito = { nap, capacidad, libres, ocupados, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, dropExiste, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, vlanVisita };
+  const escrito = { nap, capacidad, libres, ocupados, puerto, serial, vlan, metrajeInicial, metrajeFinal, metrajeExiste, puertosDisponibles, postes, instExternoVerde, instInternoVerde, instInternoAzul, tipoVisita: tipoVisitaElegido, observacion, potencia, potencia1490, metrosInicial, metrosFinal, dropExiste, colorExterno, colorInterno, cantVerde, cantAzul, serialEquipo, tipoEquipo, tipoRetirado, vlanVisita };
   const escritoTexto = JSON.stringify(escrito);
   useEffect(() => {
     if (!usuario || !ticket || isSubmitting) return undefined;
@@ -174,7 +180,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   // Los pasos del formulario (ver utils/pasosPreFinalizar): una instalación siempre tiene los mismos; en una visita dependen del tipo que se elige en el primer paso.
   const ordenEsInstalacion = trabajoEsInstalacion(ticket?.tipoTrabajo);
   const ordenEsValidacion = esValidacionNap(ticket?.tipoTrabajo);
-  const claves = pasosDePreFinalizar({ instalacion: ordenEsInstalacion, validacionNap: ordenEsValidacion, tipoVisita: ordenEsInstalacion ? '' : tipoVisitaElegido });
+  const claves = pasosDePreFinalizar({ instalacion: ordenEsInstalacion, validacionNap: ordenEsValidacion, tipoVisita: ordenEsInstalacion ? '' : tipoVisitaElegido, retiraEquipo: !ordenEsInstalacion && !ordenEsValidacion && pideTipoRetirado(ticket?.tipoTrabajo, tipoVisitaElegido) });
   const nav = usePasosAsistente(claves);
 
   if (!ticket) return null;
@@ -225,6 +231,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     const errorFormatoEquipo = serialEquipoLeido && !serialEquipoLeido.error ? errorSerialCaja(serialEquipo) : '';
     const serialEquipoParseado = errorFormatoEquipo ? { error: errorFormatoEquipo } : serialEquipoLeido;
     const errorTipoEquipo = errorTipoEquipoNuevo(tipoVisita, tipoEquipo);
+    const retiraEquipo = !esInstalacion && !esValidacion && pideTipoRetirado(ticket.tipoTrabajo, tipoVisita);
+    const errorRetirado = retiraEquipo ? errorTipoRetirado(ticket.tipoTrabajo, tipoVisita, tipoRetirado) : '';
     const vlanVisitaParseada = configVlan ? parseVlanVisita(vlanVisita) : null;
     const instalacionLeida = esInstalacion ? validarInstalacion({ serial, vlan, postes, metrajeInicial, metrajeFinal, pideMarcas: true, metrajeExistente: metrajeExiste, nap, puerto, puertosDisponibles }) : null;
     const errorFormatoSerial = instalacionLeida && !instalacionLeida.errores.serial ? errorSerialCaja(serial) : '';
@@ -251,6 +259,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       [metrosParseados?.errores?.inicial, 'datos', 'pf-metros-inicial'],
       [metrosParseados?.errores?.final, 'datos', 'pf-metros-final'],
       [vlanVisitaParseada?.error, 'datos', 'pf-vlan-visita'],
+      [errorRetirado, 'datos', 'pf-tipo-retirado'],
       [errorTipoEquipo, 'datos', 'pf-tipo-equipo'],
       [serialEquipoParseado?.error, 'datos', 'pf-serial-equipo'],
       [instalacion?.errores.serial, 'equipo', 'pf-serial'],
@@ -266,7 +275,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       [potenciaParseada.error, 'cierre', 'pf-potencia'],
       [faltaObs, 'cierre', 'pf-obs'],
     ].filter(([hay]) => Boolean(hay)).map(([, paso, id]) => ({ paso, id }));
-    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, vlanVisitaParseada, instalacion, conectoresInst, errorNap, faltaPuerto, napOpcionalLeida, errorVisita, faltaObs, caja, errorFotos, problemas };
+    return { metrosParseados, cantidades, errorCantidad, serialEquipoParseado, errorTipoEquipo, errorRetirado, vlanVisitaParseada, instalacion, conectoresInst, errorNap, faltaPuerto, napOpcionalLeida, errorVisita, faltaObs, caja, errorFotos, problemas };
   };
 
   // Muestra los problemas de los pasos indicados (todos si no se indica ninguno); los demás errores en pantalla no se tocan.
@@ -280,6 +289,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       setMetrosError(ev.metrosParseados?.errores || {});
       setSerialEquipoError(ev.serialEquipoParseado?.error || '');
       setTipoEquipoError(ev.errorTipoEquipo);
+      setTipoRetiradoError(ev.errorRetirado);
       setVlanVisitaError(ev.vlanVisitaParseada?.error || '');
     }
     if (en('conectores')) setCantidadError({ campo: ev.cantidades.campo || '', mensaje: ev.errorCantidad });
@@ -342,6 +352,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
       tipoVisita,
       serialEquipo: serialEquipoParseado?.valor ?? '',
       tipoEquipoNuevo: cambioEquipo ? tipoEquipo : '',
+      tipoEquipoRetirado: datosTipoRetirado(ticket.tipoTrabajo, tipoVisita, tipoRetirado).tipoEquipoRetirado,
       vlanVisita: vlanVisitaParseada?.valor ?? '',
       ...datosConectores(tipoVisita, { metros: metrosParseados?.valor?.total, metrajeInicial: metrosParseados?.valor?.inicial, metrajeFinal: metrosParseados?.valor?.final, conectorExterno: colorExterno, conectorInterno: colorInterno, conectores: cantidades.valor }),
     });
@@ -711,6 +722,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
         {aviso}
         {bloqueRecabladoDatos}
         {bloqueVlanVisita}
+        {pideTipoRetirado(ticket.tipoTrabajo, tipoVisita) && <TipoRetiradoCampo valor={tipoRetirado} onValor={(v) => { setTipoRetirado(v); setTipoRetiradoError(''); }} error={tipoRetiradoError} />}
         {bloqueSerialEquipo}
         {bloqueNapPuertoVisita}
       </>

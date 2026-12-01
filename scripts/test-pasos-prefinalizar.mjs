@@ -66,12 +66,14 @@ check('se conserva el aviso de confirmación final (con su resumen de datos) y e
 check('en celular el indicador solo escribe el nombre del paso actual, igual en todos los asistentes (con 2, 3, 4 o 5 pasos)', [leer('src/components/Pasos.jsx').includes('const ocultarNombre = !esActual;'), leer('src/components/Pasos.jsx').includes("'hidden sm:inline '")], [true, true]);
 check('el pie lleva el botón principal a todo el ancho y debajo una fila con "Atrás" a la izquierda y la acción alterna a la derecha (centrada si va sola), y una nota centrada', [leer('src/components/AsistentePasos.jsx').includes('w-full inline-flex items-center justify-center gap-2 h-11'), leer('src/components/AsistentePasos.jsx').includes("onAnterior && secundaria ? 'justify-between' : 'justify-center'"), leer('src/components/AsistentePasos.jsx').includes('text-center leading-snug'), !leer('src/components/AsistentePasos.jsx').includes('col-start-2')], [true, true, true, true]);
 check('la carcasa global ofrece el tono ámbar para ese botón', leer('src/components/AsistentePasos.jsx').includes("ambar: 'bg-amber-500 hover:bg-amber-400 text-black shadow-"), true);
-check('los pasos se calculan con la regla pura y el tipo de visita elegido', [modal.includes('pasosDePreFinalizar({ instalacion: ordenEsInstalacion, validacionNap: ordenEsValidacion, tipoVisita: ordenEsInstalacion ? \'\' : tipoVisitaElegido })'), modal.includes('usePasosAsistente(claves)')], [true, true]);
+check('los pasos se calculan con la regla pura y el tipo de visita elegido', [modal.includes('pasosDePreFinalizar({ instalacion: ordenEsInstalacion, validacionNap: ordenEsValidacion, tipoVisita: ordenEsInstalacion ? \'\' : tipoVisitaElegido, retiraEquipo: '), modal.includes('usePasosAsistente(claves)')], [true, true]);
 check('el orden del cursor y de los problemas sigue el de los pasos: tipo de visita, datos, equipo, cable, conectores y cierre', (() => {
   const lista = modal.slice(modal.indexOf('const problemas = ['), modal.indexOf('].filter(([hay])'));
   const pasos = [...lista.matchAll(/, '(orden|datos|equipo|cable|conectores|cierre)'|, (pasoDeNap),/g)].map((m) => m[1] || m[2]);
   return pasos.filter((p, i, todos) => p !== todos[i - 1]);
 })(), ['orden', 'datos', 'equipo', 'pasoDeNap', 'cable', 'conectores', 'cierre']);
+
+check('un retiro de equipos tiene el paso de datos, para elegir el tipo del equipo retirado; sin pedirlo, no', [pasosDePreFinalizar({ tipoVisita: 'RETIRO_EQUIPOS', retiraEquipo: true }).includes('datos'), pasosDePreFinalizar({ tipoVisita: 'RETIRO_EQUIPOS' }).includes('datos')], [true, false]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

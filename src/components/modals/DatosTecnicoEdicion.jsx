@@ -1,3 +1,5 @@
+import TipoRetiradoCampo from './TipoRetiradoCampo';
+import { pideTipoRetirado } from '../../utils/almacen';
 import { Plus, X } from 'lucide-react';
 import SelectMenu from '../SelectMenu';
 import ConectoresRecableado, { CantidadesConectorVisita } from './ConectoresRecableado';
@@ -183,6 +185,12 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
           {esConfigVlan(tipoVisita) && (
             <div className="col-span-2">
               <VlanVisitaCampo vlan={form.vlanVisita} onVlan={(v) => onChange({ vlanVisita: v })} error={errores.vlanVisita} />
+            </div>
+          )}
+
+          {pideTipoRetirado(form.tipoTrabajo, tipoVisita) && (
+            <div className="col-span-2">
+              <TipoRetiradoCampo valor={form.tipoEquipoRetirado} onValor={(v) => onChange({ tipoEquipoRetirado: v })} error={errores.tipoEquipoRetirado} />
             </div>
           )}
 

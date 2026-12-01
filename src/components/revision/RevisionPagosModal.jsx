@@ -1,6 +1,7 @@
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRecibosDeCaja } from '../../hooks/useCaja';
-import { CAJA_ACTIVA } from '../../constants';
+import { ALMACEN_RECIBE_EQUIPOS, CAJA_ACTIVA } from '../../constants';
+import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, RefreshCw, Search } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO } from '../Modal';
@@ -17,7 +18,7 @@ import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import { BUSCADOR } from '../estilos';
 import { BOTON, CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
 import { DIAS_POR_PAGAR, corteTodaviaNoLlega, textoFechaCorte, SIN_TECNICO, agruparOrdenes, claveOrden, dolares, ordenesPagables, rangoDeLectura, rangoPagable, rangoPorRevisar } from '../../utils/finanzas';
-import { ESTADOS_REVISION, ETIQUETA_REVISION, aprobarPendientes, armarRevision, filtrarPorBusqueda, garantiasPorResolver, itemsParaRevisar, motivoSinCaja, motivoSinPago, resumenRevision, revisar } from '../../utils/revisionPagos';
+import { ESTADOS_REVISION, ETIQUETA_REVISION, aprobarPendientes, armarRevision, filtrarPorBusqueda, garantiasPorResolver, itemsParaRevisar, motivoSinAlmacen, motivoSinCaja, motivoSinPago, resumenRevision, revisar } from '../../utils/revisionPagos';
 import { faltaElPago } from '../../utils/pagoCliente';
 import { normalizarFormasPago } from '../../utils/formasPago';
 import { leerResumenDePago, registrarPagoPorAdmin } from '../../lib/pagosOrdenes';
@@ -43,10 +44,12 @@ function textoOmitidas(omitidas, verbo) {
   const sinPago = omitidas.filter((o) => o.sinPago).length;
   const sinDetalles = omitidas.filter((o) => o.sinDetalles).length;
   const sinCaja = omitidas.filter((o) => o.sinCaja).length;
-  const otras = omitidas.length - escaladas - sinPago - sinDetalles - sinCaja;
+  const sinAlmacen = omitidas.filter((o) => o.sinAlmacen).length;
+  const otras = omitidas.length - escaladas - sinPago - sinDetalles - sinCaja - sinAlmacen;
   const partes = [
     sinPago > 0 && `${sinPago} ${sinPago === 1 ? 'espera' : 'esperan'} el pago del cliente (lo registra el técnico o lo registras tú)`,
     sinCaja > 0 && `${sinCaja} ${sinCaja === 1 ? 'está pendiente' : 'están pendientes'} por aprobación de caja (Caja tiene que recibir el efectivo)`,
+    sinAlmacen > 0 && `${sinAlmacen} ${sinAlmacen === 1 ? 'está pendiente' : 'están pendientes'} por aprobación de almacén (Almacén tiene que recibir el equipo)`,
     sinDetalles > 0 && `${sinDetalles} ${sinDetalles === 1 ? 'espera' : 'esperan'} los detalles de la orden (fotos del técnico; si no los van a subir, apruébalas una por una con "Aprobar sin detalles" y un motivo)`,
     otras > 0 && `${otras} ${verbo} una corrección primero (sin técnico o sin concepto)`,
     escaladas > 0 && `${escaladas} ${escaladas === 1 ? 'está escalada' : 'están escaladas'} a infraestructura y se ${escaladas === 1 ? 'aprueba' : 'aprueban'} una por una`,
@@ -104,14 +107,16 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
   // Las recepciones de Caja de lo que se está revisando: una orden se paga y se recibe después de su día, así que basta con las anotadas desde el primer día de la ventana.
   // Con Caja apagada no se leen sus recepciones.
   const caja = useRecibosDeCaja(firebaseUser, CAJA_ACTIVA ? Date.parse(`${rangoLectura.desde}T00:00:00-04:00`) : NaN);
+  const almacen = useRecibosAlmacen(firebaseUser, ALMACEN_RECIBE_EQUIPOS ? Date.parse(`${rangoLectura.desde}T00:00:00-04:00`) : NaN);
   const todos = useMemo(
     () => sinPagoLeido.map((i) => {
       const conPago = pagosLeidos[String(i.orden?.id)] && !i.orden.pagoCliente ? { ...i, orden: { ...i.orden, pagoCliente: pagosLeidos[String(i.orden.id)] } } : i;
-      return { ...conPago, caja: caja.mapa[String(conPago.orden?.id)] || null };
+      return { ...conPago, caja: caja.mapa[String(conPago.orden?.id)] || null, almacen: almacen.mapa[String(conPago.orden?.id)] || null };
     }),
-    [sinPagoLeido, pagosLeidos, caja.mapa],
+    [sinPagoLeido, pagosLeidos, caja.mapa, almacen.mapa],
   );
   const esperanCaja = useMemo(() => todos.filter((i) => (!tecnico || i.tecnico === tecnico) && !motivoSinPago(i) && motivoSinCaja(i) && (i.estadoRevision === 'PENDIENTE' || i.estadoRevision === 'RETENIDA')), [todos, tecnico]);
+  const esperanAlmacen = useMemo(() => todos.filter((i) => (!tecnico || i.tecnico === tecnico) && motivoSinAlmacen(i) && (i.estadoRevision === 'PENDIENTE' || i.estadoRevision === 'RETENIDA')), [todos, tecnico]);
   // La búsqueda recorta lo mismo que el técnico: las cifras de arriba y los botones de aprobar valen para lo que se busca.
   const delTecnico = useMemo(() => filtrarPorBusqueda(todos.filter((i) => !tecnico || i.tecnico === tecnico), busqueda), [todos, tecnico, busqueda]);
   const buscando = busqueda.trim() !== '';
@@ -241,7 +246,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
             onElegir={(e) => setFiltroEstado((actual) => (actual === e ? 'TODAS' : e))}
           />
 
-          <AvisosAgrupados total={[porResolver, esperanPago, esperanCaja, escaladasPendientes].filter((a) => a.length > 0).length}>
+          <AvisosAgrupados total={[porResolver, esperanPago, esperanCaja, esperanAlmacen, escaladasPendientes].filter((a) => a.length > 0).length}>
             {esperanCaja.length > 0 && (
               <Aviso
                 plegable
@@ -250,6 +255,16 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
                 onElegirCodigo={setBusqueda}
               >
                 El cliente pagó en efectivo: no se {esperanCaja.length === 1 ? 'puede' : 'pueden'} aprobar hasta que Caja reciba ese dinero.
+              </Aviso>
+            )}
+            {esperanAlmacen.length > 0 && (
+              <Aviso
+                plegable
+                titulo={`${esperanAlmacen.length} ${esperanAlmacen.length === 1 ? 'orden pendiente' : 'órdenes pendientes'} por aprobación de almacén`}
+                codigos={esperanAlmacen.map((i) => i.orden.codigo || 'S/C')}
+                onElegirCodigo={setBusqueda}
+              >
+                Llevan un equipo por entregar: no se {esperanAlmacen.length === 1 ? 'puede' : 'pueden'} aprobar hasta que Almacén lo reciba.
               </Aviso>
             )}
             {porResolver.length > 0 && (
@@ -295,6 +310,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
 
           <h2 className={TITULO_SECCION}>{filtroEstado === 'TODAS' ? 'Todas las órdenes' : filtroEstado === 'PENDIENTE' ? 'Pendientes de revisión' : `${ETIQUETA_REVISION[filtroEstado]}s`} · {etiquetaRango(rango)}</h2>
           {caja.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Caja: las órdenes en efectivo aparecen como pendientes. Recarga la página.</p>}
+          {almacen.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Almacén: los cambios y retiros de equipo aparecen como pendientes. Recarga la página.</p>}
           {datos.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudieron leer algunos datos de la revisión. Recarga la página.</p>}
 
           {secciones.length === 0 && faltan && rangoRevision.desde <= rangoRevision.hasta ? (
