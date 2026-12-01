@@ -169,7 +169,7 @@ export function useAuth() {
     // INFRAESTRUCTURA con permiso de historial: además de las instalaciones ve el historial de órdenes como el administrador (lo marca el ADMIN en Usuarios).
     puedeVerHistorial: profile?.role === 'INFRAESTRUCTURA' && profile?.puedeVerHistorial === true,
     isTecnico: profile?.role === 'TECNICO',
-    canCerrar: profile?.role === 'ADMIN' || profile?.puedeCerrar === true,
+    canCerrar: profile?.role === 'ADMIN' || (profile?.role !== 'ADMIN_LECTURA' && profile?.puedeCerrar === true),
     authReady,
     connectionError,
     loginData,

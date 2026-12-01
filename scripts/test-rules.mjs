@@ -2168,6 +2168,38 @@ await check('Cobro: Administración carga y devuelve a pendiente un cobro que ya
   await assertSucceeds(cobroNota(asAdmonNota(), 'nota-tope').update(conEntrada({ estado: 'CARGADO', cargadoPor: 'admon-nota', cargadoEn: 2 })));
 });
 
+// --- Administrador de solo lectura: lee lo del administrador y no escribe nada ---
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const base = ctx.firestore().collection('artifacts').doc(APP_ID).collection('public').doc('data');
+  // puedeCerrar puede quedar de un rol anterior: tampoco así escribe.
+  await base.collection('users').doc('lectura-uid').set({ role: 'ADMIN_LECTURA', disabled: false, username: 'lectura', puedeCerrar: true });
+  await base.collection('users').doc('lectura-off-uid').set({ role: 'ADMIN_LECTURA', disabled: true, username: 'lectura-off' });
+});
+const datosDe = (uid) => testEnv.authenticatedContext(uid).firestore().collection('artifacts').doc(APP_ID).collection('public').doc('data');
+const COLECCIONES_LECTURA = ['users', 'technicians', 'technicianLog', 'actividadTecnicos', 'tickets', 'planes', 'bloqueosOrden', 'registroVnTa', 'reports', 'infraAnotadas', 'historialInstalaciones', 'estadisticasMensuales', 'telecomEnvios', 'tarifasPago', 'avisosOrdenPagada', 'tiposMudanza', 'pagosTecnicos', 'revisionPagos', 'ajustesTecnicos', 'adelantosTecnicos', 'pagosAdicionales', 'descuentosTecnicos', 'ordenesPagadas', 'counters', 'cobrosClientes', 'pagosOrdenes', 'cajaRecibos', 'referenciasPago', 'solicitudesUbicacion', 'ubicaciones', 'ultimaUbicacion', 'config'];
+await check('Solo lectura: lee todas las colecciones del administrador (listas y por id)', async () => {
+  for (const c of COLECCIONES_LECTURA) {
+    await assertSucceeds(datosDe('lectura-uid').collection(c).get());
+    await assertSucceeds(datosDe('lectura-uid').collection(c).doc('cualquiera').get());
+  }
+});
+await check('Solo lectura: no lee las estaciones ni el uso de Firestore; deshabilitado no lee nada', async () => {
+  await assertFails(datosDe('lectura-uid').collection('estaciones').get());
+  await assertFails(datosDe('lectura-uid').collection('estadoFirestore').get());
+  await assertFails(datosDe('lectura-off-uid').collection('tickets').get());
+});
+await check('Solo lectura: no crea, no cambia ni borra en ninguna colección, aunque conserve puedeCerrar', async () => {
+  for (const c of COLECCIONES_LECTURA) await assertFails(datosDe('lectura-uid').collection(c).doc('nuevo-lectura').set({ x: 1 }));
+  for (const [c, id] of [['tickets', 'ticket-de-gerardo'], ['reports', 'reporte-1'], ['technicians', 'GERARDO-MOLERO'], ['planes', 'plan-100'], ['config', 'turnoInstalaciones'], ['telecomEnvios', 'alerta-1'], ['users', 'tecnico-uid']]) {
+    await assertFails(datosDe('lectura-uid').collection(c).doc(id).update({ x: 1 }));
+    await assertFails(datosDe('lectura-uid').collection(c).doc(id).delete());
+  }
+  await assertFails(datosDe('lectura-uid').collection('reports').doc('reporte-lectura').set({ total: 1, tipoReporte: 'CIERRE', createdAt: 3 }));
+});
+await check('Solo lectura: no se cambia el rol a sí mismo', async () => {
+  await assertFails(datosDe('lectura-uid').collection('users').doc('lectura-uid').update({ role: 'ADMIN' }));
+});
+
 await testEnv.cleanup();
 
 if (failures > 0) {

@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useState } from 'react';
 import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Search, Send, Unlock } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
@@ -84,6 +85,7 @@ function Serial({ serial }) {
 }
 
 function TarjetaAlerta({ envio, onReintentar, onReenviarAviso, onDescartar, onCorregir, onLiberar }) {
+  const soloLectura = useSoloLectura();
   const [ocupado, setOcupado] = useState(false);
   const [avisando, setAvisando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -124,7 +126,7 @@ function TarjetaAlerta({ envio, onReintentar, onReenviarAviso, onDescartar, onCo
       </div>
       <Serial serial={envio.serial} />
       {motivo && <p className="text-xs text-red-700 dark:text-red-300 leading-snug">{motivo}</p>}
-      <div className="flex flex-wrap gap-2 pt-1">
+      <div className={soloLectura ? 'hidden' : 'flex flex-wrap gap-2 pt-1'}>
         <Boton variante="principal" tamano="grande" className="flex-1 min-w-[8rem]" type="button" onClick={reintentar} disabled={ocupado}>
           <RefreshCw className={`w-3.5 h-3.5 ${ocupado ? 'animate-spin' : ''}`} aria-hidden="true" /> {ocupado ? 'Enviando...' : 'Reintentar'}
         </Boton>
@@ -181,6 +183,7 @@ function lineasEnvio(e) {
 
 // Una orden que espera su reintento automático: se puede reintentar ya, sin esperar los 15 minutos.
 function FilaPendiente({ envio, onReintentar }) {
+  const soloLectura = useSoloLectura();
   const [ocupado, setOcupado] = useState(false);
   const reintentar = async () => {
     setOcupado(true);
@@ -191,9 +194,9 @@ function FilaPendiente({ envio, onReintentar }) {
     <li className="px-3 py-2 space-y-1.5">
       <p className="text-xs font-bold text-foreground truncate">{envio.codigo || 'S/C'}{envio.cliente ? ` - ${envio.cliente}` : ''}</p>
       <p className="text-etiqueta text-muted-foreground break-words">{unidad(envio.intentos, 'intento', 'intentos')} · {envio.mensaje || 'No se pudo llegar al inventario.'}</p>
-      <Boton variante="principal" tamano="compacto" type="button" onClick={reintentar} disabled={ocupado}>
+      {!soloLectura && <Boton variante="principal" tamano="compacto" type="button" onClick={reintentar} disabled={ocupado}>
         <RefreshCw className={`w-3 h-3 ${ocupado ? 'animate-spin' : ''}`} aria-hidden="true" /> {ocupado ? 'Enviando...' : 'Reintentar ahora'}
-      </Boton>
+      </Boton>}
     </li>
   );
 }
@@ -203,6 +206,7 @@ const COLUMNAS = 'lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_mi
 const ANCHO_ESTADO = 'lg:w-48 lg:shrink-0';
 
 function FilaReciente({ envio, columnas = false, onReintentar, onReenviar, onReenviarAviso, onCorregir }) {
+  const soloLectura = useSoloLectura();
   const [abierta, setAbierta] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [avisando, setAvisando] = useState(false);
@@ -265,7 +269,7 @@ function FilaReciente({ envio, columnas = false, onReintentar, onReenviar, onRee
             <dl className="rounded-campo bg-secondary/60 p-2.5 text-etiqueta leading-relaxed text-foreground space-y-0.5">
               {lineas.slice(2).map((l) => <dd key={l} className="break-words">{l}</dd>)}
             </dl>
-            <div className="flex flex-wrap gap-2">
+            <div className={soloLectura ? 'hidden' : 'flex flex-wrap gap-2'}>
               <Boton variante="secundario" tamano="compacto" type="button" onClick={copiar}>
                 <ClipboardCopy className="w-3 h-3" aria-hidden="true" /> {copiado ? 'Copiado' : 'Copiar resumen'}
               </Boton>
@@ -310,6 +314,7 @@ const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u03
 // pudieron descontar del inventario del almacén, con "Reintentar" (por ejemplo, después de que el almacén ingresó el serial)
 // y "Descartar" (se da por resuelta sin enviar; queda guardada); abajo, la actividad reciente de los envíos.
 export default function EnviosInventarioModal({ envios, pendientes = [], recientes, cargando, hayMas, onCargar, onCargarMas, onActualizar, onReintentar, onReenviar, onLiberar, onReenviarAviso, onReintentarTodas, onBuscar, onDescartar, onClose, usuario = '', enPagina = false }) {
+  const soloLectura = useSoloLectura();
   useEffect(() => { onCargar(); }, [onCargar]);
   const [filtro, setFiltro] = useState('TODOS');
   const [texto, setTexto] = useState('');
@@ -365,7 +370,7 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
           <section aria-labelledby="envios-por-revisar" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 id="envios-por-revisar" className={TITULO_SECCION}>Por revisar ({envios.length})</h3>
-              {porReintentar.length > 1 && (
+              {!soloLectura && porReintentar.length > 1 && (
                 <Boton variante="principal" tamano="normal" className="max-lg:h-11" type="button" onClick={reintentarTodas} disabled={reintentandoTodas}>
                   <RefreshCw className={`w-3.5 h-3.5 ${reintentandoTodas ? 'animate-spin' : ''}`} aria-hidden="true" /> {reintentandoTodas ? 'Enviando...' : `Reintentar todas (${porReintentar.length})`}
                 </Boton>

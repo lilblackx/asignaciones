@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRef, useState } from 'react';
 import { HandCoins, MinusCircle, PlusCircle } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
@@ -29,6 +30,7 @@ import EstadoVacio from '../EstadoVacio';
 // `adelantos` y `descuentos`: los adelantos y los descuentos con motivo; `onPagar(fila, { datosPago, notificar, nota })`, `onAdelanto(tecnico, entrada, { notificar })`, `onDescuento(tecnico, entrada, { notificar })`,
 // `onAnularAdelanto(adelanto)` y `onAnularDescuento(descuento)` devuelven true si se guardó.
 export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, avisosOrdenPagada = [], onResolverAviso, onLeerOrdenesDelPago, onAnularOrdenDelPago, sinTipo = [], onTipoMudanza, tarifas, pagos, adelantos = [], descuentos = [], adicionales = [], itemsAdicionales = [], ajustes = [], ajustesTodos = ajustes, garantiasPendientes = new Set(), pagadasPorTecnico, rango, etiquetaPeriodo, tasa, etiquetaTasa = '', ocupado, historial, onPagar, onAnular, onAdelanto, onAnularAdelanto, onDescuento, onAnularDescuento, onAdicional, onAnularAdicional, tecnicosTodos = [] }) {
+  const soloLectura = useSoloLectura();
   const grande = useEsPantallaGrande();
   const [elegido, setElegido] = useState(null);
   const [modo, setModo] = useState('detalle');
@@ -81,7 +83,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
             {avisosOrdenPagada.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/60 dark:bg-black/20 px-3 py-2">
                 <span className="min-w-0 flex-1 basis-60">{textoDelAviso(a)} <span className="opacity-75">Cambió el {fechaHoraLegible(a.en)} ({a.por}).</span></span>
-                <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>
+                {!soloLectura && <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>}
               </li>
             ))}
           </ul>
@@ -116,7 +118,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
               {sinTipo.map((item) => (
                 <li key={item.clave} className="py-3 flex flex-wrap items-center justify-between gap-3">
                   <span className="min-w-0 basis-full sm:basis-auto"><span className="font-bold">{item.orden.codigo || 'S/C'}</span> · {item.orden.nombre} · {diaLegible(item.dia).slice(0, 5)} · {item.tecnico === SIN_TECNICO ? 'sin técnico' : item.tecnico}</span>
-                  <span className="inline-flex gap-2">
+                  <span className={soloLectura ? 'hidden' : 'inline-flex gap-2'}>
                     {['INTERNA', 'EXTERNA'].map((tipo) => (
                       <button key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`} className={BOTON_FILA}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</button>
                     ))}
@@ -131,7 +133,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
       {!enDetalleMovil && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={TITULO_SECCION}>Técnicos · {etiquetaPeriodo || etiquetaRango(rango)}</h2>
-          {!general && (
+          {!soloLectura && !general && (
             <div className="flex flex-wrap gap-2">
               <Boton variante="secundario" tamano="normal" icono={MinusCircle} onClick={() => abrirGeneral('descuento')} disabled={ocupado}>Nuevo descuento</Boton>
               <Boton variante="secundario" tamano="normal" icono={HandCoins} onClick={() => abrirGeneral('adelanto')} disabled={ocupado}>Nuevo adelanto</Boton>

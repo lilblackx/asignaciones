@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { MENSAJE_PENDIENTE_CAJA, efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
 import { CheckCircle2, PauseCircle, Pencil, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
@@ -38,6 +39,7 @@ const CHIP_ESTADO = {
 const BOTON_PRINCIPAL_FILA = 'inline-flex items-center justify-center gap-1.5 min-h-9 max-lg:min-h-11 px-4 rounded-boton text-sm font-bold disabled:cursor-not-allowed disabled:opacity-70 transition-colors';
 
 export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, onAccion, onDeshacer, onVerOrden, onRegistrarPago = null, ordenesBusqueda = [], precioOrigen = () => null, tecnicoDe = (o) => o.tecnico }) {
+  const soloLectura = useSoloLectura();
   const [abierto, setAbierto] = useState(null);
   const [motivo, setMotivo] = useState('');
   const [correccion, setCorreccion] = useState({ tecnico: '', concepto: '' });
@@ -151,7 +153,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       </div>
 
       {/* Una acción principal a la vista (la que sigue en esa orden) y el resto en el menú "⋯": antes eran hasta siete botones iguales por fila. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {!soloLectura && <div className="flex flex-wrap items-center gap-2">
         {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
         {(estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
           <button type="button" onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined} className={`${BOTON_PRINCIPAL_FILA} bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar</button>
@@ -163,7 +165,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           <button type="button" onClick={() => abrir('GARANTIA')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><ShieldAlert className="w-4 h-4" aria-hidden="true" /> Resolver garantía</button>
         )}
         {itemsMenu.length > 0 && <RowMenu grande label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
-      </div>
+      </div>}
       {/* El aviso de la garantía sin resolver ya está arriba, con la orden original, y el del pago y el de las fotos también (junto a la orden): no se repiten. Aquí solo va lo que no se dijo arriba (sin concepto, sin técnico). */}
       {bloqueo && !(esGarantiaDeOtro && !item.garantiaResuelta) && <p className="text-xs text-amber-800 dark:text-amber-300">{bloqueo}</p>}
       {error && !abierto && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error}</p>}

@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRecibosDeCaja } from '../../hooks/useCaja';
 import { CAJA_ACTIVA } from '../../constants';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,6 +55,7 @@ function textoOmitidas(omitidas, verbo) {
 }
 
 export default function RevisionPagosModal({ technicians, tickets, reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onActualizar, usuario, firebaseUser, formasPago = null, setToastMsg, onClose, enPagina = false }) {
+  const soloLectura = useSoloLectura();
   // Abre en "Pendientes": las órdenes de los últimos 35 días (con tope en el corte), para que ninguna quede sin revisar por no haber elegido fechas.
   const [periodo, setPeriodo] = useState('POR_REVISAR');
   const [hoy] = useState(() => diaDe(Date.now()));
@@ -285,7 +287,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className={TEXTO_SUAVE}>Pulsa una cifra para ver esas órdenes; vuelve a pulsarla para verlas todas.</p>
-            {resumen.PENDIENTE.cantidad > 0 && (
+            {!soloLectura && resumen.PENDIENTE.cantidad > 0 && (
               <Boton variante="principal" tamano="normal" type="button" onClick={() => prepararAprobacion(delTecnico, buscando ? 'las pendientes de la búsqueda' : 'todas las pendientes')} disabled={datos.ocupado}>{buscando ? 'Aprobar las pendientes de la búsqueda' : 'Aprobar todas las pendientes'} ({resumen.PENDIENTE.cantidad})</Boton>
             )}
           </div>
@@ -307,7 +309,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
                     <h3 className="text-lg font-bold text-foreground">{nombre === SIN_TECNICO ? 'Sin técnico en la ficha' : legible(nombre)}</h3>
                     <span className={`${CHIP} bg-card border border-border dark:bg-secondary text-foreground`}>{lista.length} {lista.length === 1 ? 'orden' : 'órdenes'} · {dolares(lista.reduce((s, i) => s + precio(i), 0))}</span>
                   </div>
-                  {pendientes.length > 0 && nombre !== SIN_TECNICO && (
+                  {!soloLectura && pendientes.length > 0 && nombre !== SIN_TECNICO && (
                     <button type="button" onClick={() => prepararAprobacion(lista, `las pendientes de ${nombre}`)} disabled={datos.ocupado} className={BOTON}>Aprobar las {pendientes.length} pendientes</button>
                   )}
                 </div>

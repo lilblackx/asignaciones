@@ -11,7 +11,7 @@ import { delMomento, desdeHistorico, diaCaracas, fusionarDias, opcionesDeTasa } 
 const REF = () => doc(db, 'artifacts', appId, 'public', 'data', 'config', 'tasasDolar');
 const API_HISTORICO = 'https://ve.dolarapi.com/v1/historicos/dolares/oficial';
 
-export function useTasasDolar(firebaseUser, usuario, enVivo) {
+export function useTasasDolar(firebaseUser, usuario, enVivo, sinGuardar = false) {
   const [guardadas, setGuardadas] = useState({ dias: null, error: false });
   const [historico, setHistorico] = useState({ lista: null, cargado: false, error: false });
   const [pedido, setPedido] = useState(0);
@@ -42,13 +42,13 @@ export function useTasasDolar(firebaseUser, usuario, enVivo) {
 
   const listo = guardadas.dias !== null && historico.cargado && !enVivo?.cargando;
   useEffect(() => {
-    if (!firebaseUser || !listo || !hayCambios || Object.keys(dias).length === 0) return;
+    if (sinGuardar || !firebaseUser || !listo || !hayCambios || Object.keys(dias).length === 0) return;
     const firma = JSON.stringify(dias);
     if (guardado.current === firma) return;
     guardado.current = firma;
     setDoc(REF(), { dias, actualizadoEn: Date.now(), actualizadoPor: String(usuario || '').slice(0, 80) })
       .catch((error) => console.warn('No se pudieron guardar las tasas de los últimos días:', error));
-  }, [firebaseUser, listo, hayCambios, dias, usuario]);
+  }, [sinGuardar, firebaseUser, listo, hayCambios, dias, usuario]);
 
   const actualizar = useCallback(() => setPedido((n) => n + 1), []);
   const opciones = useMemo(() => opcionesDeTasa(dias, hoy), [dias, hoy]);

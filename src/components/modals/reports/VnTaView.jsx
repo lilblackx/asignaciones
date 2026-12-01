@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../../../utils/contextoSoloLectura';
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MAX_LARGO_OBSERVACION, TRABAJOS_VNTA, cifrasVnTa, columnasEstadisticaVnTa, columnasVnTa, estadisticaRegistros, fechaLegible, filaVnTa, filasEstadisticaVnTa, NOTA_VNTA } from '../../../utils/registroVnTa';
@@ -18,7 +19,9 @@ import Aviso from '../../Aviso';
 //   soloLectura: sin formulario ni botones (Finanzas la ve pero no la llena)
 // El técnico es el que apoyó el trabajo y es a quien Finanzas le paga (cada tipo con su precio); sin técnico lo hizo infraestructura sola y no se paga a nadie.
 // Una fila que Finanzas ya pagó (pagoId) no se edita ni se borra: ya cuenta ese técnico y esa fecha.
-export default function VnTaView({ registros, cargando, error, agregar, actualizar, eliminar, tecnicos, hoy, tecnico, puedeBorrar, soloLectura = false }) {
+export default function VnTaView({ registros, cargando, error, agregar, actualizar, eliminar, tecnicos, hoy, tecnico, puedeBorrar, soloLectura: sinEdicion = false }) {
+  const cuentaSoloLectura = useSoloLectura();
+  const soloLectura = sinEdicion || cuentaSoloLectura;
   const vacio = { trabajo: 'VN', tecnico: '', fecha: hoy, observacion: '' };
   const [form, setForm] = useState(vacio);
   const [editandoId, setEditandoId] = useState(null);

@@ -11,10 +11,10 @@ const PILDORA_ESTADO = 'inline-flex items-center gap-2 rounded-boton border px-3
 const CONTADOR_ESTADO = 'rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5 text-etiqueta font-black leading-none';
 
 // `rutaBoton`: el atajo a la Ruta del día (solo el técnico, y solo con la función encendida en Configuración); va al final de la misma fila, a la derecha.
-export default function TechnicianWorkload({ tickets, technicians, getTecnicoColor, canEditTickets, isTecnico, onToggleActivo, onOpenSinTecnico, ahora, onOpenViaje, rutaBoton = null }) {
+export default function TechnicianWorkload({ tickets, technicians, getTecnicoColor, canEditTickets, isTecnico, onToggleActivo, onOpenSinTecnico, ahora, onOpenViaje, rutaBoton = null, soloLectura = false }) {
   // TECNICO solo recibe (por query scoping) su propio técnico en `technicians`,
   // así que dejarlo togglear acá nunca le da acceso al badge de otro.
-  const canToggle = canEditTickets || isTecnico;
+  const canToggle = !soloLectura && (canEditTickets || isTecnico);
   // En celular, con más de un técnico las píldoras ocupaban media pantalla: se pliegan en un resumen ("Técnicos · 8 activos · 62 pendientes") que despliega la lista.
   const [abierto, setAbierto] = useState(false);
   const idLista = useId();

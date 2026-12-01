@@ -45,6 +45,7 @@ const ALTO_TITULOS = 37;
 export default function TicketsTable({
   filteredTickets,
   canEditTickets,
+  soloLectura = false,
   isTecnico = false,
   hasAnyTickets = true,
   sortBy,
@@ -144,7 +145,7 @@ export default function TicketsTable({
                   <div className="flex flex-col justify-center h-full min-h-[2rem] gap-0.5">
                     <div className="flex items-center gap-1.5">
                       <span className="font-medium">{ticket.nombre}</span>
-                      {canEditTickets && onVerDetalle && <BotonVerDetalle ticket={ticket} onClick={onVerDetalle} />}
+                      {(canEditTickets || soloLectura) && onVerDetalle && <BotonVerDetalle ticket={ticket} onClick={onVerDetalle} />}
                     </div>
                     {!agrupado && <span className="text-etiqueta text-muted-foreground">{ticket.fecha}</span>}
                     {ticket.estado === 'PENDIENTE' && renderProgramadaBadge(ticket.fechaProgramada, ticket.tecnico)}
@@ -257,6 +258,8 @@ export default function TicketsTable({
                         )}
                         */}
                       </>
+                    ) : soloLectura ? (
+                      <button type="button" onClick={() => onVerHistorial(ticket)} aria-label={`Historial de la orden ${ticket.codigo || ticket.id}`} title="Historial" className="p-1 text-card-foreground bg-secondary hover:bg-accent rounded-campo transition-colors"><History className="w-3.5 h-3.5" aria-hidden="true" /></button>
                     ) : (
                       <>
                         <button onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} aria-label={sinPlantilla ? `Copiar plantilla de la orden ${ticket.codigo || ticket.id}: no disponible, falta la plantilla de la promotora` : `Copiar plantilla WhatsApp de orden ${ticket.codigo || ticket.id}`} className="p-1 text-green-700 dark:text-green-500 bg-green-100 dark:bg-green-900/30 hover:bg-green-200 dark:hover:bg-green-900/50 rounded-campo transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-green-100 dark:disabled:hover:bg-green-900/30" title={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla WhatsApp (marca como enviada)'}><MessageCircle className="w-3.5 h-3.5" /></button>

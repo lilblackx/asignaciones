@@ -4,6 +4,7 @@ import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import FormasPagoEditor from './FormasPagoEditor';
 import { diasDesactualizada } from '../../utils/tasa';
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import Spinner from '../Spinner';
 import PieVersion from '../PieVersion';
 import Boton from '../Boton';
@@ -44,6 +45,7 @@ const PESTANAS = [
 ];
 
 export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onActualizarManual, formasPago, onGuardarFormasPago, onClose, enPagina = false }) {
+  const soloLectura = useSoloLectura();
   const [pestana, setPestana] = useState('tasa');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -107,7 +109,9 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
 
         {pestana === 'formas' ? (
           <div role="tabpanel" id="panel-formas" aria-labelledby="tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
-            <FormasPagoEditor formasPago={formasPago} onGuardar={onGuardarFormasPago} />
+            <fieldset disabled={soloLectura} className="min-w-0">
+              <FormasPagoEditor formasPago={formasPago} onGuardar={onGuardarFormasPago} />
+            </fieldset>
           </div>
         ) : (
           <div role="tabpanel" id="panel-tasa" aria-labelledby="tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
@@ -124,7 +128,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
               ]}
             />
 
-            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            {!soloLectura && <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
               <section aria-labelledby="tasa-automatica" className={`${TARJETA} p-4 sm:p-5 space-y-3`}>
                 <h3 id="tasa-automatica" className={TITULO_SECCION}>Tasa automática</h3>
                 <p className="text-sm text-muted-foreground">La app toma la tasa del BCV sola. Usa este botón si necesitas traerla ahora.</p>
@@ -163,7 +167,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
                 </div>
                 <Boton variante="principal" tamano="grande" className="w-full sm:w-auto" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar manual'}</Boton>
               </form>
-            </div>
+            </div>}
           </div>
         )}
         {enPagina && <PieVersion className="mt-auto shrink-0" />}

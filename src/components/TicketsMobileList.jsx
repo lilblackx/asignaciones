@@ -38,6 +38,7 @@ import { oracion } from '../utils/oracion';
 export default function TicketsMobileList({
   filteredTickets,
   canEditTickets,
+  soloLectura = false,
   isTecnico = false,
   hasAnyTickets = true,
   getTecnicoColor,
@@ -140,7 +141,7 @@ export default function TicketsMobileList({
             <div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-lg font-black text-foreground leading-tight min-w-0 break-words">{ticket.nombre}</h3>
-                {canEditTickets && onVerDetalle && <BotonVerDetalle ticket={ticket} onClick={onVerDetalle} />}
+                {(canEditTickets || soloLectura) && onVerDetalle && <BotonVerDetalle ticket={ticket} onClick={onVerDetalle} />}
               </div>
               <p className="text-sm text-muted-foreground font-medium">
                 C.I: {ticket.cedula && !isTecnico ? (
@@ -240,7 +241,7 @@ export default function TicketsMobileList({
             </div>
           )}
 
-          {archivada ? (
+          {soloLectura ? null : archivada ? (
               <div className="py-3 text-center text-xs text-muted-foreground font-medium bg-muted border-t border-border">Archivada por el cierre del día · solo consulta</div>
             ) : isTecnico ? (
               <div className="flex gap-2 px-5 py-4 border-t border-border">

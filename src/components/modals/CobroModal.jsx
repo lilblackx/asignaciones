@@ -18,6 +18,7 @@ import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 
 const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
@@ -25,13 +26,14 @@ const textoDeMonto = (m) => (m ? textoMonto(formatoMontoBs(Number(m.monto)), m.m
 
 // Un dato del cobro con su botón de copiar (`copiable`) y, si hace falta, otros botones al lado (`children`).
 function Dato({ clave, etiqueta, valor, copiable = true, copiado, onCopiar, children }) {
+  const sinCopiar = useSoloLectura();
   if (!valor) return null;
   return (
     <div className="min-w-0">
       <p className={ETIQUETA}>{etiqueta}</p>
       <div className="flex flex-wrap items-center gap-2 mt-0.5">
         <span className="text-sm font-bold text-foreground break-words">{valor}</span>
-        {copiable && (
+        {copiable && !sinCopiar && (
           <button type="button" onClick={() => onCopiar(clave, String(valor))} aria-label={`Copiar ${etiqueta.toLowerCase()}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors">
             {copiado === clave ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === clave ? 'Copiado' : 'Copiar'}
           </button>
@@ -50,6 +52,7 @@ function Dato({ clave, etiqueta, valor, copiable = true, copiado, onCopiar, chil
 // solo se ve si es de una instalación o de un cambio de equipo (lo mismo que Finanzas ya ve de los pagos de clientes).
 // El pago que registró el técnico se ve arriba de los datos. `correccion` ({ cuentasEmpresa, onCorregir(valor, nota) }, solo el ADMIN): agrega el botón para corregirlo (ver CorregirPagoModal).
 export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = null, soloLectura = false, correccion = null, onClose }) {
+  const cuentaSoloLectura = useSoloLectura();
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [monto, setMonto] = useState('');
   const [moneda, setMoneda] = useState('USD');
@@ -70,7 +73,7 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
   };
 
   const pendiente = cobro.estado === ESTADO_COBRO.PENDIENTE;
-  const pideMonto = !soloLectura && pendiente && !cobro.anulado && !(Number(cobro.monto) > 0);
+  const pideMonto = !soloLectura && !cuentaSoloLectura && pendiente && !cobro.anulado && !(Number(cobro.monto) > 0);
   const cambio = cobro.montoCambio;
   // La orden se canceló, se exoneró o dejó de tener cobro (puede pasar con la ventana abierta): el cobro ya no vale y no se puede cargar ni devolver.
   const retirado = Boolean(cobro.anulado);
@@ -130,7 +133,7 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {!soloLectura && <Boton variante="secundario" tamano="normal" icono={copiado === 'todo' ? Check : Copy} onClick={() => copiar('todo', textoParaCopiar(cobro))}>{copiado === 'todo' ? 'Copiado' : 'Copiar todos los datos'}</Boton>}
+            {!soloLectura && !cuentaSoloLectura && <Boton variante="secundario" tamano="normal" icono={copiado === 'todo' ? Check : Copy} onClick={() => copiar('todo', textoParaCopiar(cobro))}>{copiado === 'todo' ? 'Copiado' : 'Copiar todos los datos'}</Boton>}
             {onVerPlantilla && <Boton variante="secundario" tamano="normal" icono={FileText} onClick={() => onVerPlantilla(cobro)}>Ver plantilla de la orden</Boton>}
           </div>
 
@@ -161,7 +164,7 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
 
           <Colapsable>{error && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold">{error.texto}</p>}</Colapsable>
 
-          {!soloLectura && !retirado && (
+          {!soloLectura && !cuentaSoloLectura && !retirado && (
           <div className="space-y-2">
             {cambio && <Boton variante="principal" tamano="grande" icono={CheckCircle2} className="w-full" onClick={() => trabajar('confirmar')} disabled={trabajando}>{trabajando ? <Spinner /> : null} Ya lo corregí en el portal</Boton>}
             {pendiente && <Boton variante="principal" tamano="grande" icono={CheckCircle2} className="w-full" onClick={() => trabajar('cargar', { monto, moneda })} disabled={trabajando || sinPagoDelTecnico}>{trabajando ? <Spinner /> : null} Marcar como cargado en el portal</Boton>}

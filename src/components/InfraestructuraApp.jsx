@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Network, RefreshCw, Search, SearchX } from 'lucide-react';
 import { etiquetaRol } from '../constants';
@@ -37,6 +38,7 @@ const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 // Pantalla de INFRAESTRUCTURA: las instalaciones realizadas, con la NAP y el puerto donde quedó conectado cada cliente nuevo. Solo lee las órdenes; lo único que escribe es el check de "ya la anoté".
 // `onAbrirMenu`: cuando un administrador está aquí dentro del menú lateral, el botón ☰ que lo abre en el celular.
 export default function InfraestructuraApp({ auth, onAbrirMenu }) {
+  const soloLectura = useSoloLectura();
   const { firebaseUser, currentUserName, currentUser, role, handleLogout, puedeVerHistorial } = auth;
   // Con el permiso de historial hay dos pestañas: Instalaciones y el historial de órdenes (que se lee la primera vez que se abre y queda montado).
   const [pestana, setPestana] = useState('instalaciones');
@@ -116,7 +118,7 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
     const marca = marcas[f.id];
     return (
       <label className={`inline-flex items-center gap-2.5 cursor-pointer ${conTexto ? 'min-h-[44px] w-full text-sm font-bold' : 'p-1 max-lg:p-2.5'}`}>
-        <input type="checkbox" checked={Boolean(marca)} onChange={(e) => alMarcar(f, e.target.checked)} aria-label={`Ya anoté la instalación ${f.codigo}`} className={`w-6 h-6 shrink-0 accent-red-600 cursor-pointer ${recien[f.id] ? 'animate-pulso-numero' : ''}`} />
+        <input type="checkbox" disabled={soloLectura} checked={Boolean(marca)} onChange={(e) => alMarcar(f, e.target.checked)} aria-label={`Ya anoté la instalación ${f.codigo}`} className={`w-6 h-6 shrink-0 accent-red-600 cursor-pointer ${recien[f.id] ? 'animate-pulso-numero' : ''}`} />
         {conTexto && <span>{marca ? <>Anotada{marca.por ? ` por ${marca.por}` : ''}<span className="block text-xs font-normal text-muted-foreground">{fechaHora(marca.en)}</span></> : 'Ya la anoté'}</span>}
       </label>
     );

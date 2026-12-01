@@ -124,7 +124,7 @@ const ACTIVO_EN_MENU = { CAJA: 'caja', ADMINISTRACION: 'administracion', FINANZA
 // y `renderModulo(id, { onAbrirMenu })` pinta Finanzas y Ventas. La oficina sigue montada (oculta) para conservar su estado.
 export default function App({ auth, moduloActivo = null, onAbrirModulo, renderModulo }) {
   const { firebaseUser, uid, currentUser, currentUserName, role, tecnicoAsociado, isTecnico, canCerrar, authReady, connectionError, loginData, setLoginData, loginError, handleLogin, handleLogout } = auth;
-  const push = usePushToken(uid);
+  const push = usePushToken(role === ROLES.ADMIN_LECTURA ? null : uid);
   const { toastMsg, setToastMsg } = useToast();
   const conAviso = crearConAviso(setToastMsg);
   // Reloj que se refresca solo cada minuto: "hace 5 min" y los "en camino" que caducan.
@@ -132,11 +132,15 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const notifications = useNotifications(currentUser);
 
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
-  const isAdmin = role === ROLES.ADMIN;
+  // ADMIN_LECTURA ve la app como el administrador (isAdmin) y no edita nada. `veOficina` es lo que solo se mira; `canEditTickets`, lo que cambia órdenes.
+  const soloLectura = role === ROLES.ADMIN_LECTURA;
+  const isAdmin = role === ROLES.ADMIN || soloLectura;
   const canEditTickets = role === ROLES.ADMIN || role === ROLES.USUARIO;
+  const veOficina = canEditTickets || soloLectura;
+  const verCierres = canCerrar || soloLectura;
 
   // Técnicos inactivos automáticamente: la oficina la lee para el aviso (y el ADMIN la cambia en Configuración).
-  const inactividad = useInactividadTecnicos(firebaseUser, canEditTickets, currentUser);
+  const inactividad = useInactividadTecnicos(firebaseUser, veOficina, currentUser);
   const minutosInactividad = inactividad.cargado && !inactividad.error && inactividad.config.activa ? inactividad.config.minutos : null;
   const { technicians, getTecnicoColor, handleAddTech, handleDeleteTech, toggleTechnicoActivo, vincularTecnicoInventario } = useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, notifications.addNotification, minutosInactividad);
   const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
@@ -157,17 +161,18 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   useAvisosPagos({ firebaseUser, tecnico: isTecnico ? tecnicoAsociado : null, onNotify: notifications.addNotification, setToastMsg });
   // Los envíos al inventario del otro sistema (alertas y módulo) son de los ADMIN y de los usuarios de utils/accesoInventario; elegir el
   // nombre de cada técnico en el inventario (Técnicos) sigue siendo solo de estos últimos.
-  const verInventario = veEnviosInventario(currentUser, role);
+  const verInventario = veEnviosInventario(currentUser, role) || soloLectura;
   const vinculaInventario = vinculaTecnicosInventario(currentUser);
   const verEstaciones = veEstaciones(currentUser);
   const { envios: enviosInventario, pendientes: enviosPendientes, recientes: enviosRecientes, cargandoRecientes, hayMas: hayMasEnvios, cargarRecientes, cargarMas: cargarMasEnvios, actualizarRecientes, reintentar: reintentarEnvio, reenviar: reenviarEnvio, liberar: liberarEnvio, reenviarAviso: reenviarAvisoEnvio, reintentarTodas: reintentarTodasEnvios, buscar: buscarEnvios, descartar: descartarEnvio } = useEnviosInventario(firebaseUser, verInventario, currentUser, setToastMsg);
   useCompletarPromotoras(firebaseUser, role, tickets);
-  const { reports, isProcessing, cerrarDia, hasMoreReports, isLoadingReports, loadMoreReports, refreshReports } = useReports(firebaseUser, canCerrar, currentUser, tickets, setToastMsg);
+  const { reports, isProcessing, cerrarDia, hasMoreReports, isLoadingReports, loadMoreReports, refreshReports } = useReports(firebaseUser, verCierres, currentUser, tickets, setToastMsg);
   const { config: tasaConfig, loading: tasaLoading, actualizarAutomatica, actualizarManual } = useTasaBcv(firebaseUser);
   const { formasPago, guardarFormasPago } = useFormasPago(firebaseUser);
   const { orden: ordenTurno, tecnicoSugerido, guardarOrden, avanzarTurno } = useTurnoInstalaciones(firebaseUser, technicians, setToastMsg);
 
   const copyToClipboard = async (mensaje, textoExito = 'Plantilla copiada, lista para WhatsApp.', tipoExito = 'success', textoError = 'No se pudo copiar la plantilla.') => {
+    if (soloLectura) return false;
     try {
       await navigator.clipboard.writeText(mensaje);
       setToastMsg({ type: tipoExito, text: textoExito, ...(tipoExito === 'aviso' ? { duration: 8000 } : {}) });
@@ -285,7 +290,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
   // Las órdenes de los cierres ya cargados: la búsqueda del dashboard también las encuentra (debajo de las activas, marcadas como archivadas).
   const archivados = useMemo(() => aplanarArchivados(reports), [reports]);
-  const { searchTerm, setSearchTerm, statusFilter, setStatusFilter, tipoFilter, setTipoFilter, sortBy, setSortBy, filteredTickets, cantidadCerradas, visibleTickets, hasMore, loadMore } = useFilteredTickets(ticketsParaVer, { ocultarProgramadasFuturas: isTecnico, preFinalizadasArriba: canEditTickets, incluirPendientesDelTecnico: isTecnico, incluirCerradas: canEditTickets, archivados, ahora });
+  const { searchTerm, setSearchTerm, statusFilter, setStatusFilter, tipoFilter, setTipoFilter, sortBy, setSortBy, filteredTickets, cantidadCerradas, visibleTickets, hasMore, loadMore } = useFilteredTickets(ticketsParaVer, { ocultarProgramadasFuturas: isTecnico, preFinalizadasArriba: veOficina, incluirPendientesDelTecnico: isTecnico, incluirCerradas: veOficina, archivados, ahora });
 
   // Contador persistente (no depende de haber visto el toast/sonido): se queda
   // hasta que las aprueben, así nadie se lo pierde por estar lejos de la pantalla.
@@ -808,7 +813,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             isTecnico={isTecnico}
           />
 
-          <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={canEditTickets} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
+          <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={veOficina} soloLectura={soloLectura} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
 
           {/* lg:pr-2: en escritorio el texto termina alineado con el contenido de la
               última columna de la tabla (ACC), no en el borde exterior. */}
@@ -817,7 +822,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
           <div className="text-xs text-muted-foreground mb-3 font-medium flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center lg:pr-2">
             <span className="whitespace-nowrap">{visibleTickets.length} de {filteredTickets.length} registros</span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {canEditTickets && !tasaLoading && <TasaIndicador tasaConfig={tasaConfig} onClick={isAdmin ? abrirVentana('TASA', setIsTasaModalOpen) : undefined} />}
+              {veOficina && !tasaLoading && <TasaIndicador tasaConfig={tasaConfig} onClick={isAdmin ? abrirVentana('TASA', setIsTasaModalOpen) : undefined} />}
             </div>
           </div>
 
@@ -826,6 +831,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             <TicketsMobileList
               filteredTickets={visibleTickets}
               canEditTickets={canEditTickets}
+              soloLectura={soloLectura}
               isTecnico={isTecnico}
               hasAnyTickets={hasActiveAssignments}
               getTecnicoColor={getTecnicoColor}
@@ -857,6 +863,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
               filteredTickets={visibleTickets}
               filasCambiadas={filasCambiadas}
               canEditTickets={canEditTickets}
+              soloLectura={soloLectura}
               isTecnico={isTecnico}
               hasAnyTickets={hasActiveAssignments}
               sortBy={sortBy}
@@ -887,7 +894,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
           </div>
 
           {/* Al buscar, las archivadas solo llegan hasta los cierres cargados (los más recientes): este botón trae los anteriores. */}
-          {canEditTickets && canCerrar && hasMoreReports && statusFilter === 'TODOS' && buscaEnCerradas(searchTerm) && (
+          {veOficina && verCierres && hasMoreReports && statusFilter === 'TODOS' && buscaEnCerradas(searchTerm) && (
             <div className="flex flex-col items-center gap-1 mt-4 text-center">
               <span className="text-xs text-muted-foreground font-medium">¿No aparece la orden que buscas? Puede estar en un cierre más antiguo.</span>
               <button type="button" onClick={loadMoreReports} disabled={isLoadingReports} className="min-h-11 px-5 py-2 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors shadow-sm text-sm disabled:opacity-60 shadow-card">
@@ -1029,7 +1036,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             archivedSearchResults={archivedSearchResults}
             getTecnicoColor={getTecnicoColor}
             onRequestCierre={handleRequestCierre}
-            isAdmin={isAdmin}
+            isAdmin={isAdmin && !soloLectura}
             usuario={currentUser}
             resumenHoy={resumenHoy}
             enPagina={isAdmin}
@@ -1067,8 +1074,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             isLoadingReports={isLoadingReports}
             onLoadMoreReports={loadMoreReports}
             getTecnicoColor={getTecnicoColor}
-            puedeVerPlantilla={canCerrar}
-            verCobro={canEditTickets}
+            puedeVerPlantilla={verCierres}
+            verCobro={veOficina}
             verRevision={isAdmin}
             plantillaDe={plantillaDeHistorial}
             onCopy={copyToClipboard}
@@ -1156,7 +1163,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {detalleTarget && (
           <DetalleOrdenModal
-            verCobro={canEditTickets}
+            verCobro={veOficina}
             verRevision={isAdmin}
             ticket={tickets.find(t => t.id === detalleTarget.id) || detalleTarget}
             onCopy={(texto, mensaje) => copyToClipboard(texto, mensaje)}

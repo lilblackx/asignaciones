@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useConciliacionCobros } from '../hooks/useConciliacionCobros';
 import { TEXTO_ARREGLO } from '../utils/conciliarCobros';
 import { useMemo, useState } from 'react';
@@ -58,6 +59,7 @@ const desdeHace = (dias, base) => fechaISO(base - (dias - 1) * 86400000);
 // pendientes y los que tienen un cambio de monto por corregir salen siempre, de cualquier fecha; el resto, del período elegido. Solo escribe los cobros (ver trabajarCobro).
 // `onAbrirMenu`: cuando el ADMIN está aquí dentro del menú lateral, el botón ☰ que lo abre en el celular.
 export default function AdministracionApp({ auth, onAbrirMenu }) {
+  const soloLectura = useSoloLectura();
   const { firebaseUser, currentUserName, currentUser, role, handleLogout } = auth;
   const esAdministracion = role === ROLES.ADMINISTRACION;
   // Solo el ADMIN corrige el pago que registró el técnico: él necesita las cuentas de la empresa para el formulario.
@@ -78,7 +80,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   );
   const { cobros: cobrosLeidos, cargado, error } = useCobrosAdministracion(firebaseUser, rangoEfectivo);
   // La red de seguridad: lo que haya quedado distinto de su orden o de su pago se corrige al verlo (ver utils/conciliarCobros).
-  const conciliacion = useConciliacionCobros({ firebaseUser, cobros: cobrosLeidos, cargado, por: currentUser });
+  const conciliacion = useConciliacionCobros({ firebaseUser, cobros: cobrosLeidos, cargado: cargado && !soloLectura, por: currentUser });
   const cobros = conciliacion.cobros;
   const [estado, setEstado] = useState('TODOS');
   const [tecnico, setTecnico] = useState('');
@@ -165,8 +167,8 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
     <span className="inline-flex items-center gap-1 whitespace-nowrap text-etiqueta leading-tight font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"><Ban className="w-3 h-3 shrink-0" aria-hidden="true" />Técnico sin registrar el pago</span>
   );
   const esperaPago = (c) => c.estado === ESTADO_COBRO.PENDIENTE && faltaElPagoDelTecnico(c);
-  const accionTexto = (c) => (tieneCambioDeMonto(c) ? 'Corregir' : esperaPago(c) ? 'Ver' : c.estado === ESTADO_COBRO.PENDIENTE ? 'Cargar' : 'Ver');
-  const accionDestacada = (c) => tieneCambioDeMonto(c) || (c.estado === ESTADO_COBRO.PENDIENTE && !esperaPago(c));
+  const accionTexto = (c) => (soloLectura ? 'Ver' : tieneCambioDeMonto(c) ? 'Corregir' : esperaPago(c) ? 'Ver' : c.estado === ESTADO_COBRO.PENDIENTE ? 'Cargar' : 'Ver');
+  const accionDestacada = (c) => !soloLectura && (tieneCambioDeMonto(c) || (c.estado === ESTADO_COBRO.PENDIENTE && !esperaPago(c)));
   const tipoTexto = (c) => (c.esInstalacion ? 'Instalación' : [oracion(c.tipoTrabajo), c.falla].filter(Boolean).join(' · '));
 
   const campana = esAdministracion && (

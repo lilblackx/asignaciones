@@ -9,7 +9,7 @@ import NotificationBell from './NotificationBell';
 // El encabezado del celular (estilo D): sin barra negra. A la izquierda el logo y un saludo con el rol, a la derecha la campana, "Nuevo" (oficina) y
 // la persona: un círculo con sus iniciales que abre "Mi cuenta" (MenuCuenta): en el celular, un panel desde abajo.
 // El administrador no lleva ese círculo: tiene todo eso en el menú lateral. En PC se usa el Header de siempre.
-const ETIQUETA_ROL = { CAJA: 'Caja', ADMIN: 'Administrador', USUARIO: 'Oficina', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Promotora', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
+const ETIQUETA_ROL = { CAJA: 'Caja', ADMIN: 'Administrador', USUARIO: 'Oficina', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Promotora', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración', ADMIN_LECTURA: 'Admin solo lectura' };
 
 const primerNombre = (nombre) => {
   const palabra = String(nombre || '').trim().split(/\s+/)[0] || '';
@@ -22,7 +22,7 @@ export default function HeaderMovil({
   onOpenReports, onOpenReportes, onOpenHistory, veInventario = false, alertasInventario = 0, onOpenInventario, onOpenFormasPago,
   onOpenCreate, onOpenSidebar, canCerrar, handleLogout, preFinalizadoCount = 0, onOpenPreFinalizados, onOpenNotification, onGoHome, notifications,
 }) {
-  const isAdmin = role === ROLES.ADMIN;
+  const isAdmin = role === ROLES.ADMIN || role === ROLES.ADMIN_LECTURA;
   const isTecnico = role === ROLES.TECNICO;
   const [abierto, setAbierto] = useState(false);
   const ref = useRef(null);

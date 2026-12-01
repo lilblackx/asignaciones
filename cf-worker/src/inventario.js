@@ -497,7 +497,7 @@ async function permisos(env, deps, accessToken, uid) {
   if (!perfil || perfil.fields?.disabled?.booleanValue === true) return { enviar: false, gestionar: false, vincular: false };
   const rol = perfil.fields?.role?.stringValue;
   const username = perfil.fields?.username?.stringValue;
-  const aprueba = rol === 'ADMIN' || rol === 'USUARIO' || perfil.fields?.puedeCerrar?.booleanValue === true;
+  const aprueba = rol === 'ADMIN' || rol === 'USUARIO' || (rol !== 'ADMIN_LECTURA' && perfil.fields?.puedeCerrar?.booleanValue === true);
   return { enviar: aprueba, gestionar: veEnviosInventario(username, rol), vincular: vinculaTecnicosInventario(username) };
 }
 

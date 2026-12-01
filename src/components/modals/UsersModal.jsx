@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Ban, Check, CheckCircle2, KeyRound, Pencil, Search, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, ROLES, etiquetaRol } from '../../constants';
 import { errorNombresPromotora } from '../../utils/promotora';
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { getPasswordPolicyError, PASSWORD_POLICY_HINT } from '../../utils/passwordPolicy';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
@@ -20,7 +21,7 @@ import ContenidoConPie from '../ContenidoConPie';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
-const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ...(ADMINISTRACION_ACTIVA ? [ROLES.ADMINISTRACION] : []), ...(CAJA_ACTIVA ? [ROLES.CAJA] : []), ROLES.ADMIN].map(r => ({ value: r, label: etiquetaRol(r) }));
+const ROL_ITEMS = [ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ...(ADMINISTRACION_ACTIVA ? [ROLES.ADMINISTRACION] : []), ...(CAJA_ACTIVA ? [ROLES.CAJA] : []), ROLES.ADMIN, ROLES.ADMIN_LECTURA].map(r => ({ value: r, label: etiquetaRol(r) }));
 // El nombre del rol va en el campo y su explicación en la lista (antes todo en una línea, que se cortaba con "...").
 const ROL_NUEVO_ITEMS = [
   { value: ROLES.USUARIO, label: etiquetaRol(ROLES.USUARIO), descripcion: 'Sin Técnicos, Usuarios ni Tasa y pagos' },
@@ -31,13 +32,14 @@ const ROL_NUEVO_ITEMS = [
   { value: ROLES.INFRAESTRUCTURA, label: etiquetaRol(ROLES.INFRAESTRUCTURA), descripcion: 'Ve las instalaciones con su NAP y puerto' },
   ...(ADMINISTRACION_ACTIVA ? [{ value: ROLES.ADMINISTRACION, label: etiquetaRol(ROLES.ADMINISTRACION), descripcion: 'Concilia los pagos de los clientes; no toca las órdenes' }] : []),
   ...(CAJA_ACTIVA ? [{ value: ROLES.CAJA, label: etiquetaRol(ROLES.CAJA), descripcion: 'Recibe el efectivo de los técnicos; no toca las órdenes' }] : []),
-  { value: ROLES.ADMIN, label: etiquetaRol(ROLES.ADMIN), descripcion: 'Acceso total' }
+  { value: ROLES.ADMIN, label: etiquetaRol(ROLES.ADMIN), descripcion: 'Acceso total' },
+  { value: ROLES.ADMIN_LECTURA, label: etiquetaRol(ROLES.ADMIN_LECTURA), descripcion: 'Ve todo lo del administrador; no cambia, exporta ni copia nada' }
 ];
 const SELECT_FORM_CLASS = claseSelector('grande');
 
-const ORDEN_ROLES = [ROLES.ADMIN, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
+const ORDEN_ROLES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
 const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const claseRol = (rol) => (rol === ROLES.ADMIN
+const claseRol = (rol) => (rol === ROLES.ADMIN || rol === ROLES.ADMIN_LECTURA
   ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
   : rol === ROLES.TECNICO
     ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
@@ -48,6 +50,7 @@ const claseRol = (rol) => (rol === ROLES.ADMIN
 const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false };
 
 export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
+  const soloLectura = useSoloLectura();
   const [roleEditId, setRoleEditId] = useState(null);
   const [roleDraft, setRoleDraft] = useState('');
   const [techDraft, setTechDraft] = useState('');
@@ -289,9 +292,9 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
             <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
               <h3 className={TITULO_SECCION}>Cuentas <span className="font-bold text-muted-foreground">({users.length})</span></h3>
               {/* Abre el formulario (a la derecha en PC; debajo de la lista en celular) y pone el cursor en el nombre. */}
-              <Boton variante="principal" tamano="compacto" type="button" onClick={abrirNuevo}>
+              {!soloLectura && <Boton variante="principal" tamano="compacto" type="button" onClick={abrirNuevo}>
                 <UserPlus className="w-3.5 h-3.5" aria-hidden="true" /> Nuevo usuario
-              </Boton>
+              </Boton>}
             </div>
             <div className="p-3 space-y-3 border-b border-border">
             <div className="flex gap-2">
@@ -349,7 +352,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                       ) : (
                         <p className="text-sm font-black text-foreground flex items-center gap-1.5 break-words">
                           {u.nombre || u.username}
-                          <button type="button" onClick={() => startEditNombre(u)} aria-label={`Editar nombre de ${u.username}`} className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><Pencil className="w-3.5 h-3.5" /></button>
+                          {!soloLectura && <button type="button" onClick={() => startEditNombre(u)} aria-label={`Editar nombre de ${u.username}`} className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><Pencil className="w-3.5 h-3.5" /></button>}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">@{u.username}{u.disabled && <span className="font-bold"> · deshabilitado</span>}</p>
@@ -357,12 +360,12 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                   </div>
 
                   <div className="flex items-center gap-1.5 md:justify-end md:col-start-4 md:row-start-1">
-                    {resettingId !== u.id && (
+                    {!soloLectura && resettingId !== u.id && (
                       <Boton tamano="compacto" icono={KeyRound} onClick={() => startResetPassword(u)} aria-label={`Cambiar la clave de ${u.username}`} title="Cambiar clave">
                         
                       </Boton>
                     )}
-                    {u.username !== currentUsername && (
+                    {!soloLectura && u.username !== currentUsername && (
                       <Boton
                         variante={u.disabled ? 'secundario' : 'peligro'}
                         tamano="compacto"
@@ -380,8 +383,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
 
                   <div className="col-span-full grid grid-cols-[auto_minmax(0,1fr)] max-[350px]:grid-cols-1 gap-2 md:contents">
                   <div className="min-w-0 md:col-start-2 md:row-start-1">
-                    {u.username === currentUsername ? (
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-campo ${claseRol(u.role)}`} title="No puedes cambiar tu propio rol">
+                    {soloLectura || u.username === currentUsername ? (
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-campo ${claseRol(u.role)}`} title={soloLectura ? undefined : 'No puedes cambiar tu propio rol'}>
                         {etiquetaRol(u.role)}
                       </span>
                     ) : (
@@ -397,7 +400,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     )}
                   </div>
                   <div className="min-w-0 md:col-start-3 md:row-start-1">
-                    <MenuPermisos ariaLabel={`Permisos de ${u.username}`} {...permisosDe(u)} deshabilitado={permisosDe(u).opciones.length === 0 && permisosDe(u).acciones.length === 0} />
+                    <MenuPermisos ariaLabel={`Permisos de ${u.username}`} {...permisosDe(u)} deshabilitado={soloLectura || (permisosDe(u).opciones.length === 0 && permisosDe(u).acciones.length === 0)} />
                   </div>
                   </div>
 

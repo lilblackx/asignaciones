@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useState } from 'react';
 import { ChevronDown, LocateFixed, PauseCircle, Route, Settings, UserX } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
@@ -50,6 +51,7 @@ function ComoFunciona({ id, titulo, children }) {
 
 // Una función con su título, su estado y una frase que la explica (el resto, plegado), y a la derecha su interruptor. `etiquetas`: lo que dice la insignia encendida y apagada; `marcada` null: aún sin leer.
 function TarjetaFuncion({ id, Icono, titulo, resumen, detalle, marcada, cargado, ocupada, etiquetas, avisoCuandoMarcada = false, onCambiar, pie = null, children = null }) {
+  const soloLectura = useSoloLectura();
   const sinDato = marcada === null;
   const insignia = !cargado ? 'Cargando' : sinDato ? 'Sin dato' : marcada ? etiquetas.marcada : etiquetas.desmarcada;
   const resaltada = marcada === true && avisoCuandoMarcada;
@@ -77,7 +79,7 @@ function TarjetaFuncion({ id, Icono, titulo, resumen, detalle, marcada, cargado,
       <Interruptor
         id={id}
         activo={marcada === true}
-        deshabilitado={!cargado || sinDato || ocupada}
+        deshabilitado={soloLectura || !cargado || sinDato || ocupada}
         onCambiar={onCambiar}
         ariaLabel={titulo}
         ariaDescribedBy={`${id}-detalle`}
@@ -93,6 +95,7 @@ function TarjetaFuncion({ id, Icono, titulo, resumen, detalle, marcada, cargado,
 // `interruptor`: { pausarAutomaticas (null: sin leer), cargado, error, actualizadoPor, actualizadoEn, cambiarPausa } de hooks/useInterruptorRemoto.
 // `inactividad`: { config, cargado, error, cambiar } de hooks/useInactividadTecnicos.
 export default function ConfiguracionView({ funciones, cargado, error, onCambiar, interruptor, inactividad, enPagina = false, onClose }) {
+  const soloLectura = useSoloLectura();
   const [guardando, setGuardando] = useState(null);
   const [fallo, setFallo] = useState('');
 
@@ -152,7 +155,7 @@ export default function ConfiguracionView({ funciones, cargado, error, onCambiar
             >
               <AjustesInactividad
                 config={inactividad.config}
-                deshabilitado={!inactividad.cargado || inactividad.error || guardando === 'inactividadTecnicos'}
+                deshabilitado={soloLectura || !inactividad.cargado || inactividad.error || guardando === 'inactividadTecnicos'}
                 onCambiar={(cambios) => guardar('inactividadTecnicos', () => inactividad.cambiar(cambios))}
               />
             </TarjetaFuncion>

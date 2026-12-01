@@ -5,6 +5,7 @@ import { useControlRemoto } from './hooks/useControlRemoto';
 import { useEstacion } from './hooks/useEstacion';
 import App from './App.jsx';
 import { PuedeVerComprobantes } from './utils/contextoComprobantes';
+import { SoloLectura } from './utils/contextoSoloLectura';
 
 // Cada rol de solo lectura tiene su propia pantalla, que se descarga solo si ese rol inicia sesión. Con esos roles la
 // app de oficina y técnicos ni se monta (no consulta datos que las reglas les niegan) y su código no cambia.
@@ -22,7 +23,7 @@ const PANTALLAS = { [ROLES.ALMACEN]: AlmacenApp, [ROLES.PROMOTORA]: PromotoraApp
 const MODULOS_ADMIN = { FINANZAS: FinanzasApp, PROMOTORA: PromotoraApp, INFRAESTRUCTURA: InfraestructuraApp, ADMINISTRACION: AdministracionApp, CAJA: CajaApp };
 
 // Los comprobantes de pago los ven el ADMIN, Administración, Finanzas y el técnico de la orden (ver storage.rules).
-const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];
+const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];
 
 export default function Root() {
   const auth = useAuth();
@@ -41,7 +42,8 @@ export default function Root() {
       </PuedeVerComprobantes.Provider>
     );
   }
-  const esAdmin = auth.role === ROLES.ADMIN;
+  const soloLectura = auth.role === ROLES.ADMIN_LECTURA;
+  const esAdmin = auth.role === ROLES.ADMIN || soloLectura;
   // El administrador ve Ventas como la ve "ver todas": las instalaciones de todas las promotoras y las averías LOS, solo lectura (sin "Nueva venta").
   const authDe = (id) => (id === 'PROMOTORA' ? { ...auth, verTodasInstalaciones: true, puedeCrearVentas: false, promotoraClaves: [], promotoraNombres: [] } : auth);
   const renderModulo = (id, { onAbrirMenu }) => {
@@ -54,7 +56,9 @@ export default function Root() {
   };
   return (
     <PuedeVerComprobantes.Provider value={verComprobantes}>
-      <App auth={auth} moduloActivo={esAdmin ? modulo : null} onAbrirModulo={setModulo} renderModulo={renderModulo} />
+      <SoloLectura.Provider value={soloLectura}>
+        <App auth={auth} moduloActivo={esAdmin ? modulo : null} onAbrirModulo={setModulo} renderModulo={renderModulo} />
+      </SoloLectura.Provider>
     </PuedeVerComprobantes.Provider>
   );
 }

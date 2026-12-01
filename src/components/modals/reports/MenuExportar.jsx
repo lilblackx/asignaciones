@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Download, FileSpreadsheet, FileText, FileType, Loader2, X } from 'lucide-react';
+import { useSoloLectura } from '../../../utils/contextoSoloLectura';
 import { claseBoton, claseSelector } from '../../estilos';
 import SelectMenu from '../../SelectMenu';
 
@@ -27,7 +28,11 @@ function mantenerEnPantalla(menu) {
 //   grupos: cuando la pantalla tiene más de un reporte para bajar, en vez de `formatos`: [{ clave, titulo, detalle, formatos }]. Se abre un panel con dos pasos: el reporte (desplegable) y el formato
 //     (botones grandes: al tocar uno se descarga). `onElegir` recibe el formato y la clave del reporte. En el celular el panel sale pegado abajo y ocupa el ancho de la pantalla.
 //   extra: clases que se suman al botón; alinear: de qué lado se abre ('derecha' por defecto: pegado al borde derecho del botón).
-export default function MenuExportar({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'derecha', soloIconoEnMovil = false }) {
+export default function MenuExportar(props) {
+  return useSoloLectura() ? null : <Menu {...props} />;
+}
+
+function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'derecha', soloIconoEnMovil = false }) {
   const [abierto, setAbierto] = useState(false);
   const [clave, setClave] = useState(grupos?.[0]?.clave);
   const raiz = useRef(null);

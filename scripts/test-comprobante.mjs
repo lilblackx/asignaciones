@@ -42,8 +42,8 @@ check('el nombre que se arma es válido y no se repite entre intentos', [esNombr
 
 const storage = leer('../storage.rules');
 const bloque = storage.slice(storage.indexOf('match /comprobantes/'), storage.indexOf('match /ordenes/'));
-check('Storage: USUARIO no ve los comprobantes y nadie los cambia ni los borra', [/'USUARIO'/.test(bloque), bloque.includes("['ADMIN', 'ADMINISTRACION', 'FINANZAS']"), bloque.includes('allow update, delete: if false;')], [false, true, true]);
-check('la app solo ofrece verlos a ADMIN, Administración, Finanzas y el técnico', leer('../src/Root.jsx').includes('ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO]'), true);
+check('Storage: USUARIO no ve los comprobantes y nadie los cambia ni los borra', [/'USUARIO'/.test(bloque), bloque.includes("['ADMIN', 'ADMIN_LECTURA', 'ADMINISTRACION', 'FINANZAS']"), bloque.includes('allow update, delete: if false;')], [false, true, true]);
+check('la app solo ofrece verlos a ADMIN, Administración, Finanzas y el técnico', leer('../src/Root.jsx').includes('ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO]'), true);
 
 // La misma compresión que las demás fotos, y dentro de lo que aceptan las reglas.
 const fotosLib = leer('../src/lib/fotosOrden.js');

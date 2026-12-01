@@ -228,8 +228,16 @@ service cloud.firestore {
       return get(profilePath(appId)).data.tecnicoAsociado;
     }
 
+    // El administrador de solo lectura no cierra aunque su perfil conserve puedeCerrar de un rol anterior.
     function canCerrar(appId) {
-      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.puedeCerrar == true);
+      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.puedeCerrar == true
+        && get(profilePath(appId)).data.role != 'ADMIN_LECTURA');
+    }
+
+    // ADMIN_LECTURA ve lo mismo que el administrador y no escribe nada: ninguna regla de escritura lo incluye. Los permisos de los bloques que coinciden se suman,
+    // así que este solo bloque le abre la lectura. Quedan fuera las colecciones que ni todos los administradores ven (estaciones y el uso de Firestore).
+    match /artifacts/{appId}/public/data/{coleccion}/{docId} {
+      allow read: if !(coleccion in ['estaciones', 'estadoFirestore']) && esRol(appId, 'ADMIN_LECTURA');
     }
 
     match /artifacts/{appId}/public/data/users/{userId} {

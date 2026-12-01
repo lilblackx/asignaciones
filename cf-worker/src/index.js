@@ -221,7 +221,7 @@ async function handleResetPassword(request, env, headers, callerUid) {
 // Alta de usuario hecha por un ADMIN: crea la cuenta de Auth y su perfil. Va por
 // el Worker para poder cerrar el registro público de Firebase Auth (con el registro
 // abierto, cualquiera con la apiKey pública podía crearse una cuenta).
-const ROLES_VALIDOS = ['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA'];
+const ROLES_VALIDOS = ['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA', 'ADMIN_LECTURA'];
 const USERNAME_VALIDO = /^[a-z0-9._-]{1,40}$/;
 
 async function crearCuentaAuth(env, accessToken, email, password) {
@@ -292,7 +292,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
       nombre: { stringValue: nombreLimpio.slice(0, 100) },
       role: { stringValue: role },
       tecnicoAsociado: role === 'TECNICO' ? { stringValue: String(tecnicoAsociado || '').trim() } : { nullValue: null },
-      puedeCerrar: { booleanValue: puedeCerrar === true },
+      puedeCerrar: { booleanValue: role !== 'ADMIN_LECTURA' && puedeCerrar === true },
       promotoraNombres: { arrayValue: { values: nombresPromotora.nombres.map((n) => ({ stringValue: n })) } },
       promotoraClaves: { arrayValue: { values: nombresPromotora.claves.map((c) => ({ stringValue: c })) } },
       verTodasInstalaciones: { booleanValue: veTodas },
@@ -919,7 +919,8 @@ export default {
       // FINANZAS solo le avisa a un técnico que se le registró un pago, un adelanto o un descuento.
       // Avisar a ADMINISTRACION de un cobro nuevo lo hace quien finaliza la orden (ADMIN, USUARIO o un técnico con permiso de cierre; el rol TECNICO también cubre las versiones viejas de la app, donde
       // el técnico avisaba del pago que registraba); nadie más, ni otro aviso a ese destino.
-      const permitido = target.type === 'administracion'
+      // ADMIN_LECTURA no envía ningún aviso.
+      const permitido = rol === 'ADMIN_LECTURA' ? false : target.type === 'administracion'
         ? ['ADMIN', 'USUARIO', 'TECNICO'].includes(rol) && tipo === 'pagoCliente'
         : rol === 'PROMOTORA'
         ? target.type === 'oficina' && tipo === 'nuevaVenta' && (await getUserDoc(env, accessToken, payload.sub))?.fields?.puedeCrearVentas?.booleanValue === true

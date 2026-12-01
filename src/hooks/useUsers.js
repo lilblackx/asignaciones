@@ -39,7 +39,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
 
   useEffect(() => {
     // Las reglas solo dejan listar usuarios al ADMIN; a los demás roles les daría permission-denied.
-    if (!firebaseUser || role !== 'ADMIN') return;
+    if (!firebaseUser || (role !== 'ADMIN' && role !== 'ADMIN_LECTURA')) return;
     const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
     const unsub = onSnapshot(usersRef, (snapshot) => {
       setUsers(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
@@ -62,7 +62,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
       nombre: nombreCompleto,
       role,
       tecnicoAsociado: role === 'TECNICO' ? (tecnicoAsociado || '').trim() : null,
-      puedeCerrar: !!puedeCerrar,
+      puedeCerrar: role !== 'ADMIN_LECTURA' && !!puedeCerrar,
       ...datosPromotora(role, promotoraNombres),
       verTodasInstalaciones: role === 'PROMOTORA' && verTodasInstalaciones === true,
       puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true,
@@ -133,6 +133,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
         role,
         tecnicoAsociado: role === 'TECNICO' ? (tecnicoAsociado || '').trim() : null,
         ...datosPromotora(role, promotoraNombres),
+        ...(role === 'ADMIN_LECTURA' && { puedeCerrar: false }),
         // Dejar de ser PROMOTORA quita el "ve todas"; siéndolo, se guarda lo que marcó el administrador.
         verTodasInstalaciones: role === 'PROMOTORA' && verTodas === true,
         // Dejar de ser PROMOTORA también quita el permiso de crear ventas; siéndolo, no se toca aquí (va aparte, en su botón).

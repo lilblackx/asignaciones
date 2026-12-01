@@ -8,6 +8,7 @@ import Spinner from '../Spinner';
 import Boton from '../Boton';
 import Interruptor from '../Interruptor';
 import { legible } from '../../utils/nombreTecnico';
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import SelectMenu from '../SelectMenu';
 import ContenidoConPie from '../ContenidoConPie';
 import EstadoVacio from '../EstadoVacio';
@@ -26,6 +27,7 @@ function mergeOrden(ordenGuardado, technicians) {
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/s+/g, ' ').trim().toUpperCase();
 
 export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, onClose, enPagina = false, onVerComo }) {
+  const soloLectura = useSoloLectura();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [ordenLocal, setOrdenLocal] = useState(() => mergeOrden(ordenTurno, technicians));
@@ -146,17 +148,17 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                             {activo ? 'Activo' : 'Inactivo'}
                           </p>
                         </div>
-                        <Boton variante="peligro" tamano="compacto" icono={Trash2} onClick={() => onDelete(t.id)} disabled={deletingId === t.id} aria-label={`Eliminar técnico ${t.name}`} title="Eliminar técnico" className="w-9 !px-0 shrink-0" />
+                        {!soloLectura && <Boton variante="peligro" tamano="compacto" icono={Trash2} onClick={() => onDelete(t.id)} disabled={deletingId === t.id} aria-label={`Eliminar técnico ${t.name}`} title="Eliminar técnico" className="w-9 !px-0 shrink-0" />}
                       </div>
                       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
                         <span id={`recibe-${t.id}`} className="text-sm font-bold text-card-foreground">Recibe órdenes</span>
-                        <Interruptor
+                        {soloLectura ? <span className="text-sm font-bold text-muted-foreground">{activo ? 'Sí' : 'No'}</span> : <Interruptor
                           id={`recibe-switch-${t.id}`}
                           activo={activo}
                           onCambiar={() => onToggleActivo(t.id, !activo)}
                           ariaLabel={`Recibe órdenes: ${t.name}`}
                           ariaDescribedBy={`recibe-${t.id}`}
-                        />
+                        />}
                       </div>
                       {onVerComo && (
                         <Boton icono={Eye} tamano="compacto" className="w-full" onClick={() => onVerComo(t)} aria-label={`Ver como ${t.name}`}>Ver como este técnico</Boton>
@@ -204,20 +206,20 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                         <li key={nombre} className="flex items-center gap-2 rounded-campo border border-border bg-sunken p-1.5">
                           <span className="text-etiqueta font-black text-muted-foreground w-5 text-center shrink-0">{i + 1}</span>
                           <span className={`flex-1 min-w-0 truncate px-2 py-1 rounded-campo text-xs font-bold ${activo ? (estiloTecnico(tech?.color) || '') : 'bg-secondary text-muted-foreground'}`}>{legible(nombre)}</span>
-                          <Boton variante="discreto" tamano="compacto" icono={ArrowUp} onClick={() => moverOrden(i, -1)} disabled={i === 0} aria-label={`Subir ${nombre}`} className="w-8 !px-0" />
-                          <Boton variante="discreto" tamano="compacto" icono={ArrowDown} onClick={() => moverOrden(i, 1)} disabled={i === ordenLocal.length - 1} aria-label={`Bajar ${nombre}`} className="w-8 !px-0" />
+                          {!soloLectura && <><Boton variante="discreto" tamano="compacto" icono={ArrowUp} onClick={() => moverOrden(i, -1)} disabled={i === 0} aria-label={`Subir ${nombre}`} className="w-8 !px-0" />
+                          <Boton variante="discreto" tamano="compacto" icono={ArrowDown} onClick={() => moverOrden(i, 1)} disabled={i === ordenLocal.length - 1} aria-label={`Bajar ${nombre}`} className="w-8 !px-0" /></>}
                         </li>
                       );
                     })}
                   </ol>
-                  <Boton variante="principal" className="w-full" onClick={guardarOrdenClick} disabled={!ordenCambio || savingOrden}>
+                  {!soloLectura && <Boton variante="principal" className="w-full" onClick={guardarOrdenClick} disabled={!ordenCambio || savingOrden}>
                     {savingOrden && <Spinner />}{savingOrden ? 'Guardando...' : 'Guardar orden'}
-                  </Boton>
+                  </Boton>}
                 </section>
               )}
 
               {/* Nuevo técnico */}
-              <form onSubmit={onSubmit} className={`${TARJETA} p-4 space-y-4`}>
+              {!soloLectura && <form onSubmit={onSubmit} className={`${TARJETA} p-4 space-y-4`}>
                 <h3 className={TITULO_SECCION}>Nuevo técnico</h3>
                 <div className="space-y-1">
                   <label htmlFor="tech-name" className={ETIQUETA_CAMPO}>Nombre</label>
@@ -229,7 +231,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                   <Boton tamano="compacto" onClick={cambiarColor}>Cambiar color</Boton>
                 </div>
                 <Boton variante="principal" tamano="grande" className="w-full" type="submit" disabled={isSubmitting}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Añadir técnico'}</Boton>
-              </form>
+              </form>}
             </div>
           </div>
           </ContenidoConPie>

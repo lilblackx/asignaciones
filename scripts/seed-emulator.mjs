@@ -57,6 +57,7 @@ for (const t of TECHS) {
 console.log(`OK  ${TECHS.length} técnicos creados`);
 
 await upsertUser({ username: 'admin', password: 'Admin1234', nombre: 'Admin Demo', role: 'ADMIN' });
+await upsertUser({ username: 'lectura', password: 'Lectura1234', nombre: 'Solo Lectura', role: 'ADMIN_LECTURA' });
 await upsertUser({ username: 'lfernandez', password: 'Admin1234', nombre: 'Luis Fernández', role: 'ADMIN' });
 await upsertUser({ username: 'usuario', password: 'Usuario1234', nombre: 'Usuario Demo', role: 'USUARIO', puedeCerrar: true });
 await upsertUser({ username: 'tecnico1', password: 'Tecnico1234', nombre: 'Gerardo Molero', role: 'TECNICO', tecnicoAsociado: 'GERARDO MOLERO' });

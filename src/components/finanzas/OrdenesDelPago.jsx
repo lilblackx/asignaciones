@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import AnularOrdenPagoModal from './AnularOrdenPagoModal';
@@ -10,6 +11,7 @@ const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre |
 // Las órdenes de un pago, para anular el pago de una sola (con un motivo que ve el técnico). Se leen al abrir la lista. `leer(pago)` devuelve las órdenes pagadas del pago; `onAnular(pago, orden, motivo)` devuelve
 // true si se guardó. Las que ya se anularon quedan a la vista con su motivo, quién y cuándo.
 export default function OrdenesDelPago({ pago, leer, onAnular, ocupado }) {
+  const soloLectura = useSoloLectura();
   const [abierto, setAbierto] = useState(false);
   const [ordenes, setOrdenes] = useState(null);
   const [fallo, setFallo] = useState(false);
@@ -50,7 +52,7 @@ export default function OrdenesDelPago({ pago, leer, onAnular, ocupado }) {
               <span className="min-w-0 text-sm text-foreground"><span className="font-bold">{o.codigo || 'S/C'}</span> <span className={TEXTO_SUAVE}>{nombreConcepto(o.concepto)}</span></span>
               <span className="flex items-center gap-3">
                 <span className="text-sm font-bold tabular-nums text-foreground">{dolares(o.monto)}</span>
-                <button type="button" onClick={() => setElegida(o)} disabled={ocupado} className={`${BOTON_FILA} !border-red-600 !text-red-700 dark:!text-red-400`}>Anular pago de esta orden</button>
+                {!soloLectura && <button type="button" onClick={() => setElegida(o)} disabled={ocupado} className={`${BOTON_FILA} !border-red-600 !text-red-700 dark:!text-red-400`}>Anular pago de esta orden</button>}
               </span>
             </li>
           ))}

@@ -95,7 +95,7 @@ export const TIPOS_POR_TRABAJO = {
 // CAJA: recibe el efectivo que entregan los técnicos (ver utils/caja); lee los pagos y escribe solo sus recepciones.
 // ADMINISTRACION: concilia los pagos que los clientes hacen por las órdenes (ve las órdenes en solo lectura y escribe solo esos pagos).
 // Cómo se muestra cada rol, con mayúscula inicial. El valor guardado en el perfil (y que usan las reglas) no cambia: PROMOTORA se ve "Ventas".
-const ETIQUETAS_ROL = { CAJA: 'Caja', ADMIN: 'Admin', USUARIO: 'Usuario', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Ventas', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración' };
+const ETIQUETAS_ROL = { CAJA: 'Caja', ADMIN: 'Admin', USUARIO: 'Usuario', TECNICO: 'Técnico', ALMACEN: 'Almacén', PROMOTORA: 'Ventas', FINANZAS: 'Finanzas', INFRAESTRUCTURA: 'Infraestructura', ADMINISTRACION: 'Administración', ADMIN_LECTURA: 'Admin solo lectura' };
 export const etiquetaRol = (rol) => ETIQUETAS_ROL[rol] || rol;
 
 // El módulo y el rol ADMINISTRACION (conciliar los pagos de los clientes). En false no hay menú, ni cuenta que crear, ni avisos; el técnico igual registra el pago de cada orden y
@@ -106,7 +106,7 @@ export const ADMINISTRACION_ACTIVA = true;
 // Al encenderla hay que poner antes en FECHA_INICIO_CAJA (utils/caja) el día en que se publica.
 export const CAJA_ACTIVA = false;
 
-export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA' };
+export const ROLES = { ADMIN: 'ADMIN', USUARIO: 'USUARIO', TECNICO: 'TECNICO', ALMACEN: 'ALMACEN', PROMOTORA: 'PROMOTORA', FINANZAS: 'FINANZAS', INFRAESTRUCTURA: 'INFRAESTRUCTURA', ADMINISTRACION: 'ADMINISTRACION', CAJA: 'CAJA', ADMIN_LECTURA: 'ADMIN_LECTURA' };
 
 // Firebase Auth requires an email-shaped identifier. Usuarios inician sesión solo
 // con su nombre de usuario; este dominio ficticio nunca recibe correos reales.

@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { etiquetaRol } from '../constants';
 import { useMemo, useState } from 'react';
 import { Banknote, RefreshCw } from 'lucide-react';
@@ -63,6 +64,7 @@ const GRUPOS_REPORTE = [
 // Pantalla de FINANZAS: pagar a los técnicos, el tabulador de precios y el reporte de lo pagado. No toca las órdenes: lo que guarda va en sus propias colecciones.
 // `onAbrirMenu`: cuando un administrador está aquí dentro del menú lateral, el botón ☰ que lo abre en el celular.
 export default function FinanzasApp({ auth, onAbrirMenu }) {
+  const soloLectura = useSoloLectura();
   const { firebaseUser, currentUserName, currentUser, role, handleLogout } = auth;
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
@@ -96,7 +98,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // La tasa BCV del dólar, para mostrar los bolívares y pagar (cada pago guarda la de su momento). Se guardan las de los últimos 7 días y se puede pagar con la de un día anterior
   // (el martes con la del lunes): `diaTasa` es el día elegido (null: la más reciente) y `tasa` la de ese día; sin historial (no llegó ni de la API ni de lo guardado) es la de ahora.
   const bcv = useTasaDolar();
-  const tasas = useTasasDolar(firebaseUser, currentUser, bcv);
+  const tasas = useTasasDolar(firebaseUser, currentUser, bcv, soloLectura);
   const [diaTasa, setDiaTasa] = useState(null);
   const tasaElegida = opcionElegida(tasas.opciones, diaTasa);
   const tasa = tasaElegida ? tasaElegida.tasa : bcv.tasa;
@@ -310,10 +312,10 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
               )}
               {seccion === 'CLIENTES' && <PagosClientes cobros={cobrosClientes} pagos={pagosClientes} rango={rango} tecnico={tecnico} />}
               {seccion === 'PRECIOS' && (
-                <div className="grid gap-10 xl:grid-cols-2 xl:gap-8 xl:items-start">
+                <fieldset disabled={soloLectura} className="min-w-0 grid gap-10 xl:grid-cols-2 xl:gap-8 xl:items-start">
                   <TabuladorPrecios tasa={tasa} tarifas={finanzas.tarifas} tarifasCargadas={finanzas.tarifasCargadas} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarTarifas} />
                   <TabuladorAdicionales tasa={tasa} items={finanzas.itemsPagoAdicional} cargado={finanzas.catalogoCargado} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarItemsAdicionales} />
-                </div>
+                </fieldset>
               )}
               {seccion === 'REPORTE' && <ResumenPagado resumen={pagado} rango={rango} ordenesPagadas={yaPagadas} tarifas={finanzas.tarifas} tasa={tasa} />}
               </div>

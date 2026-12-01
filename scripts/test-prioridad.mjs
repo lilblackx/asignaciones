@@ -51,7 +51,7 @@ check('el deslizamiento solo corre en PC y respeta "reducir movimiento"', [/min-
 check('la tabla de PC lo usa y marca sus filas', [/useDeslizarPreFinalizadas\(cuerpo, filteredTickets\)/.test(tabla), /data-fila=\{ticket\.id\}/.test(tabla), /<tbody ref=\{cuerpo\}>/.test(tabla)], [true, true, true]);
 const hook = readFileSync(new URL('../src/hooks/useFilteredTickets.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
-check('solo la oficina (ADMIN y USUARIO) ve las pre-finalizadas arriba; el técnico no', [/preFinalizadasArriba: canEditTickets/.test(app), /if \(preFinalizadasArriba\) result = preFinalizadasPrimero\(result\)/.test(hook)], [true, true]);
+check('solo la oficina (ADMIN y USUARIO) ve las pre-finalizadas arriba; el técnico no', [/preFinalizadasArriba: veOficina/.test(app) && /const veOficina = canEditTickets || soloLectura;/.test(app), /if \(preFinalizadasArriba\) result = preFinalizadasPrimero\(result\)/.test(hook)], [true, true]);
 check('si se pide otro orden (técnico, tipo, programadas) manda ese orden', /!\['TECNICO', 'TIPO_TRABAJO', 'PROGRAMADA'\]\.includes\(sortBy\)\) \{\s+result = prioritariasPrimero\(result\);\s+if \(preFinalizadasArriba\)/.test(hook), true);
 
 // --- Aviso al técnico ---

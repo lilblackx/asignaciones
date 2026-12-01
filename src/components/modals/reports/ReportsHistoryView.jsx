@@ -9,6 +9,7 @@ import EstadoVacio from '../../EstadoVacio';
 import ResumenCifras from '../../finanzas/ResumenCifras';
 import { TITULO_SECCION } from '../../estilos';
 import { oracion } from '../../../utils/oracion';
+import { useSoloLectura } from '../../../utils/contextoSoloLectura';
 
 function todayIsoDate() {
   const d = new Date();
@@ -60,6 +61,7 @@ function FilaCierre({ rep, onViewReport }) {
 //   resumenHoy: { finalizadas, canceladas, porCompletar, abiertas } (utils/resumenCierre). buscador: el campo para buscar en el archivo;
 //   resultadosBusqueda: lo que encontró (si hay algo escrito), que ocupa el lugar de la lista de cierres.
 export default function ReportsHistoryView({ reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onRequestCierre, onViewReport, isAdmin, usuario, resumenHoy, buscador = null, resultadosBusqueda = null }) {
+  const soloLectura = useSoloLectura();
   const hacerCierre = () => onRequestCierre(todayIsoDate());
   const r = resumenHoy || { finalizadas: 0, canceladas: 0, porCompletar: 0, abiertas: 0 };
   return (
@@ -76,12 +78,12 @@ export default function ReportsHistoryView({ reports, hasMoreReports, isLoadingR
           ]}
         />
         {/* En PC el botón está en el encabezado; aquí queda en pantallas angostas. */}
-        <AccionesEncabezado
+        {!soloLectura && <AccionesEncabezado
           className="w-full"
           encabezado={<Boton variante="principal" icono={Archive} onClick={hacerCierre}>Hacer el cierre</Boton>}
         >
           <Boton variante="principal" tamano="grande" icono={Archive} onClick={hacerCierre} className="w-full">Hacer el cierre</Boton>
-        </AccionesEncabezado>
+        </AccionesEncabezado>}
       </section>
 
       <CierreAutomaticoConfig isAdmin={isAdmin} usuario={usuario} />

@@ -1,3 +1,4 @@
+import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crosshair, LocateFixed, MapPin, Maximize2, Minimize2, Settings, Users } from 'lucide-react';
 import Boton from './Boton';
@@ -50,6 +51,7 @@ function useDescarte(ids, presentes, cargado, descartar, coleccion) {
 
 // `tickets`: las órdenes activas, para dibujar las rutas del día; `rutasActivas`: la función Ruta del día de Configuración (sin ella no hay casilla de rutas).
 export default function UbicacionView({ firebaseUser, technicians, tickets, usuario, encendida, cargada, rutasActivas, setToastMsg }) {
+  const soloLectura = useSoloLectura();
   const { solicitudes, ubicaciones, ultimas, cargado, error, pedir, detener, descartar } = useUbicacionTecnicos(firebaseUser, encendida, usuario);
   // Un reloj de un segundo, solo con el módulo abierto: el "hace 12 s" y el tiempo que falta.
   const [ahora, setAhora] = useState(() => Date.now());
@@ -57,8 +59,8 @@ export default function UbicacionView({ firebaseUser, technicians, tickets, usua
   const [ocupado, setOcupado] = useState(null);
 
   // Lo que no debe quedar guardado se borra al abrir el módulo: una posición sin solicitud (el teléfono se cerró antes de borrarla) y una última ubicación de más de 24 horas.
-  useDescarte(JSON.stringify(posicionesHuerfanas(solicitudes, ubicaciones, ahora)), ubicaciones, cargado, descartar, 'ubicaciones');
-  useDescarte(JSON.stringify(ultimasViejas(ultimas, ahora)), ultimas, cargado, descartar, 'ultimaUbicacion');
+  useDescarte(JSON.stringify(posicionesHuerfanas(solicitudes, ubicaciones, ahora)), ubicaciones, cargado && !soloLectura, descartar, 'ubicaciones');
+  useDescarte(JSON.stringify(ultimasViejas(ultimas, ahora)), ultimas, cargado && !soloLectura, descartar, 'ultimaUbicacion');
   const [enfoque, setEnfoque] = useState({ id: null, vez: 0 });
   const [centrarVez, setCentrarVez] = useState(0);
   const [verRutas, setVerRutas] = useState(false);
@@ -166,7 +168,7 @@ export default function UbicacionView({ firebaseUser, technicians, tickets, usua
                     </p>
                   )}
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {fila.vigente
+                    {soloLectura ? null : fila.vigente
                       ? <Boton variante="peligro" tamano="compacto" className="max-lg:min-h-11" disabled={ocupado === fila.id} onClick={() => detenerA(fila)}>Detener</Boton>
                       : <Boton variante="principal" tamano="compacto" className="max-lg:min-h-11" icono={LocateFixed} disabled={ocupado === fila.id || !cargado} onClick={() => pedirA(fila)}>{fila.estado === ESTADOS.NINGUNA ? 'Pedir ubicación' : 'Pedir de nuevo'}</Boton>}
                     {conPunto && <Boton variante="secundario" tamano="compacto" className="max-lg:min-h-11" icono={Crosshair} onClick={() => irA(fila)}>Ver en el mapa</Boton>}
