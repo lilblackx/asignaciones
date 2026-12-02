@@ -8,7 +8,7 @@ import { ALMACEN_RECIBE_EQUIPOS, TIPOS_DE_EQUIPO } from '../constants.js';
 
 // Desde qué día (Caracas) pasan por Almacén las órdenes: las finalizadas desde entonces. Debe ser el día en que se publica: con una fecha anterior, las que ya esperaban en Revisión quedarían
 // frenadas. Para probar con otra fecha en local: VITE_ALMACEN_DESDE=AAAA-MM-DD en .env.development.local.
-export const FECHA_INICIO_ALMACEN = import.meta.env?.VITE_ALMACEN_DESDE ?? '2026-12-01';
+export const FECHA_INICIO_ALMACEN = import.meta.env?.VITE_ALMACEN_DESDE ?? '2026-12-02';
 // La pantalla muestra lo de los últimos DIAS_DE_ALMACEN días.
 export const DIAS_DE_ALMACEN = 60;
 export const MAX_MOTIVO_ALMACEN = 300;
