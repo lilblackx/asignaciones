@@ -3,6 +3,7 @@ import { useCopiado } from '../../hooks/useCopiado';
 import { CAMPOS_POR_TIPO, TITULO_POR_TIPO, nombreForma, textoForma, textoTodasLasFormas } from '../../utils/formasPago';
 import { ICONO_POR_TIPO } from './formasPagoIconos';
 import { TARJETA_SECCION, TITULO_TARJETA } from '../estilos';
+import Dato from '../Dato';
 
 // Fila "etiqueta + valor + botón copiar". `id` identifica cuál se copió para
 // mostrar el check un instante; `contexto` distingue los botones de cada tarjeta
@@ -11,18 +12,21 @@ function FilaCopiable({ id, etiqueta, contexto, valor, copiado, onCopiar }) {
   if (!valor) return null;
   const esteCopiado = copiado === id;
   return (
-    <div className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-b-0">
-      <div className="min-w-0">
-        <div className="text-etiqueta font-bold text-muted-foreground">{etiqueta}</div>
-        <div className="text-sm font-black text-foreground font-mono break-words">{valor}</div>
-      </div>
-      <BotonCopiarDato
-        copiado={esteCopiado}
-        onClick={() => onCopiar(id, valor, `${etiqueta} copiado.`)}
-        etiqueta={`Copiar ${etiqueta} de ${contexto}`}
-        titulo={`Copiar ${etiqueta}`}
-      />
-    </div>
+    <Dato
+      fila
+      mono
+      etiqueta={etiqueta}
+      accion={(
+        <BotonCopiarDato
+          copiado={esteCopiado}
+          onClick={() => onCopiar(id, valor, `${etiqueta} copiado.`)}
+          etiqueta={`Copiar ${etiqueta} de ${contexto}`}
+          titulo={`Copiar ${etiqueta}`}
+        />
+      )}
+    >
+      {valor}
+    </Dato>
   );
 }
 

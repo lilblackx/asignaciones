@@ -9,18 +9,9 @@ import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, partesDePago, textoPago } 
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
+import Dato from '../Dato';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
-
-function Dato({ etiqueta, children }) {
-  if (!children && children !== 0) return null;
-  return (
-    <div className="min-w-0">
-      <p className={ETIQUETA}>{etiqueta}</p>
-      <p className="text-sm font-bold text-foreground break-words">{children}</p>
-    </div>
-  );
-}
 
 // Un pago que el técnico registró (historial: desde que los cobros pasaron a Administración ya no se registran pagos), con todos sus datos y en solo lectura. Lo ve Finanzas, siempre como "Registrado".
 export default function PagoRegistradoModal({ pago, onClose }) {

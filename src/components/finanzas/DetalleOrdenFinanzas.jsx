@@ -21,20 +21,11 @@ import { fotosVisibles } from '../../utils/detallesOrden';
 import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
+import Dato from '../Dato';
 
 // El detalle de una orden que se le paga al técnico: quién es el cliente, qué trabajo fue, cómo se cobró y con qué precio se le paga. Solo lectura.
 // Una fila del registro de VN y TA (item.registro) no es una orden: muestra el código, el trabajo, la fecha, quién la registró y la observación.
 const ETIQUETA = 'text-xs font-bold text-muted-foreground';
-const VALOR = 'text-sm text-foreground mt-0.5 break-words';
-
-function Dato({ etiqueta, children }) {
-  return (
-    <div className="min-w-0">
-      <p className={ETIQUETA}>{etiqueta}</p>
-      <p className={VALOR}>{children || '-'}</p>
-    </div>
-  );
-}
 
 // Qué tipo de avería fue, porque el precio cambia según el tipo (ver el tabulador de precios).
 const TIPO_DE_AVERIA = { MUDANZA_INTERNA: 'Mudanza interna', MUDANZA_EXTERNA: 'Mudanza externa', RECABLEADO: 'Recableado', LOW_SIGNAL: 'Low signal', CAMBIO_EQUIPO: 'Cambio de equipo' };
@@ -73,21 +64,21 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
           <p className="text-lg font-bold text-foreground break-words -mb-1">{orden.nombre || 'Sin nombre'} <InsigniaJM orden={orden} className="ml-1" /></p>
           {registro ? (
             <div className="grid grid-cols-2 gap-4">
-              <Dato etiqueta="Trabajo realizado">{TRABAJOS_VNTA[registro.trabajo]?.nombre}</Dato>
-              <Dato etiqueta="Técnico que apoyó">{legible(registro.tecnico)}</Dato>
-              <Dato etiqueta="Fecha">{fechaLegible(registro.fecha)}</Dato>
-              <Dato etiqueta="Registrado por">{registro.operador}</Dato>
+              <Dato vacio="-" etiqueta="Trabajo realizado">{TRABAJOS_VNTA[registro.trabajo]?.nombre}</Dato>
+              <Dato vacio="-" etiqueta="Técnico que apoyó">{legible(registro.tecnico)}</Dato>
+              <Dato vacio="-" etiqueta="Fecha">{fechaLegible(registro.fecha)}</Dato>
+              <Dato vacio="-" etiqueta="Registrado por">{registro.operador}</Dato>
             </div>
           ) : (
           <div className="grid grid-cols-2 gap-4">
-            <Dato etiqueta="Cliente">{orden.nombre}</Dato>
-            <Dato etiqueta="Cédula">{formatearCedula(orden.cedula, orden.tipoDocumento)}</Dato>
-            <Dato etiqueta="Técnico">{legible(orden.tecnico)}</Dato>
-            <Dato etiqueta="Terminada">{terminada ? fechaHoraLegible(terminada) : ''}</Dato>
-            <Dato etiqueta="Trabajo">{trabajo}</Dato>
-            <Dato etiqueta="Tipo de visita">{etiquetaTipoVisita(orden.tipoVisita)}</Dato>
-            {textoCobro(orden) && <Dato etiqueta="Cobro al cliente">{textoCobro(orden)}</Dato>}
-            <Dato etiqueta="Dirección">{orden.direccion}</Dato>
+            <Dato vacio="-" etiqueta="Cliente">{orden.nombre}</Dato>
+            <Dato vacio="-" etiqueta="Cédula">{formatearCedula(orden.cedula, orden.tipoDocumento)}</Dato>
+            <Dato vacio="-" etiqueta="Técnico">{legible(orden.tecnico)}</Dato>
+            <Dato vacio="-" etiqueta="Terminada">{terminada ? fechaHoraLegible(terminada) : ''}</Dato>
+            <Dato vacio="-" etiqueta="Trabajo">{trabajo}</Dato>
+            <Dato vacio="-" etiqueta="Tipo de visita">{etiquetaTipoVisita(orden.tipoVisita)}</Dato>
+            {textoCobro(orden) && <Dato vacio="-" etiqueta="Cobro al cliente">{textoCobro(orden)}</Dato>}
+            <Dato vacio="-" etiqueta="Dirección">{orden.direccion}</Dato>
           </div>
           )}
 
@@ -132,7 +123,7 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
             <Aviso key={a.id} nivel="info" titulo={`Descuento por garantía: − ${dolares(a.monto)}`}>Por la garantía {a.codigo || 's/c'} hecha por {a.a}. A esta orden le quedan {dolares(Math.max(0, precio - a.monto))} de los {dolares(precio)}.{Number(a.aplicado) > 0 ? ` Ya se descontó ${dolares(a.aplicado)} en un pago.` : ''}</Aviso>
           ))}
 
-          {orden.observacion && <Dato etiqueta="Observación">{orden.observacion}</Dato>}
+          {orden.observacion && <Dato vacio="-" etiqueta="Observación">{orden.observacion}</Dato>}
     </VentanaFinanzas>
   );
 }

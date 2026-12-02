@@ -30,37 +30,12 @@ import { fotosVisibles } from '../../utils/detallesOrden';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import { fallaVisible } from '../../utils/fallaVisible';
-import { ICONO_TARJETA, TARJETA_SECCION, TITULO_TARJETA } from '../estilos';
 import { oracion } from '../../utils/oracion';
+import Dato from '../Dato';
+import Seccion from '../Seccion';
 
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const fechaProgramada = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y && m && d ? `${d}/${m}/${y}` : ''; };
-
-// Tarjeta de una sección: el mismo fondo suave y título (ver estilos) que las tarjetas de valores del cliente y de formas de pago.
-function Seccion({ icono: Icono, titulo, acciones, children }) {
-  return (
-    <section aria-label={titulo} className={TARJETA_SECCION}>
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <h3 className={TITULO_TARJETA}>
-          <Icono className={ICONO_TARJETA} aria-hidden="true" /> {titulo}
-        </h3>
-        {acciones}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-// Un dato: etiqueta chica arriba y el valor debajo. Sin valor no se muestra.
-function Dato({ etiqueta, children }) {
-  if (children === undefined || children === null || children === '' || children === false) return null;
-  return (
-    <div className="py-2 border-b border-border last:border-b-0 min-w-0">
-      <div className="text-etiqueta font-bold text-muted-foreground">{etiqueta}</div>
-      <div className="text-sm font-bold text-foreground break-words">{children}</div>
-    </div>
-  );
-}
 
 const ENLACE = 'relative inline-flex items-center gap-1 max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-3 text-sky-700 dark:text-sky-400 underline decoration-dotted underline-offset-2 hover:decoration-solid';
 
@@ -106,21 +81,21 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
           {verRevision && <AprobacionSinDetalles orden={ticket} />}
 
           {verCobro && (
-            <Seccion icono={Landmark} titulo="Cobro al cliente">
+            <Seccion variante="tarjeta" icono={Landmark} titulo="Cobro al cliente">
               <CobroClienteDetalle ticketId={ticket.id} />
             </Seccion>
           )}
 
-          <Seccion icono={User} titulo={esValidacionNap(ticket.tipoTrabajo) && !ticket.cedula ? 'Lugar' : 'Cliente'}>
-            <Dato etiqueta="Nombre">{ticket.nombre}</Dato>
-            <Dato etiqueta="Cédula / RIF">
+          <Seccion variante="tarjeta" icono={User} titulo={esValidacionNap(ticket.tipoTrabajo) && !ticket.cedula ? 'Lugar' : 'Cliente'}>
+            <Dato fila etiqueta="Nombre">{ticket.nombre}</Dato>
+            <Dato fila etiqueta="Cédula / RIF">
               {ticket.cedula && (
                 <a href={buildSmartOltUrl(ticket.cedula, ticket.tipoDocumento)} target="_blank" rel="noopener noreferrer" title="Buscar cliente en SmartOLT" className={ENLACE}>
                   {formatCedula(ticket.cedula, ticket.tipoDocumento)} <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                 </a>
               )}
             </Dato>
-            <Dato etiqueta="Teléfono">
+            <Dato fila etiqueta="Teléfono">
               {ticket.telefono && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span>{ticket.telefono}</span>
@@ -129,8 +104,8 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
                 </div>
               )}
             </Dato>
-            <Dato etiqueta="Dirección">{ticket.direccion}</Dato>
-            <Dato etiqueta="Ubicación">
+            <Dato fila etiqueta="Dirección">{ticket.direccion}</Dato>
+            <Dato fila etiqueta="Ubicación">
               {(enlaceUbicacion || enlaceNap) && (
                 <div className="flex flex-wrap gap-3">
                   {enlaceUbicacion && <a href={enlaceUbicacion} target="_blank" rel="noopener noreferrer" className={ENLACE}><Navigation className="w-3.5 h-3.5" aria-hidden="true" /> Cómo llegar</a>}
@@ -140,47 +115,47 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             </Dato>
           </Seccion>
 
-          <Seccion icono={Wrench} titulo="Orden">
-            <Dato etiqueta="Técnico">{legible(ticket.tecnico || '')}</Dato>
-            <Dato etiqueta="Promotor">{promotora}</Dato>
-            <Dato etiqueta="Creada">{[fechaHora(ticket.createdAt) || ticket.fecha, (ticket.creadoNombre || ticket.creado) && `por ${ticket.creadoNombre || ticket.creado}`].filter(Boolean).join(' · ')}</Dato>
-            <Dato etiqueta="Programada para">{fechaProgramada(ticket.fechaProgramada)}</Dato>
-            <Dato etiqueta="Finalizada">{fechaHora(ticket.finalizadoEn)}</Dato>
-            <Dato etiqueta="Prioridad">{ticket.prioridadAlta && 'Alta'}</Dato>
-            {instalacion && ticket.costoInstalacion > 0 && <Dato etiqueta="Monto de la instalación">{textoCostoDeOrden(ticket)}</Dato>}
-            {instalacion && ticket.planNombre && !(ticket.costoInstalacion > 0) && <Dato etiqueta="Plan">{ticket.planNombre}</Dato>}
-            {instalacion && <Dato etiqueta="Nota del monto">{ticket.costoNota}</Dato>}
-            <Dato etiqueta="Cobro resultante">{cobro}</Dato>
+          <Seccion variante="tarjeta" icono={Wrench} titulo="Orden">
+            <Dato fila etiqueta="Técnico">{legible(ticket.tecnico || '')}</Dato>
+            <Dato fila etiqueta="Promotor">{promotora}</Dato>
+            <Dato fila etiqueta="Creada">{[fechaHora(ticket.createdAt) || ticket.fecha, (ticket.creadoNombre || ticket.creado) && `por ${ticket.creadoNombre || ticket.creado}`].filter(Boolean).join(' · ')}</Dato>
+            <Dato fila etiqueta="Programada para">{fechaProgramada(ticket.fechaProgramada)}</Dato>
+            <Dato fila etiqueta="Finalizada">{fechaHora(ticket.finalizadoEn)}</Dato>
+            <Dato fila etiqueta="Prioridad">{ticket.prioridadAlta && 'Alta'}</Dato>
+            {instalacion && ticket.costoInstalacion > 0 && <Dato fila etiqueta="Monto de la instalación">{textoCostoDeOrden(ticket)}</Dato>}
+            {instalacion && ticket.planNombre && !(ticket.costoInstalacion > 0) && <Dato fila etiqueta="Plan">{ticket.planNombre}</Dato>}
+            {instalacion && <Dato fila etiqueta="Nota del monto">{ticket.costoNota}</Dato>}
+            <Dato fila etiqueta="Cobro resultante">{cobro}</Dato>
             {/* Sin datos del técnico todavía, la NAP que dice la plantilla se ve aquí. */}
-            {!hayDatosTecnico && <Dato etiqueta="NAP">{ticket.nap}</Dato>}
+            {!hayDatosTecnico && <Dato fila etiqueta="NAP">{ticket.nap}</Dato>}
           </Seccion>
 
           {datosNapDe(ticket) && (
-            <Seccion icono={Cable} titulo="Validación de NAP">
+            <Seccion variante="tarjeta" icono={Cable} titulo="Validación de NAP">
               <DatosValidacionNap ticket={ticket} />
             </Seccion>
           )}
 
           {hayDatosTecnico && !datosNapDe(ticket) && (
-            <Seccion icono={Cable} titulo="Lo que cargó el técnico">
-              <Dato etiqueta="NAP y puerto">{napConPuerto(ticket.nap, datos.puerto)}</Dato>
-              <Dato etiqueta="Serial">{datos.serial}</Dato>
-              <Dato etiqueta="VLAN">{datos.vlan}</Dato>
-              <Dato etiqueta="VLAN configurada">{ticket.vlanVisita}</Dato>
-              <Dato etiqueta="Metraje del drop">{datos.metrajeExistente === true ? 'Existente' : datos.metraje && textoMetrajeConMarcas(datos.metraje, datos)}</Dato>
-              <Dato etiqueta="Posteadura">{datos.posteadura?.length ? datos.posteadura.join(', ') : ''}</Dato>
-              <Dato etiqueta="Puertos disponibles">{datos.puertosDisponibles}</Dato>
-              <Dato etiqueta="Conectores">{conectores && <InsigniasConectoresInstalacion conectores={datos.conectores} />}</Dato>
-              <Dato etiqueta="Potencia">{ticket.potenciaDbm != null && `${ticket.potenciaDbm} dBm`}</Dato>
+            <Seccion variante="tarjeta" icono={Cable} titulo="Lo que cargó el técnico">
+              <Dato fila etiqueta="NAP y puerto">{napConPuerto(ticket.nap, datos.puerto)}</Dato>
+              <Dato fila etiqueta="Serial">{datos.serial}</Dato>
+              <Dato fila etiqueta="VLAN">{datos.vlan}</Dato>
+              <Dato fila etiqueta="VLAN configurada">{ticket.vlanVisita}</Dato>
+              <Dato fila etiqueta="Metraje del drop">{datos.metrajeExistente === true ? 'Existente' : datos.metraje && textoMetrajeConMarcas(datos.metraje, datos)}</Dato>
+              <Dato fila etiqueta="Posteadura">{datos.posteadura?.length ? datos.posteadura.join(', ') : ''}</Dato>
+              <Dato fila etiqueta="Puertos disponibles">{datos.puertosDisponibles}</Dato>
+              <Dato fila etiqueta="Conectores">{conectores && <InsigniasConectoresInstalacion conectores={datos.conectores} />}</Dato>
+              <Dato fila etiqueta="Potencia">{ticket.potenciaDbm != null && `${ticket.potenciaDbm} dBm`}</Dato>
             </Seccion>
           )}
 
           {valoresGuardados(ticket) && <ValoresClienteTarjeta valores={ticket.valoresCliente} onCopy={onCopy} />}
 
           {(observacionDeOficina || ticket.observacionTecnico) && (
-            <Seccion icono={MessageSquareText} titulo="Observaciones">
-              <Dato etiqueta={observacionEsInterna(ticket) ? 'De la oficina (interna)' : 'De la oficina'}>{observacionDeOficina}</Dato>
-              <Dato etiqueta="Del técnico">{ticket.observacionTecnico}</Dato>
+            <Seccion variante="tarjeta" icono={MessageSquareText} titulo="Observaciones">
+              <Dato fila etiqueta={observacionEsInterna(ticket) ? 'De la oficina (interna)' : 'De la oficina'}>{observacionDeOficina}</Dato>
+              <Dato fila etiqueta="Del técnico">{ticket.observacionTecnico}</Dato>
             </Seccion>
           )}
 
@@ -188,7 +163,7 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
 
           {/* Solo la oficina ve las fotos (el técnico las corrige desde su lista) y se piden cuando esta sección entra en pantalla, no al abrir el detalle. */}
           {verCobro && fotosVisibles(ticket).length > 0 && (
-            <Seccion icono={Camera} titulo={fotosNapDe(ticket).length > 0 ? 'Fotos de la NAP' : 'Detalles de la orden (fotos)'}>
+            <Seccion variante="tarjeta" icono={Camera} titulo={fotosNapDe(ticket).length > 0 ? 'Fotos de la NAP' : 'Detalles de la orden (fotos)'}>
               <FotosDeOrden ticket={ticket} />
             </Seccion>
           )}
@@ -214,7 +189,7 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             </Seccion>
           )}
 
-          <Seccion icono={History} titulo="Historial">
+          <Seccion variante="tarjeta" icono={History} titulo="Historial">
             <div className="mt-2"><HistorialTimeline ticket={ticket} /></div>
           </Seccion>
         </div>

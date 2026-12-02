@@ -33,13 +33,9 @@ import PlanField from './PlanField';
 import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 import Campo from '../Campo';
+import Seccion from '../Seccion';
 
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
-// El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
-function Seccion({ primera = false, children }) {
-  return <h3 className={`col-span-2 sm:col-span-5 text-sm font-black text-foreground ${primera ? '' : 'pt-3 mt-1 border-t border-border'}`}>{children}</h3>;
-}
-
 export default function CreateTicketModal({ formData, handleCreateChange, handleCreateSubmit, verificarCodigoManual, technicians, tickets, reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], catalogoPlanes = CATALOGO_VACIO, onClose }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Los datos del pago cuando el cobro acordado es "Pagada" (el formulario de pago los entrega al guardar).
@@ -286,7 +282,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-5 gap-x-2 gap-y-3 content-start">
             {!esValidacion && (
             <>
-            <Seccion primera>Cliente</Seccion>
+            <Seccion variante="grupo" className="col-span-2 sm:col-span-5" primera>Cliente</Seccion>
             <CedulaField
               variant="create"
               wrapperClassName="col-span-2 sm:col-span-5 space-y-0.5"
@@ -351,7 +347,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>{esValidacion ? 'Escribe la zona o dirección de la NAP.' : 'Escribe la dirección del cliente.'}</p>}
             </Campo>
 
-            <Seccion>Trabajo</Seccion>
+            <Seccion variante="grupo" className="col-span-2 sm:col-span-5">Trabajo</Seccion>
             <TipoTrabajoField
               variant="create"
               wrapperClassName="col-span-1 sm:col-span-2 space-y-0.5"
@@ -466,7 +462,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               />
             )}
 
-            <Seccion>Ubicación y red</Seccion>
+            <Seccion variante="grupo" className="col-span-2 sm:col-span-5">Ubicación y red</Seccion>
             <Campo id="tk-nap" etiqueta="NAP" requisito="opcional" className="col-span-2 sm:col-span-5">
               <input id="tk-nap" type="text" maxLength="50" name="nap" value={formData.nap} onChange={handleCreateChange} className={CAMPO_ORDEN} />
             </Campo>

@@ -23,14 +23,10 @@ import PlanField from './PlanField';
 import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 import Campo from '../Campo';
+import Seccion from '../Seccion';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
-// El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
-function Seccion({ primera = false, children }) {
-  return <h3 className={`col-span-2 text-sm font-black text-foreground ${primera ? '' : 'pt-3 mt-1 border-t border-border'}`}>{children}</h3>;
-}
-
 const TIPOS_ITEMS = [{ value: '', label: 'Seleccione...' }, ...(TIPOS_POR_TRABAJO[TIPO_VENTA] || []).map((t) => ({ value: t, label: t }))];
 // "GERARDO MOLERO" -> "Gerardo Molero" (los técnicos se guardan en mayúsculas).
 const nombreBonito = (nombre) => nombre.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
@@ -134,12 +130,12 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
 
         <form onSubmit={enviar} onInvalidCapture={alInvalidar} onInput={() => { if (mensajeInvalido) setMensajeInvalido(''); }} className="flex flex-col min-h-0 flex-1">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 gap-x-2 gap-y-3 content-start">
-          <Seccion primera>Plantilla</Seccion>
+          <Seccion variante="grupo" className="col-span-2" primera>Plantilla</Seccion>
           <Campo id="nv-plantilla" etiqueta="Pégala completa y se llenan los datos" className="col-span-2">
             <textarea id="nv-plantilla" rows="4" value={form.plantillaOriginal} onChange={alPegar} className={`${CAMPO_ORDEN} font-mono`} placeholder="Pega aquí la plantilla tal como la enviaste..." />
           </Campo>
 
-          <Seccion>Cliente</Seccion>
+          <Seccion variante="grupo" className="col-span-2">Cliente</Seccion>
           <CedulaField variant="create" wrapperClassName="col-span-2 space-y-0.5" idPrefix="nv" tipoDocumento={form.tipoDocumento} cedula={form.cedula} onChange={cambiar} error={faltaCedula ? 'Escribe la cédula o el RIF del cliente.' : ''} />
           {duplicada && (
             <Aviso nivel="atencion" compact className="col-span-2">Ya hay una orden <strong>{oracion(duplicada.estado)}</strong> con esta cédula: <strong>{duplicada.codigo || 'S/C'}</strong> - {duplicada.nombre}. Puedes seguir si es otra venta.</Aviso>
@@ -155,7 +151,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             {faltaTelefono && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
           </Campo>
 
-          <Seccion>Venta</Seccion>
+          <Seccion variante="grupo" className="col-span-2">Venta</Seccion>
           <Campo id="nv-instalador" etiqueta="Instalador" nota="(de la plantilla; define el técnico)" className="col-span-2">
             <input id="nv-instalador" readOnly type="text" value={instalador} placeholder="Sin instalador" className={claseCampo('compacto', 'lectura')} />
             {tecnico ? (
@@ -218,7 +214,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             wrapperClassName="col-span-2"
           />
 
-          <Seccion>Ubicación y red</Seccion>
+          <Seccion variante="grupo" className="col-span-2">Ubicación y red</Seccion>
           <Campo id="nv-direccion" etiqueta="Dirección" requisito="obligatorio" className="col-span-2">
             <input id="nv-direccion" required type="text" maxLength="200" name="direccion" value={form.direccion} onChange={cambiar} aria-invalid={faltaDireccion ? 'true' : undefined} className={claseCampo('compacto', faltaDireccion ? 'error' : 'normal')} />
             {faltaDireccion && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
@@ -236,7 +232,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             {ubicacion.valor && <a href={ubicacion.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Probar enlace</a>}
           </Campo>
 
-          <Seccion>Observación</Seccion>
+          <Seccion variante="grupo" className="col-span-2">Observación</Seccion>
           <Campo id="nv-observacion" etiqueta="Observación" requisito="opcional" className="col-span-2">
             <textarea id="nv-observacion" rows="2" maxLength={MAX_OBSERVACION} name="observacion" value={form.observacion} onChange={cambiar} aria-describedby="nv-observacion-ayuda" className={CAMPO_ORDEN} placeholder="Ej.: el cliente prefiere que lo visiten en la tarde" />
             <p id="nv-observacion-ayuda" className="text-xs text-muted-foreground ml-1">Es interna: solo la ve la oficina (ni el técnico ni el cliente). No sale en el mensaje de WhatsApp.</p>

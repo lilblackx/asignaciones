@@ -18,19 +18,7 @@ import { esInstalacion } from '../../utils/instalacion';
 import { normalizarFormasPago } from '../../utils/formasPago';
 import { valoresGuardados } from '../../utils/valoresCliente';
 import { oracion } from '../../utils/oracion';
-
-function Dato({ icon: Icon, etiqueta, valor }) {
-  if (!valor) return null;
-  return (
-    <div className="flex items-start gap-2.5">
-      <Icon className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="text-etiqueta font-bold text-muted-foreground">{etiqueta}</p>
-        <p className="text-sm font-bold text-foreground break-words">{valor}</p>
-      </div>
-    </div>
-  );
-}
+import Dato from '../Dato';
 
 // Los pasos de la pantalla con `registro`, uno por vez: 'cobro' (el monto que se le informa al cliente), 'pago' (registrar lo que pagó el cliente, si todavía falta) y 'detalles' (las fotos del trabajo, solo de una
 // instalación finalizada que aún no las tiene: las demás órdenes no piden fotos). Lo que ya está hecho no sale como paso.
@@ -89,11 +77,11 @@ export default function CobroResultanteModal({ ticket, restantes = 0, formasPago
   const datosDeLaOrden = (
     <div className="px-5 py-4 space-y-3">
       <h3 className="text-base font-black text-foreground">Datos de la orden</h3>
-      <Dato icon={User} etiqueta="Cliente" valor={ticket.nombre} />
-      <Dato icon={Tag} etiqueta="Cédula" valor={ticket.cedula ? formatCedula(ticket.cedula, ticket.tipoDocumento) : ''} />
-      <Dato icon={Wrench} etiqueta="Trabajo" valor={[oracion(ticket.tipoTrabajo), ticket.falla].filter(Boolean).join(' - ')} />
-      <Dato icon={MapPin} etiqueta="Dirección" valor={ticket.direccion} />
-      <Dato icon={Tag} etiqueta="NAP / caja / puerto" valor={ticket.nap} />
+      <Dato icono={User} etiqueta="Cliente">{ticket.nombre}</Dato>
+      <Dato icono={Tag} etiqueta="Cédula">{ticket.cedula ? formatCedula(ticket.cedula, ticket.tipoDocumento) : ''}</Dato>
+      <Dato icono={Wrench} etiqueta="Trabajo">{[oracion(ticket.tipoTrabajo), ticket.falla].filter(Boolean).join(' - ')}</Dato>
+      <Dato icono={MapPin} etiqueta="Dirección">{ticket.direccion}</Dato>
+      <Dato icono={Tag} etiqueta="NAP / caja / puerto">{ticket.nap}</Dato>
     </div>
   );
 

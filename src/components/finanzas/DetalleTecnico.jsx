@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowLeft, ChevronDown, HandCoins, CheckCircle2, ListChecks, MinusCircle, PlusCircle } from 'lucide-react';
 import Colapsable from '../Colapsable';
 import { legible } from '../../utils/nombreTecnico';
-import { BOTON, BOTON_FILA, BOTON_GRANDE, CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { BOTON, BOTON_FILA, BOTON_GRANDE, CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE } from './estilos';
 import { aBs, agruparOrdenes, bolivares, conceptosSinTarifa, desglosePorConcepto, dolares, estadoDeAdelanto, estadoDeFila, fechaHoraLegiblePago, grupoDePago, textoDatosPago, textoGrupos, textoOrdenes, tienePorPagar } from '../../utils/finanzas';
 import { saldoAdelanto, sePuedeAnularAdelanto } from '../../utils/adelantos';
 import { estaProgramado, sePuedeAnularDescuento, textoCuota, textoDesde } from '../../utils/descuentos';
@@ -16,6 +16,7 @@ import EstadoVacio from '../EstadoVacio';
 import PagoDelCliente from '../PagoDelCliente';
 import OrdenesDelPago from './OrdenesDelPago';
 import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
+import Seccion from '../Seccion';
 
 // Todo lo de un técnico en una sola pantalla, sin cajas: cuánto se le debe (en grande), lo que se paga por concepto con cantidad, precio y subtotal en $ y Bs, los adelantos,
 // las órdenes en los grupos de los reportes, y sus pagos, adelantos y descuentos del periodo. "Pagar", "Adelanto" y "Descuento" abren su formulario en esta misma pantalla.
@@ -49,16 +50,6 @@ function FilaDescuento({ d, hoy, tasa, ocupado, onAnular }) {
         {!soloLectura && sePuedeAnularDescuento(d) && <button type="button" onClick={() => onAnular(d)} disabled={ocupado} className={BOTON_FILA}>Anular</button>}
       </span>
     </li>
-  );
-}
-
-function Seccion({ titulo, nota, children }) {
-  return (
-    <section className="pt-4 border-t border-input">
-      <h3 className={TITULO_SECCION}>{titulo}</h3>
-      {nota && <p className={`${TEXTO_SUAVE} mt-0.5`}>{nota}</p>}
-      <div className="mt-3">{children}</div>
-    </section>
   );
 }
 

@@ -35,14 +35,10 @@ import { montoParaCampo } from '../../utils/montoCalculadora';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import Campo from '../Campo';
+import Seccion from '../Seccion';
 
 const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
-// El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
-function Seccion({ primera = false, children }) {
-  return <h3 className={`col-span-2 text-sm font-black text-foreground ${primera ? '' : 'pt-3 mt-1 border-t border-border'}`}>{children}</h3>;
-}
-
 export default function EditTicketModal({ editingTicket, handleEditChange, handleEditSubmit, verificarCodigoManual, technicians, tickets = [], reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], catalogoPlanes = CATALOGO_VACIO, onClose, isTecnico = false, esAdmin = false }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Lo obligatorio lo exige el navegador (`required`), pero su burbuja no se parece al resto de la app: se cancela, el cursor va al primer campo con falta,
@@ -265,7 +261,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 gap-x-2 gap-y-3 content-start">
           {!sinCliente && (
           <>
-          <Seccion primera>Cliente</Seccion>
+          <Seccion variante="grupo" className="col-span-2" primera>Cliente</Seccion>
           <Campo id="ed-nombre" etiqueta="Nombre" requisito="obligatorio" className="col-span-2">
             <input id="ed-nombre" disabled={isTecnico} required type="text" maxLength="100" name="nombre" value={editingTicket.nombre || ''} onChange={handleEditChange} aria-invalid={veFalta(faltaNombre) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaNombre) ? 'error' : 'normal')} />
             {veFalta(faltaNombre) && <p role="alert" className={AVISO}>Escribe el nombre del cliente.</p>}
@@ -293,7 +289,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           </Campo>
           </>
           )}
-          <Seccion primera={sinCliente}>Trabajo</Seccion>
+          <Seccion variante="grupo" className="col-span-2" primera={sinCliente}>Trabajo</Seccion>
           <TipoTrabajoField
             variant="create"
             wrapperClassName="col-span-1 space-y-0.5"
@@ -401,7 +397,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
               <textarea id="ed-plantilla" rows="4" name="plantillaOriginal" value={editingTicket.plantillaOriginal || ''} onChange={handleEditChange} className={`${CAMPO_ORDEN} font-mono`} placeholder="Pega aquí la plantilla tal como la envió la promotora..." />
             </Campo>
           )}
-          <Seccion>Ubicación y red</Seccion>
+          <Seccion variante="grupo" className="col-span-2">Ubicación y red</Seccion>
           <Campo id="ed-direccion" etiqueta={sinCliente ? 'Zona o dirección' : 'Dirección'} requisito="obligatorio" className="col-span-2">
             <input id="ed-direccion" disabled={isTecnico} required type="text" maxLength="200" name="direccion" value={editingTicket.direccion || ''} onChange={handleEditChange} aria-invalid={veFalta(faltaDireccion) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaDireccion) ? 'error' : 'normal')} />
             {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
@@ -442,7 +438,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
               ticketMetros={ordenAlAbrir.metrosCable ?? null}
             />
           )}
-          <Seccion>{isTecnico ? 'Observaciones' : 'Cobro y observaciones'}</Seccion>
+          <Seccion variante="grupo" className="col-span-2">{isTecnico ? 'Observaciones' : 'Cobro y observaciones'}</Seccion>
           {isTecnico ? (
             // El técnico no cambia lo que escribió la oficina: lo lee, y escribe lo suyo aparte.
             <>

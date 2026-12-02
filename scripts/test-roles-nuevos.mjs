@@ -195,6 +195,14 @@ check('ninguna pantalla pinta una casilla a mano: todas usan el componente Casil
   recorrer(raiz);
   return sueltas;
 })(), []);
+// Un dato (etiqueta y valor) y una sección son componentes únicos (Dato y Seccion): ninguna pantalla define los suyos. La excepción es MaterialesModal, cuyo "Dato" es una cifra grande en una tarjeta (va con las cifras).
+check('ninguna pantalla define su propio Dato ni su propia Seccion', (() => {
+  const raiz = new URL('../src/', import.meta.url);
+  const sueltas = [];
+  const recorrer = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const ruta = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) recorrer(ruta); else if (e.name.endsWith('.jsx') && !['Dato.jsx', 'Seccion.jsx', 'MaterialesModal.jsx'].includes(e.name) && /^function (Dato|Seccion)\(/m.test(readFileSync(ruta, 'utf8'))) sueltas.push(e.name); } };
+  recorrer(raiz);
+  return sueltas;
+})(), []);
 // Las etiquetas de los campos son un solo componente (Campo). Excepciones: Casilla (su propia etiqueta), el login (su propio estilo de marca), la fila del tabulador de precios, la cuadrícula NAP/puerto (dos columnas alineadas por filas) y las etiquetas ocultas (sr-only).
 check('ninguna pantalla pinta la etiqueta de un campo a mano: todas usan el componente Campo', (() => {
   const raiz = new URL('../src/', import.meta.url);
