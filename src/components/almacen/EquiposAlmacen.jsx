@@ -24,6 +24,7 @@ import { diaDe } from '../../utils/totalesMes';
 import { legible } from '../../utils/nombreTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import Buscador from '../Buscador';
+import Insignia from '../Insignia';
 
 const textoOrdenes = (n) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
 const CABECERA = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3';
@@ -177,7 +178,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                         <p className="py-0.5"><TipoEquipo tipo={tipoPorRecibir(orden)} /></p>
                         <p className="text-xs text-muted-foreground">{queSeEntrega(orden)} · finalizada {cuando}</p>
                         {orden.serialEquipo && <p className="text-xs text-muted-foreground break-words">Instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
-                        {pendiente && dias > 0 && <p><span className={`${CHIP} bg-amber-400 text-black`}>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</span></p>}
+                        {pendiente && dias > 0 && <p><Insignia tono="ambar" fuerte>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia></p>}
                         {!pendiente && (
                           <p className={`flex items-start gap-1.5 text-xs font-bold ${recibo.diferencia ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
                             {recibo.diferencia ? <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />}

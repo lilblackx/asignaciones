@@ -6,6 +6,7 @@ import { estadisticasOperativas } from '../../../utils/estadisticasOperativas';
 import { cifrasEstadisticas } from '../../../utils/modelosReporte';
 import Cifras from './Cifras';
 import EstadoVacio from '../../EstadoVacio';
+import Insignia from '../../Insignia';
 
 // Los grupos de trabajo (ver utils/tiposDeTrabajo): suman exactamente el total. "Otros" solo sale si hay órdenes de un tipo que no está en ningún grupo.
 const TIPOS_PRODUCTIVIDAD = [['TODO', 'Todo'], ['INSTALACION', 'Instalaciones'], ['AVERIA', 'Averías'], ['VISITA', 'Visitas'], ['OTRO', 'Otros']];
@@ -97,7 +98,7 @@ export default function AnalyticsView({ ordenes, rango, tecnico, getTecnicoColor
                   <div className="text-xs font-bold text-foreground truncate">{nombre}</div>
                   <div className="text-etiqueta text-muted-foreground">C.I: {cedula}</div>
                 </div>
-                <span className="text-xs font-black bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2 py-1 rounded shrink-0 ml-2">{count} órdenes</span>
+                <Insignia tono="rojo" className="shrink-0 ml-2">{count} órdenes</Insignia>
               </div>
             ))}
           </div>

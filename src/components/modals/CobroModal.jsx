@@ -9,7 +9,7 @@ import Spinner from '../Spinner';
 import PagoDelCliente from '../PagoDelCliente';
 import CorregirPagoModal from './CorregirPagoModal';
 import TelefonoAccion from '../TelefonoAccion';
-import { CAMPO_FORMULARIO, claseSelector } from '../estilos';
+import { CAMPO_FORMULARIO, claseSelector, colorInsignia } from '../estilos';
 import { formatCedula } from '../../utils/ticketDisplay';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import { ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, MENSAJE_SIN_PAGO_DEL_TECNICO, diasEsperando, faltaElPagoDelTecnico, textoDeCobro, textoParaCopiar } from '../../utils/cobrosClientes';
@@ -22,7 +22,7 @@ import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import Campo from '../Campo';
 import Dato from '../Dato';
 
-const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
+const CLASE_ESTADO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const textoDeMonto = (m) => (m ? textoMonto(formatoMontoBs(Number(m.monto)), m.moneda) : 'sin cobro');
 

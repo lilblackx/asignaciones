@@ -10,6 +10,7 @@ import ResumenCifras from '../../finanzas/ResumenCifras';
 import { TITULO_SECCION } from '../../estilos';
 import { oracion } from '../../../utils/oracion';
 import { useSoloLectura } from '../../../utils/contextoSoloLectura';
+import Insignia from '../../Insignia';
 
 function todayIsoDate() {
   const d = new Date();
@@ -33,7 +34,7 @@ function FilaCierre({ rep, onViewReport }) {
         <p className="text-sm font-black text-foreground">
           {rep.fechaCierre}
           {rep.horaCierre && <span className="font-bold text-muted-foreground"> · {rep.horaCierre}</span>}
-          {rep.tipoReporte === 'CANCELADOS' && <span className="ml-1.5 text-etiqueta font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300">Solo canceladas</span>}
+          {rep.tipoReporte === 'CANCELADOS' && <Insignia tono="rojo" className="ml-1.5">Solo canceladas</Insignia>}
         </p>
         <p className="text-xs font-bold text-muted-foreground">
           {rep.operador ? `Por ${rep.operador}` : 'Cierre'}

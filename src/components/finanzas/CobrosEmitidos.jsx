@@ -6,7 +6,7 @@ import Boton from '../Boton';
 import CobroModal from '../modals/CobroModal';
 import PagoDelCliente from '../PagoDelCliente';
 import { pagoVisibleEnFinanzas } from '../../utils/pagoEnOrden';
-import { TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { TARJETA, TEXTO_SUAVE, TITULO_SECCION, colorInsignia } from './estilos';
 import { etiquetaRango } from '../../utils/periodoReporte';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import EstadoVacio from '../EstadoVacio';
@@ -17,7 +17,7 @@ import {
   ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, cobrosDelPeriodo, filtrarCobros, resumenCobros, textoDeCobro, tieneCambioDeMonto,
 } from '../../utils/cobrosClientes';
 
-const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
+const CLASE_ESTADO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const monto = (m, moneda) => textoMonto(formatoMontoBs(Number(m) || 0), moneda);
 const FILTROS_ESTADO = [{ valor: 'TODOS', etiqueta: 'Todos' }, { valor: ESTADO_COBRO.PENDIENTE, etiqueta: 'Pendientes' }, { valor: ESTADO_COBRO.CARGADO, etiqueta: 'Cargados' }];

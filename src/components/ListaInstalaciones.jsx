@@ -7,6 +7,7 @@ import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { legible } from '../utils/nombreTecnico';
 import { textoCostoDeOrden } from '../utils/planes';
+import Insignia from './Insignia';
 
 // Las mismas órdenes que las tarjetas (TarjetaInstalacion), en modo lista: una fila por orden, más compacta, para ver muchas de un vistazo.
 // En pantallas anchas es una tabla; en el celular, filas apiladas con lo esencial. Solo lectura; "Ver plantilla" como en la tarjeta (el copiado está dentro de esa ventana).
@@ -46,10 +47,10 @@ function Avisos({ d }) {
   return (
     <>
       {d.atraso && (
-        <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-etiqueta font-bold ${d.atraso.nivel === 'urgente' ? 'bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200'}`}>
+        <Insignia tono={d.atraso.nivel === 'urgente' ? 'rojo' : 'ambar'}>
           <AlarmClock className="w-3 h-3 shrink-0" aria-hidden="true" />
           {d.atraso.que} · {d.atraso.dias === 1 ? '1 día' : `${d.atraso.dias} días`}
-        </span>
+        </Insignia>
       )}
       {d.programada && (
         <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-etiqueta font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">

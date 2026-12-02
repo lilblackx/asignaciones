@@ -7,7 +7,7 @@ import BuscadorOrden from '../BuscadorOrden';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import SelectMenu from '../SelectMenu';
 import Colapsable from '../Colapsable';
-import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE } from '../finanzas/estilos';
+import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, colorInsignia } from '../finanzas/estilos';
 import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
@@ -31,10 +31,10 @@ import Campo from '../Campo';
 // resuelve en su propio formulario: se elige la orden original de la que se descuenta y el monto, o se deja sin descuento con un motivo. Una garantía sin resolver no se puede aprobar.
 // `onAccion(item, accion, { motivo, correccion })` devuelve true si se guardó; `onDeshacer(item)`; `onVerOrden(item)`.
 const CHIP_ESTADO = {
-  PENDIENTE: 'bg-amber-400 text-black',
-  APROBADA: 'bg-emerald-700 text-white',
-  RETENIDA: 'bg-sky-700 text-white',
-  EXCLUIDA: 'bg-red-600 text-white',
+  PENDIENTE: colorInsignia('ambar', true),
+  APROBADA: colorInsignia('verde', true),
+  RETENIDA: colorInsignia('cielo', true),
+  EXCLUIDA: colorInsignia('rojo', true),
 };
 
 // `ordenesBusqueda`: las órdenes entre las que se busca la original; `precioOrigen(id)`: lo que cobra esa original (null si no se sabe); `tecnicoDe(orden)`: su técnico efectivo en la revisión.

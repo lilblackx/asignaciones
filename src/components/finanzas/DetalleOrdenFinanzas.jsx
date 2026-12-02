@@ -2,7 +2,7 @@ import DatosValidacionNap from '../DatosValidacionNap';
 import { datosNapDe } from '../../utils/validacionNap';
 import { ClipboardList } from 'lucide-react';
 import VentanaFinanzas from './VentanaFinanzas';
-import { BOTON } from './estilos';
+import { BOTON, colorInsignia } from './estilos';
 import { formatearCedula } from '../../utils/cedula';
 import { estaExonerado, monedaDe, textoMonto } from '../../utils/cobro';
 import { esInstalacion } from '../../utils/instalacion';
@@ -60,7 +60,7 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
   );
 
   return (
-    <VentanaFinanzas titulo={orden.codigo || 'S/C'} estado={{ texto: registro ? 'Registro' : item.pagada ? 'Pagada' : 'Por pagar', clase: item.pagada ? 'bg-emerald-700 text-white' : 'bg-amber-400 text-black' }} onClose={onClose} pie={pie} zIndexClass="z-[70]">
+    <VentanaFinanzas titulo={orden.codigo || 'S/C'} estado={{ texto: registro ? 'Registro' : item.pagada ? 'Pagada' : 'Por pagar', clase: item.pagada ? colorInsignia('verde', true) : colorInsignia('ambar', true) }} onClose={onClose} pie={pie} zIndexClass="z-[70]">
           <p className="text-lg font-bold text-foreground break-words -mb-1">{orden.nombre || 'Sin nombre'} <InsigniaJM orden={orden} className="ml-1" /></p>
           {registro ? (
             <div className="grid grid-cols-2 gap-4">

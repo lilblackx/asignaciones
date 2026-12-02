@@ -1,5 +1,6 @@
 import { AlertCircle } from 'lucide-react';
 import { categoriaProgramada } from './programada';
+import Insignia from '../components/Insignia';
 
 // Verde = terminado, ámbar = esperando aprobación, gris azulado = en espera de
 // atención, rojo = cancelado. Antes PENDIENTE era verde y se leía como "listo".
@@ -134,10 +135,10 @@ export const renderProgramadaBadge = (fechaProgStr, tecnico) => {
     );
   }
   if (categoria === 'hoy') {
-    return <span className="bg-red-600 text-white text-etiqueta font-black px-1.5 py-0.5 rounded mt-1 w-max inline-block">HOY · {formatted}</span>;
+    return <Insignia tono="rojo" fuerte className="mt-1 w-max">HOY · {formatted}</Insignia>;
   }
   if (categoria === 'vencida') {
-    return <span className="bg-amber-500 text-black text-etiqueta font-black px-1.5 py-0.5 rounded mt-1 w-max inline-block">Vencida: {formatted}</span>;
+    return <Insignia tono="ambar" fuerte className="mt-1 w-max">Vencida: {formatted}</Insignia>;
   }
-  return <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-etiqueta font-bold px-1.5 py-0.5 rounded mt-1 border border-blue-200 dark:border-blue-800 w-max inline-block">Prog: {formatted}</span>;
+  return <Insignia tono="azul" className="mt-1 w-max">Prog: {formatted}</Insignia>;
 };

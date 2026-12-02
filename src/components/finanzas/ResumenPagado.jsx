@@ -11,6 +11,7 @@ import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
 import InsigniaJM from '../InsigniaJM';
 import PagoDelCliente from '../PagoDelCliente';
 import EstadoVacio from '../EstadoVacio';
+import Insignia from '../Insignia';
 
 // El reporte de Finanzas: lo que se pagó en el periodo, por técnico (cuánto y por cuántas órdenes), en filas grandes y sin cajas. "Ver órdenes" muestra las órdenes ya pagadas del
 // técnico agrupadas como en los reportes, con la marca Pagada. `ordenesPagadas`: las órdenes ya pagadas del periodo (ordenesYaPagadas).
@@ -76,7 +77,7 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
                                     <PagoDelCliente orden={item.orden} paraFinanzas className="mt-0.5" />
                                   </span>
                                   <span className="flex items-center gap-3">
-                                    <span className={`${CHIP} bg-emerald-700 text-white gap-1`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" />Pagada</span>
+                                    <Insignia tono="verde" fuerte><CheckCircle2 className="w-4 h-4" aria-hidden="true" />Pagada</Insignia>
                                     <span className="text-sm font-bold tabular-nums text-foreground">{dolares(item.monto)}</span>
                                   </span>
                                 </li>

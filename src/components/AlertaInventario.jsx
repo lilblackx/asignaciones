@@ -8,7 +8,7 @@ import PieVersion from './PieVersion';
 import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
 import Spinner from './Spinner';
 import BotonFiltros from './BotonFiltros';
-import { TITULO_SECCION } from './estilos';
+import { TITULO_SECCION, colorInsignia } from './estilos';
 import ChipFiltro from './Chip';
 import Boton from './Boton';
 import CorregirEnvioModal from './modals/CorregirEnvioModal';
@@ -32,11 +32,11 @@ const ETIQUETA_ESTADO = {
   DESCARTADO: 'Descartada',
 };
 const ESTILO_ESTADO = {
-  ENVIADO: 'bg-emerald-700 text-white',
-  PENDIENTE: 'bg-amber-500 text-black',
+  ENVIADO: colorInsignia('verde', true),
+  PENDIENTE: colorInsignia('ambar', true),
   DESCARTADO: 'bg-zinc-400 dark:bg-zinc-600 text-white',
 };
-const ESTILO_ALERTA = 'bg-red-600 text-white';
+const ESTILO_ALERTA = colorInsignia('rojo', true);
 const ETIQUETA_ACCION = { instalacion_nueva: 'Instalación', cambio_equipo: 'Cambio de equipo', averia: 'Material de avería' };
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 

@@ -52,13 +52,31 @@ export const BOTON_CON_BORDE_GRANDE = BOTON.replace('h-9 px-3', 'h-10 px-4');
 // Un botón pequeño dentro de una fila (Anular, Aprobar, Retener...).
 export const BOTON_FILA = 'inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-boton border border-input bg-card text-xs font-bold text-foreground hover:bg-secondary transition-colors disabled:opacity-50';
 
-export const CHIP = 'inline-flex items-center rounded-md px-2 py-0.5 text-etiqueta font-bold';
+// --- Insignias (etiquetas de estado y de marca): una forma y un tamaño, un color por significado. Las pinta <Insignia> (components/Insignia.jsx); aquí vive la tabla de colores.
+// Cada tono tiene su versión suave (fondo claro, texto oscuro; en oscuro, fondo tenue y texto claro) y su versión fuerte (relleno sólido), con el contraste medido (4.5:1 o más).
+const TONOS_INSIGNIA = {
+  neutro: { suave: 'bg-secondary text-foreground', fuerte: 'bg-zinc-700 text-white' },
+  ambar: { suave: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-300', fuerte: 'bg-amber-400 text-black' },
+  verde: { suave: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300', fuerte: 'bg-emerald-700 text-white' },
+  rojo: { suave: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300', fuerte: 'bg-red-600 text-white' },
+  naranja: { suave: 'bg-orange-100 text-orange-900 dark:bg-orange-900/30 dark:text-orange-300', fuerte: 'bg-orange-500 text-black' },
+  azul: { suave: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300', fuerte: 'bg-blue-700 text-white' },
+  cielo: { suave: 'bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300', fuerte: 'bg-sky-700 text-white' },
+  violeta: { suave: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300', fuerte: 'bg-violet-700 text-white' },
+  teal: { suave: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300', fuerte: 'bg-teal-700 text-white' },
+};
+const colores = (tono, fuerte) => (TONOS_INSIGNIA[tono] || TONOS_INSIGNIA.neutro)[fuerte ? 'fuerte' : 'suave'];
+// Solo los colores (fondo y texto) de un tono, para los mapas de estado que arman su propia clase: colorInsignia('ambar', true).
+export const colorInsignia = colores;
+export const claseInsignia = (tono = 'neutro', fuerte = false) => `inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-etiqueta font-black ${colores(tono, fuerte)}`;
+// CHIP + ESTADO[x].clase: lo mismo para las etiquetas de estado de Finanzas, que se arman a mano con `${CHIP} ${ESTADO.POR_PAGAR.clase}`.
+export const CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-etiqueta font-black';
 export const ESTADO = {
-  POR_PAGAR: { texto: 'Por pagar', clase: 'bg-amber-400 text-black' },
-  PAGADO: { texto: 'Al día', clase: 'bg-emerald-700 text-white' },
-  ANULADO: { texto: 'Anulado', clase: 'bg-red-600 text-white' },
-  CON_ADELANTO: { texto: 'Por descontar', clase: 'bg-sky-700 text-white' },
-  PROGRAMADO: { texto: 'Con descuentos programados', clase: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300' }, // los mismos colores que la marca "JM" (InsigniaJM)
+  POR_PAGAR: { texto: 'Por pagar', clase: colores('ambar', true) },
+  PAGADO: { texto: 'Al día', clase: colores('verde', true) },
+  ANULADO: { texto: 'Anulado', clase: colores('rojo', true) },
+  CON_ADELANTO: { texto: 'Por descontar', clase: colores('cielo', true) },
+  PROGRAMADO: { texto: 'Con descuentos programados', clase: colores('violeta', false) }, // el mismo violeta que la marca "JM" (InsigniaJM)
 };
 
 // --- Barra de búsqueda y sus botones (Filtros, Exportar): una familia más grande (44 px, borde grueso, esquinas redondeadas) que va siempre junta.

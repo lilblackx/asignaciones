@@ -14,6 +14,7 @@ import ContenidoConPie from '../ContenidoConPie';
 import EstadoVacio from '../EstadoVacio';
 import { CAMPO_FORMULARIO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
 import Campo from '../Campo';
+import Insignia from '../Insignia';
 
 // Arranca del orden guardado (filtrando técnicos que ya no existen) y agrega
 // al final cualquiera que todavía no esté en la lista (técnico nuevo, o la
@@ -176,9 +177,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                             onChange={(v) => vincular(t, v)}
                             items={itemsInventario(opciones, elegido, noEstaEnLista, cargandoInv)}
                           />
-                          <span className={`inline-block text-etiqueta font-black px-1.5 py-0.5 rounded ${elegido && !noEstaEnLista && !inactivoAlla ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'}`}>
+                          <Insignia tono={elegido && !noEstaEnLista && !inactivoAlla ? 'verde' : 'ambar'}>
                             {!elegido ? 'Sin elegir' : noEstaEnLista ? 'No está en el inventario' : inactivoAlla ? 'Inactivo en el inventario' : 'Elegido'}
-                          </span>
+                          </Insignia>
                         </div>
                       )}
                     </li>

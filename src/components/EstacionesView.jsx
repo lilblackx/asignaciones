@@ -15,6 +15,7 @@ import Cargando from './Cargando';
 import PieVersion from './PieVersion';
 import EstadoVacio from './EstadoVacio';
 import { etiquetaRol } from '../constants';
+import Insignia from './Insignia';
 
 // Estaciones (solo para los usuarios de USUARIOS_ESTACIONES): todo lo que puede afectar a producción en Firestore. Arriba, el uso del proyecto
 // entero (lo calcula el Worker cada 15 minutos con las métricas de Google Cloud: estadoFirestore/actual); abajo, cada navegador con la app abierta,
@@ -198,7 +199,7 @@ function Estacion({ e, ahora }) {
       {(e.cortacircuitos || e.automaticasPausadas || e.visible === false) && (
         <div className="flex flex-wrap gap-1.5">
           {e.cortacircuitos && <span className={`${CHIP} gap-1 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300`}><ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" /> Freno de escrituras activado</span>}
-          {e.automaticasPausadas && <span className={`${CHIP} gap-1 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300`}><PauseCircle className="w-3.5 h-3.5" aria-hidden="true" /> Automáticas en pausa</span>}
+          {e.automaticasPausadas && <Insignia tono="ambar"><PauseCircle className="w-3.5 h-3.5" aria-hidden="true" /> Automáticas en pausa</Insignia>}
           {e.visible === false && <span className={`${CHIP} gap-1 bg-secondary text-card-foreground`}><EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> Pestaña en segundo plano</span>}
         </div>
       )}

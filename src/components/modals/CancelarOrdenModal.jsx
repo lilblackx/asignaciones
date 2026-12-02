@@ -10,6 +10,7 @@ import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
+import Insignia from '../Insignia';
 
 // Cancelar una orden (el único estado de "baja" que existe: ya no hay eliminadas). Pide el motivo, que se ve en la lista, el historial, ventas y los
 // reportes. `ticket` es la orden en vivo: si otra persona la cancela o la finaliza mientras se escribe el motivo, se avisa y no se deja cancelar.
@@ -37,7 +38,7 @@ export default function CancelarOrdenModal({ ticket, onConfirmar, onClose }) {
         <div className="encabezado-d bg-black px-4 py-3.5 border-b-2 border-red-600 flex justify-between items-center sticky top-0 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="bg-red-600 text-white text-etiqueta font-black px-2 py-0.5 rounded">Cancelar orden</span>
+              <Insignia tono="rojo" fuerte>Cancelar orden</Insignia>
               <span className="text-xs font-bold text-red-400">{ticket.codigo || 'S/C'}</span>
             </div>
             <h2 className="text-sm font-black text-white mt-0.5 truncate">{ticket.nombre}</h2>

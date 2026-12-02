@@ -1,11 +1,11 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Aviso from '../Aviso';
 import Boton from '../Boton';
-import { CHIP } from '../estilos';
 import { antiguedadDeCaja, esperadoDelRecibo, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import { partesDePago } from '../../utils/pagoCliente';
 import { oracion } from '../../utils/oracion';
+import Insignia from '../Insignia';
 
 // Una orden dentro de la tarjeta de su técnico en Caja: qué orden es, cuánto efectivo y qué hacer con ella. `fila`: la de filasDeCaja; `hoy`: "AAAA-MM-DD".
 // `onRecibir(fila)` y `onAnular(fila)`: sin ellos no sale el botón (solo lectura, o quien no puede anular).
@@ -36,12 +36,12 @@ export default function FilaCaja({ fila, hoy, onRecibir = null, onAnular = null 
 
       {/* En celular, la antigüedad y el botón comparten una fila debajo; en PC el botón va en su columna, alineado en todas las órdenes. */}
       <div className="col-span-2 sm:col-span-1 flex items-center justify-between gap-2 sm:justify-end empty:hidden">
-        {estado === 'PENDIENTE' && dias > 0 && <span className={`${CHIP} sm:hidden bg-amber-400 text-black`}>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</span>}
+        {estado === 'PENDIENTE' && dias > 0 && <Insignia tono="ambar" fuerte className="sm:hidden">{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia>}
         {estado === 'PENDIENTE' && onRecibir && <Boton variante="secundario" tamano="normal" className="ml-auto w-32 sm:w-full" onClick={() => onRecibir(fila)} aria-label={`Recibir el efectivo de la orden ${codigo}`}>Recibir</Boton>}
         {recibida && onAnular && <Boton variante="discreto" tamano="normal" className="ml-auto sm:w-full" onClick={() => onAnular(fila)} aria-label={`Anular la recepción de la orden ${codigo}`}>Anular</Boton>}
       </div>
 
-      {estado === 'PENDIENTE' && dias > 0 && <p className="hidden sm:block col-span-3 -mt-1"><span className={`${CHIP} bg-amber-400 text-black`}>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</span></p>}
+      {estado === 'PENDIENTE' && dias > 0 && <p className="hidden sm:block col-span-3 -mt-1"><Insignia tono="ambar" fuerte>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia></p>}
       {estado === 'PENDIENTE' && recibo && <Aviso nivel="atencion" compact plegable className="col-span-2 sm:col-span-3" titulo="Recibir otra vez">El pago se corrigió después de recibirlo (antes {textoEfectivo(esperadoDelRecibo(recibo))}).</Aviso>}
     </li>
   );

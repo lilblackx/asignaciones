@@ -22,7 +22,7 @@ import CobroModal from './modals/CobroModal';
 import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import PagoDelCliente from './PagoDelCliente';
 import { pagoClienteDe } from '../utils/pagoEnOrden';
-import { SELECTOR } from './finanzas/estilos';
+import { SELECTOR, colorInsignia } from './finanzas/estilos';
 import { useAhora } from '../hooks/useAhora';
 import { useNotifications } from '../hooks/useNotifications';
 import { useTema } from '../hooks/useTema';
@@ -42,8 +42,9 @@ import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { oracion } from '../utils/oracion';
 import Buscador from './Buscador';
+import Insignia from './Insignia';
 
-const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
+const CLASE_ESTADO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
 const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const monto = (m, moneda) => textoMonto(formatoMontoBs(Number(m) || 0), moneda);
@@ -163,7 +164,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   );
   // El técnico todavía no registró el pago del cliente: el cobro se ve, pero no se puede marcar como cargado hasta que lo registre (ver faltaElPagoDelTecnico).
   const sinPago = (c) => faltaElPagoDelTecnico(c) && (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-etiqueta leading-tight font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"><Ban className="w-3 h-3 shrink-0" aria-hidden="true" />Técnico sin registrar el pago</span>
+    <Insignia tono="ambar" icono={Ban} className="whitespace-nowrap leading-tight">Técnico sin registrar el pago</Insignia>
   );
   const esperaPago = (c) => c.estado === ESTADO_COBRO.PENDIENTE && faltaElPagoDelTecnico(c);
   const accionTexto = (c) => (soloLectura ? 'Ver' : tieneCambioDeMonto(c) ? 'Corregir' : esperaPago(c) ? 'Ver' : c.estado === ESTADO_COBRO.PENDIENTE ? 'Cargar' : 'Ver');

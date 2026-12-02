@@ -195,6 +195,14 @@ check('ninguna pantalla pinta una casilla a mano: todas usan el componente Casil
   recorrer(raiz);
   return sueltas;
 })(), []);
+// Las etiquetas de estado y de marca son un solo componente (Insignia, con su tabla de colores en estilos.js): ninguna pantalla pinta una píldora de color con su relleno y su tamaño a mano (el contador del menú lateral, con su animación, queda aparte).
+check('ninguna pantalla pinta su propia insignia de color: todas usan el componente Insignia', (() => {
+  const raiz = new URL('../src/', import.meta.url);
+  const sueltas = [];
+  const recorrer = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const ruta = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) recorrer(ruta); else if (/\.jsx?$/.test(e.name) && !['Insignia.jsx', 'estilos.js', 'Sidebar.jsx'].includes(e.name) && readFileSync(ruta, 'utf8').split('\n').some((l) => /px-(1|1\.5|2) py-0\.5/.test(l) && /rounded/.test(l) && /bg-(amber|emerald|red|sky|blue|violet|orange|teal)-\d/.test(l))) sueltas.push(e.name); } };
+  recorrer(raiz);
+  return sueltas;
+})(), []);
 // El campo de búsqueda (lupa, campo y borrar) es un solo componente (Buscador): solo él dibuja la lupa y usa el botón de borrar de las búsquedas.
 check('ninguna pantalla arma su propio campo de búsqueda: todas usan el componente Buscador', (() => {
   const raiz = new URL('../src/', import.meta.url);

@@ -9,6 +9,7 @@ import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
+import Insignia from '../Insignia';
 
 const OPCIONES = [
   {
@@ -47,7 +48,7 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
         <div className="encabezado-d bg-black px-4 py-3.5 border-b-2 border-orange-500 flex justify-between items-center sticky top-0 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="bg-orange-500 text-black text-etiqueta font-black px-2 py-0.5 rounded">En infraestructura</span>
+              <Insignia tono="naranja" fuerte>En infraestructura</Insignia>
               <span className="text-xs font-bold text-orange-400">{ticket.codigo || 'S/C'}</span>
             </div>
             <h2 className="text-sm font-black text-white mt-0.5 truncate">{ticket.nombre}</h2>

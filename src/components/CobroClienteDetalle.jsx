@@ -6,9 +6,10 @@ import { leerCobro } from '../lib/cobrosClientes';
 import { ETIQUETA_ESTADO_COBRO, textoDeCobro } from '../utils/cobrosClientes';
 import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, etiquetaEstadoPago, partesDePago, textoPago } from '../utils/pagoCliente';
 import Cargando from './Cargando';
+import { colorInsignia } from './estilos';
 
-const CLASE_COBRO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
-const CLASE_PAGO = { PENDIENTE_COBRO: 'bg-amber-400 text-black', POR_CONCILIAR: 'bg-sky-700 text-white', CONCILIADO: 'bg-emerald-700 text-white', SIN_COBRAR: 'bg-red-600 text-white' };
+const CLASE_COBRO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
+const CLASE_PAGO = { PENDIENTE_COBRO: colorInsignia('ambar', true), POR_CONCILIAR: colorInsignia('cielo', true), CONCILIADO: colorInsignia('verde', true), SIN_COBRAR: colorInsignia('rojo', true) };
 const CHIP = 'inline-block whitespace-nowrap text-etiqueta leading-tight font-black px-2 py-0.5 rounded';
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 

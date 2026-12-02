@@ -11,6 +11,7 @@ import { CAMPO, claseFecha } from '../../estilos';
 import Boton from '../../Boton';
 import Aviso from '../../Aviso';
 import Campo from '../../Campo';
+import Insignia from '../../Insignia';
 
 
 // La hoja de VN y TA: la única del Registro de estadísticas que se llena a mano (ver utils/registroVnTa). Arriba el formulario para agregar una fila
@@ -66,7 +67,7 @@ export default function VnTaView({ registros, cargando, error, agregar, actualiz
     ...filaVnTa(r),
     <span key={r.id} className="inline-flex items-center gap-1 whitespace-nowrap">
       {r.pagoId ? (
-        <span title="Finanzas ya la pagó: no se puede editar ni borrar" className="px-2 py-1 rounded bg-emerald-700 text-white text-etiqueta font-bold">Pagada</span>
+        <Insignia tono="verde" fuerte title="Finanzas ya la pagó: no se puede editar ni borrar">Pagada</Insignia>
       ) : borrandoId === r.id ? (
         <>
           <Boton variante="principal" tamano="compacto" type="button" onClick={() => borrar(r.id)}>Sí, borrar</Boton>

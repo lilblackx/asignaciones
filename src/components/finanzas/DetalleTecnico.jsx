@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowLeft, ChevronDown, HandCoins, CheckCircle2, ListChecks, MinusCircle, PlusCircle } from 'lucide-react';
 import Colapsable from '../Colapsable';
 import { legible } from '../../utils/nombreTecnico';
-import { BOTON, BOTON_FILA, BOTON_GRANDE, CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE } from './estilos';
+import { BOTON, BOTON_FILA, BOTON_GRANDE, CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE, colorInsignia } from './estilos';
 import { aBs, agruparOrdenes, bolivares, conceptosSinTarifa, desglosePorConcepto, dolares, estadoDeAdelanto, estadoDeFila, fechaHoraLegiblePago, grupoDePago, textoDatosPago, textoGrupos, textoOrdenes, tienePorPagar } from '../../utils/finanzas';
 import { saldoAdelanto, sePuedeAnularAdelanto } from '../../utils/adelantos';
 import { estaProgramado, sePuedeAnularDescuento, textoCuota, textoDesde } from '../../utils/descuentos';
@@ -37,7 +37,7 @@ function FilaDescuento({ d, hoy, tasa, ocupado, onAnular }) {
   const soloLectura = useSoloLectura();
   const programado = estaProgramado(d, hoy);
   const estadoTexto = d.anulado ? 'Anulado' : programado ? 'Programado' : saldoAdelanto(d) > 0 ? 'Por descontar' : 'Descontado';
-  const estadoClase = d.anulado ? ESTADO.ANULADO.clase : programado ? ESTADO.PROGRAMADO.clase : saldoAdelanto(d) > 0 ? ESTADO.CON_ADELANTO.clase : 'bg-emerald-700 text-white';
+  const estadoClase = d.anulado ? ESTADO.ANULADO.clase : programado ? ESTADO.PROGRAMADO.clase : saldoAdelanto(d) > 0 ? ESTADO.CON_ADELANTO.clase : colorInsignia('verde', true);
   return (
     <li className={`py-3 flex flex-wrap items-center justify-between gap-3 ${d.anulado ? 'opacity-70' : ''}`}>
       <span className="min-w-0">
