@@ -172,6 +172,8 @@
   /* Transiciones de entrada: cortas (120-200 ms), sin fill-mode para no dejar transform residual sobre el elemento. */
   --animate-fade-in-up: fade-in-up 0.2s ease-out;
   --animate-fade-out-down: fade-out-down 0.2s ease-in forwards;
+  --animate-fade-in-down: fade-in-down 0.22s ease-out;
+  --animate-fade-out-up: fade-out-up 0.2s ease-in forwards;
   --animate-menu-entrada: menu-entrada 0.12s ease-out;
   --animate-menu-salida: menu-salida 0.12s ease-in forwards;
   --animate-aviso-entrada: aviso-entrada 0.2s ease-out;
@@ -219,6 +221,13 @@
   }
   @keyframes crecer-y {
     from { transform: scaleY(0); }
+  }
+  /* El saludo de entrada (components/SaludoDeEntrada) baja desde arriba al aparecer y sube al irse. */
+  @keyframes fade-in-down {
+    from { opacity: 0; transform: translateY(-8px); }
+  }
+  @keyframes fade-out-up {
+    to { opacity: 0; transform: translateY(-8px); }
   }
   @keyframes fade-out-down {
     to { opacity: 0; transform: translateY(8px); }
