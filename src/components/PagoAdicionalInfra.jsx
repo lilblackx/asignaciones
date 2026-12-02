@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { PlusCircle } from 'lucide-react';
 import Aviso from './Aviso';
 import Boton from './Boton';
+import Campo from './Campo';
 import Colapsable from './Colapsable';
 import SelectMenu from './SelectMenu';
 import Spinner from './Spinner';
 import Cargando from './Cargando';
-import { CAMPO, ETIQUETA_CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { MAX_MONTO_INFRA, MAX_MOTIVO_INFRA, parseAdicionalInfra } from '../utils/adicionales';
 import { dolares } from '../utils/finanzas';
 import { stripEmojis } from '../utils/sanitizeInput';
@@ -32,8 +33,6 @@ export default function PagoAdicionalInfra({ pago }) {
     if (r === true) { setForm(VACIO); setError(null); } else if (r && r.error) setError({ texto: r.error, campo: r.campo });
   };
 
-  const mensaje = (campo) => <Colapsable>{texto(campo) && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto(campo)}</p>}</Colapsable>;
-
   if (errorLista) {
     return (
       <Aviso nivel="atencion" className="max-w-xl" accion={{ etiqueta: 'Reintentar', onClick: reintentar }}>No se pudo cargar la lista de técnicos. Revisa tu conexión e intenta de nuevo.</Aviso>
@@ -49,32 +48,24 @@ export default function PagoAdicionalInfra({ pago }) {
       </div>
 
       <div className={`${TARJETA} p-4 space-y-5 max-w-xl`}>
-        <div>
-          <label htmlFor="infra-pago-tecnico" className={ETIQUETA_CAMPO}>Técnico</label>
-          <div className="mt-1">
-            <SelectMenu
-              id="infra-pago-tecnico"
-              ariaLabel="Técnico"
-              className={SELECTOR}
-              value={form.tecnico}
-              onChange={(v) => cambiar('tecnico', v)}
-              items={[{ value: '', label: 'Elige el técnico' }, ...tecnicos.map((t) => ({ value: t.nombre, label: `${legible(t.nombre)}${t.activo ? '' : ' (inactivo)'}` }))]}
-            />
-          </div>
-          {mensaje('tecnico')}
-        </div>
+        <Campo id="infra-pago-tecnico" etiqueta="Técnico" error={texto('tecnico')}>
+          <SelectMenu
+            id="infra-pago-tecnico"
+            ariaLabel="Técnico"
+            className={SELECTOR}
+            value={form.tecnico}
+            onChange={(v) => cambiar('tecnico', v)}
+            items={[{ value: '', label: 'Elige el técnico' }, ...tecnicos.map((t) => ({ value: t.nombre, label: `${legible(t.nombre)}${t.activo ? '' : ' (inactivo)'}` }))]}
+          />
+        </Campo>
 
-        <div>
-          <label htmlFor="infra-pago-monto" className={ETIQUETA_CAMPO}>Monto en dólares <span className="font-normal">(por ejemplo, 5 o 5,50)</span></label>
-          <input id="infra-pago-monto" value={form.monto} onChange={(e) => cambiar('monto', stripEmojis(e.target.value))} inputMode="decimal" autoComplete="off" aria-invalid={error?.campo === 'monto'} className={`${CAMPO} mt-1 text-sm font-bold`} />
-          {mensaje('monto')}
-        </div>
+        <Campo id="infra-pago-monto" etiqueta="Monto en dólares" nota="(por ejemplo, 5 o 5,50)" error={texto('monto')}>
+          <input value={form.monto} onChange={(e) => cambiar('monto', stripEmojis(e.target.value))} inputMode="decimal" autoComplete="off" className={`${CAMPO} text-sm font-bold`} />
+        </Campo>
 
-        <div>
-          <label htmlFor="infra-pago-motivo" className={ETIQUETA_CAMPO}>Motivo <span className="font-normal">(lo ve Finanzas y el técnico)</span></label>
-          <input id="infra-pago-motivo" value={form.motivo} onChange={(e) => cambiar('motivo', stripEmojis(e.target.value))} maxLength={MAX_MOTIVO_INFRA} autoComplete="off" aria-invalid={error?.campo === 'motivo'} className={`${CAMPO} mt-1`} />
-          {mensaje('motivo')}
-        </div>
+        <Campo id="infra-pago-motivo" etiqueta="Motivo" nota="(lo ve Finanzas y el técnico)" error={texto('motivo')}>
+          <input value={form.motivo} onChange={(e) => cambiar('motivo', stripEmojis(e.target.value))} maxLength={MAX_MOTIVO_INFRA} autoComplete="off" className={CAMPO} />
+        </Campo>
 
         <Colapsable>{vista && (
           <p className="rounded-campo border border-border px-3 py-2 flex items-baseline justify-between gap-3 text-sm">

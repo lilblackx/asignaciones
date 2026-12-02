@@ -11,19 +11,10 @@ import { TEXTO_DROP_EXISTENTE, TIPO_MUDANZA_EXTERNA, llevaCable, TIPOS_VISITA, a
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { esSerialOlt, evaluarSerialCaja, serialParaOlt } from '../../utils/serialOlt';
 import { SELECTOR_ORDEN, claseCampo } from '../estilos';
+import Campo from '../Campo';
+import Casilla from '../Casilla';
 
-const claseEtiqueta = 'text-etiqueta font-bold text-muted-foreground ml-1';
 const claseInput = (error, correcto = false) => `min-w-0 ${claseCampo('compacto', error ? 'error' : correcto ? 'ok' : 'normal')}`;
-
-function Campo({ id, etiqueta, error, ayuda, className = 'col-span-1', children }) {
-  return (
-    <div className={`${className} space-y-1`}>
-      <label htmlFor={id} className={claseEtiqueta}>{etiqueta}</label>
-      {children}
-      {error ? <p id={`${id}-error`} role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{error}</p> : ayuda && <p className="text-etiqueta text-muted-foreground ml-1">{ayuda}</p>}
-    </div>
-  );
-}
 
 // Solo para los admins, en órdenes finalizadas: si el serial es correcto (verde) o no (rojo), con la misma verificación que ve el
 // técnico, y cómo se enviará al inventario del almacén (el que ve la OLT) cuando se puede convertir.
@@ -43,10 +34,9 @@ const soloDigitos = (v, largo) => v.replace(/\D/g, '').slice(0, largo);
 // Cantidad de conectores de una instalación: un campo de texto numérico por tipo y color.
 function CampoConectores({ id, etiqueta, valor, onChange, error }) {
   return (
-    <div className="space-y-1 min-w-0">
-      <label htmlFor={id} className={claseEtiqueta}>{etiqueta}</label>
-      <input id={id} type="text" inputMode="numeric" autoComplete="off" maxLength="2" placeholder="0" value={valor} onChange={(e) => onChange(soloDigitos(e.target.value, 2))} aria-invalid={!!error} className={`${claseInput(error)} text-center`} />
-    </div>
+    <Campo id={id} etiqueta={etiqueta} className="min-w-0">
+      <input type="text" inputMode="numeric" autoComplete="off" maxLength="2" placeholder="0" value={valor} onChange={(e) => onChange(soloDigitos(e.target.value, 2))} aria-invalid={!!error} className={`${claseInput(error)} text-center`} />
+    </Campo>
   );
 }
 
@@ -79,8 +69,7 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
           <Campo id="ed-vlan" etiqueta="VLAN" error={errores.vlan} className="col-span-2">
             <input id="ed-vlan" type="text" inputMode="numeric" autoComplete="off" maxLength="4" placeholder="Ej. 100" value={form.vlan} onChange={(e) => onChange({ vlan: soloDigitos(e.target.value, 4) })} aria-invalid={!!errores.vlan} aria-describedby={errores.vlan ? 'ed-vlan-error' : undefined} className={claseInput(errores.vlan)} />
           </Campo>
-          <div className="col-span-2 space-y-1">
-            <p className={claseEtiqueta}>Metraje del drop <span className="font-normal text-muted-foreground">marca inicial y final del cable</span></p>
+          <Campo grupo etiqueta="Metraje del drop" nota="marca inicial y final del cable" className="col-span-2">
             <MetrajeInicialFinal
               idInicial="ed-metraje-inicial"
               idFinal="ed-metraje-final"
@@ -94,11 +83,8 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
               totalGuardado={form.metraje && !form.metrajeInicial && !form.metrajeFinal ? form.metraje : null}
               compacto
             />
-            <label htmlFor="ed-metraje-existente" className="flex items-center gap-2.5 min-h-11 cursor-pointer">
-              <input id="ed-metraje-existente" type="checkbox" checked={form.metrajeExistente === true} onChange={(e) => onChange({ metrajeExistente: e.target.checked, ...(e.target.checked ? { metrajeInicial: '', metrajeFinal: '' } : {}) })} className="w-5 h-5 shrink-0 accent-red-600" />
-              <span className="text-xs font-bold text-card-foreground">Metraje existente</span>
-            </label>
-          </div>
+            <Casilla id="ed-metraje-existente" compacto checked={form.metrajeExistente === true} onChange={(v) => onChange({ metrajeExistente: v, ...(v ? { metrajeInicial: '', metrajeFinal: '' } : {}) })}>Metraje existente</Casilla>
+          </Campo>
           <Campo id="ed-nap" etiqueta="NAP" error={errores.nap}>
             <input id="ed-nap" type="text" maxLength="40" placeholder="Ej. NAP 08" value={form.nap} onChange={(e) => onChange({ nap: stripEmojis(e.target.value) })} aria-invalid={!!errores.nap} aria-describedby={errores.nap ? 'ed-nap-error' : undefined} className={claseInput(errores.nap)} />
           </Campo>
@@ -106,8 +92,7 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
             <input id="ed-puerto" type="text" inputMode="numeric" autoComplete="off" maxLength="3" placeholder="Ej. 3" value={form.puerto} onChange={(e) => onChange({ puerto: soloDigitos(e.target.value, 3) })} aria-invalid={!!errores.puerto} aria-describedby={errores.puerto ? 'ed-puerto-error' : undefined} className={claseInput(errores.puerto)} />
           </Campo>
 
-          <div className="col-span-2 space-y-1.5" role="group" aria-labelledby="ed-postes-etiqueta">
-            <p id="ed-postes-etiqueta" className={claseEtiqueta}>Posteadura <span className="font-normal text-muted-foreground">uno o varios postes</span></p>
+          <Campo grupo etiqueta="Posteadura" nota="uno o varios postes" error={errores.posteadura} className="col-span-2">
             {form.postes.map((poste, i) => (
               <div key={i} className="flex items-center gap-2">
                 <input id={`ed-poste-${i + 1}`} type="text" autoComplete="off" maxLength={MAX_LARGO_POSTE} placeholder={i === 0 ? 'Ej. DM SN N01B01' : `Poste ${i + 1}`} aria-label={`Poste ${i + 1}`} aria-invalid={i === 0 && !!errores.posteadura} value={poste} onChange={(e) => cambiarPoste(i, stripEmojis(e.target.value))} className={`flex-1 ${claseInput(i === 0 && errores.posteadura)}`} />
@@ -121,28 +106,23 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
             <button type="button" onClick={() => onChange({ postes: [...form.postes, ''] })} disabled={form.postes.length >= MAX_POSTES} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-campo border border-dashed border-input text-etiqueta font-bold text-muted-foreground hover:border-red-600 hover:text-red-700 dark:hover:text-red-400 transition-colors disabled:opacity-50">
               <Plus className="w-3 h-3" aria-hidden="true" /> Agregar otro poste
             </button>
-            {errores.posteadura && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.posteadura}</p>}
-          </div>
+          </Campo>
 
           <Campo id="ed-puertos-disponibles" etiqueta="Puertos disponibles" error={errores.puertosDisponibles} ayuda="Los que quedan libres en la NAP (0 si ninguno)." className="col-span-2">
             <input id="ed-puertos-disponibles" type="text" autoComplete="off" maxLength={MAX_LARGO_PUERTOS_DISPONIBLES} placeholder="Ej. 6" value={form.puertosDisponibles} onChange={(e) => onChange({ puertosDisponibles: stripEmojis(e.target.value) })} aria-invalid={!!errores.puertosDisponibles} aria-describedby={errores.puertosDisponibles ? 'ed-puertos-disponibles-error' : undefined} className={claseInput(errores.puertosDisponibles)} />
           </Campo>
 
-          <div className="col-span-2 space-y-1.5" role="group" aria-labelledby="ed-conectores-etiqueta">
-            <p id="ed-conectores-etiqueta" className={claseEtiqueta}>Conectores usados <span className="font-normal text-muted-foreground">cuántos de cada tipo y color</span></p>
+          <Campo grupo etiqueta="Conectores usados" nota="cuántos de cada tipo y color" ayuda="El externo es solo verde; el interno, verde o azul." error={conectoresError} className="col-span-2">
             <div className="grid grid-cols-3 gap-2">
               <CampoConectores id="ed-cant-ext-verde" etiqueta="Ext. verdes" valor={form.extVerde} onChange={(v) => onChange({ extVerde: v })} error={errores.conectores?.campo === 'externoVerde' ? conectoresError : ''} />
               <CampoConectores id="ed-cant-int-verde" etiqueta="Int. verdes" valor={form.intVerde} onChange={(v) => onChange({ intVerde: v })} error={errores.conectores?.campo === 'internoVerde' ? conectoresError : ''} />
               <CampoConectores id="ed-cant-int-azul" etiqueta="Int. azules" valor={form.intAzul} onChange={(v) => onChange({ intAzul: v })} error={errores.conectores?.campo === 'internoAzul' ? conectoresError : ''} />
             </div>
-            <p className="text-etiqueta text-muted-foreground ml-1">El externo es solo verde; el interno, verde o azul.</p>
-            {conectoresError && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{conectoresError}</p>}
-          </div>
+          </Campo>
         </>
       ) : (
         <>
-          <div className="col-span-2 space-y-1">
-            <label htmlFor="ed-tipo-visita" className={claseEtiqueta}>Tipo de visita</label>
+          <Campo id="ed-tipo-visita" etiqueta="Tipo de visita" className="col-span-2">
             <SelectMenu
               id="ed-tipo-visita"
               ariaLabel="Tipo de visita"
@@ -152,12 +132,11 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
               className={SELECTOR_ORDEN}
               chevronClassName="w-3.5 h-3.5 right-2"
             />
-          </div>
+          </Campo>
 
           {llevaCable(tipoVisita) && (
             <div className="col-span-2 space-y-3">
-              <div className="space-y-1">
-                <p className={claseEtiqueta}>Metraje del cable <span className="font-normal text-muted-foreground">marca inicial y final del cable</span></p>
+              <Campo grupo etiqueta="Metraje del cable" nota="marca inicial y final del cable">
                 <MetrajeInicialFinal
                   idInicial="pf-metros-inicial"
                   idFinal="pf-metros-final"
@@ -172,12 +151,9 @@ export default function DatosTecnicoEdicion({ instalacion, form, onChange, error
                   compacto
                 />
                 {tipoVisita === TIPO_MUDANZA_EXTERNA && (
-                  <label htmlFor="ed-drop-existente" className="flex items-center gap-2.5 min-h-11 cursor-pointer">
-                    <input id="ed-drop-existente" type="checkbox" checked={form.dropExistente === true} onChange={(e) => onChange({ dropExistente: e.target.checked, ...(e.target.checked ? { metrajeInicial: '', metrajeFinal: '' } : {}) })} className="w-5 h-5 shrink-0 accent-red-600" />
-                    <span className="text-xs font-bold text-card-foreground">{TEXTO_DROP_EXISTENTE}</span>
-                  </label>
+                  <Casilla id="ed-drop-existente" compacto checked={form.dropExistente === true} onChange={(v) => onChange({ dropExistente: v, ...(v ? { metrajeInicial: '', metrajeFinal: '' } : {}) })}>{TEXTO_DROP_EXISTENTE}</Casilla>
                 )}
-              </div>
+              </Campo>
               <ConectoresRecableado colorExterno={form.colorExterno} colorInterno={form.colorInterno} onExterno={(v) => onChange({ colorExterno: v })} onInterno={(v) => onChange({ colorInterno: v })} />
             </div>
           )}

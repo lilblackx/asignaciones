@@ -4,6 +4,7 @@ import Modal from '../Modal';
 import BotonCerrar from '../BotonCerrar';
 import Spinner from '../Spinner';
 import Aviso from '../Aviso';
+import Casilla from '../Casilla';
 import { AREA_TEXTO, ETIQUETA_CAMPO } from '../estilos';
 import { MAX_MOTIVO_ALMACEN, SIN_TIPO_DE_EQUIPO, queSeEntrega, tipoPorRecibir } from '../../utils/almacen';
 import { stripEmojis } from '../../utils/sanitizeInput';
@@ -50,10 +51,7 @@ export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
             {orden.observacionTecnico && <p className="mt-1 text-xs text-card-foreground break-words whitespace-pre-wrap">Nota del técnico: {orden.observacionTecnico}</p>}
           </div>
 
-          <label className="flex items-start gap-3 min-h-11 text-sm font-bold text-foreground cursor-pointer">
-            <input type="checkbox" checked={diferencia} onChange={(e) => { setDiferencia(e.target.checked); setError(null); }} className="mt-0.5 w-5 h-5 accent-red-600" />
-            <span>Algo no cuadra<span className="block text-xs font-normal text-muted-foreground">No entregó el equipo, falta una parte o es otro.</span></span>
-          </label>
+          <Casilla checked={diferencia} onChange={(v) => { setDiferencia(v); setError(null); }} ayuda="No entregó el equipo, falta una parte o es otro.">Algo no cuadra</Casilla>
 
           {diferencia && (
             <div className="space-y-2">

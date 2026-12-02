@@ -38,6 +38,7 @@ import Spinner from '../Spinner';
 import { claseArea, claseCampo } from '../estilos';
 import { guardarBorrador, leerBorrador, olvidarBorrador, versionDeOrden } from '../../utils/borradorPrefinalizar';
 import Aviso from '../Aviso';
+import Casilla from '../Casilla';
 import BotonCerrar from '../BotonCerrar';
 import SelectorFotos from '../SelectorFotos';
 import ValidacionNapCampos from './ValidacionNapCampos';
@@ -480,13 +481,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
                   deshabilitado={conDropExistente}
                 />
                 {tipoVisita === TIPO_MUDANZA_EXTERNA && (
-                  <label htmlFor="pf-drop-existente" className="flex items-start gap-2.5 min-h-11 py-1.5 cursor-pointer">
-                    <input id="pf-drop-existente" type="checkbox" checked={dropExiste} onChange={(e) => { setDropExiste(e.target.checked); if (e.target.checked) { setMetrosInicial(''); setMetrosFinal(''); setMetrosError({}); } }} className="mt-0.5 w-5 h-5 shrink-0 accent-red-600" />
-                    <span className="text-xs text-card-foreground">
-                      <span className="font-bold">{TEXTO_DROP_EXISTENTE}</span>
-                      <span className="block text-etiqueta text-muted-foreground">Marca esto si usaste el drop que ya estaba: no se descuenta cable.</span>
-                    </span>
-                  </label>
+                  <Casilla id="pf-drop-existente" compacto checked={dropExiste} onChange={(v) => { setDropExiste(v); if (v) { setMetrosInicial(''); setMetrosFinal(''); setMetrosError({}); } }} ayuda="Marca esto si usaste el drop que ya estaba: no se descuenta cable.">{TEXTO_DROP_EXISTENTE}</Casilla>
                 )}
               </div>
               {onConsultarCobro && esRecableado(tipoVisita) && <ConsultaCobroRecableado ticket={ticket} metros={metros} onConsultar={(valor) => onConsultarCobro(ticket, valor)} />}

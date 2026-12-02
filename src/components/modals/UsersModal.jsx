@@ -8,6 +8,7 @@ import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
+import Casilla from '../Casilla';
 import SelectMenu from '../SelectMenu';
 
 import Spinner from '../Spinner';
@@ -40,7 +41,6 @@ const SELECT_FORM_CLASS = claseSelector('grande');
 // Lo que de verdad abre cada casilla según las reglas (firestore.rules), no solo lo que dice su nombre. Se usa en el menú de permisos y en el formulario.
 const AYUDA_CIERRE = 'Ejecuta el cierre del día y ve los anteriores. También permite borrar órdenes y cierres, manejar cobros a clientes, configurar el cierre automático y enviar al inventario.';
 const AYUDA_VER_TODAS = 'Ve las instalaciones de todas las promotoras y las estadísticas del mes. También permite crear, cambiar y borrar planes.';
-const AYUDA_CASILLA = 'text-etiqueta text-muted-foreground ml-1';
 const descripcionRol = (rol) => ROL_NUEVO_ITEMS.find((r) => r.value === rol)?.descripcion || '';
 
 const ORDEN_ROLES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
@@ -465,11 +465,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     <div className="col-span-full space-y-3">
                       {roleEditId === u.id && roleDraft === ROLES.PROMOTORA && (
                     <div className="rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-3 space-y-2.5">
-                      <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                        <input type="checkbox" checked={verTodasDraft} onChange={(e) => { setVerTodasDraft(e.target.checked); setPromError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                        Ver todas las instalaciones
-                      </label>
-                      <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
+                      <Casilla checked={verTodasDraft} onChange={(v) => { setVerTodasDraft(v); setPromError(''); }} ayuda={AYUDA_VER_TODAS}>Ver todas las instalaciones</Casilla>
                       <input
                         type="text"
                         value={promDraft}
@@ -595,30 +591,15 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
 
               {newUser.role === ROLES.INFRAESTRUCTURA && (
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeVerHistorial} onChange={(e) => setNewUser({ ...newUser, puedeVerHistorial: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Ver el historial de órdenes
-                  </label>
-                  <p className="text-etiqueta text-muted-foreground ml-1">Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar.</p>
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeAgregarPagos} onChange={(e) => setNewUser({ ...newUser, puedeAgregarPagos: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Agregar pagos adicionales a técnicos
-                  </label>
-                  <p className="text-etiqueta text-muted-foreground ml-1">Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.</p>
+                  <Casilla checked={newUser.puedeVerHistorial} onChange={(v) => setNewUser({ ...newUser, puedeVerHistorial: v })} ayuda="Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar.">Ver el historial de órdenes</Casilla>
+                  <Casilla checked={newUser.puedeAgregarPagos} onChange={(v) => setNewUser({ ...newUser, puedeAgregarPagos: v })} ayuda="Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.">Agregar pagos adicionales a técnicos</Casilla>
                 </div>
               )}
 
               {newUser.role === ROLES.PROMOTORA && (
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.verTodasInstalaciones} onChange={(e) => { setNewUser({ ...newUser, verTodasInstalaciones: e.target.checked }); setUserError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Ver todas las instalaciones
-                  </label>
-                  <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeCrearVentas} onChange={(e) => setNewUser({ ...newUser, puedeCrearVentas: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Puede crear ventas
-                  </label>
+                  <Casilla checked={newUser.verTodasInstalaciones} onChange={(v) => { setNewUser({ ...newUser, verTodasInstalaciones: v }); setUserError(''); }} ayuda={AYUDA_VER_TODAS}>Ver todas las instalaciones</Casilla>
+                  <Casilla checked={newUser.puedeCrearVentas} onChange={(v) => setNewUser({ ...newUser, puedeCrearVentas: v })}>Puede crear ventas</Casilla>
                   <div className="space-y-2">
                     <label htmlFor="user-promotora" className={ETIQUETA_CAMPO}>Nombre en las plantillas{newUser.verTodasInstalaciones && <span className="font-normal text-muted-foreground"> (opcional)</span>}</label>
                     <input
@@ -637,11 +618,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
 
               {newUser.role === ROLES.USUARIO && (
                 <div className="space-y-1">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground ml-1 cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeCerrar} onChange={(e) => setNewUser({ ...newUser, puedeCerrar: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Permitir realizar cierres
-                  </label>
-                  <p className={AYUDA_CASILLA}>{AYUDA_CIERRE}</p>
+                  <Casilla checked={newUser.puedeCerrar} onChange={(v) => setNewUser({ ...newUser, puedeCerrar: v })} ayuda={AYUDA_CIERRE}>Permitir realizar cierres</Casilla>
                 </div>
               )}
 

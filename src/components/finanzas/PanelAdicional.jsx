@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { legible } from '../../utils/nombreTecnico';
 import { ArrowLeft, PlusCircle } from 'lucide-react';
+import Campo from '../Campo';
+import Casilla from '../Casilla';
 import Colapsable from '../Colapsable';
 import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
-import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE, ETIQUETA_CAMPO } from './estilos';
+import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
 import { aBs, bolivares, dolares } from '../../utils/finanzas';
 import { MAX_NOTA_ADICIONAL, parseAdicional } from '../../utils/adicionales';
 import { stripEmojis } from '../../utils/sanitizeInput';
@@ -42,19 +44,13 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
         <Aviso nivel="atencion" className="max-w-xl">Todavía no hay ítems de pagos adicionales. Créalos primero en el Tabulador de precios, en la sección «Pagos adicionales».</Aviso>
       ) : (
         <div className="space-y-5 max-w-xl">
-          <div>
-            <label htmlFor="adicional-item" className={ETIQUETA_CAMPO}>Ítem</label>
-            <div className="mt-1">
-              <SelectMenu id="adicional-item" ariaLabel="Ítem del pago adicional" className={SELECTOR} value={form.itemId} onChange={(v) => cambiar('itemId', v)} items={[{ value: '', label: 'Elige el ítem' }, ...items.map((i) => ({ value: i.id, label: `${i.nombre} · ${dolares(i.precio)}` }))]} />
-            </div>
-            <Colapsable>{texto('item') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('item')}</p>}</Colapsable>
-          </div>
+          <Campo id="adicional-item" etiqueta="Ítem" error={texto('item')}>
+            <SelectMenu id="adicional-item" ariaLabel="Ítem del pago adicional" className={SELECTOR} value={form.itemId} onChange={(v) => cambiar('itemId', v)} items={[{ value: '', label: 'Elige el ítem' }, ...items.map((i) => ({ value: i.id, label: `${i.nombre} · ${dolares(i.precio)}` }))]} />
+          </Campo>
 
-          <div>
-            <label htmlFor="adicional-cantidad" className={ETIQUETA_CAMPO}>Cantidad <span className="font-normal">(por ejemplo, cuántos domingos)</span></label>
-            <input id="adicional-cantidad" value={form.cantidad} onChange={(e) => cambiar('cantidad', stripEmojis(e.target.value))} inputMode="numeric" autoComplete="off" aria-invalid={error?.campo === 'cantidad'} className={`${CAMPO} mt-1 text-sm font-bold`} />
-            <Colapsable>{texto('cantidad') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('cantidad')}</p>}</Colapsable>
-          </div>
+          <Campo id="adicional-cantidad" etiqueta="Cantidad" nota="(por ejemplo, cuántos domingos)" error={texto('cantidad')}>
+            <input id="adicional-cantidad" value={form.cantidad} onChange={(e) => cambiar('cantidad', stripEmojis(e.target.value))} inputMode="numeric" autoComplete="off" aria-invalid={error?.campo === 'cantidad'} className={`${CAMPO} text-sm font-bold`} />
+          </Campo>
 
           <Colapsable>{vista && (
             <p className="rounded-campo border border-border px-3 py-2 flex items-baseline justify-between gap-3 text-sm">
@@ -63,16 +59,11 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
             </p>
           )}</Colapsable>
 
-          <div>
-            <label htmlFor="adicional-nota" className={ETIQUETA_CAMPO}>Nota <span className="font-normal">(opcional, la ve el técnico)</span></label>
-            <input id="adicional-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={MAX_NOTA_ADICIONAL} autoComplete="off" aria-invalid={error?.campo === 'nota'} className={`${CAMPO} mt-1`} />
-            <Colapsable>{texto('nota') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('nota')}</p>}</Colapsable>
-          </div>
+          <Campo id="adicional-nota" etiqueta="Nota" nota="(opcional, la ve el técnico)" error={texto('nota')}>
+            <input id="adicional-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={MAX_NOTA_ADICIONAL} autoComplete="off" aria-invalid={error?.campo === 'nota'} className={CAMPO} />
+          </Campo>
 
-          <label htmlFor="adicional-notificar" className="flex items-center gap-3 text-sm font-bold text-foreground cursor-pointer">
-            <input id="adicional-notificar" type="checkbox" checked={notificar} onChange={(e) => setNotificar(e.target.checked)} className="w-5 h-5 accent-red-600" />
-            Avisar al técnico
-          </label>
+          <Casilla id="adicional-notificar" checked={notificar} onChange={(v) => setNotificar(v)}>Avisar al técnico</Casilla>
         </div>
       )}
 

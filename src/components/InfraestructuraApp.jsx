@@ -19,6 +19,7 @@ import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
 import BotonFiltros from './BotonFiltros';
 import { BUSCADOR } from './estilos';
+import Casilla from './Casilla';
 import Chip from './Chip';
 import Boton from './Boton';
 import RangoFechas from './RangoFechas';
@@ -128,10 +129,9 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
   const checkAnotada = (f, conTexto) => {
     const marca = marcas[f.id];
     return (
-      <label className={`inline-flex items-center gap-2.5 cursor-pointer ${conTexto ? 'min-h-[44px] w-full text-sm font-bold' : 'p-1 max-lg:p-2.5'}`}>
-        <input type="checkbox" disabled={soloLectura} checked={Boolean(marca)} onChange={(e) => alMarcar(f, e.target.checked)} aria-label={`Ya anoté la instalación ${f.codigo}`} className={`w-6 h-6 shrink-0 accent-red-600 cursor-pointer ${recien[f.id] ? 'animate-pulso-numero' : ''}`} />
-        {conTexto && <span>{marca ? <>Anotada{marca.por ? ` por ${marca.por}` : ''}<span className="block text-xs font-normal text-muted-foreground">{fechaHora(marca.en)}</span></> : 'Ya la anoté'}</span>}
-      </label>
+      <Casilla disabled={soloLectura} checked={Boolean(marca)} onChange={(v) => alMarcar(f, v)} aria-label={`Ya anoté la instalación ${f.codigo}`} inputClassName={recien[f.id] ? 'animate-pulso-numero' : ''} className={conTexto ? 'w-full' : ''}>
+        {conTexto ? (marca ? <>Anotada{marca.por ? ` por ${marca.por}` : ''}<span className="block text-xs font-normal text-muted-foreground">{fechaHora(marca.en)}</span></> : 'Ya la anoté') : null}
+      </Casilla>
     );
   };
 

@@ -7,6 +7,7 @@ import { MAX_LARGO_POSTE, MAX_LARGO_PUERTOS_DISPONIBLES, MAX_LARGO_SERIAL, MAX_P
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { evaluarSerialCaja } from '../../utils/serialOlt';
 import { claseCampo } from '../estilos';
+import Casilla from '../Casilla';
 
 const claseInput = (error, correcto = false) => claseCampo('grande', error ? 'error' : correcto ? 'ok' : 'normal');
 const claseEtiqueta = 'text-xs font-bold text-card-foreground ml-1';
@@ -102,13 +103,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           deshabilitado={metrajeExistente}
         />
         {onMetrajeExistente && (
-          <label htmlFor="pf-metraje-existente" className="flex items-start gap-2.5 min-h-11 py-1.5 cursor-pointer">
-            <input id="pf-metraje-existente" type="checkbox" checked={metrajeExistente} onChange={(e) => onMetrajeExistente(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-red-600" />
-            <span className="text-xs text-card-foreground">
-              <span className="font-bold">Metraje existente</span>
-              <span className="block text-etiqueta text-muted-foreground">Marca esto si el cliente ya tenía el drop y lo usaste tal cual: no se descuenta cable.</span>
-            </span>
-          </label>
+          <Casilla id="pf-metraje-existente" compacto checked={metrajeExistente} onChange={onMetrajeExistente} ayuda="Marca esto si el cliente ya tenía el drop y lo usaste tal cual: no se descuenta cable.">Metraje existente</Casilla>
         )}
       </div>
 

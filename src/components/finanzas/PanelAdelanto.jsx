@@ -6,12 +6,14 @@ import Colapsable from '../Colapsable';
 import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import CampoBanco from './CampoBanco';
-import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CAMPO_FECHA, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE, ETIQUETA_CAMPO } from './estilos';
+import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CAMPO_FECHA, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
 import CampoFecha from '../CampoFecha';
 import CampoHora from '../CampoHora';
 import { aBs, bolivares, dolares } from '../../utils/finanzas';
 import { MAX_NOTA, MAX_REFERENCIA, MONEDA_USD, esZelle, exigeBanco, exigeReferencia, fechaHoraDeMarca, formasDeMoneda, parseAdelanto, parseMontoAdelanto } from '../../utils/datosPago';
 import { stripEmojis } from '../../utils/sanitizeInput';
+import Campo from '../Campo';
+import Casilla from '../Casilla';
 
 // Registrar un adelanto a un técnico: siempre en dólares. Queda por descontar y se resta de lo que tenga pendiente en su próximo pago. Va en la misma pantalla (no es una ventana).
 // `onGuardar(entrada, { notificar })` devuelve true si se guardó.
@@ -44,53 +46,37 @@ export default function PanelAdelanto({ tecnico, porDescontar = 0, tasa, ocupado
 
       <div className="grid gap-5 lg:grid-cols-2 max-w-4xl">
         <div className="space-y-5">
-          <div>
-            <label htmlFor="adelanto-monto" className={ETIQUETA_CAMPO}>Monto en dólares</label>
-            <div className="relative mt-1">
+          <Campo id="adelanto-monto" etiqueta="Monto en dólares" error={texto('monto')} ayuda={monto > 0 && tasa > 0 ? bolivares(aBs(monto, tasa)) : null}>
+            <div className="relative">
               <input id="adelanto-monto" value={form.monto} onChange={(e) => cambiar('monto', montoCalculadora(e.target.value))} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={error?.campo === 'monto'} className={`${CAMPO} pr-10 text-sm font-bold text-right tabular-nums`} />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground pointer-events-none">$</span>
             </div>
-            <Colapsable>{texto('monto') ? <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('monto')}</p> : (monto > 0 && tasa > 0 && <p className={`${TEXTO_SUAVE} font-bold mt-1 tabular-nums`}>{bolivares(aBs(monto, tasa))}</p>)}</Colapsable>
-          </div>
+          </Campo>
 
-          <div>
-            <label htmlFor="adelanto-forma" className={ETIQUETA_CAMPO}>Forma de pago</label>
-            <div className="mt-1">
-              <SelectMenu id="adelanto-forma" ariaLabel="Forma de pago" className={SELECTOR} value={form.forma} onChange={(v) => setForm((f) => ({ ...f, forma: v, banco: esZelle(f.forma) === esZelle(v) ? f.banco : '' }))} items={[{ value: '', label: 'Elige la forma de pago' }, ...formasDeMoneda(MONEDA_USD).map((f) => ({ value: f, label: f }))]} />
-            </div>
-            <Colapsable>{texto('forma') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('forma')}</p>}</Colapsable>
-          </div>
+          <Campo id="adelanto-forma" etiqueta="Forma de pago" error={texto('forma')}>
+            <SelectMenu id="adelanto-forma" ariaLabel="Forma de pago" className={SELECTOR} value={form.forma} onChange={(v) => setForm((f) => ({ ...f, forma: v, banco: esZelle(f.forma) === esZelle(v) ? f.banco : '' }))} items={[{ value: '', label: 'Elige la forma de pago' }, ...formasDeMoneda(MONEDA_USD).map((f) => ({ value: f, label: f }))]} />
+          </Campo>
 
           <Colapsable>{form.forma && form.forma !== 'Efectivo' && <CampoBanco key={esZelle(form.forma) ? 'eeuu' : 'venezuela'} id="adelanto-banco" forma={form.forma} value={form.banco} onChange={(v) => cambiar('banco', v)} opcional={!exigeBanco(form.forma)} error={texto('banco')} />}</Colapsable>
         </div>
 
         <div className="space-y-5">
-          <div>
-            <label htmlFor="adelanto-referencia" className={ETIQUETA_CAMPO}>Referencia {form.forma && !exigeReferencia(form.forma) && <span className="font-normal">(no aplica en efectivo)</span>}</label>
-            <input id="adelanto-referencia" value={form.referencia} onChange={(e) => cambiar('referencia', stripEmojis(e.target.value))} maxLength={MAX_REFERENCIA} autoComplete="off" aria-invalid={error?.campo === 'referencia'} className={`${CAMPO} mt-1`} />
-            <Colapsable>{texto('referencia') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('referencia')}</p>}</Colapsable>
-          </div>
+          <Campo id="adelanto-referencia" etiqueta="Referencia" nota={form.forma && !exigeReferencia(form.forma) ? '(no aplica en efectivo)' : null} error={texto('referencia')}>
+            <input value={form.referencia} onChange={(e) => cambiar('referencia', stripEmojis(e.target.value))} maxLength={MAX_REFERENCIA} autoComplete="off" className={CAMPO} />
+          </Campo>
 
-          <div>
-            <label htmlFor="adelanto-fecha" className={ETIQUETA_CAMPO}>Fecha</label>
-            <div className="mt-1"><CampoFecha id="adelanto-fecha" ariaLabel="Fecha del adelanto" valor={form.fecha} max={hoy} onChange={(v) => cambiar('fecha', v)} grande clase={CAMPO_FECHA} /></div>
-          </div>
-          <div>
-            <label htmlFor="adelanto-hora" className={ETIQUETA_CAMPO}>Hora</label>
-            <div className="mt-1"><CampoHora id="adelanto-hora" ariaLabel="Hora del adelanto" valor={form.hora} onChange={(v) => cambiar('hora', v)} claseSelector={SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7')} alto="h-9" /></div>
-          </div>
-          <Colapsable>{texto('fecha') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold -mt-3">{texto('fecha')}</p>}</Colapsable>
+          <Campo id="adelanto-fecha" etiqueta="Fecha" error={texto('fecha')}>
+            <CampoFecha id="adelanto-fecha" ariaLabel="Fecha del adelanto" valor={form.fecha} max={hoy} onChange={(v) => cambiar('fecha', v)} grande clase={CAMPO_FECHA} />
+          </Campo>
+          <Campo id="adelanto-hora" etiqueta="Hora">
+            <CampoHora id="adelanto-hora" ariaLabel="Hora del adelanto" valor={form.hora} onChange={(v) => cambiar('hora', v)} claseSelector={SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7')} alto="h-9" />
+          </Campo>
 
-          <div>
-            <label htmlFor="adelanto-nota" className={ETIQUETA_CAMPO}>Nota <span className="font-normal">(opcional)</span></label>
-            <input id="adelanto-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={MAX_NOTA} autoComplete="off" className={`${CAMPO} mt-1`} />
-            <Colapsable>{texto('nota') && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{texto('nota')}</p>}</Colapsable>
-          </div>
+          <Campo id="adelanto-nota" etiqueta="Nota" nota="(opcional)" error={texto('nota')}>
+            <input id="adelanto-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={MAX_NOTA} autoComplete="off" className={CAMPO} />
+          </Campo>
 
-          <label htmlFor="adelanto-notificar" className="flex items-center gap-3 text-sm font-bold text-foreground cursor-pointer">
-            <input id="adelanto-notificar" type="checkbox" checked={notificar} onChange={(e) => setNotificar(e.target.checked)} className="w-5 h-5 accent-red-600" />
-            Notificar al técnico
-          </label>
+          <Casilla id="adelanto-notificar" checked={notificar} onChange={(v) => setNotificar(v)}>Notificar al técnico</Casilla>
         </div>
       </div>
 

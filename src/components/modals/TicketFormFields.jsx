@@ -6,6 +6,7 @@ import { buscarOrdenesGarantia, datosGarantia } from '../../utils/garantia';
 import { CAMPO_ORDEN, SELECTOR_ORDEN, SELECTOR_TECNICO_ORDEN, SELECTOR_TIPO_DOC_ORDEN, claseCampo } from '../estilos';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
+import Casilla from '../Casilla';
 
 // Estilos por variante: 'create' (CreateTicketModal) y 'edit' (EditTicketModal).
 // Los campos (CAMPOS) son los mismos en los dos: vienen de estilos.js. Aquí solo quedan las etiquetas y los textos que sí difieren.
@@ -16,17 +17,13 @@ const STYLES = {
     ...CAMPOS,
     label: 'text-xs font-bold text-muted-foreground ml-1',
     labelObs: 'text-xs font-bold text-muted-foreground',
-    labelObsInterna: 'flex items-center gap-1.5 max-lg:min-h-11 text-xs font-bold text-muted-foreground cursor-pointer',
     hint: 'text-xs text-muted-foreground ml-1',
-    checkbox: 'w-4 h-4 accent-red-600',
   },
   edit: {
     ...CAMPOS,
     label: 'text-etiqueta font-bold text-muted-foreground ml-1',
     labelObs: 'text-etiqueta font-bold text-muted-foreground',
-    labelObsInterna: 'flex items-center gap-1 max-lg:min-h-11 text-etiqueta font-bold text-muted-foreground cursor-pointer',
     hint: 'text-etiqueta text-muted-foreground ml-1',
-    checkbox: 'w-3 h-3 max-lg:w-4 max-lg:h-4 accent-red-600',
   },
 };
 
@@ -137,10 +134,7 @@ export function ObservacionField({ variant, wrapperClassName, idPrefix, value, c
     <div className={wrapperClassName}>
       <div className="flex items-center justify-between ml-1 mr-1">
         <label htmlFor={`${idPrefix}-observacion`} className={s.labelObs}>{etiqueta}</label>
-        <label htmlFor={`${idPrefix}-observacion-interna`} className={s.labelObsInterna}>
-          <input id={`${idPrefix}-observacion-interna`} type="checkbox" name="observacionInterna" checked={checked} onChange={onChange} className={s.checkbox} />
-          Observación interna
-        </label>
+        <Casilla id={`${idPrefix}-observacion-interna`} name="observacionInterna" compacto checked={checked} onChange={(_, e) => onChange(e)}>Observación interna</Casilla>
       </div>
       <textarea id={`${idPrefix}-observacion`} name="observacion" maxLength="500" value={value} onChange={onChange} rows="2" className={s.textarea}></textarea>
       <p className={s.hint}>{checked ? 'Solo la ve la oficina: no sale en la plantilla de WhatsApp ni la ven los técnicos.' : 'Se agrega en la plantilla de WhatsApp, después del aviso de cobro, y el técnico la ve.'}</p>
@@ -176,10 +170,7 @@ export function GarantiaField({ wrapperClassName, idPrefix, value, onChange, ord
   const marcada = Boolean(value);
   return (
     <div className={`${wrapperClassName} ${suave ? 'space-y-1' : 'rounded border border-border px-2.5 py-2 space-y-2'}`}>
-      <label htmlFor={`${idPrefix}-garantia`} className={`flex items-center gap-2 max-lg:min-h-11 font-bold text-foreground cursor-pointer ${suave ? 'text-sm' : 'text-etiqueta'}`}>
-        <input id={`${idPrefix}-garantia`} type="checkbox" checked={marcada} disabled={disabled} onChange={(e) => onChange(e.target.checked ? { id: '' } : null)} className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4 accent-red-600" />
-        Garantía de otro técnico
-      </label>
+      <Casilla id={`${idPrefix}-garantia`} compacto={!suave} checked={marcada} disabled={disabled} onChange={(v) => onChange(v ? { id: '' } : null)}>Garantía de otro técnico</Casilla>
       {marcada && (
         <div className={suave ? 'space-y-1 rounded-campo bg-secondary/60 p-3' : 'space-y-1'}>
           <p className="text-etiqueta text-muted-foreground">Elige la orden original que falló. Al revisar esta orden se decide si se le descuenta algo a su técnico.</p>

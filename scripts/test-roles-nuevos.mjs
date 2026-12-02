@@ -1,7 +1,7 @@
 // Prueba los roles ALMACEN y PROMOTORA: el estado que ve la promotora (palabras claras, sin términos internos), el resumen
 // liviano que guarda el cierre, cómo se une con las órdenes activas, y que las pantallas nuevas gasten pocas lecturas de
 // Firestore (sin listeners en vivo en almacén, consultas filtradas). No necesita el emulador. Uso: `npm run test:roles`.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ROLES, etiquetaRol } from '../src/constants.js';
 import { MENSAJE_PROMOTOR_OBLIGATORIO, claveNombre, errorNombresPromotora, nombrePromotora, parseNombresPromotora } from '../src/utils/promotora.js';
 import { generarMensajeWhatsApp, ordenSinPlantilla, parseInstalacionTemplate, promotoraDeOrden } from '../src/utils/whatsapp.js';
@@ -187,6 +187,14 @@ check('ninguna pantalla pinta pestañas a mano: todas usan el componente Pestana
   ['CajaApp.jsx', 'FinanzasApp.jsx', 'InfraestructuraApp.jsx', 'almacen/ModuloAlmacen.jsx', 'modals/TasaBcvModal.jsx', 'modals/reports/RegistroEstadisticasView.jsx'].every((a) => !/role="tab(list)?"/.test(leer('../src/components/' + a))),
   (leer('../src/components/Pestanas.jsx').match(/role="tablist"/g) || []).length,
 ], [true, true, 1]);
+// Las casillas de marcar son un solo componente (Casilla): solo ese archivo y el menú de permisos (una opción de menú con su propia marca) pintan un type="checkbox".
+check('ninguna pantalla pinta una casilla a mano: todas usan el componente Casilla', (() => {
+  const raiz = new URL('../src/', import.meta.url);
+  const sueltas = [];
+  const recorrer = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const ruta = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) recorrer(ruta); else if (e.name.endsWith('.jsx') && /type="checkbox"/.test(readFileSync(ruta, 'utf8')) && !['Casilla.jsx', 'MenuPermisos.jsx'].includes(e.name)) sueltas.push(e.name); } };
+  recorrer(raiz);
+  return sueltas;
+})(), []);
 // INFRAESTRUCTURA con permiso de pagos adicionales (puedeAgregarPagos): solo vale en ese rol, en la sesión, en el Worker, en Usuarios y en las reglas.
 check('el permiso de pagos adicionales viene de la sesión y solo vale para INFRAESTRUCTURA', /puedeAgregarPagos: profile\?\.role === 'INFRAESTRUCTURA' && profile\?\.puedeAgregarPagos === true/.test(leer('../src/hooks/useAuth.js')), true);
 check('el Worker guarda el permiso de pagos adicionales solo en INFRAESTRUCTURA', /puedeAgregarPagos: \{ booleanValue: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true \}/.test(worker), true);
