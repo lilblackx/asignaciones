@@ -9,6 +9,7 @@ import { legible } from '../utils/nombreTecnico';
 import VerComprobante from './VerComprobante';
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import Dato from './Dato';
+import Boton from './Boton';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '');
 
@@ -34,9 +35,9 @@ function FilaCopiable({ etiqueta, valor }) {
       <p className={ETIQUETA}>{etiqueta}</p>
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <p className="min-w-0 flex-1 basis-40 text-base font-black tracking-wide text-foreground break-all">{valor}</p>
-        {!soloLectura && <button type="button" onClick={copiar} aria-label={`Copiar ${etiqueta.toLowerCase()}`} className="shrink-0 inline-flex items-center justify-center gap-1.5 h-10 min-w-[6.25rem] px-3 rounded-boton border border-border text-foreground text-xs font-bold hover:bg-secondary active:scale-95 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400">
+        {!soloLectura && <Boton tamano="grande" className="shrink-0 min-w-[6.25rem] text-xs active:scale-95" onClick={copiar} aria-label={`Copiar ${etiqueta.toLowerCase()}`}>
           {copiado ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />} {copiado ? 'Copiado' : 'Copiar'}
-        </button>}
+        </Boton>}
       </div>
     </div>
   );

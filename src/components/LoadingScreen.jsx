@@ -1,5 +1,6 @@
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import PieVersion from './PieVersion';
+import Boton from './Boton';
 
 export default function LoadingScreen({ isDarkMode, connectionError }) {
   return (
@@ -11,7 +12,7 @@ export default function LoadingScreen({ isDarkMode, connectionError }) {
             <AlertTriangle className="w-12 h-12 text-red-600 mb-4" />
             <h2 className="text-card-foreground font-bold mb-1">No se pudo conectar</h2>
             <p className="text-muted-foreground text-sm mb-4 max-w-xs">Revisa tu conexión a internet e intenta de nuevo.</p>
-            <button onClick={() => window.location.reload()} className="px-5 py-2.5 bg-red-600 text-white font-bold rounded-boton hover:bg-red-700 transition-colors shadow-md">Reintentar</button>
+            <Boton variante="principal" tamano="grande" type="button" onClick={() => window.location.reload()}>Reintentar</Boton>
           </>
         ) : (
           <>

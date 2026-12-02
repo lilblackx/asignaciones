@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DIAS_SEMANA, MESES, casillasDelMes, fechaISO, mover, partesISO } from '../utils/calendario';
+import BotonIcono from './BotonIcono';
+import Boton from './Boton';
 
 const nombreDelDia = (iso) => { const p = partesISO(iso); return `${p.dia} de ${MESES[p.mes - 1].toLowerCase()} de ${p.anio}`; };
 
@@ -24,13 +26,9 @@ export default function Calendario({ valor, min, max, hoy: hoyElegido, onElegir,
   return (
     <div role="group" aria-label="Calendario" className={`w-full ${llena ? '' : 'max-w-sm'} ${grande ? 'p-4' : 'p-3 max-lg:px-0'} bg-card border border-transparent rounded-card shadow-sm shadow-card`}>
       <div className="flex items-center justify-between mb-2">
-        <button type="button" onClick={() => ir(-1)} disabled={!hayAnterior} aria-label="Mes anterior" className={`${grande ? 'p-2.5' : 'p-1.5'} rounded-campo text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed`}>
-          <ChevronLeft className={grande ? 'w-6 h-6' : 'w-4 h-4'} aria-hidden="true" />
-        </button>
+        <BotonIcono icono={ChevronLeft} etiqueta="Mes anterior" tamano={grande ? 'grande' : 'compacto'} onClick={() => ir(-1)} disabled={!hayAnterior} />
         <p className={`${grande ? 'text-xl' : 'text-sm'} font-bold text-foreground`} aria-live="polite">{MESES[vista.mes - 1]} {vista.anio}</p>
-        <button type="button" onClick={() => ir(1)} disabled={!haySiguiente} aria-label="Mes siguiente" className={`${grande ? 'p-2.5' : 'p-1.5'} rounded-campo text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed`}>
-          <ChevronRight className={grande ? 'w-6 h-6' : 'w-4 h-4'} aria-hidden="true" />
-        </button>
+        <BotonIcono icono={ChevronRight} etiqueta="Mes siguiente" tamano={grande ? 'grande' : 'compacto'} onClick={() => ir(1)} disabled={!haySiguiente} />
       </div>
 
       <div data-sin-minimo className="grid grid-cols-7 gap-0.5 max-lg:gap-0 text-center">
@@ -56,9 +54,9 @@ export default function Calendario({ valor, min, max, hoy: hoyElegido, onElegir,
       </div>
 
       <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border">
-        <button type="button" onClick={() => onElegir(hoy)} className={`${grande ? 'px-4 py-2.5 text-base' : 'px-3 py-2 text-xs'} rounded-boton border border-red-300 dark:border-red-800 font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors`}>Hoy</button>
-        {onBorrar && <button type="button" onClick={onBorrar} className={`${grande ? 'px-4 py-2.5 text-base' : 'px-3 py-2 text-xs'} rounded-boton border border-input font-bold text-card-foreground hover:bg-secondary transition-colors`}>Borrar</button>}
-        <button type="button" onClick={onCerrar} className={`${grande ? 'px-4 py-2.5 text-base' : 'px-3 py-2 text-xs'} rounded-boton border border-input font-bold text-card-foreground hover:bg-secondary transition-colors`}>Cerrar</button>
+        <Boton variante="marca" tamano={grande ? 'grande' : 'compacto'} onClick={() => onElegir(hoy)}>Hoy</Boton>
+        {onBorrar && <Boton tamano={grande ? 'grande' : 'compacto'} onClick={onBorrar}>Borrar</Boton>}
+        <Boton tamano={grande ? 'grande' : 'compacto'} onClick={onCerrar}>Cerrar</Boton>
       </div>
     </div>
   );

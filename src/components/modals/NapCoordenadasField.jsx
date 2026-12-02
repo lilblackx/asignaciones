@@ -6,6 +6,7 @@ import { buscarNapTomodat } from '../../lib/tomodat';
 import { buscarNapConocida } from '../../utils/napsConocidas';
 import { claseCampo } from '../estilos';
 import Campo from '../Campo';
+import Boton from '../Boton';
 
 
 // Coordenadas que ya se usaron en órdenes anteriores con el mismo código de NAP
@@ -102,9 +103,9 @@ export default function NapCoordenadasField({ idPrefix, wrapperClassName, nap, v
       nota={suave ? '(opcional)' : '(Lat / Lng, opcional)'}
       className={wrapperClassName}
       accion={consulta ? (
-        <button type="button" onClick={buscarAhora} disabled={mensaje?.tipo === 'buscando'} className="inline-flex items-center gap-1 text-etiqueta font-bold text-red-700 dark:text-red-400 hover:underline disabled:opacity-60">
+        <Boton variante="enlace" className="text-etiqueta" type="button" onClick={buscarAhora} disabled={mensaje?.tipo === 'buscando'}>
           {mensaje?.tipo === 'buscando' ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Search className="w-3 h-3" aria-hidden="true" />} Buscar {consulta} en Tomodat
-        </button>
+        </Boton>
       ) : null}
     >
       <input id={`${idPrefix}-nap-coords`} type="text" maxLength="100" name="napCoordenadas" placeholder="Lat: 10.6616 / Lng: -71.7061" value={value || ''} onChange={handleChange} aria-invalid={!!parseada.error} className={claseCampo('compacto', parseada.error ? 'error' : 'normal')} />

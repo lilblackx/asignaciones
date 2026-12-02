@@ -34,6 +34,7 @@ import { esCerrada, fechaCierreTexto } from '../utils/ordenesCerradas';
 import { fallaVisible } from '../utils/fallaVisible';
 import { oracion } from '../utils/oracion';
 import EstadoVacio from './EstadoVacio';
+import BotonIcono from './BotonIcono';
 
 const COLUMNAS = 8;
 // Al bajar por la lista quedan a la vista el título de las columnas y el separador del grupo en que vas (PRIORIDAD ALTA, HOY...).
@@ -200,9 +201,7 @@ export default function TicketsTable({
                       {fallaVisible(ticket)}
                       {instalacionSinUbicacion(ticket) && (
                         canEditTickets ? (
-                          <button type="button" onClick={() => onPegarUbicacion(ticket)} title="Sin ubicación: copia el enlace y haz clic para guardarlo" aria-label="Sin ubicación: pegar el enlace de ubicación" className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors">
-                            <MapPinOff className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
+                          <BotonIcono icono={MapPinOff} tono="ambar" tamano="mini" redondo etiqueta="Sin ubicación: pegar el enlace de ubicación" titulo="Sin ubicación: copia el enlace y haz clic para guardarlo" onClick={() => onPegarUbicacion(ticket)} />
                         ) : (
                           <span role="img" title="Sin ubicación" aria-label="Sin ubicación" className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300">
                             <MapPinOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -238,18 +237,18 @@ export default function TicketsTable({
                       <span className="text-etiqueta text-muted-foreground font-bold" title="Archivada por el cierre del día: solo consulta">-</span>
                     ) : isTecnico ? (
                       <>
-                        <button onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} aria-label={sinPlantilla ? `Copiar plantilla de la orden ${ticket.codigo || ticket.id}: no disponible, falta la plantilla de la promotora` : `Copiar plantilla WhatsApp de orden ${ticket.codigo || ticket.id}`} className="p-1 text-green-700 dark:text-green-500 bg-green-100 dark:bg-green-900/30 hover:bg-green-200 dark:hover:bg-green-900/50 rounded-campo transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-green-100 dark:disabled:hover:bg-green-900/30" title={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla WhatsApp'}><MessageCircle className="w-3.5 h-3.5" /></button>
+                        <BotonIcono icono={MessageCircle} tono="verde" tamano="mini" etiqueta={sinPlantilla ? `Copiar plantilla de la orden ${ticket.codigo || ticket.id}: no disponible, falta la plantilla de la promotora` : `Copiar plantilla WhatsApp de orden ${ticket.codigo || ticket.id}`} titulo={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla WhatsApp'} onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} />
                         {enlaceNavegacion && (
                           <a href={enlaceNavegacion} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar" className="p-1 text-sky-700 dark:text-sky-400 bg-sky-100 dark:bg-sky-900/30 hover:bg-sky-200 dark:hover:bg-sky-900/50 rounded transition-colors"><Navigation className="w-3.5 h-3.5" /></a>
                         )}
                         {ticket.estado === 'PENDIENTE' ? (
-                          <button onClick={() => onPreFinalizar(ticket)} aria-label={`${conBorrador?.has(String(ticket.id)) ? 'Continuar el borrador de' : 'Pre-finalizar'} orden ${ticket.codigo || ticket.id}`} className={`p-1 text-black bg-amber-500 hover:bg-amber-400 rounded-campo font-bold transition-colors ${conBorrador?.has(String(ticket.id)) ? 'ring-2 ring-offset-1 ring-amber-300 dark:ring-offset-zinc-900' : ''}`} title={conBorrador?.has(String(ticket.id)) ? 'Continuar borrador guardado' : 'Pre-finalizar orden'}><ClipboardCheck className="w-3.5 h-3.5" /></button>
+                          <BotonIcono icono={ClipboardCheck} tono="ambarFuerte" tamano="mini" etiqueta={`${conBorrador?.has(String(ticket.id)) ? 'Continuar el borrador de' : 'Pre-finalizar'} orden ${ticket.codigo || ticket.id}`} titulo={conBorrador?.has(String(ticket.id)) ? 'Continuar borrador guardado' : 'Pre-finalizar orden'} className={conBorrador?.has(String(ticket.id)) ? 'ring-2 ring-offset-1 ring-amber-300 dark:ring-offset-zinc-900' : ''} onClick={() => onPreFinalizar(ticket)} />
                         ) : onRegistrarPago && pendienteDelTecnico(ticket) ? (
-                          <button onClick={() => onRegistrarPago(ticket.id)} aria-label={`${pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? 'Registrar el pago' : 'Subir los detalles'} de la orden ${ticket.codigo || ticket.id}`} className="p-1 text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/30 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 rounded-campo font-bold transition-colors" title={pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? 'Registrar el pago del cliente' : 'Subir los detalles de la orden (fotos)'}>{pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? <Banknote className="w-3.5 h-3.5" aria-hidden="true" /> : <Camera className="w-3.5 h-3.5" aria-hidden="true" />}</button>
+                          <BotonIcono icono={pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? Banknote : Camera} tono="verde" tamano="mini" etiqueta={`${pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? 'Registrar el pago' : 'Subir los detalles'} de la orden ${ticket.codigo || ticket.id}`} titulo={pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? 'Registrar el pago del cliente' : 'Subir los detalles de la orden (fotos)'} onClick={() => onRegistrarPago(ticket.id)} />
                         ) : ticket.estado === 'PRE-FINALIZADO' ? (
                           <span className="p-1 text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/40 rounded" title="Pre-finalizada: esperando aprobación de administración"><Clock className="w-3.5 h-3.5" /></span>
                         ) : onCorregirFotos && puedeCorregirDetalles(ticket) ? (
-                          <button onClick={() => onCorregirFotos(ticket)} aria-label={`Corregir las fotos de la orden ${ticket.codigo || ticket.id}`} className="p-1 text-card-foreground bg-secondary hover:bg-accent rounded-campo transition-colors" title="Corregir las fotos de la orden"><Camera className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                          <BotonIcono icono={Camera} tono="relleno" tamano="mini" etiqueta={`Corregir las fotos de la orden ${ticket.codigo || ticket.id}`} titulo="Corregir las fotos de la orden" onClick={() => onCorregirFotos(ticket)} />
                         ) : null}
                         {/* Escalar a infraestructura desde el técnico: desactivado por ahora (solo la oficina escala). Para reactivarlo, quitar este
                             comentario, pasar onEscalar también al técnico en App.jsx y volver a permitir la clave 'infraestructura' en las reglas.
@@ -259,17 +258,17 @@ export default function TicketsTable({
                         */}
                       </>
                     ) : soloLectura ? (
-                      <button type="button" onClick={() => onVerHistorial(ticket)} aria-label={`Historial de la orden ${ticket.codigo || ticket.id}`} title="Historial" className="p-1 text-card-foreground bg-secondary hover:bg-accent rounded-campo transition-colors"><History className="w-3.5 h-3.5" aria-hidden="true" /></button>
+                      <BotonIcono icono={History} tono="relleno" tamano="mini" etiqueta={`Historial de la orden ${ticket.codigo || ticket.id}`} titulo="Historial" onClick={() => onVerHistorial(ticket)} />
                     ) : (
                       <>
-                        <button onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} aria-label={sinPlantilla ? `Copiar plantilla de la orden ${ticket.codigo || ticket.id}: no disponible, falta la plantilla de la promotora` : `Copiar plantilla WhatsApp de orden ${ticket.codigo || ticket.id}`} className="p-1 text-green-700 dark:text-green-500 bg-green-100 dark:bg-green-900/30 hover:bg-green-200 dark:hover:bg-green-900/50 rounded-campo transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-green-100 dark:disabled:hover:bg-green-900/30" title={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla WhatsApp (marca como enviada)'}><MessageCircle className="w-3.5 h-3.5" /></button>
+                        <BotonIcono icono={MessageCircle} tono="verde" tamano="mini" etiqueta={sinPlantilla ? `Copiar plantilla de la orden ${ticket.codigo || ticket.id}: no disponible, falta la plantilla de la promotora` : `Copiar plantilla WhatsApp de orden ${ticket.codigo || ticket.id}`} titulo={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla WhatsApp (marca como enviada)'} onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} />
                         {canEditTickets ? (
                           <>
                             {ticket.estado === 'PENDIENTE' && !enInfraestructura(ticket) && (
-                              <button onClick={() => onFinalizar(ticket)} aria-label={`Finalizar orden ${ticket.codigo || ticket.id}`} className="p-1 text-white bg-emerald-700 hover:bg-emerald-600 rounded-campo transition-colors" title="Finalizar orden"><ClipboardCheck className="w-3.5 h-3.5" /></button>
+                              <BotonIcono icono={ClipboardCheck} tono="verdeFuerte" tamano="mini" etiqueta={`Finalizar orden ${ticket.codigo || ticket.id}`} titulo="Finalizar orden" onClick={() => onFinalizar(ticket)} />
                             )}
                             {ticket.estado === 'PRE-FINALIZADO' && (
-                              <button onClick={() => onAprobarFinalizar(ticket)} aria-label={`Aprobar y finalizar orden ${ticket.codigo || ticket.id}`} className="p-1 text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30 hover:bg-blue-200 dark:hover:bg-blue-900/50 rounded-campo transition-colors" title="Aprobar y Finalizar orden"><CheckCheck className="w-3.5 h-3.5" /></button>
+                              <BotonIcono icono={CheckCheck} tono="azul" tamano="mini" etiqueta={`Aprobar y finalizar orden ${ticket.codigo || ticket.id}`} titulo="Aprobar y Finalizar orden" onClick={() => onAprobarFinalizar(ticket)} />
                             )}
                             <RowMenu
                               label={`Más acciones de orden ${ticket.codigo || ticket.id}`}

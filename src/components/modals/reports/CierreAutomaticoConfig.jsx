@@ -8,6 +8,7 @@ import SelectorDias from '../../SelectorDias';
 import { DIAS_SEMANA, enOrdenDeSemana, resumenDias } from '../../../utils/diasSemana';
 import Interruptor from '../../Interruptor';
 import Campo from '../../Campo';
+import Boton from '../../Boton';
 
 const TODOS_LOS_DIAS = DIAS_SEMANA.map(d => d.valor);
 const HORA_POR_DEFECTO = '23:30';
@@ -130,9 +131,9 @@ export default function CierreAutomaticoConfig({ isAdmin, usuario }) {
           </p>
           {import.meta.env.DEV && (
             <div className="pt-2 border-t border-dashed border-border">
-              <button type="button" onClick={async () => setMensajeSim(await simularNotificaciones())} className="text-xs font-bold text-red-700 dark:text-red-400 hover:underline">
+              <Boton variante="enlace" className="text-xs" type="button" onClick={async () => setMensajeSim(await simularNotificaciones())}>
                 Simular notificaciones (solo desarrollo)
-              </button>
+              </Boton>
               {mensajeSim && <p role="status" className="mt-1 text-etiqueta text-muted-foreground">{mensajeSim}</p>}
             </div>
           )}

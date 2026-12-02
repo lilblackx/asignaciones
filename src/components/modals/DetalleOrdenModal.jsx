@@ -99,8 +99,8 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
               {ticket.telefono && (
                 <div className="flex flex-wrap items-center gap-2">
                   <span>{ticket.telefono}</span>
-                  <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors" />
-                  <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors" />
+                  <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} />
+                  <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} />
                 </div>
               )}
             </Dato>

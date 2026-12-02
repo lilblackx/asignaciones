@@ -576,18 +576,12 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               </p>
             </div>
             <div className="p-6 bg-sunken flex gap-3 border-t border-border">
-              <button
-                onClick={() => setShowDuplicateConfirm(false)}
-                disabled={isSubmitting}
-                className="flex-1 py-3 text-card-foreground font-bold bg-card border-2 border-input hover:bg-secondary rounded-card transition-colors disabled:opacity-50 shadow-card">
+              <Boton variante="secundario" tamano="grande" className="flex-1" type="submit" onClick={() => setShowDuplicateConfirm(false)} disabled={isSubmitting}>
                 Cancelar
-              </button>
-              <button
-                onClick={confirmDuplicateAndSubmit}
-                disabled={isSubmitting}
-                className={`flex-1 py-3 text-white font-bold rounded-campo transition-colors shadow-md ${isSubmitting ? 'bg-zinc-400 cursor-not-allowed' : 'bg-amber-600 hover:bg-amber-700'}`}>
+              </Boton>
+              <Boton variante="principal" tamano="grande" className="flex-1" type="submit" onClick={confirmDuplicateAndSubmit} disabled={isSubmitting}>
                 {isSubmitting && <Spinner />}{isSubmitting ? 'Creando...' : 'Sí, crear igual'}
-              </button>
+              </Boton>
             </div>
           </div>
         </Modal>

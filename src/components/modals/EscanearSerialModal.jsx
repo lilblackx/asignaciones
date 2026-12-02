@@ -3,9 +3,9 @@ import { Keyboard, ScanLine, Zap } from 'lucide-react';
 import Modal from '../Modal';
 import BotonCerrar from '../BotonCerrar';
 import Aviso from '../Aviso';
-import { BOTON, BOTON_PRINCIPAL } from '../estilos';
 import { abrirCamara, camaraDisponible, crearLector, recortarMarco } from '../../lib/lectorCodigos';
 import { mejorLectura } from '../../utils/lecturaSerial';
+import Boton from '../Boton';
 
 const MS_ENTRE_LECTURAS = 150;
 const MS_AVISO_RECHAZO = 3000;
@@ -26,8 +26,6 @@ const mensajeDeError = (error) => {
 };
 
 // Botones de la barra de abajo: los estándar de la app, a lo ancho y de 44 px (el dedo).
-const SECUNDARIO = `${BOTON.replace('h-9', 'h-11')} flex-1`;
-const PRINCIPAL = `${BOTON_PRINCIPAL.replace('h-9', 'h-11')} flex-1`;
 
 // Escanea con la cámara el código de barras de la etiqueta de la caja y devuelve el serial (onLeido). Solo acepta el PON S/N o el GPON SN (ver utils/lecturaSerial): la MAC, el S/N de fábrica
 // y cualquier otro código se rechazan diciendo qué se leyó. Un recuadro guía marca dónde apuntar; solo se lee lo que cae dentro.
@@ -136,7 +134,7 @@ export default function EscanearSerialModal({ onLeido, onClose }) {
           {fase === 'sin-camara' && (
             <>
               <Aviso nivel="error" titulo="No se pudo usar la cámara">{errorCamara}</Aviso>
-              <div className="flex gap-3"><button type="button" onClick={onClose} className={PRINCIPAL}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</button></div>
+              <div className="flex gap-3"><Boton variante="principal" tamano="grande" className="flex-1 h-11" type="button" onClick={onClose}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</Boton></div>
             </>
           )}
 
@@ -148,8 +146,8 @@ export default function EscanearSerialModal({ onLeido, onClose }) {
               </div>
               <p className="text-sm text-muted-foreground text-center">Revisa que coincida con la etiqueta de la caja.</p>
               <div className="flex gap-3">
-                <button type="button" onClick={escanearOtraVez} className={SECUNDARIO}>Escanear otra vez</button>
-                <button type="button" onClick={usar} className={PRINCIPAL}>Usar este serial</button>
+                <Boton variante="secundario" tamano="grande" className="flex-1 h-11" type="button" onClick={escanearOtraVez}>Escanear otra vez</Boton>
+                <Boton variante="principal" tamano="grande" className="flex-1 h-11" type="button" onClick={usar}>Usar este serial</Boton>
               </div>
             </>
           )}
@@ -158,8 +156,8 @@ export default function EscanearSerialModal({ onLeido, onClose }) {
             <>
               <Aviso nivel="error" titulo={rechazo.mensaje}>Apunta al código que dice <b>PON S/N</b> o <b>GPON SN</b>. No se guarda nada hasta que lea el correcto.</Aviso>
               <div className="flex gap-3">
-                <button type="button" onClick={onClose} className={SECUNDARIO}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</button>
-                <button type="button" onClick={() => { rechazoEnRef.current = 0; setRechazo(null); }} className={PRINCIPAL}>Seguir escaneando</button>
+                <Boton variante="secundario" tamano="grande" className="flex-1 h-11" type="button" onClick={onClose}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</Boton>
+                <Boton variante="principal" tamano="grande" className="flex-1 h-11"  type="button" onClick={() => { rechazoEnRef.current = 0; setRechazo(null); }}>Seguir escaneando</Boton>
               </div>
             </>
           )}
@@ -169,9 +167,9 @@ export default function EscanearSerialModal({ onLeido, onClose }) {
               <p className="text-sm text-muted-foreground text-center">Busca el código que dice <b className="text-foreground">PON S/N</b> (V-SOL, BT-PON…) o <b className="text-foreground">GPON SN</b> (TP-Link…). La MAC y el S/N de fábrica no sirven.</p>
               <div className="flex gap-3">
                 {linterna.disponible && (
-                  <button type="button" onClick={alternarLinterna} aria-pressed={linterna.encendida} className={`${SECUNDARIO} ${linterna.encendida ? 'border-amber-500 text-amber-700 dark:text-amber-300' : ''}`}><Zap className="w-4 h-4" aria-hidden="true" /> Linterna</button>
+                  <Boton variante="secundario" tamano="grande" className={`flex-1 h-11 ${linterna.encendida ? '!border-amber-500 !text-amber-700 dark:!text-amber-300' : ''}`}  type="button" onClick={alternarLinterna} aria-pressed={linterna.encendida}><Zap className="w-4 h-4" aria-hidden="true" /> Linterna</Boton>
                 )}
-                <button type="button" onClick={onClose} className={SECUNDARIO}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</button>
+                <Boton variante="secundario" tamano="grande" className="flex-1 h-11" type="button" onClick={onClose}><Keyboard className="w-4 h-4" aria-hidden="true" /> Escribirlo</Boton>
               </div>
             </>
           )}

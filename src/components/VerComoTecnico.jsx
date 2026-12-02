@@ -10,6 +10,7 @@ import { useFilteredTickets } from '../hooks/useFilteredTickets';
 import { ordenesDelTecnico } from '../utils/ordenesDelTecnico';
 import { esProgramadaFutura } from '../utils/programada';
 import { legible } from '../utils/nombreTecnico';
+import Boton from './Boton';
 
 // La lista de órdenes tal como la ve un técnico, para el administrador. Es de SOLO LECTURA: la sesión sigue siendo la del administrador (que sí
 // puede escribir), así que aquí no se monta nada de lo que corre en el teléfono del técnico (actividad, ubicación, avisos, borradores) y toda
@@ -68,9 +69,9 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
           />
           {hasMore && (
             <div className="flex justify-center mt-4">
-              <button type="button" onClick={loadMore} className="min-h-11 px-6 py-2.5 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors text-sm shadow-card">
+              <Boton tamano="bloque" className="px-6" onClick={loadMore}>
                 Cargar más ({filteredTickets.length - visibleTickets.length} restantes)
-              </button>
+              </Boton>
             </div>
           )}
         </div>

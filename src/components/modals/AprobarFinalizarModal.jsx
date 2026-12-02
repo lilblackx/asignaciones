@@ -37,6 +37,7 @@ import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
 import Insignia from '../Insignia';
+import Boton from '../Boton';
 
 const PASO_ETIQUETA = { revisar: 'Revisar', autorizar: 'Autorizar', cobro: 'Cobro', valores: 'Valores', decision: 'Decisión' };
 const PASO_DE = (clave) => ({ clave, etiqueta: PASO_ETIQUETA[clave] });
@@ -57,7 +58,7 @@ function FilaResumen({ etiqueta, valor, ok, onCambiar }) {
           </dd>
         ))}
       </div>
-      {onCambiar && <button type="button" onClick={onCambiar} className="shrink-0 text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline">Cambiar</button>}
+      {onCambiar && <Boton variante="enlace" className="shrink-0 text-xs" type="button" onClick={onCambiar}>Cambiar</Boton>}
     </div>
   );
 }
@@ -416,50 +417,26 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
           {pagoNode}
           {motivoNode}
           <div className="sticky bottom-0 z-10 flex gap-2.5 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3 bg-card border-t border-border">
-            <button
-              type="button"
-              onClick={devolviendo ? () => { setDevolviendo(false); setMotivoError(''); } : onClose}
-              disabled={isSubmitting}
-              className="flex-1 flex items-center justify-center py-3 text-xs sm:text-sm text-card-foreground font-bold bg-card dark:bg-secondary border border-input hover:bg-secondary rounded-campo transition-colors disabled:opacity-50"
-            >
+            <Boton variante="secundario" tamano="grande" className="flex-1 text-xs sm:text-sm" type="button" onClick={devolviendo ? () => { setDevolviendo(false); setMotivoError(''); } : onClose} disabled={isSubmitting}>
               {devolviendo ? 'Volver' : 'Cancelar'}
-            </button>
+            </Boton>
             {devolviendo ? (
-              <button
-                type="button"
-                onClick={handleDevolver}
-                disabled={isSubmitting || Boolean(cambio)}
-                className={`flex-1 py-3 text-xs sm:text-sm text-white font-black bg-red-600 hover:bg-red-700 border border-red-600 hover:border-red-700 rounded-xl transition-colors shadow-md flex items-center justify-center gap-1.5 ${
-                  isSubmitting || cambio ? 'opacity-50 cursor-not-allowed' : ''
-                }`}
-              >
+              <Boton variante="principal" tamano="grande" className="flex-1 text-xs sm:text-sm font-black" type="button" onClick={handleDevolver} disabled={isSubmitting || Boolean(cambio)}>
                 <Undo2 className="w-4 h-4 shrink-0" />
                 <span className="whitespace-nowrap">{isSubmitting && <Spinner />}{isSubmitting ? 'Devolviendo...' : 'Devolver'}</span>
-              </button>
+              </Boton>
             ) : (
               <>
                 {onDevolver && !finalizando && (
-                  <button
-                    type="button"
-                    onClick={() => setDevolviendo(true)}
-                    disabled={isSubmitting || Boolean(cambio)}
-                    className="flex-1 py-3 text-xs sm:text-sm text-red-700 dark:text-red-400 font-black bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 hover:bg-red-100 dark:hover:bg-red-950/50 rounded-campo transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
-                  >
+                  <Boton variante="rojo" tamano="grande" className="flex-1 text-xs sm:text-sm font-black" type="button" onClick={() => setDevolviendo(true)} disabled={isSubmitting || Boolean(cambio)}>
                     <Undo2 className="w-4 h-4 shrink-0" />
                     <span className="whitespace-nowrap">Devolver</span>
-                  </button>
+                  </Boton>
                 )}
-                <button
-                  type="button"
-                  onClick={handleConfirm}
-                  disabled={isSubmitting || guardandoValores || Boolean(cambio)}
-                  className={`flex-1 py-3 text-xs sm:text-sm text-white font-black bg-blue-600 hover:bg-blue-700 border border-blue-600 hover:border-blue-700 rounded-xl transition-colors shadow-md flex items-center justify-center gap-1.5 ${
-                    isSubmitting || cambio ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
+                <Boton variante="azulFuerte" tamano="grande" className="flex-1 text-xs sm:text-sm font-black" type="button" onClick={handleConfirm} disabled={isSubmitting || guardandoValores || Boolean(cambio)}>
                   <CheckCheck className="w-4 h-4 shrink-0" />
                   <span className="whitespace-nowrap">{isSubmitting && <Spinner />}{finalizando ? (isSubmitting ? 'Finalizando...' : 'Finalizar') : (isSubmitting ? 'Aprobando...' : 'Aprobar')}</span>
-                </button>
+                </Boton>
               </>
             )}
           </div>

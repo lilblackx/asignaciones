@@ -4,10 +4,10 @@ import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, etiquetaRol } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import { iniciales } from '../utils/nombreTecnico';
 import { usePresencia } from '../hooks/usePresencia';
+import BotonIcono from './BotonIcono';
 
 const CLAVE_COLAPSADO = 'sidebar-colapsado';
 // Los botones del pie (tema y cerrar sesión): cuadrados redondeados con su propio fondo y borde, no iconos sueltos.
-const BOTON_PIE = 'shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-boton bg-card text-muted-foreground hover:text-foreground hover:bg-accent shadow-card transition-colors';
 
 // Todo lo que se mueve al contraer o expandir el menú (el ancho, el encabezado, los textos, el pie) usa la misma duración y la misma curva: así se siente como un solo movimiento y no como piezas que
 // saltan; la curva es simétrica (arranca y frena suave) porque una que arranca de golpe se nota a tirones cuando la pantalla no da todos los cuadros. Solo en pantallas grandes (en el celular el menú es un panel que se desliza) y sin movimiento para quien lo tiene desactivado en su sistema.
@@ -106,7 +106,7 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
             {/* Una sola flecha que gira: antes se cambiaba una por otra de golpe. */}
             <ChevronsLeft className={`w-4 h-4 lg:transition-transform ${MOV} ${colapsado ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar menú" className="relative flex items-center justify-center p-1.5 rounded-boton after:absolute after:-inset-2 text-muted-foreground hover:bg-accent lg:hidden"><X className="w-5 h-5" aria-hidden="true" /></button>
+          <BotonIcono icono={X} etiqueta="Cerrar menú" tamano="grande" className="lg:hidden" onClick={onCerrar} />
         </div>
 
         <div className="relative flex-1 min-h-0 flex flex-col">
@@ -159,12 +159,8 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
               <p className="truncate text-sm font-black text-foreground">{nombre}</p>
               <p className="truncate text-etiqueta font-bold text-muted-foreground">{etiquetaRol(rol)}</p>
             </div>
-            <button type="button" onClick={onCambiarTema} aria-label="Cambiar tema" title="Cambiar tema" className={BOTON_PIE}>
-              {isDarkMode ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
-            </button>
-            <button type="button" onClick={onSalir} aria-label="Cerrar sesión" title="Cerrar sesión" className={BOTON_PIE}>
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <BotonIcono icono={isDarkMode ? Sun : Moon} etiqueta="Cambiar tema" tono="encabezado" tamano="compacto" onClick={onCambiarTema} />
+            <BotonIcono icono={LogOut} etiqueta="Cerrar sesión" tono="encabezado" tamano="compacto" onClick={onSalir} />
           </div>
           </div>
         </div>

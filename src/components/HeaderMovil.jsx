@@ -5,6 +5,7 @@ import { legible } from '../utils/nombreTecnico';
 import { ROLES } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import NotificationBell from './NotificationBell';
+import BotonIcono from './BotonIcono';
 
 // El encabezado del celular (estilo D): sin barra negra. A la izquierda el logo y un saludo con el rol, a la derecha la campana, "Nuevo" (oficina) y
 // la persona: un círculo con sus iniciales que abre "Mi cuenta" (MenuCuenta): en el celular, un panel desde abajo.
@@ -43,10 +44,9 @@ export default function HeaderMovil({
     {/* El mismo ancho y relleno que el contenido de la página: en pantallas anchas el título empieza donde empieza la tabla. */}
     <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 pt-3 lg:pt-6 pb-3 lg:pb-4 flex items-center gap-3 lg:gap-4">
       {isAdmin && (
-        <button onClick={onOpenSidebar} aria-label="Abrir menú" className="lg:hidden relative shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-boton bg-card text-foreground shadow-card">
-          <Menu className="w-5 h-5" aria-hidden="true" />
+        <BotonIcono icono={Menu} etiqueta="Abrir menú" tono="encabezado" tamano="xl" className="lg:hidden" onClick={onOpenSidebar}>
           {veInventario && alertasInventario > 0 && <span className="absolute top-1 right-1 w-3 h-3 rounded-full bg-primary border-2 border-card" aria-hidden="true" />}
-        </button>
+        </BotonIcono>
       )}
       {isAdmin && (
         <div className="hidden lg:block min-w-0 flex-1">
@@ -77,9 +77,7 @@ export default function HeaderMovil({
       )}
 
       {canEditTickets && (
-        <button onClick={onOpenCreate} aria-label="Nueva orden" className="shrink-0 inline-flex items-center justify-center w-12 h-12 rounded-boton bg-primary hover:bg-primary-hover text-primary-foreground shadow-boton transition-colors">
-          <Plus className="w-5 h-5" aria-hidden="true" />
-        </button>
+        <BotonIcono icono={Plus} etiqueta="Nueva orden" tono="principal" tamano="xl" onClick={onOpenCreate} />
       )}
 
       {!isAdmin && (

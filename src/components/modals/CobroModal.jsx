@@ -8,7 +8,7 @@ import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import PagoDelCliente from '../PagoDelCliente';
 import CorregirPagoModal from './CorregirPagoModal';
-import TelefonoAccion from '../TelefonoAccion';
+import TelefonoAccion, { PASTILLA_TELEFONO } from '../TelefonoAccion';
 import { CAMPO_FORMULARIO, claseSelector, colorInsignia } from '../estilos';
 import { formatCedula } from '../../utils/ticketDisplay';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
@@ -36,9 +36,9 @@ function DatoCobro({ clave, etiqueta, valor, copiable = true, copiado, onCopiar,
       accion={(
         <>
         {copiable && !sinCopiar && (
-          <button type="button" onClick={() => onCopiar(clave, String(valor))} aria-label={`Copiar ${etiqueta.toLowerCase()}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors">
+          <Boton tamano="pastilla" variante="discreto" onClick={() => onCopiar(clave, String(valor))} aria-label={`Copiar ${etiqueta.toLowerCase()}`}>
             {copiado === clave ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === clave ? 'Copiado' : 'Copiar'}
-          </button>
+          </Boton>
         )}
         {children}
         </>
@@ -126,9 +126,9 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
             <DatoCobro copiado={copiado} onCopiar={copiar} clave="cedula" etiqueta="Cédula" valor={cobro.cedula ? formatCedula(cobro.cedula) : ''} />
             <div className="col-span-2">
               <DatoCobro copiado={copiado} onCopiar={copiar} clave="telefono" etiqueta="Teléfono del cliente" valor={cobro.telefono} copiable={false}>
-                <TelefonoAccion telefono={cobro.telefono} tipo="llamar" nombre={cobro.nombre} className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors" />
-                <button type="button" onClick={() => copiar('telefono', cobro.telefono)} className="max-lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors">{copiado === 'telefono' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === 'telefono' ? 'Copiado' : 'Copiar'}</button>
-                <TelefonoAccion telefono={cobro.telefono} tipo="chat" nombre={cobro.nombre} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors" />
+                <TelefonoAccion telefono={cobro.telefono} tipo="llamar" nombre={cobro.nombre} className={`lg:hidden ${PASTILLA_TELEFONO}`} />
+                <Boton variante="suave" tamano="pastilla" className="max-lg:hidden" onClick={() => copiar('telefono', cobro.telefono)}>{copiado === 'telefono' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === 'telefono' ? 'Copiado' : 'Copiar'}</Boton>
+                <TelefonoAccion telefono={cobro.telefono} tipo="chat" nombre={cobro.nombre} />
               </DatoCobro>
             </div>
             <DatoCobro copiado={copiado} onCopiar={copiar} clave="trabajo" etiqueta="Trabajo" valor={[oracion(cobro.tipoTrabajo), cobro.falla].filter(Boolean).join(' · ')} copiable={false} />

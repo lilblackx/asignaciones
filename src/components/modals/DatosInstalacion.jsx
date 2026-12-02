@@ -9,6 +9,8 @@ import { evaluarSerialCaja } from '../../utils/serialOlt';
 import { claseCampo } from '../estilos';
 import Casilla from '../Casilla';
 import Campo from '../Campo';
+import BotonIcono from '../BotonIcono';
+import Boton from '../Boton';
 
 const claseInput = (error, correcto = false) => claseCampo('grande', error ? 'error' : correcto ? 'ok' : 'normal');
 const claseEtiqueta = 'text-xs font-bold text-card-foreground ml-1';
@@ -120,25 +122,13 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
               className={`flex-1 min-w-0 ${claseInput(i === 0 && errores.posteadura)}`}
             />
             {postes.length > 1 && (
-              <button
-                type="button"
-                onClick={() => onPostes(postes.filter((_, j) => j !== i))}
-                aria-label={`Quitar poste ${i + 1}`}
-                className="shrink-0 p-2 rounded-campo bg-secondary text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <BotonIcono icono={X} etiqueta={`Quitar poste ${i + 1}`} tono="relleno" onClick={() => onPostes(postes.filter((_, j) => j !== i))} />
             )}
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() => onPostes([...postes, ''])}
-          disabled={postes.length >= MAX_POSTES}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-campo border border-dashed border-input text-xs font-bold text-muted-foreground hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-400 transition-colors disabled:opacity-50"
-        >
+        <Boton variante="punteado" tamano="compacto" className="text-muted-foreground" type="button" onClick={() => onPostes([...postes, ''])} disabled={postes.length >= MAX_POSTES}>
           <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Agregar otro poste
-        </button>
+        </Boton>
         {errores.posteadura && <p id="pf-postes-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.posteadura}</p>}
       </div>
 

@@ -4,6 +4,8 @@ import { usePresencia } from '../hooks/usePresencia';
 import NumeroPulso from './NumeroPulso';
 import { NIVELES } from './nivelesAviso';
 import { Ban, Banknote, Bell, CalendarCheck, Car, CheckCheck, ChevronRight, Clock, Flag, HandCoins, HardHat, Landmark, MapPin, Star, Trash2, Undo2, UserCog, UserMinus, Wrench, X } from 'lucide-react';
+import BotonIcono from './BotonIcono';
+import Boton from './Boton';
 
 function tiempoRelativo(timestamp) {
   const diffMs = Date.now() - timestamp;
@@ -98,14 +100,9 @@ export default function NotificationBell({ notifications, unreadCount, isOpen, s
           <div className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-2">
             <span className="text-sm font-black text-foreground">Notificaciones</span>
             {notifications.length > 0 && (
-              <button
-                onClick={clearAll}
-                aria-label="Borrar todas las notificaciones"
-                title="Borrar todas"
-                className="relative inline-flex items-center gap-1.5 px-3 h-8 rounded-boton border border-input text-xs font-bold text-foreground hover:bg-secondary transition-colors max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-2"
-              >
+              <Boton tamano="compacto" className="max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-2 relative" type="button" onClick={clearAll} aria-label="Borrar todas las notificaciones" title="Borrar todas">
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Borrar todas
-              </button>
+              </Boton>
             )}
           </div>
 
@@ -149,15 +146,7 @@ export default function NotificationBell({ notifications, unreadCount, isOpen, s
                       </div>
                       {!n.read && <span className="w-2 h-2 rounded-full bg-red-600 dark:bg-red-500 shrink-0 mt-2" aria-label="Sin leer" />}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => dismissNotification(n.id)}
-                      aria-label="Quitar esta notificación"
-                      title="Quitar sin abrir la orden"
-                      className="shrink-0 px-2.5 max-lg:min-w-11 flex items-center justify-center rounded-campo text-muted-foreground hover:text-red-600 dark:hover:text-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 transition-colors"
-                    >
-                      <X className="w-4 h-4" aria-hidden="true" />
-                    </button>
+                    <BotonIcono icono={X} etiqueta="Quitar esta notificación" titulo="Quitar sin abrir la orden" tono="peligro" className="self-center mx-1" onClick={() => dismissNotification(n.id)} />
                   </li>
                 ))}
               </ul>

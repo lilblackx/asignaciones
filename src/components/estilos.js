@@ -91,6 +91,11 @@ export const CHEVRON_BARRA = 'w-4 h-4 right-3.5';
 
 
 // --- Botones: variante (el color) y tamaño (la medida) se combinan; ver Boton.jsx.
+// Los colores por significado salen de la tabla de las insignias: `verde`, `ambar`... son el relleno suave y `verdeFuerte`, `ambarFuerte`... el relleno sólido.
+const coloresDeBoton = () => Object.fromEntries(['verde', 'ambar', 'azul', 'naranja', 'cielo', 'rojo'].flatMap((t) => [
+  [t, `${TONOS_INSIGNIA[t].suave} hover:brightness-95 dark:hover:brightness-125`],
+  [`${t}Fuerte`, `${TONOS_INSIGNIA[t].fuerte} shadow-boton hover:brightness-110`],
+]));
 const BASE_BOTON = 'inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 const VARIANTES_BOTON = {
   principal: 'bg-primary hover:bg-primary-hover text-white shadow-boton disabled:shadow-none disabled:opacity-100 disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500 disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800',
@@ -100,13 +105,55 @@ const VARIANTES_BOTON = {
   // Confirmar algo que ya se hizo (recibí el efectivo, guardar el pago) y escalar a otra área (infraestructura): rellenos sólidos con la misma sombra que el principal.
   exito: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton disabled:shadow-none',
   atencion: 'bg-orange-500 hover:bg-orange-400 text-black shadow-boton disabled:shadow-none',
+  // Gris suave sin borde (copiar, acciones dentro de una tarjeta) y rojo de marca con borde fino (Hoy del calendario).
+  suave: 'bg-secondary text-foreground hover:bg-accent',
+  // Rellenos suaves por significado (los mismos colores de las insignias), para acciones dentro de una tarjeta: copiar plantilla, pre-finalizar, registrar pago.
+  ...coloresDeBoton(),
+  // El de "agregar otro" (foto, poste, forma de pago): borde punteado; el color del borde lo pone cada sitio (rojo de marca al pasar, ámbar si apremia).
+  punteado: 'border-2 border-dashed border-input text-foreground hover:bg-secondary',
+  marca: 'border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20',
 };
 const TAMANOS_BOTON = {
   compacto: 'gap-1.5 h-8 px-2.5 rounded-boton text-xs',
   normal: 'gap-2 h-9 px-3 rounded-boton text-sm',
   grande: 'gap-2 h-10 px-4 rounded-campo text-sm',
+  // Los botones que reparten el ancho de una tarjeta (Finalizar, Editar, Plantilla): 44 px de alto en celular.
+  bloque: 'gap-1.5 min-h-11 px-3 rounded-boton text-sm',
+  // La pastilla de al lado de un dato (Llamar, Copiar, Chat): chica, a la medida del renglón.
+  pastilla: 'gap-1 px-2.5 py-1 rounded-boton text-xs',
 };
-export const claseBoton = (variante = 'secundario', tamano = 'normal') => `${BASE_BOTON} ${VARIANTES_BOTON[variante]} ${TAMANOS_BOTON[tamano]}`;
+// Dos variantes traen su propia medida y no usan `tamano`: 'encabezado' (la cápsula de los encabezados de módulo) y 'enlace' (texto rojo subrayado al pasar, dentro de una frase).
+const ENLACE = 'inline-flex items-center gap-1 font-bold text-red-700 dark:text-red-400 hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed';
+export const claseBoton = (variante = 'secundario', tamano = 'normal') => {
+  if (variante === 'encabezado') return BOTON_ENCABEZADO;
+  if (variante === 'enlace') return ENLACE;
+  return `${BASE_BOTON} ${VARIANTES_BOTON[variante]} ${TAMANOS_BOTON[tamano]}`;
+};
+
+// --- Botones de solo icono (cerrar, quitar, flechas, copiar, actualizar): un cuadrado con el icono al centro. Ver BotonIcono.jsx.
+// `tono` es el color en reposo y al pasar el cursor; `tamano` la medida. En celular el área táctil llega a 44 px con un borde invisible.
+const TONOS_ICONO = {
+  suave: 'text-muted-foreground hover:text-foreground hover:bg-secondary',
+  relleno: 'bg-secondary text-foreground hover:bg-accent',
+  borde: 'border border-input bg-card text-foreground hover:bg-secondary',
+  peligro: 'text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30',
+  exito: 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30',
+  encabezado: 'border border-transparent bg-card hover:bg-secondary text-foreground shadow-card',
+  oscuro: 'text-zinc-300 hover:text-white hover:bg-zinc-800',
+  principal: 'bg-primary hover:bg-primary-hover text-primary-foreground shadow-boton',
+  sobreFoto: 'bg-black/70 text-white hover:bg-black/90',
+  ...coloresDeBoton(),
+};
+const TAMANOS_ICONO = {
+  mini: 'w-6 h-6',
+  encabezado: 'w-9 h-9 max-lg:w-11 max-lg:h-11',
+  xl: 'w-12 h-12',
+  compacto: 'w-8 h-8',
+  normal: 'w-9 h-9',
+  grande: 'w-11 h-11',
+};
+export const TAMANO_ICONO_GLIFO = { mini: 'w-3.5 h-3.5', compacto: 'w-3.5 h-3.5', normal: 'w-4 h-4', encabezado: 'w-4 h-4', grande: 'w-5 h-5', xl: 'w-5 h-5' };
+export const claseBotonIcono = (tono = 'suave', tamano = 'normal', redondo = false, posicionado = false) => `${redondo ? 'rounded-full' : 'rounded-campo'} ${posicionado ? '' : 'relative '}shrink-0 inline-flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent max-lg:after:absolute max-lg:after:-inset-1.5 ${TONOS_ICONO[tono]} ${TAMANOS_ICONO[tamano]}`;
 
 // --- Chips de filtro (los botones que se marcan en rojo al elegirlos): periodo, estado, rol... Ver Chip.jsx.
 const BASE_CHIP = 'inline-flex items-center justify-center gap-1 h-9 rounded-boton border font-bold whitespace-nowrap transition-colors';
@@ -117,9 +164,8 @@ export const claseChip = (activo, tamano = 'normal') => `${BASE_CHIP} ${TAMANOS_
 export const ETIQUETA_ORDEN = 'text-etiqueta font-bold text-muted-foreground ml-1';
 
 // --- Botones del encabezado de cada módulo (Actualizar, Exportar, tema, cerrar sesión, menú, Volver): el mismo estilo que la campana del panel principal
-// (tarjeta clara con sombra suave, sin borde, en cápsula). `BOTON_ENCABEZADO_ICONO` es el redondo con solo un ícono.
+// (tarjeta clara con sombra suave, sin borde, en cápsula). El de solo icono es <BotonIcono tono="encabezado" tamano="encabezado">.
 export const BOTON_ENCABEZADO = 'inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-boton border border-transparent bg-card hover:bg-secondary text-foreground text-xs font-bold shadow-card transition-colors whitespace-nowrap disabled:opacity-60';
-export const BOTON_ENCABEZADO_ICONO = 'inline-flex items-center justify-center shrink-0 p-2 max-lg:min-w-11 max-lg:min-h-11 lg:h-9 lg:w-9 lg:p-0 rounded-boton border border-transparent bg-card hover:bg-secondary text-foreground shadow-card transition-colors';
 
 // --- Tarjetas de sección de las ventanas de datos (detalle de la orden, valores del cliente, formas de pago): fondo suave sin borde, título en tinta y el ícono en el rojo de marca.
 export const TARJETA_SECCION = 'bg-sunken rounded-campo p-4';

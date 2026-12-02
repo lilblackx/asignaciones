@@ -19,6 +19,7 @@ import { normalizarFormasPago } from '../../utils/formasPago';
 import { valoresGuardados } from '../../utils/valoresCliente';
 import { oracion } from '../../utils/oracion';
 import Dato from '../Dato';
+import Boton from '../Boton';
 
 // Los pasos de la pantalla con `registro`, uno por vez: 'cobro' (el monto que se le informa al cliente), 'pago' (registrar lo que pagó el cliente, si todavía falta) y 'detalles' (las fotos del trabajo, solo de una
 // instalación finalizada que aún no las tiene: las demás órdenes no piden fotos). Lo que ya está hecho no sale como paso.
@@ -164,13 +165,9 @@ export default function CobroResultanteModal({ ticket, restantes = 0, formasPago
             {datosDeLaOrden}
           </div>
           <div className="shrink-0 px-5 py-3 bg-card border-t border-border">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-3.5 text-sm sm:text-base font-black text-white bg-primary hover:bg-primary-hover rounded-boton shadow-boton transition-colors"
-            >
+            <Boton variante="principal" tamano="grande" className="w-full h-12 font-black" type="button" onClick={onClose}>
               {restantes > 0 ? `Entendido (${restantes} más por ver)` : 'Entendido'}
-            </button>
+            </Boton>
           </div>
         </div>
       </Modal>

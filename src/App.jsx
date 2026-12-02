@@ -75,6 +75,7 @@ import TechnicianWorkload from './components/TechnicianWorkload';
 import TicketsMobileList from './components/TicketsMobileList';
 import TicketsTable from './components/TicketsTable';
 import Cargando from './components/Cargando';
+import Boton from './components/Boton';
 // Modales: ninguno se ve en la primera pintura (todos cuelgan de un estado que
 // arranca en false/null), así que van en chunks separados en vez del bundle inicial.
 const CreateTicketModal = lazy(() => import('./components/modals/CreateTicketModal'));
@@ -897,17 +898,17 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
           {veOficina && verCierres && hasMoreReports && statusFilter === 'TODOS' && buscaEnCerradas(searchTerm) && (
             <div className="flex flex-col items-center gap-1 mt-4 text-center">
               <span className="text-xs text-muted-foreground font-medium">¿No aparece la orden que buscas? Puede estar en un cierre más antiguo.</span>
-              <button type="button" onClick={loadMoreReports} disabled={isLoadingReports} className="min-h-11 px-5 py-2 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors shadow-sm text-sm disabled:opacity-60 shadow-card">
+              <Boton tamano="bloque" className="px-5" onClick={loadMoreReports} disabled={isLoadingReports}>
                 {isLoadingReports ? 'Buscando...' : 'Buscar en cierres anteriores'}
-              </button>
+              </Boton>
             </div>
           )}
 
           {hasMore && (
             <div className="flex justify-center mt-4">
-              <button onClick={loadMore} className="px-6 py-2.5 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors shadow-sm text-sm shadow-card">
+              <Boton tamano="bloque" className="px-6" onClick={loadMore}>
                 Cargar más ({filteredTickets.length - visibleTickets.length} restantes)
-              </button>
+              </Boton>
             </div>
           )}
         </div>

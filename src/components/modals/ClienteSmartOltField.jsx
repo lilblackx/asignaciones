@@ -3,6 +3,7 @@ import { limpiarNombre } from '../../utils/clienteSmartolt';
 import { masReciente, porAutorizacion } from '../../utils/onuReciente';
 import DatosDeEquipo from './DatosDeEquipo';
 import { nombrePersona } from '../../utils/datosCliente';
+import BotonIcono from '../BotonIcono';
 
 // Estado de la búsqueda de cliente en SmartOLT (ver useClienteSmartOlt) con dos piezas:
 // <ClienteSmartOltEstado> dentro del campo de cédula y <ClienteSmartOltBoton> junto a él (volver a buscar) y <ClienteSmartOltMensaje> debajo, que solo escribe algo cuando no
@@ -37,16 +38,7 @@ export function ClienteSmartOltEstado({ cliente }) {
 export function ClienteSmartOltBoton({ cliente }) {
   const buscando = cliente.estado?.tipo === 'buscando';
   return (
-    <button
-      type="button"
-      onClick={cliente.buscarAhora}
-      disabled={!cliente.visible || buscando}
-      title="Buscar cliente en SmartOLT"
-      aria-label="Buscar cliente en SmartOLT"
-      className="shrink-0 w-9 h-9 max-lg:w-11 max-lg:h-11 inline-flex items-center justify-center rounded-campo border border-input bg-card dark:bg-background text-muted-foreground hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 transition-colors disabled:opacity-40 disabled:hover:text-zinc-600 disabled:hover:border-zinc-400"
-    >
-      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-    </button>
+    <BotonIcono icono={RefreshCw} etiqueta="Buscar cliente en SmartOLT" tono="borde" tamano="encabezado" onClick={cliente.buscarAhora} disabled={!cliente.visible || buscando} />
   );
 }
 

@@ -306,7 +306,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
               {visibles.length} de {ordenes.length} {vista === 'LOS' ? 'averías LOS' : vista === 'TODO' ? 'órdenes' : 'instalaciones'}
               {verTodasInstalaciones && !busqueda.trim() && ` de ${nombreMes(mes)}`}
               {hayMasCerradas && <span className="text-muted-foreground"> · faltan cerradas por cargar</span>}
-              {hayFiltros && <button type="button" onClick={limpiarFiltros} className="ml-2 font-bold text-red-700 dark:text-red-400 hover:underline">Limpiar filtros</button>}
+              {hayFiltros && <Boton variante="enlace" className="ml-2" type="button" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
             </p>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               {puedeEditarPlanes && <Boton variante="secundario" tamano="normal" icono={Tag} className="max-lg:h-11" onClick={() => setVerPlanes(true)}>Planes</Boton>}

@@ -6,6 +6,7 @@ import { calidadValor } from '../../utils/valoresCliente';
 import Aviso from '../Aviso';
 import DatosDeEquipo from './DatosDeEquipo';
 import { masReciente, porAutorizacion, textoEquipo } from '../../utils/onuReciente';
+import Boton from '../Boton';
 
 // Calidad con la escala de la empresa (la misma de los campos de valores del cliente), no la de SmartOLT: con dos
 // escalas distintas el aviso y el campo se contradecían (SmartOLT decía "Muy buena" y el campo "Regular").
@@ -77,15 +78,10 @@ export default function SenalSmartOlt({ ticketId, onCapturar, nota }) {
 
   return (
     <div className="space-y-2">
-      <button
-        type="button"
-        onClick={verValores}
-        disabled={buscando}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-campo border border-input bg-card dark:bg-background text-xs font-bold text-foreground hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-400 transition-colors disabled:opacity-60"
-      >
+      <Boton tamano="compacto" className="w-full sm:w-auto" type="button" onClick={verValores} disabled={buscando}>
         {buscando ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Radio className="w-3.5 h-3.5" aria-hidden="true" />}
         {buscando ? 'Consultando SmartOLT...' : 'Ver valores'}
-      </button>
+      </Boton>
 
       <div role="status" aria-live="polite">
         {estado?.tipo === 'listo' && (
@@ -112,9 +108,9 @@ export default function SenalSmartOlt({ ticketId, onCapturar, nota }) {
                 {FILAS.map(([clave, etiqueta]) => <span key={clave} className="block">{etiqueta}: {valorSenal(estado.onu[clave]) !== null ? `${valorSenal(estado.onu[clave])} dBm (${estado.onu.noEnVivo.includes(clave) ? 'guardado' : 'en vivo'})` : 'no reportada'}</span>)}
               </span>
             </Aviso>
-            <button type="button" onClick={() => capturar(estado.onu)} className="w-full sm:w-auto inline-flex items-center justify-center min-h-11 px-3 py-2 rounded-campo border border-input bg-card dark:bg-background text-xs font-bold text-foreground hover:border-amber-500 transition-colors">
+            <Boton tamano="bloque" className="w-full sm:w-auto text-xs" type="button" onClick={() => capturar(estado.onu)}>
               Usar estos valores de todos modos
-            </button>
+            </Boton>
           </div>
         )}
         {estado?.tipo === 'fueraDeLinea' && (

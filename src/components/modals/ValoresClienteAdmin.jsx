@@ -5,6 +5,7 @@ import { parsePotencia } from '../../utils/potencia';
 import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
 import Campo from '../Campo';
+import Boton from '../Boton';
 
 const NOTA_SMARTOLT = 'Los valores quedaron en los campos de abajo. Es la última medición de SmartOLT; puedes corregirlos y luego guardarlos.';
 
@@ -71,16 +72,10 @@ export default function ValoresClienteAdmin({ ticket, obligatorio = true, tecnic
         </p>
       )}
 
-      <button
-        id="vc-guardar"
-        type="button"
-        onClick={onGuardar}
-        disabled={guardando}
-        className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-campo text-xs font-black shadow-sm transition-colors disabled:opacity-60 ${guardados && !sucio ? 'bg-card dark:bg-background border border-input text-foreground' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}`}
-      >
+      <Boton variante={guardados && !sucio ? 'secundario' : 'exito'} tamano="grande" className="w-full sm:w-auto text-xs font-black" id="vc-guardar" type="button" onClick={onGuardar} disabled={guardando}>
         {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Save className="w-3.5 h-3.5" aria-hidden="true" />}
         {guardando ? 'Guardando...' : guardados && !sucio ? 'Guardar valores de nuevo' : 'Guardar valores'}
-      </button>
+      </Boton>
     </section>
   );
 }

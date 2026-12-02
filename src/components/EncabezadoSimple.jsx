@@ -2,7 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { ID_ACCIONES_ENCABEZADO } from './AccionesEncabezado';
 import AvisoSinConexion from './AvisoSinConexion';
-import { BOTON_ENCABEZADO_ICONO } from './estilos';
+import BotonIcono from './BotonIcono';
+import Boton from './Boton';
 
 const ConfirmModal = lazy(() => import('./modals/ConfirmModal'));
 
@@ -24,9 +25,7 @@ export default function EncabezadoSimple({ titulo, tituloCorto = null, nombre, r
       <header className="encabezado-d encabezado-pagina bg-black text-white shadow-md sticky top-0 z-10 border-b-4 border-red-600">
         <div className="px-4 sm:px-6 py-2 lg:pt-6 lg:pb-3 min-h-[60px] lg:min-h-0 flex justify-between items-center gap-2 max-w-[1400px] mx-auto w-full">
           {onAbrirMenu && (
-            <button type="button" onClick={onAbrirMenu} aria-label="Abrir menú" title="Menú" className={`${BOTON_ENCABEZADO_ICONO} lg:hidden`}>
-              <Menu className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <BotonIcono icono={Menu} etiqueta="Abrir menú" titulo="Menú" tono="encabezado" tamano="encabezado" className="lg:hidden" onClick={onAbrirMenu} />
           )}
           <div className="min-w-0 shrink">
             <h1 className={`min-w-0 shrink flex items-center gap-2 text-base min-[400px]:text-lg sm:text-2xl font-black tracking-tight lg:text-3xl lg:leading-tight`}>
@@ -42,20 +41,16 @@ export default function EncabezadoSimple({ titulo, tituloCorto = null, nombre, r
               <span className="text-etiqueta font-bold text-muted-foreground">{rol}</span>
             </div>}
             {campana && <div className="flex items-center lg:order-4">{campana}</div>}
-            {!enMarco && <button onClick={() => setIsDarkMode(!isDarkMode)} aria-label="Cambiar tema" title="Cambiar Tema" className={`${BOTON_ENCABEZADO_ICONO} lg:order-5`}>
-              {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>}
+            {!enMarco && <BotonIcono icono={isDarkMode ? Sun : Moon} etiqueta="Cambiar tema" tono="encabezado" tamano="encabezado" className="lg:order-5" onClick={() => setIsDarkMode(!isDarkMode)} />}
             {accion && (
-              <button onClick={accion.onClick} disabled={accion.deshabilitado} aria-label={accion.ayuda || accion.texto} title={accion.ayuda || accion.texto} className="bg-primary hover:bg-primary-hover text-white px-3 py-2 rounded-boton flex items-center gap-1 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-red-600 shadow-boton">
+              <Boton variante="principal" className="px-3 text-sm" type="button" onClick={accion.onClick} disabled={accion.deshabilitado} aria-label={accion.ayuda || accion.texto} title={accion.ayuda || accion.texto}>
                 <Plus className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">{accion.texto}</span>
-              </button>
+              </Boton>
             )}
             {!enMarco && (
               <>
                 <div className="w-px h-8 bg-zinc-800 hidden sm:block lg:hidden mx-1"></div>
-                <button onClick={() => setConfirmando(true)} aria-label="Cerrar sesión" title="Cerrar Sesión" className={`${BOTON_ENCABEZADO_ICONO} lg:order-6`}>
-                  <LogOut className="w-4 h-4" />
-                </button>
+                <BotonIcono icono={LogOut} etiqueta="Cerrar sesión" tono="encabezado" tamano="encabezado" className="lg:order-6" onClick={() => setConfirmando(true)} />
               </>
             )}
           </div>

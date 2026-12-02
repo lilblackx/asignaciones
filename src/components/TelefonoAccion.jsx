@@ -28,7 +28,10 @@ const ACCIONES = {
 // Botón "Llamar" o "Chat" de una orden. Con un solo teléfono es un enlace directo;
 // con varios sigue siendo un único botón y, al tocarlo, deja elegir a cuál número.
 // No renderiza nada si ningún teléfono es usable.
-export default function TelefonoAccion({ telefono, tipo, nombre, className }) {
+// La medida de las tres pastillas de al lado de un dato (Llamar, Copiar, Chat); las pantallas que las quieren de otro tamaño pasan su propio `className`.
+export const PASTILLA_TELEFONO = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors';
+
+export default function TelefonoAccion({ telefono, tipo, nombre, className = PASTILLA_TELEFONO }) {
   const { Icon, texto, titulo, aria, enlace, externo } = ACCIONES[tipo];
   const [abierto, setAbierto] = useState(false);
   const primeraOpcion = useRef(null);

@@ -21,6 +21,7 @@ import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
 import Campo from '../Campo';
 import Buscador from '../Buscador';
+import BotonIcono from '../BotonIcono';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -394,12 +395,12 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                             onKeyDown={(e) => e.key === 'Enter' && saveNombre(u.id)}
                             className={CAMPO}
                           />
-                          <button type="button" onClick={() => saveNombre(u.id)} aria-label="Guardar nombre" className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-campo"><Check className="w-4 h-4" /></button>
+                          <BotonIcono icono={Check} etiqueta="Guardar nombre" tono="exito" onClick={() => saveNombre(u.id)} />
                         </div>
                       ) : (
                         <p className="text-sm font-black text-foreground flex items-center gap-1.5 break-words">
                           {u.nombre || u.username}
-                          {!soloLectura && <button type="button" onClick={() => startEditNombre(u)} aria-label={`Editar nombre de ${u.username}`} className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><Pencil className="w-3.5 h-3.5" /></button>}
+                          {!soloLectura && <BotonIcono icono={Pencil} etiqueta={`Editar nombre de ${u.username}`} tamano="mini" onClick={() => startEditNombre(u)} />}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">@{u.username}{u.disabled && <span className="font-bold"> · deshabilitado</span>}</p>
@@ -504,8 +505,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                             placeholder="nueva clave"
                             className={CAMPO}
                           />
-                          <button type="button" onClick={() => saveResetPassword(u.id)} disabled={isResetting} aria-label={`Guardar clave de ${u.username}`} className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-campo disabled:opacity-50"><Check className="w-4 h-4" /></button>
-                          <button type="button" onClick={() => setResettingId(null)} aria-label="Cancelar" className="p-2 text-muted-foreground hover:bg-secondary rounded-campo"><X className="w-4 h-4" /></button>
+                          <BotonIcono icono={Check} etiqueta={`Guardar clave de ${u.username}`} tono="exito" onClick={() => saveResetPassword(u.id)} disabled={isResetting} />
+                          <BotonIcono icono={X} etiqueta="Cancelar" onClick={() => setResettingId(null)} />
                         </div>
                         {resetError && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold">{resetError}</p>}
                       </div>

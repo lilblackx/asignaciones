@@ -4,6 +4,7 @@ import { useSoloLectura } from '../../../utils/contextoSoloLectura';
 import { claseBoton, claseSelector } from '../../estilos';
 import SelectMenu from '../../SelectMenu';
 import Campo from '../../Campo';
+import BotonIcono from '../../BotonIcono';
 
 const OPCIONES = {
   pdf: { etiqueta: 'PDF', corta: 'PDF', detalle: 'Para presentar o imprimir', Icono: FileText },
@@ -84,9 +85,7 @@ function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'dere
         >
           <div className="flex items-center justify-between gap-3">
             <p className="text-base font-bold text-foreground">Exportar</p>
-            <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar" className="-mr-1 p-2 rounded-campo text-muted-foreground hover:bg-secondary transition-colors">
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
+            <BotonIcono icono={X} etiqueta="Cerrar" tamano="grande" className="-mr-1" onClick={() => setAbierto(false)} />
           </div>
 
           <Campo id={idReporte} etiqueta="1. Reporte">

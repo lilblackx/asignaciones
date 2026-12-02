@@ -39,8 +39,8 @@ import TabuladorPrecios from './finanzas/TabuladorPrecios';
 import TabuladorAdicionales from './finanzas/TabuladorAdicionales';
 import Aviso from './Aviso';
 import Pestanas from './Pestanas';
-import { BOTON_ENCABEZADO } from './estilos';
 import Cargando from './Cargando';
+import Boton from './Boton';
 
 // "3:45 p. m." (hora de Caracas) de cuando se leyeron las órdenes por última vez.
 const horaLegible = (ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
@@ -197,14 +197,9 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
           <AccionesEncabezado
             encabezado={(
               <>
-                <button
-                  type="button"
-                  onClick={actualizarTodo}
-                  disabled={actualizando}
-                  className={BOTON_ENCABEZADO}
-                >
+                <Boton variante="encabezado" type="button" onClick={actualizarTodo} disabled={actualizando}>
                   <RefreshCw className={`w-4 h-4 ${actualizando ? 'animate-spin' : ''}`} aria-hidden="true" /> {actualizando ? 'Actualizando...' : 'Actualizar'}
-                </button>
+                </Boton>
                 <MenuExportar formatos={['pdf', 'docx', 'csv']} grupos={seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined} onElegir={exportar} ocupado={exportando} extra="h-9! px-3! text-xs! border-transparent! shadow-card!" />
               </>
             )}

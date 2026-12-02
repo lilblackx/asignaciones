@@ -3,6 +3,7 @@ import SelectMenu from '../SelectMenu';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
 import { etiquetaDiaLarga, opcionElegida } from '../../utils/tasasDolar';
 import { claseSelector } from '../estilos';
+import BotonIcono from '../BotonIcono';
 
 // La tasa BCV del dólar con que se muestran los bolívares y se paga. Con el historial de los últimos 7 días (`opciones`, ver utils/tasasDolar.js) se elige con cuál: por defecto la más reciente, pero se
 // puede pagar con la de un día anterior (los pagos son semanales y a veces se pagan el martes con la tasa del lunes); si no es la más reciente, lo dice. Sin historial muestra la tasa de ahora y cuándo la
@@ -14,9 +15,7 @@ export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, op
   const masReciente = opciones[0] || null;
   const viejo = elegida && masReciente && elegida.dia !== masReciente.dia;
   const botonActualizar = (
-    <button type="button" onClick={onActualizar} disabled={cargando} aria-label="Actualizar la tasa BCV" title="Actualizar la tasa BCV" className="shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-campo border border-input text-foreground hover:bg-secondary disabled:opacity-60 transition-colors">
-      <RefreshCw className={`w-4 h-4 ${cargando ? 'animate-spin' : ''}`} aria-hidden="true" />
-    </button>
+    <BotonIcono icono={RefreshCw} etiqueta="Actualizar la tasa BCV" tono="borde" girando={cargando} onClick={onActualizar} disabled={cargando} />
   );
   return (
     <div className="space-y-1.5">

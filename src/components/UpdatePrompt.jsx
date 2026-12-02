@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { aplicarActualizacion, hayActualizacion, suscribirActualizacion } from '../lib/updateAvailable';
 import Spinner from './Spinner';
+import Boton from './Boton';
 
 export default function UpdatePrompt() {
   const disponible = useSyncExternalStore(suscribirActualizacion, hayActualizacion);
@@ -25,9 +26,9 @@ export default function UpdatePrompt() {
           <p className="text-sm font-black leading-tight">Hay una versión nueva</p>
           <p className="text-xs text-muted-foreground leading-tight mt-0.5">Se instala en un segundo.</p>
         </div>
-        <button type="button" onClick={handleClick} disabled={aplicando} className="shrink-0 inline-flex items-center justify-center gap-2 h-11 px-4 rounded-boton bg-primary hover:bg-primary-hover disabled:opacity-60 text-sm font-bold text-white transition-colors shadow-boton">
+        <Boton variante="principal" className="shrink-0 h-11 px-4" type="button" onClick={handleClick} disabled={aplicando}>
           {aplicando ? <Spinner /> : <RefreshCw className="w-4 h-4" aria-hidden="true" />}{aplicando ? 'Actualizando…' : 'Actualizar'}
-        </button>
+        </Boton>
       </div>
     </div>
   );
