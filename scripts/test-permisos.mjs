@@ -1,7 +1,7 @@
 // Prueba el catálogo de permisos (src/utils/permisos.js) en lo que no son las reglas de Firestore (eso lo prueba test-permisos-reglas.mjs): que esté bien armado y que coincida con lo que hoy comprueban
 // la app, los Workers y las reglas de Storage. Donde la comprobación está escrita dentro de otro archivo, primero se confirma que sigue igual y después se compara con el catálogo para cada perfil:
 // si alguien cambia el original, la prueba avisa. No necesita el emulador. Uso: `npm run test:permisos`.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { CASILLAS, PERMISOS, PLANTILLAS, permisosDe, puede } from '../src/utils/permisos.js';
 import { ROLES } from '../src/constants.js';
 import { veEnviosInventario, vinculaTecnicosInventario } from '../src/utils/accesoInventario.js';
@@ -52,6 +52,106 @@ check('estaciones de la app = estaciones.ver', difieren((p) => veEstaciones(p.us
 const promotora = leer('../src/components/PromotoraApp.jsx');
 check('Ventas sigue decidiendo quién edita planes igual', promotora.includes('const puedeEditarPlanes = role === ROLES.ADMIN || (role === ROLES.PROMOTORA && verTodasInstalaciones);'), true);
 check('"edita planes" de la app = planes.editar', difieren((p) => p.role === 'ADMIN' || (p.role === 'PROMOTORA' && p.verTodasInstalaciones), 'planes.editar'), []);
+
+// --- Todas las comprobaciones de rol de la app: cada una tiene su equivalente en el catálogo ---
+// Primero un inventario: cuántas líneas de cada archivo de src/ comparan un rol. Si alguien agrega, quita o mueve una comprobación, esta prueba falla hasta que se revise contra el catálogo y se
+// actualice la tabla (así no queda ninguna decisión de la app sin su permiso al migrar). Después, cada decisión de quien usa la app se compara con el catálogo para todos los perfiles.
+const PATRON_ROL = /ROLES\.[A-Z_]+|role (===|!==|==|!=) '|rol (===|!==) '|\.role\b|\brole\b *(===|!==)|\['ADMIN/;
+const SIN_INVENTARIO = ['utils/permisos.js', 'constants.js'];
+const EN_LA_APP = {
+  'components/modals/UsersModal.jsx': 50, // el rol de la cuenta que se edita o se crea (qué casillas y datos pide), no una decisión de quien la usa
+  'hooks/useTickets.js': 31, // ADMIN/USUARIO (oficina) frente a TECNICO (tipo de cuenta): avisos, qué campos se validan y de dónde viene la orden
+  'utils/cambiosUsuario.js': 12, // el rol nuevo de la cuenta que se cambia
+  'hooks/useUsers.js': 8,
+  'hooks/useAuth.js': 7,
+  'Root.jsx': 6,
+  'App.jsx': 4,
+  'utils/accesoInventario.js': 2,
+  'hooks/useTechnicians.js': 2,
+  'components/HeaderMovil.jsx': 2,
+  'components/AdministracionApp.jsx': 2,
+  'utils/logTecnico.js': 1,
+  'hooks/useOperadorEnOrdenes.js': 1,
+  'hooks/useCompletarPromotoras.js': 1,
+  'hooks/useBloqueosOrden.js': 1,
+  'components/PromotoraApp.jsx': 1,
+  'components/CajaApp.jsx': 1,
+};
+const archivosDeLaApp = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => /\.(js|jsx)$/.test(f) && !SIN_INVENTARIO.includes(f));
+const encontradas = {};
+for (const f of archivosDeLaApp) {
+  const n = leer(`../src/${f}`).split('\n').filter((linea) => PATRON_ROL.test(linea)).length;
+  if (n > 0) encontradas[f] = n;
+}
+check('las líneas que comparan un rol en cada archivo de src/ son las revisadas (si cambia alguna, revisarla contra el catálogo)', Object.fromEntries(Object.entries(encontradas).sort()), Object.fromEntries(Object.entries(EN_LA_APP).sort()));
+
+// Lo que decide la sesión (useAuth): las tres casillas de Ventas e Infraestructura y "puede cerrar".
+check('useAuth sigue dando las casillas de Ventas e Infraestructura igual', [
+  auth.includes("verTodasInstalaciones: profile?.role === 'PROMOTORA' && profile?.verTodasInstalaciones === true,"),
+  auth.includes("puedeCrearVentas: profile?.role === 'PROMOTORA' && profile?.puedeCrearVentas === true,"),
+  auth.includes("puedeVerHistorial: profile?.role === 'INFRAESTRUCTURA' && profile?.puedeVerHistorial === true,"),
+], [true, true, true]);
+check('"ve todas las instalaciones", "crea ventas" y "ve el historial" de la app = ventas.verTodas, ventas.crear e infra.historial', [
+  difieren((p) => p.role === 'PROMOTORA' && p.verTodasInstalaciones === true, 'ventas.verTodas'),
+  difieren((p) => p.role === 'PROMOTORA' && p.puedeCrearVentas === true, 'ventas.crear'),
+  difieren((p) => p.role === 'INFRAESTRUCTURA' && p.puedeVerHistorial === true, 'infra.historial'),
+], [[], [], []]);
+
+// El administrador y el Admin solo lectura (App, HeaderMovil y Root): "ve la oficina como administrador" y "solo lectura".
+check('App, HeaderMovil y Root siguen decidiendo igual quién es administrador y quién solo lee', [
+  app.includes('const soloLectura = role === ROLES.ADMIN_LECTURA;') && app.includes('const isAdmin = role === ROLES.ADMIN || soloLectura;'),
+  leer('../src/components/HeaderMovil.jsx').includes('const isAdmin = role === ROLES.ADMIN || role === ROLES.ADMIN_LECTURA;'),
+  leer('../src/Root.jsx').includes('const soloLectura = auth.role === ROLES.ADMIN_LECTURA;') && leer('../src/Root.jsx').includes('const esAdmin = auth.role === ROLES.ADMIN || soloLectura;'),
+], [true, true, true]);
+check('"solo lectura" de la app = datos.leerTodo', difieren((p) => p.role === 'ADMIN_LECTURA', 'datos.leerTodo'), []);
+check('"es administrador" de la app (ADMIN o solo lectura) = usuarios.gestionar o datos.leerTodo', perfiles.filter((p) => (p.role === 'ADMIN' || p.role === 'ADMIN_LECTURA') !== (puede(p, 'usuarios.gestionar') || puede(p, 'datos.leerTodo'))).map(descripcion).slice(0, 5), []);
+const useUsers = leer('../src/hooks/useUsers.js');
+check('la lista de usuarios sigue leyéndola solo ADMIN y Admin solo lectura', useUsers.includes("(role !== 'ADMIN' && role !== 'ADMIN_LECTURA')"), true);
+check('leer la lista de usuarios = usuarios.gestionar o datos.leerTodo', perfiles.filter((p) => (p.role === 'ADMIN' || p.role === 'ADMIN_LECTURA') !== (puede(p, 'usuarios.gestionar') || puede(p, 'datos.leerTodo'))).map(descripcion).slice(0, 5), []);
+
+// La oficina (ADMIN y USUARIO): avisos, bloqueos de orden y técnicos activos; TECNICO se queda como tipo de cuenta.
+const tickets = leer('../src/hooks/useTickets.js');
+const cuantas = (texto, parte) => texto.split(parte).length - 1;
+check('useTickets sigue repartiendo igual lo de la oficina y lo del técnico', [
+  cuantas(tickets, "role === 'ADMIN' || role === 'USUARIO' || role === 'TECNICO'"), cuantas(tickets, "if (role === 'ADMIN' || role === 'USUARIO') {"), cuantas(tickets, "(role !== 'ADMIN' && role !== 'USUARIO')"),
+], [2, 2, 1]);
+check('lo que hace la oficina en useTickets (avisos, numerar y avisar cambios) = avisos.oficina y ordenes.editar', [
+  difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'avisos.oficina'), difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'ordenes.editar'),
+], [[], []]);
+check('el aviso de orden abierta (useBloqueosOrden) sigue siendo de ADMIN y USUARIO', leer('../src/hooks/useBloqueosOrden.js').includes("(rol === 'ADMIN' || rol === 'USUARIO')"), true);
+check('el aviso de técnico activo o inactivo (useTechnicians) sigue siendo de ADMIN y USUARIO', leer('../src/hooks/useTechnicians.js').includes("(role === 'ADMIN' || role === 'USUARIO')"), true);
+check('ver los avisos de técnicos y de órdenes abiertas = tecnicos.activar y ordenes.editar', [
+  difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'tecnicos.activar'), difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'ordenes.editar'),
+], [[], []]);
+
+// Tareas que solo corre el ADMIN al abrir la app (para no repetirlas entre varios): completar la promotora y anotar el operador de las órdenes. Lo segundo necesita la lista de usuarios, que solo lee el ADMIN.
+check('las dos tareas automáticas del ADMIN siguen siendo solo del ADMIN', [
+  leer('../src/hooks/useCompletarPromotoras.js').includes("role !== 'ADMIN'"), leer('../src/hooks/useOperadorEnOrdenes.js').includes("role !== 'ADMIN'"),
+], [true, true]);
+check('las tareas automáticas del ADMIN = usuarios.gestionar (solo el ADMIN lo tiene)', difieren((p) => p.role === 'ADMIN', 'usuarios.gestionar'), []);
+
+// Las pantallas de cada rol (Root): cada rol con pantalla propia tiene en su plantilla lo que esa pantalla hace.
+const root = leer('../src/Root.jsx');
+const pantallas = [...root.match(/const PANTALLAS = \{[^}]*\}/)[0].matchAll(/\[ROLES\.([A-Z_]+)\]:/g)].map((m) => m[1]).sort();
+const DE_LA_PANTALLA = { ALMACEN: 'almacen.recibir', PROMOTORA: 'ventas.ver', FINANZAS: 'finanzas.gestionar', INFRAESTRUCTURA: 'infra.operar', ADMINISTRACION: 'cobros.completarPago', CAJA: 'caja.recibir' };
+check('los roles con pantalla propia siguen siendo los mismos', pantallas, Object.keys(DE_LA_PANTALLA).sort());
+check('la plantilla de cada rol con pantalla propia tiene el permiso de esa pantalla', Object.entries(DE_LA_PANTALLA).filter(([rol, id]) => !PLANTILLAS[rol].includes(id)).map(([rol]) => rol), []);
+check('Root sigue dejando ver los comprobantes a los mismos roles', root.includes('const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];'), true);
+check('ver los comprobantes en la app = comprobantes.ver (el técnico, por ser el de la orden)', difieren((p) => ['ADMIN', 'ADMIN_LECTURA', 'ADMINISTRACION', 'FINANZAS'].includes(p.role), 'comprobantes.ver'), []);
+
+// Administración y Caja.
+const adm = leer('../src/components/AdministracionApp.jsx');
+// Quién corrige el pago de un cliente: hoy la pantalla lo muestra solo al ADMIN (`esAdmin = role === ROLES.ADMIN`); DECIDIDO el 2026-12-02: también ADMINISTRACION (si lo necesita). Ese cambio se hace en main
+// (la app y la regla de tickets: la corrección también escribe la copia del pago en la orden). Mientras esta rama no lo tenga, se acepta cualquiera de las dos formas.
+const correccionSoloAdmin = adm.includes('const esAdmin = role === ROLES.ADMIN;');
+const correccionAdminYAdministracion = adm.includes('const puedeCorregirPago = role === ROLES.ADMIN || role === ROLES.ADMINISTRACION;');
+check('Administración sigue dando sus avisos solo a ADMINISTRACION', adm.includes('const esAdministracion = role === ROLES.ADMINISTRACION;'), true);
+check('la corrección de pagos es del ADMIN (hoy) o del ADMIN y ADMINISTRACION (decidido, ya hecho en main)', correccionSoloAdmin || correccionAdminYAdministracion, true);
+check('los avisos de Administración = avisos.administracion', difieren((p) => p.role === 'ADMINISTRACION', 'avisos.administracion'), []);
+check('quien corrige el pago de un cliente (ADMIN y ADMINISTRACION) = cobros.administrar', difieren((p) => p.role === 'ADMIN' || p.role === 'ADMINISTRACION', 'cobros.administrar'), []);
+const caja = leer('../src/components/CajaApp.jsx');
+check('Caja sigue dejando corregir o anular una recepción solo al ADMIN', caja.includes('const esAdmin = role === ROLES.ADMIN;'), true);
+check('corregir o anular una recepción = caja.anular', difieren((p) => p.role === 'ADMIN', 'caja.anular'), []);
 
 // --- Los Workers ---
 const inventario = leer('../cf-worker/src/inventario.js');

@@ -7,6 +7,8 @@
 // Por ejemplo: `git show HEAD:firestore.rules > antes.rules && node scripts/test-permisos-reglas.mjs --comparar=antes.rules`.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
+import 'firebase/compat/firestore';
 import { conSesionReciente } from './sesion-prueba.mjs';
 import { CASILLAS, PLANTILLAS, puede } from '../src/utils/permisos.js';
 import { armarPagoPendiente } from '../src/utils/pagoCliente.js';
@@ -122,6 +124,45 @@ const SEMILLA = {
   'config/turnoInstalaciones': { turnoActualIndex: 0 },
 };
 
+// Para las escrituras que antes no tenían testigo: documentos válidos a los que se les cambia algo, y los de los técnicos (ubicación, actividad) con el nombre del perfil de prueba (PROPIO).
+const EN_UN_DIA = Date.now() + 24 * 3600 * 1000;
+const ordenDePago = (id) => ({ id, codigo: 'X1', nombre: 'Cliente', cedula: '12345678', telefono: '0414-1234567', tipoTrabajo: 'AVERÍA', falla: 'LOS', tipoVisita: '', tecnico: 'OTRO', estado: 'FINALIZADO' });
+Object.assign(SEMILLA, {
+  'actividadTecnicos/PROPIO': { tecnico: 'PROPIO', en: 1, uid: 'x' },
+  'registroVnTa/r2': { codigo: 'VAN01', trabajo: 'VN', tecnico: 't', fecha: '2026-12-01', observacion: '', operador: 'o', creadoPor: 'otro', creadoEn: 1, actualizadoEn: 1 },
+  'historialInstalaciones/h-edita': { promotoraClave: 'x' },
+  'historialInstalaciones/h-borra': { promotoraClave: 'x' },
+  'telecomEnvios/alerta': { ticketId: 'alerta', estado: 'ERROR', intentos: 1 },
+  'avisosOrdenPagada/av2': { ticketId: 't1', resuelto: false },
+  'adelantosTecnicos/ad2': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  'pagosAdicionales/pa2': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  'descuentosTecnicos/de2': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  // Un pago se crea con sus órdenes y lo que descuenta (adelantos, ajustes, descuentos y adicionales) en el mismo lote: lo que ese lote toca.
+  'revisionPagos/rvP': { estado: 'APROBADA', pendientePago: true, pagoId: '' },
+  'adelantosTecnicos/ad3': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  'ajustesTecnicos/aj3': { tecnico: 'OTRO', monto: 5, aplicado: 0 },
+  'pagosAdicionales/pa3': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  'descuentosTecnicos/de3': { tecnico: 'OTRO', monto: 5, aplicado: 0, anulado: false },
+  // Y al anularlo, lo contrario: un pago vigente con sus órdenes y lo que ya había descontado.
+  'pagosTecnicos/pgA': { tecnico: 'OTRO' },
+  'ordenesPagadas/oA': { pagoId: 'pgA' },
+  'revisionPagos/rvA': { estado: 'APROBADA', pendientePago: false, pagoId: 'pgA' },
+  'adelantosTecnicos/ad4': { tecnico: 'OTRO', monto: 5, aplicado: 2, anulado: false, pagoId: 'pgA' },
+  'ajustesTecnicos/aj4': { tecnico: 'OTRO', monto: 5, aplicado: 2, pagoId: 'pgA' },
+  'pagosAdicionales/pa4': { tecnico: 'OTRO', monto: 5, aplicado: 2, anulado: false, pagoId: 'pgA' },
+  'descuentosTecnicos/de4': { tecnico: 'OTRO', monto: 5, aplicado: 2, anulado: false, pagoId: 'pgA' },
+  'pagosOrdenes/corrige': armarPagoPendiente(ordenDePago('corrige'), { nota: 'x' }, { por: 'o', ahora: 1 }),
+  'pagosOrdenes/caja1': {},
+  'pagosOrdenes/cr2': {},
+  'pagosOrdenes/ref-pago': { tecnico: 'PROPIO', referenciaClave: 'ref_nueva' },
+  'cajaRecibos/cr2': { ticketId: 'cr2', codigo: 'X', tecnico: 't', esperadoUsd: 10, esperadoBs: 0, recibidoUsd: 10, recibidoBs: 0, diferencia: false, motivo: '', por: 'o', en: 1, historial: [{ en: 1 }] },
+  'recibosAlmacen/ra2': { ticketId: 'ra2', codigo: 'X', tecnico: 't', tipoEquipo: 'MR', diferencia: false, motivo: '', por: 'o', en: 1, historial: [{ en: 1 }] },
+  'config/funciones': { ubicacionActiva: true },
+  'solicitudesUbicacion/PROPIO': { pedidaPor: 'x', pedidaEn: 1000, venceEn: EN_UN_DIA, detenidaEn: 0 },
+  'ubicaciones/PROPIO': {},
+  'ultimaUbicacion/PROPIO': {},
+});
+
 const sembrar = async (rutas) => activo.withSecurityRulesDisabled(async (ctx) => {
   for (const ruta of rutas) {
     const [col, id] = ruta.split('/');
@@ -160,13 +201,163 @@ const lectura = (ruta, ids, extra = () => false) => ({ nombre: `lee ${ruta}`, es
 const soloLectura = (ruta, ids) => ({ nombre: `lee ${ruta}`, esperado: alguno(...ids), op: (ctx) => doc(ctx, ruta).get() });
 const borra = (ruta, ids) => ({ nombre: `borra ${ruta}`, esperado: alguno(...ids), op: (ctx) => doc(ctx, ruta).delete(), restaura: [ruta] });
 let serie = 0;
-const crea = (nombre, col, ids, datos) => {
-  const t = { nombre, esperado: alguno(...ids) };
-  t.op = (ctx, p) => { serie += 1; t.id = `nuevo-${serie}`; return doc(ctx, `${col}/${t.id}`).set(datos(p, t.id)); };
+const crea = (nombre, col, ids, datos, { ademas = () => false, id = (n) => `nuevo-${n}` } = {}) => {
+  const t = { nombre, esperado: (p) => alguno(...ids)(p) || Boolean(ademas(p)) };
+  t.op = (ctx, p) => { serie += 1; t.id = id(serie); return doc(ctx, `${col}/${t.id}`).set(datos(p, t.id)); };
   t.limpia = () => borrar(col, t.id);
   return t;
 };
 const escribe = (nombre, ruta, ids, op) => ({ nombre, esperado: alguno(...ids), op, restaura: SEMILLA[ruta] ? [ruta] : undefined });
+
+// Las escrituras de las reglas que no tenían testigo (ver scripts de huecos): todas con el documento válido que pide cada regla. `esTecnico`: lo que solo hace el técnico, por su tipo de cuenta.
+const esTecnico = (p) => p.role === 'TECNICO';
+const horaDelServidor = () => firebase.firestore.FieldValue.serverTimestamp();
+const ahoraMs = () => Date.now();
+// Prepara un documento con las reglas apagadas, corre la operación y deja todo como estaba (pase o no).
+const conDocumento = (ruta, datos, hacer, despues) => async (ctx, p) => {
+  const [col, id] = ruta(p).split('/');
+  await activo.withSecurityRulesDisabled(async (c) => base(c).collection(col).doc(id).set(datos(p)));
+  try { return await hacer(ctx, p); } finally { await despues?.(p); await borrar(col, id); }
+};
+// Sin el documento: lo borra antes (las reglas apagadas), corre la operación (que lo crea) y lo repone.
+const sinDocumento = (ruta, hacer) => async (ctx, p) => {
+  const [col, id] = ruta.split('/');
+  await borrar(col, id);
+  try { return await hacer(ctx, p); } finally { await sembrar([ruta]); }
+};
+const reporteEstacion = (p, id, extra = {}) => ({
+  estacionId: id, uid: p.uid, usuario: p.username, nombre: 'Demo', rol: p.role ?? 'X', equipo: { sistema: 'Windows', navegador: 'Edge', movil: false, pantalla: '1366x768', instalada: false },
+  build: 'b1', abiertaEn: 1, ultimaSenal: 2, visible: true, conectada: true,
+  ventana: { desde: 1, hasta: 2, lecturas: 10, porColeccion: { tickets: 8 }, escrituras: 1, escriturasPorColeccion: { estaciones: 1 }, rechazadas: 0, erroresEscucha: 0, errores: {}, suscripciones: 20, erroresApp: 0, automaticasIntentadas: 0, automaticasFallidas: 0 },
+  total: { lecturas: 10, escrituras: 1, rechazadas: 0, erroresEscucha: 0, suscripciones: 20, erroresApp: 0, automaticasIntentadas: 0, automaticasFallidas: 0 },
+  escuchadoresActivos: 20, ultimoError: '', cortacircuitos: false, automaticasPausadas: false, anomalia: '', reloj: horaDelServidor(), ...extra,
+});
+const revision = (p, extra = {}) => ({ estado: 'PENDIENTE', motivo: '', firma: 'f', dia: '2026-12-01', codigo: 'X', tecnico: 't', concepto: 'INSTALACION', tecnicoCorregido: '', conceptoCorregido: '', por: p.username, en: AHORA, historial: [], pendientePago: false, ...extra });
+const ajuste = (p) => ({ tecnico: 'A', tipo: 'DESCUENTO', monto: 1, aplicado: 0, clave: 'c', codigo: 'X', de: 'A', a: 'B', por: p.username, creadoEn: AHORA, notificado: false });
+const adelanto = (p) => ({ tecnico: 'T', monto: 5, aplicado: 0, forma: 'Zelle', banco: '', referencia: '', pagadoEn: AHORA, creadoEn: AHORA, nota: '', por: p.username, anulado: false, notificado: false });
+const adicional = (p) => ({ tecnico: 'T', concepto: 'EXTRA', nombre: 'Extra', precio: 5, cantidad: 1, monto: 5, aplicado: 0, nota: '', por: p.username, creadoEn: AHORA, anulado: false, notificado: false });
+const descuento = (p) => ({ tecnico: 'T', monto: 5, aplicado: 0, motivo: 'm', por: p.username, creadoEn: AHORA, anulado: false, notificado: false });
+const anula = (p) => ({ anulado: true, anuladoPor: p.username, anuladoEn: AHORA });
+const reciboCaja = (p, id, extra = {}) => ({ ticketId: id, codigo: 'X', tecnico: 't', esperadoUsd: 10, esperadoBs: 0, recibidoUsd: 10, recibidoBs: 0, diferencia: false, motivo: '', por: p.username, en: AHORA, historial: [{ en: 1 }], ...extra });
+const reciboEquipo = (p, id, extra = {}) => ({ ticketId: id, codigo: 'X', tecnico: 't', tipoEquipo: 'MR', diferencia: false, motivo: '', por: p.username, en: AHORA, historial: [{ en: 1 }], ...extra });
+const solicitudUbicacion = (p) => ({ pedidaPor: p.username, pedidaEn: ahoraMs(), venceEn: ahoraMs() + 1800000, detenidaEn: 0 });
+const punto = { lat: 10.5, lng: -66.9, precision: 5 };
+// Un lote como el de pagar o anular un pago en Finanzas: `escribir(lote, d)` con `d(ruta)` = la referencia del documento.
+const lote = (nombre, ids, escribir, restaura, limpiaDe) => ({
+  nombre, esperado: alguno(...ids),
+  op: async (ctx, p) => { const b = ctx.firestore().batch(); escribir(b, (ruta) => doc(ctx, ruta), p); return b.commit(); },
+  restaura, ...(limpiaDe && { limpiaDe }),
+});
+
+function testigosDeEscrituras() {
+  const finanzas = ['finanzas.gestionar'];
+  return [
+    // --- Técnicos: su registro de activación y su actividad ---
+    crea('anota la activación de un técnico', 'technicianLog', ['tecnicos.activar'], (p) => ({ tecnicoId: 't1', tecnico: 'PROPIO', activo: true, en: AHORA, dia: '2026-12-01', por: p.username, rol: p.role ?? '' }), { ademas: esTecnico }),
+    { nombre: 'el técnico anota su actividad (crea y actualiza)', esperado: esTecnico, restaura: ['actividadTecnicos/PROPIO'],
+      op: sinDocumento('actividadTecnicos/PROPIO', async (ctx, p) => { const r = doc(ctx, 'actividadTecnicos/PROPIO'); const datos = { tecnico: 'PROPIO', en: horaDelServidor(), uid: p.uid }; await r.set(datos); await r.set(datos); }) },
+
+    // --- Planes ---
+    crea('crea un plan', 'planes', ['planes.editar'], (p) => ({ nombre: 'Plan nuevo', actualizadoPor: p.username, actualizadoEn: AHORA })),
+    escribe('cambia un plan', 'planes/plan-venta', ['planes.editar'], (ctx, p) => doc(ctx, 'planes/plan-venta').set({ nombre: 'Otro', actualizadoPor: p.username, actualizadoEn: AHORA })),
+
+    // --- Aviso de "alguien revisa esta orden" ---
+    { nombre: 'renueva su aviso de orden abierta', esperado: alguno('ordenes.editar'),
+      op: conDocumento((p) => `bloqueosOrden/t__${p.username}`, (p) => ({ ticketId: 't', por: p.username, nombre: 'n', desde: 1, venceEn: ahoraMs() + 60000 }),
+        (ctx, p) => doc(ctx, `bloqueosOrden/t__${p.username}`).set({ ticketId: 't', por: p.username, nombre: 'n', desde: ahoraMs(), venceEn: ahoraMs() + 120000 })) , limpiaDe: () => Promise.resolve() },
+    { nombre: 'borra su aviso de orden abierta', esperado: alguno('ordenes.editar'),
+      op: conDocumento((p) => `bloqueosOrden/t__${p.username}`, (p) => ({ ticketId: 't', por: p.username, nombre: 'n', desde: 1, venceEn: ahoraMs() + 60000 }),
+        (ctx, p) => doc(ctx, `bloqueosOrden/t__${p.username}`).delete()), limpiaDe: () => Promise.resolve() },
+
+    // --- Registro VN y TA ---
+    escribe('corrige una fila del registro VN/TA', 'registroVnTa/r2', ['registro.editar'], (ctx) => doc(ctx, 'registroVnTa/r2').update({ observacion: 'x', actualizadoEn: AHORA })),
+    escribe('marca una fila del registro VN/TA como pagada', 'registroVnTa/r2', finanzas, (ctx) => doc(ctx, 'registroVnTa/r2').update({ pagoId: 'pg1', pagadoEn: AHORA })),
+
+    // --- Cierres, historial y estadísticas ---
+    escribe('corrige un reporte guardado', 'reports/c1', ['cierres.ejecutar'], (ctx) => doc(ctx, 'reports/c1').update({ tipoReporte: 'OTRO', corregido: true })),
+    escribe('corrige el historial de instalaciones', 'historialInstalaciones/h-edita', ['cierres.ejecutar'], (ctx) => doc(ctx, 'historialInstalaciones/h-edita').update({ promotoraClave: 'y' })),
+    borra('historialInstalaciones/h-borra', ['cierres.ejecutar']),
+    escribe('suma a las estadísticas del mes', 'estadisticasMensuales/2026-11', ['cierres.ejecutar'], (ctx) => doc(ctx, 'estadisticasMensuales/2026-11').update({ instalacionesFinalizadas: 1 })),
+
+    // --- Estaciones: cualquier cuenta activa reporta la suya ---
+    { nombre: 'reporta su estación (crea y la vuelve a reportar)', esperado: () => true, limpiaDe: (p) => borrar('estaciones', `est${p.uid}xxxxxxxxxx`),
+      op: async (ctx, p) => { const id = `est${p.uid}xxxxxxxxxx`; const r = doc(ctx, `estaciones/${id}`); await r.set(reporteEstacion(p, id)); await r.set(reporteEstacion(p, id, { ultimaSenal: 3 })); } },
+
+    // --- Inventario: descartar una alerta de envío ---
+    escribe('descarta una alerta de envío al inventario', 'telecomEnvios/alerta', ['inventario.gestionar'], (ctx, p) => doc(ctx, 'telecomEnvios/alerta').update({ estado: 'DESCARTADO', actualizadoEn: AHORA, descartadoPor: p.username })),
+
+    // --- Finanzas: avisos y pagos a técnicos ---
+    escribe('marca resuelto un aviso de orden pagada', 'avisosOrdenPagada/av2', finanzas, (ctx, p) => doc(ctx, 'avisosOrdenPagada/av2').update({ resuelto: true, resueltoPor: p.username, resueltoEn: AHORA })),
+    crea('crea un pago a un técnico', 'pagosTecnicos', finanzas, (p) => ({ tecnico: 'OTRO', desde: '2026-12-01', hasta: '2026-12-01', cantidades: {}, tarifas: {}, total: 10, cantidadOrdenes: 1, nota: '', por: p.username, creadoEn: AHORA, anulado: false })),
+    escribe('anula un pago a un técnico', 'pagosTecnicos/pg1', finanzas, (ctx, p) => doc(ctx, 'pagosTecnicos/pg1').update(anula(p))),
+    escribe('anula el pago de una sola orden', 'pagosTecnicos/pg1', finanzas, (ctx, p) => doc(ctx, 'pagosTecnicos/pg1').update({ ultimaOrdenAnulada: 'o1', anulacionesOrden: [{ id: 'o1', codigo: 'X', concepto: 'INSTALACION', monto: 5, motivo: 'm', por: p.username, en: AHORA }] })),
+
+    // --- Revisión: aprobar, retener y excluir (solo el administrador) ---
+    crea('revisa una orden (la crea)', 'revisionPagos', ['revision.aprobar'], (p) => revision(p)),
+    escribe('revisa una orden (la corrige)', 'revisionPagos/rv1', ['revision.aprobar'], (ctx, p) => doc(ctx, 'revisionPagos/rv1').set(revision(p))),
+    crea('crea un descuento o bono por cambio de técnico', 'ajustesTecnicos', ['revision.aprobar'], (p) => ajuste(p)),
+    escribe('vuelve a guardar un descuento o bono sin aplicar', 'ajustesTecnicos/aj1', ['revision.aprobar'], (ctx, p) => doc(ctx, 'ajustesTecnicos/aj1').set(ajuste(p))),
+
+    // --- Finanzas: adelantos, adicionales y descuentos ---
+    crea('crea un adelanto', 'adelantosTecnicos', finanzas, (p) => adelanto(p)),
+    escribe('anula un adelanto', 'adelantosTecnicos/ad2', finanzas, (ctx, p) => doc(ctx, 'adelantosTecnicos/ad2').update(anula(p))),
+    crea('crea un pago adicional', 'pagosAdicionales', finanzas, (p) => adicional(p)),
+    escribe('anula un pago adicional', 'pagosAdicionales/pa2', finanzas, (ctx, p) => doc(ctx, 'pagosAdicionales/pa2').update(anula(p))),
+    crea('crea un descuento', 'descuentosTecnicos', finanzas, (p) => descuento(p)),
+    escribe('anula un descuento', 'descuentosTecnicos/de2', finanzas, (ctx, p) => doc(ctx, 'descuentosTecnicos/de2').update(anula(p))),
+
+    // --- Pagar y anular un pago: un lote con el pago, sus órdenes, la revisión y lo que se descuenta ---
+    lote('paga a un técnico (el pago, sus órdenes, la revisión y los descuentos, en un lote)', finanzas, (b, d, p) => {
+      b.set(d('pagosTecnicos/pgX'), { tecnico: 'OTRO', desde: '2026-12-01', hasta: '2026-12-01', cantidades: {}, tarifas: {}, total: 10, cantidadOrdenes: 1, nota: '', por: p.username, creadoEn: AHORA, anulado: false, adelantos: [{ id: 'a' }], ajustes: [{ id: 'a' }], descuentosManuales: [{ id: 'a' }], adicionales: [{ id: 'a' }] });
+      b.set(d('ordenesPagadas/oX'), { pagoId: 'pgX', tecnico: 'OTRO', concepto: 'INSTALACION', monto: 1, dia: '2026-12-01', codigo: 'X' });
+      b.update(d('revisionPagos/rvP'), { pendientePago: false, pagoId: 'pgX' });
+      b.update(d('adelantosTecnicos/ad3'), { aplicado: 2, pagoId: 'pgX' });
+      b.update(d('ajustesTecnicos/aj3'), { aplicado: 2, pagoId: 'pgX' });
+      b.update(d('pagosAdicionales/pa3'), { aplicado: 2, pagoId: 'pgX' });
+      b.update(d('descuentosTecnicos/de3'), { aplicado: 2, pagoId: 'pgX' });
+    }, ['revisionPagos/rvP', 'adelantosTecnicos/ad3', 'ajustesTecnicos/aj3', 'pagosAdicionales/pa3', 'descuentosTecnicos/de3'],
+    async () => { await borrar('pagosTecnicos', 'pgX'); await borrar('ordenesPagadas', 'oX'); }),
+    lote('anula un pago entero (el pago, sus órdenes, la revisión y los descuentos, en un lote)', finanzas, (b, d, p) => {
+      b.update(d('pagosTecnicos/pgA'), anula(p));
+      b.delete(d('ordenesPagadas/oA'));
+      b.update(d('revisionPagos/rvA'), { pendientePago: true, pagoId: '' });
+      b.update(d('adelantosTecnicos/ad4'), { aplicado: 0 });
+      b.update(d('ajustesTecnicos/aj4'), { aplicado: 0 });
+      b.update(d('pagosAdicionales/pa4'), { aplicado: 0 });
+      b.update(d('descuentosTecnicos/de4'), { aplicado: 0 });
+    }, ['pagosTecnicos/pgA', 'ordenesPagadas/oA', 'revisionPagos/rvA', 'adelantosTecnicos/ad4', 'ajustesTecnicos/aj4', 'pagosAdicionales/pa4', 'descuentosTecnicos/de4']),
+
+    // --- Administración: corregir el pago de una orden ---
+    escribe('corrige el pago de una orden', 'pagosOrdenes/corrige', ['cobros.administrar'], (ctx) => {
+      const antes = SEMILLA['pagosOrdenes/corrige'];
+      return doc(ctx, 'pagosOrdenes/corrige').set({ ...antes, notaAdministracion: 'x', actualizadoEn: AHORA + 1, historial: [...antes.historial, { ...antes.historial[0], en: AHORA + 1 }] });
+    }),
+    crea('reserva una referencia de pago', 'referenciasPago', ['cobros.administrar'], (p) => ({ ticketId: 'ref-pago', codigo: 'X', por: p.username, en: AHORA }), { ademas: esTecnico, id: () => 'ref_nueva' }),
+
+    // --- Caja y Almacén ---
+    { nombre: 'recibe el efectivo de una orden', esperado: alguno('caja.recibir'), op: (ctx, p) => doc(ctx, 'cajaRecibos/caja1').set(reciboCaja(p, 'caja1')), limpiaDe: () => borrar('cajaRecibos', 'caja1') },
+    escribe('corrige una recepción de efectivo', 'cajaRecibos/cr2', ['caja.anular'], (ctx, p) => doc(ctx, 'cajaRecibos/cr2').set(reciboCaja(p, 'cr2', { recibidoUsd: 8, diferencia: true, motivo: 'faltó' }))),
+    escribe('rehace una recepción cuyo efectivo cambió', 'cajaRecibos/cr2', ['caja.recibir'], (ctx, p) => doc(ctx, 'cajaRecibos/cr2').set(reciboCaja(p, 'cr2', { esperadoUsd: 12, recibidoUsd: 12 }))),
+    { nombre: 'recibe un equipo', esperado: alguno('almacen.recibir'), op: (ctx, p) => doc(ctx, 'recibosAlmacen/ra-nuevo').set(reciboEquipo(p, 'ra-nuevo')), limpiaDe: () => borrar('recibosAlmacen', 'ra-nuevo') },
+    escribe('corrige la recepción de un equipo', 'recibosAlmacen/ra2', ['almacen.anular'], (ctx, p) => doc(ctx, 'recibosAlmacen/ra2').set(reciboEquipo(p, 'ra2', { tipoEquipo: 'MTV' }))),
+
+    // --- Ubicación de los técnicos ---
+    { nombre: 'pide la ubicación de un técnico', esperado: alguno('ubicacion.ver'), op: (ctx, p) => doc(ctx, 'solicitudesUbicacion/NUEVO').set(solicitudUbicacion(p)), limpiaDe: () => borrar('solicitudesUbicacion', 'NUEVO') },
+    escribe('renueva la solicitud de ubicación', 'solicitudesUbicacion/OTRO', ['ubicacion.ver'], (ctx, p) => doc(ctx, 'solicitudesUbicacion/OTRO').set(solicitudUbicacion(p))),
+    { nombre: 'detiene la solicitud de ubicación (el administrador o el propio técnico)', esperado: (p) => puede(p, 'ubicacion.ver') || esTecnico(p), restaura: ['solicitudesUbicacion/PROPIO'],
+      op: (ctx, p) => doc(ctx, 'solicitudesUbicacion/PROPIO').update({ detenidaEn: ahoraMs(), detenidaPor: p.username }) },
+    { nombre: 'el técnico guarda su posición (crea y actualiza)', esperado: esTecnico, restaura: ['ubicaciones/PROPIO'],
+      op: sinDocumento('ubicaciones/PROPIO', async (ctx) => { const r = doc(ctx, 'ubicaciones/PROPIO'); await r.set({ ...punto, en: ahoraMs(), solicitudEn: 1000 }); await r.set({ ...punto, en: ahoraMs(), solicitudEn: 1000 }); }) },
+    { nombre: 'borra la posición de un técnico', esperado: (p) => puede(p, 'ubicacion.ver') || esTecnico(p), restaura: ['ubicaciones/PROPIO'], op: (ctx) => doc(ctx, 'ubicaciones/PROPIO').delete() },
+    { nombre: 'el técnico guarda su último punto (crea y actualiza)', esperado: esTecnico, restaura: ['ultimaUbicacion/PROPIO'],
+      op: sinDocumento('ultimaUbicacion/PROPIO', async (ctx) => { const r = doc(ctx, 'ultimaUbicacion/PROPIO'); await r.set({ ...punto, en: ahoraMs(), motivo: 'camino' }); await r.set({ ...punto, en: ahoraMs(), motivo: 'llegada' }); }) },
+    { nombre: 'borra el último punto de un técnico', esperado: (p) => puede(p, 'ubicacion.ver') || esTecnico(p), restaura: ['ultimaUbicacion/PROPIO'], op: (ctx) => doc(ctx, 'ultimaUbicacion/PROPIO').delete() },
+
+    // --- Configuración ---
+    borra('config/otra', ['config.editar']),
+    borra('config/turnoInstalaciones', ['config.editar']),
+  ];
+}
 
 const testigos = [
   lectura('users/victima', ['usuarios.gestionar']),
@@ -259,6 +450,7 @@ const testigos = [
   borra('cajaRecibos/borrable', ['caja.anular']),
   borra('recibosAlmacen/borrable', ['almacen.anular']),
   borra('solicitudesUbicacion/OTRO', ['ubicacion.ver']),
+  ...testigosDeEscrituras(),
 ];
 
 const ramas = [];
