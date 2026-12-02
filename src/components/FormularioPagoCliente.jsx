@@ -25,6 +25,7 @@ import {
   MAX_PAGOS_MIXTOS, MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, clavesDePago, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
 } from '../utils/pagoCliente';
 import { formatoMontoBs, parseMontoBs, textoMonto } from '../utils/cobro';
+import Campo from './Campo';
 
 // La hora cabe en una sola fila desde 320 px: selectores con menos relleno.
 const SELECTOR_HORA = SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7');
@@ -313,12 +314,11 @@ export default function FormularioPagoCliente({
   ].filter(Boolean).join(' + ');
 
   const areaPaga = (
-    <div className="space-y-2 rounded-lg border border-border p-3">
-      <label htmlFor={id('nota-pendiente')} className={ETIQUETA_CAMPO}>¿Cuándo o cómo va a pagar? (obligatorio)</label>
+    <Campo id={id('nota-pendiente')} etiqueta="¿Cuándo o cómo va a pagar?" requisito="obligatorio" className="rounded-lg border border-border p-3">
       <textarea id={id('nota-pendiente')} value={notaPendiente} onChange={(e) => { setNotaPendiente(stripEmojis(e.target.value)); setError(null); }} maxLength={300} rows={2} placeholder="Ej. Paga el viernes por pago móvil" className={AREA_TEXTO} />
       <MensajeError texto={textoError('notaPendiente')} />
       <p className="text-xs text-muted-foreground">Queda anotado en la orden y en el cobro, y ya no tienes que hacer nada más con este pago.</p>
-    </div>
+    </Campo>
   );
 
   return (
@@ -364,22 +364,20 @@ export default function FormularioPagoCliente({
                     {!esMixto && <Colapsable>{monedaDistinta && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El cobro es en {cobro.moneda === MONEDA_USD ? 'dólares' : 'bolívares'} y el cliente pagó en otra moneda: se guarda tal cual y quedará marcado.</p>}</Colapsable>}
                   </div>
 
-                  <div>
-                    <label htmlFor={idP('forma')} className={ETIQUETA_CAMPO}>Forma de pago</label>
+                  <Campo id={idP('forma')} etiqueta="Forma de pago">
                     <div className="mt-1">
                       <SelectMenu id={idP('forma')} ariaLabel="Forma de pago" className={SELECTOR} value={parte.forma} onChange={(v) => elegirFormaParte(indice, v)} items={[{ value: '', label: 'Elige la forma de pago' }, ...formasDeCliente(parte.moneda).map((f) => ({ value: f, label: f }))]} />
                     </div>
                     <MensajeError texto={textoError('forma', indice)} />
-                  </div>
+                  </Campo>
 
                   <Colapsable>{parte.forma && cuentas.length > 0 && (
-                    <div>
-                      <label htmlFor={idP('cuenta')} className={ETIQUETA_CAMPO}>Cuenta de la empresa donde llegó el pago</label>
+                    <Campo id={idP('cuenta')} etiqueta="Cuenta de la empresa donde llegó el pago">
                       <div className="mt-1">
                         <SelectMenu id={idP('cuenta')} ariaLabel="Cuenta de la empresa donde llegó el pago" className={SELECTOR} value={parte.cuentaEmpresa} onChange={(v) => cambiarParte(indice, 'cuentaEmpresa', v)} items={[{ value: '', label: 'Elige la cuenta' }, ...cuentas.map((c) => ({ value: c, label: c }))]} />
                       </div>
                       <MensajeError texto={textoError('cuentaEmpresa', indice)} />
-                    </div>
+                    </Campo>
                   )}</Colapsable>
 
                   <Colapsable>{parte.forma && aplicaBancoCliente(parte.forma) && (
@@ -387,30 +385,27 @@ export default function FormularioPagoCliente({
                   )}</Colapsable>
 
                   <Colapsable>{exigeTitularCliente(parte.forma) && (
-                    <div>
-                      <label htmlFor={idP('titular')} className={ETIQUETA_CAMPO}>Titular de la cuenta Zelle</label>
+                    <Campo id={idP('titular')} etiqueta="Titular de la cuenta Zelle">
                       <input id={idP('titular')} value={parte.titular} onChange={(e) => cambiarParte(indice, 'titular', stripEmojis(e.target.value))} maxLength={MAX_TITULAR} autoComplete="off" placeholder="Nombre de quien hizo el Zelle" aria-invalid={Boolean(textoError('titular', indice))} className={`${CAMPO_FORMULARIO} mt-1`} />
                       <MensajeError texto={textoError('titular', indice)} />
-                    </div>
+                    </Campo>
                   )}</Colapsable>
 
                   <Colapsable>{parte.forma && exigeReferencia(parte.forma) && (
-                    <div>
-                      <label htmlFor={idP('referencia')} className={ETIQUETA_CAMPO}>Referencia</label>
+                    <Campo id={idP('referencia')} etiqueta="Referencia">
                       <input id={idP('referencia')} value={parte.referencia} onChange={(e) => cambiarParte(indice, 'referencia', stripEmojis(e.target.value))} maxLength={MAX_REFERENCIA} autoComplete="off" inputMode="text" aria-invalid={Boolean(textoError('referencia', indice))} className={`${CAMPO_FORMULARIO} mt-1`} />
                       <MensajeError texto={textoError('referencia', indice)} />
-                    </div>
+                    </Campo>
                   )}</Colapsable>
 
-                  <div>
-                    <label htmlFor={idP('monto')} className={ETIQUETA_CAMPO}>Monto pagado ({parte.moneda === MONEDA_USD ? '$' : 'Bs'})</label>
+                  <Campo id={idP('monto')} etiqueta={<>Monto pagado ({parte.moneda === MONEDA_USD ? '$' : 'Bs'})</>}>
                     <input id={idP('monto')} value={parte.monto} onFocus={(e) => e.target.select()} onChange={(e) => cambiarParte(indice, 'monto', montoCalculadora(e.target.value))} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={Boolean(textoError('monto', indice))} aria-describedby={indice === 0 ? id('monto-ayuda') : undefined} className={`${CAMPO_FORMULARIO} mt-1 text-right text-lg font-black tabular-nums`} />
                     {indice === 0 && (
                       <p id={id('monto-ayuda')} className="text-xs text-muted-foreground mt-1">Escribe solo los números, sin puntos ni comas: se llenan de derecha a izquierda y los dos últimos son los decimales. Ejemplo: 569600 se ve 5.696,00.</p>
                     )}
                     <MensajeError texto={textoError('monto', indice)} />
                     {!esMixto && <Colapsable>{diferencia && <p className="text-xs text-amber-800 dark:text-amber-300 font-bold mt-1">El monto es distinto al cobro: escribe en la nota por qué.</p>}</Colapsable>}
-                  </div>
+                  </Campo>
 
                   <Colapsable>{comprobantes && exigeComprobante(parte.forma) && (
                     <div>
@@ -429,14 +424,12 @@ export default function FormularioPagoCliente({
                   )}</Colapsable>
 
                   <div className="grid grid-cols-1 gap-3">
-                    <div className="min-w-0">
-                      <label htmlFor={idP('fecha')} className={ETIQUETA_CAMPO}>Fecha</label>
+                    <Campo id={idP('fecha')} etiqueta="Fecha" className="min-w-0">
                       <div className="mt-1"><CampoFecha id={idP('fecha')} ariaLabel="Fecha del pago" valor={parte.fecha} max={hoy} onChange={(v) => cambiarParte(indice, 'fecha', v)} grande clase={CAMPO_FECHA} /></div>
-                    </div>
-                    <div className="min-w-0">
-                      <label htmlFor={idP('hora')} className={ETIQUETA_CAMPO}>Hora</label>
+                    </Campo>
+                    <Campo id={idP('hora')} etiqueta="Hora" className="min-w-0">
                       <div className="mt-1"><CampoHora id={idP('hora')} ariaLabel="Hora del pago" valor={parte.hora} onChange={(v) => cambiarParte(indice, 'hora', v)} claseSelector={SELECTOR_HORA} /></div>
-                    </div>
+                    </Campo>
                   </div>
                   <MensajeError texto={textoError('fecha', indice)} />
                 </div>
@@ -467,11 +460,10 @@ export default function FormularioPagoCliente({
             </div>
           )}
 
-          <div>
-            <label htmlFor={id('nota')} className={ETIQUETA_CAMPO}>{notaEtiqueta} {!diferencia && !notaObligatoria && <span className="font-normal">(opcional)</span>}</label>
+          <Campo id={id('nota')} etiqueta={<>{notaEtiqueta} {!diferencia && !notaObligatoria && <span className="font-normal">(opcional)</span>}</>}>
             <textarea id={id('nota')} value={nota} onChange={(e) => { setNota(stripEmojis(e.target.value)); limpiarAvisos(); }} maxLength={300} rows={2} placeholder={notaObligatoria ? undefined : 'Ej. El cliente me pagó en efectivo'} className={`${AREA_TEXTO} mt-1`} />
             <MensajeError texto={textoError('nota')} />
-          </div>
+          </Campo>
         </>
       )}
 

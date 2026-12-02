@@ -19,6 +19,7 @@ import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
+import Campo from '../Campo';
 
 const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
@@ -149,11 +150,12 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
           {pideMonto && (
             <div className="space-y-2 rounded-campo border border-border p-3">
               <p className="text-xs text-muted-foreground">Esta instalación no trae monto: escribe el que subes al portal.</p>
-              <label htmlFor="cobro-monto" className={`${ETIQUETA} block`}>Monto</label>
+              <Campo id="cobro-monto" etiqueta="Monto">
               <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
                 <input id="cobro-monto" value={monto} onChange={(e) => { setMonto(montoCalculadora(e.target.value)); setError(null); }} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={error?.campo === 'monto'} className={`${CAMPO_FORMULARIO} text-right font-black tabular-nums`} />
                 <SelectMenu ariaLabel="Moneda del monto" className={claseSelector('grande')} value={moneda} onChange={(v) => { setMoneda(v); setError(null); }} items={[{ value: 'USD', label: 'Dólares ($)' }, { value: 'BS', label: 'Bolívares (Bs)' }]} />
               </div>
+              </Campo>
               <p className="text-xs text-muted-foreground">Solo los números: los dos últimos son los decimales (4500 se ve 45,00).</p>
             </div>
           )}

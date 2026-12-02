@@ -15,11 +15,12 @@ import Spinner from '../Spinner';
 import DialogoConfirmacion from './DialogoConfirmacion';
 
 import MenuPermisos from '../MenuPermisos';
-import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector, ETIQUETA_CAMPO } from '../estilos';
+import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector } from '../estilos';
 import Boton from '../Boton';
 import Chip from '../Chip';
 import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
+import Campo from '../Campo';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -538,22 +539,17 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                 <Boton variante="discreto" tamano="compacto" icono={X} type="button" onClick={() => setNuevoAbierto(false)} aria-label="Cerrar el formulario de nuevo usuario" title="Cerrar" className="w-9 !px-0" />
               </div>
               <div className="grid gap-4 grid-cols-[minmax(0,1fr)] sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)]">
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-nombre" className={ETIQUETA_CAMPO}>Nombre completo</label>
+                <Campo id="user-nombre" etiqueta="Nombre completo" className="min-w-0">
                   <input id="user-nombre" required type="text" maxLength="80" value={newUser.nombre} onChange={(e) => setNewUser({ ...newUser, nombre: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej. Luis Fernández" />
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-usuario" className={ETIQUETA_CAMPO}>Usuario</label>
+                </Campo>
+                <Campo id="user-usuario" etiqueta="Usuario" className="min-w-0">
                   <input id="user-usuario" required type="text" maxLength="40" value={newUser.usuario} onChange={(e) => setNewUser({ ...newUser, usuario: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej: lfernandez" />
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-clave" className={ETIQUETA_CAMPO}>Clave</label>
+                </Campo>
+                <Campo id="user-clave" etiqueta="Clave" error={passwordError} className="min-w-0">
                   <input id="user-clave" required type="password" autoComplete="new-password" minLength={8} value={newUser.clave} onChange={(e) => { setNewUser({ ...newUser, clave: stripEmojis(e.target.value) }); setPasswordError(''); }} className={CAMPO_FORMULARIO} placeholder="mínimo 8 caracteres" />
                   <p className="text-etiqueta text-muted-foreground ml-1">{PASSWORD_POLICY_HINT}</p>
-                  {passwordError && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{passwordError}</p>}
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-role" className={ETIQUETA_CAMPO}>Rol</label>
+                </Campo>
+                <Campo id="user-role" etiqueta="Rol" className="min-w-0">
                   <SelectMenu
                     id="user-role"
                     ariaLabel="Rol"
@@ -563,12 +559,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     className={SELECT_FORM_CLASS}
                     chevronClassName="w-4 h-4 right-3"
                   />
-                </div>
+                </Campo>
               </div>
 
               {newUser.role === ROLES.TECNICO && (
-                <div className="space-y-2 rounded-campo border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
-                  <label htmlFor="user-tecnico" className={ETIQUETA_CAMPO}>Vincular con el técnico registrado</label>
+                <Campo id="user-tecnico" etiqueta="Vincular con el técnico registrado" className="rounded-campo border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
                   <SelectMenu
                     id="user-tecnico"
                     ariaLabel="Vincular con técnico registrado"
@@ -586,7 +581,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     chevronClassName="w-4 h-4 right-3"
                   />
                   <p className="text-etiqueta text-muted-foreground ml-1">Este usuario solo verá las órdenes asignadas a este técnico.</p>
-                </div>
+                </Campo>
               )}
 
               {newUser.role === ROLES.INFRAESTRUCTURA && (
@@ -600,8 +595,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
                   <Casilla checked={newUser.verTodasInstalaciones} onChange={(v) => { setNewUser({ ...newUser, verTodasInstalaciones: v }); setUserError(''); }} ayuda={AYUDA_VER_TODAS}>Ver todas las instalaciones</Casilla>
                   <Casilla checked={newUser.puedeCrearVentas} onChange={(v) => setNewUser({ ...newUser, puedeCrearVentas: v })}>Puede crear ventas</Casilla>
-                  <div className="space-y-2">
-                    <label htmlFor="user-promotora" className={ETIQUETA_CAMPO}>Nombre en las plantillas{newUser.verTodasInstalaciones && <span className="font-normal text-muted-foreground"> (opcional)</span>}</label>
+                  <Campo id="user-promotora" etiqueta={<>Nombre en las plantillas{newUser.verTodasInstalaciones && <span className="font-normal text-muted-foreground"> (opcional)</span>}</>} className="space-y-2">
                     <input
                       id="user-promotora"
                       type="text"
@@ -612,7 +606,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                       className={SELECT_FORM_CLASS}
                     />
                     <p className="text-etiqueta text-muted-foreground ml-1">Como aparece en la línea "Promotor:" (o "Promotora:") de las plantillas. Si lo escriben de varias formas, sepáralas con coma (Ej. Sariana, Sariana Pérez). Sin "Ver todas las instalaciones", este usuario solo verá las instalaciones cuyo promotor coincida.</p>
-                  </div>
+                  </Campo>
                 </div>
               )}
 

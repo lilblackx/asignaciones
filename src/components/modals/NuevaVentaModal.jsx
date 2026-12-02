@@ -22,10 +22,9 @@ import { oracion } from '../../utils/oracion';
 import PlanField from './PlanField';
 import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
+import Campo from '../Campo';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
-const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
-const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 // El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
 function Seccion({ primera = false, children }) {
@@ -136,10 +135,9 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
         <form onSubmit={enviar} onInvalidCapture={alInvalidar} onInput={() => { if (mensajeInvalido) setMensajeInvalido(''); }} className="flex flex-col min-h-0 flex-1">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 gap-x-2 gap-y-3 content-start">
           <Seccion primera>Plantilla</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-plantilla" className={ETIQUETA}>Pégala completa y se llenan los datos</label>
+          <Campo id="nv-plantilla" etiqueta="Pégala completa y se llenan los datos" className="col-span-2">
             <textarea id="nv-plantilla" rows="4" value={form.plantillaOriginal} onChange={alPegar} className={`${CAMPO_ORDEN} font-mono`} placeholder="Pega aquí la plantilla tal como la enviaste..." />
-          </div>
+          </Campo>
 
           <Seccion>Cliente</Seccion>
           <CedulaField variant="create" wrapperClassName="col-span-2 space-y-0.5" idPrefix="nv" tipoDocumento={form.tipoDocumento} cedula={form.cedula} onChange={cambiar} error={faltaCedula ? 'Escribe la cédula o el RIF del cliente.' : ''} />
@@ -147,21 +145,18 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             <Aviso nivel="atencion" compact className="col-span-2">Ya hay una orden <strong>{oracion(duplicada.estado)}</strong> con esta cédula: <strong>{duplicada.codigo || 'S/C'}</strong> - {duplicada.nombre}. Puedes seguir si es otra venta.</Aviso>
           )}
 
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-nombre" className={ETIQUETA}>Nombre{OBLIGATORIO}</label>
+          <Campo id="nv-nombre" etiqueta="Nombre" requisito="obligatorio" className="col-span-2">
             <input id="nv-nombre" required type="text" maxLength="100" name="nombre" value={form.nombre} onChange={cambiar} aria-invalid={faltaNombre ? 'true' : undefined} className={claseCampo('compacto', faltaNombre ? 'error' : 'normal')} />
             {faltaNombre && <p role="alert" className={AVISO}>Escribe el nombre del cliente.</p>}
-          </div>
+          </Campo>
 
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-telefono" className={ETIQUETA}>Teléfono{OBLIGATORIO}</label>
+          <Campo id="nv-telefono" etiqueta="Teléfono" requisito="obligatorio" className="col-span-2">
             <TelefonosField id="nv-telefono" required value={form.telefono} onChange={(v) => poner('telefono', v)} inputClassName={claseCampo('compacto', faltaTelefono ? 'error' : 'normal')} />
             {faltaTelefono && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
-          </div>
+          </Campo>
 
           <Seccion>Venta</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-instalador" className={ETIQUETA}>Instalador <span className="font-normal text-muted-foreground">(de la plantilla; define el técnico)</span></label>
+          <Campo id="nv-instalador" etiqueta="Instalador" nota="(de la plantilla; define el técnico)" className="col-span-2">
             <input id="nv-instalador" readOnly type="text" value={instalador} placeholder="Sin instalador" className={claseCampo('compacto', 'lectura')} />
             {tecnico ? (
               <p role="status" className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 ml-1">
@@ -174,10 +169,9 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
                     : 'No coincide con un técnico registrado: la oficina asignará el técnico.'}
               </p>
             )}
-          </div>
+          </Campo>
 
-          <div className="col-span-2 sm:col-span-1 space-y-0.5">
-            <label htmlFor="nv-falla" className={ETIQUETA}>Tipo{OBLIGATORIO}</label>
+          <Campo id="nv-falla" etiqueta="Tipo" requisito="obligatorio" className="col-span-2 sm:col-span-1">
             <SelectMenu
               id="nv-falla"
               ariaLabel="Tipo de instalación"
@@ -189,13 +183,12 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
               chevronClassName="w-3.5 h-3.5 right-2"
             />
             {faltaTipo && <p role="alert" className={AVISO}>Elige el tipo de instalación.</p>}
-          </div>
+          </Campo>
 
           {verTodas ? (
-            <PromotorField suave id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName="col-span-2 sm:col-span-1 space-y-0.5" labelClassName={ETIQUETA} inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda="(quién la vendió)" error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
+            <PromotorField id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName="col-span-2 sm:col-span-1 space-y-0.5" inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda="(quién la vendió)" error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
           ) : (
-            <div className="col-span-2 sm:col-span-1 space-y-0.5">
-              <label htmlFor="nv-promotora" className={ETIQUETA}>Promotor</label>
+            <Campo id="nv-promotora" etiqueta="Promotor" className="col-span-2 sm:col-span-1">
               {promotoraNombres.length > 1 ? (
                 <SelectMenu
                   id="nv-promotora"
@@ -209,7 +202,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
               ) : (
                 <input id="nv-promotora" readOnly type="text" value={form.promotora} className={claseCampo('compacto', 'lectura')} />
               )}
-            </div>
+            </Campo>
           )}
 
           <PlanField id="nv-plan" catalogo={catalogoPlanes} value={form.planId} onChange={(v) => poner('planId', v)} falta={faltaPlan} wrapperClassName="col-span-2" />
@@ -226,33 +219,28 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
           />
 
           <Seccion>Ubicación y red</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-direccion" className={ETIQUETA}>Dirección{OBLIGATORIO}</label>
+          <Campo id="nv-direccion" etiqueta="Dirección" requisito="obligatorio" className="col-span-2">
             <input id="nv-direccion" required type="text" maxLength="200" name="direccion" value={form.direccion} onChange={cambiar} aria-invalid={faltaDireccion ? 'true' : undefined} className={claseCampo('compacto', faltaDireccion ? 'error' : 'normal')} />
             {faltaDireccion && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
-          </div>
+          </Campo>
 
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-nap" className={ETIQUETA}>NAP</label>
+          <Campo id="nv-nap" etiqueta="NAP" className="col-span-2">
             <input id="nv-nap" type="text" maxLength="50" name="nap" value={form.nap} onChange={cambiar} className={CAMPO_ORDEN} />
-          </div>
+          </Campo>
 
           <NapCoordenadasField idPrefix="nv" wrapperClassName="col-span-2 space-y-0.5" nap={form.nap} value={form.napCoordenadas} onChange={(v) => poner('napCoordenadas', v)} autoBuscar napsConocidas={napsConocidas} />
 
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-ubicacion" className={ETIQUETA}>Ubicación{OBLIGATORIO} <span className="font-normal text-muted-foreground">(enlace de Google Maps o coordenadas)</span></label>
+          <Campo id="nv-ubicacion" etiqueta={<>Ubicación{OBLIGATORIO}</>} nota="(enlace de Google Maps o coordenadas)" error={ubicacion.error} className="col-span-2">
             <input id="nv-ubicacion" type="text" inputMode="url" maxLength="300" name="ubicacion" placeholder="https://maps.app.goo.gl/..." value={form.ubicacion} onChange={cambiar} aria-invalid={!!ubicacion.error || faltaUbicacion} aria-required="true" className={claseCampo('compacto', ubicacion.error || faltaUbicacion ? 'error' : 'normal')} />
             {faltaUbicacion && <p role="alert" className={AVISO}>{MENSAJE_UBICACION_OBLIGATORIA}</p>}
-            {ubicacion.error && <p role="alert" className={AVISO}>{ubicacion.error}</p>}
             {ubicacion.valor && <a href={ubicacion.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Probar enlace</a>}
-          </div>
+          </Campo>
 
           <Seccion>Observación</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="nv-observacion" className={ETIQUETA}>Observación{OPCIONAL}</label>
+          <Campo id="nv-observacion" etiqueta="Observación" requisito="opcional" className="col-span-2">
             <textarea id="nv-observacion" rows="2" maxLength={MAX_OBSERVACION} name="observacion" value={form.observacion} onChange={cambiar} aria-describedby="nv-observacion-ayuda" className={CAMPO_ORDEN} placeholder="Ej.: el cliente prefiere que lo visiten en la tarde" />
             <p id="nv-observacion-ayuda" className="text-xs text-muted-foreground ml-1">Es interna: solo la ve la oficina (ni el técnico ni el cliente). No sale en el mensaje de WhatsApp.</p>
-          </div>
+          </Campo>
 
           </div>
 

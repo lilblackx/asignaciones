@@ -8,9 +8,10 @@ import Aviso from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 import Cargando from '../Cargando';
 import DialogoConfirmacion from './DialogoConfirmacion';
-import { ETIQUETA_CAMPO, claseCampo } from '../estilos';
+import { claseCampo } from '../estilos';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { MAX_NOMBRE_PLAN, validarPlan } from '../../utils/planes';
+import Campo from '../Campo';
 
 const PLAN_NUEVO = { id: '', nombre: '' };
 const BOTON_FILA = 'shrink-0 inline-flex items-center justify-center w-11 h-11 lg:w-9 lg:h-9 rounded-boton border border-input bg-card hover:bg-secondary transition-colors';
@@ -73,10 +74,9 @@ export default function PlanesModal({ catalogo, onClose }) {
           {form ? (
             <form onSubmit={guardar} noValidate className="flex flex-col min-h-0 flex-1">
               <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
-                <div className="space-y-1">
-                  <label htmlFor="plan-nombre" className={`${ETIQUETA_CAMPO} ml-1`}>Nombre del plan</label>
+                <Campo id="plan-nombre" etiqueta="Nombre del plan">
                   <input id="plan-nombre" type="text" autoComplete="off" maxLength={MAX_NOMBRE_PLAN} value={form.nombre} onChange={(e) => poner('nombre', stripEmojis(e.target.value))} aria-invalid={falla?.campo === 'nombre' ? 'true' : undefined} placeholder="Ej. Hasta 1 GB" className={claseCampo('grande', falla?.campo === 'nombre' ? 'error' : 'normal')} />
-                </div>
+                </Campo>
                 {form.id && <p className="text-xs text-muted-foreground ml-1">Las órdenes que ya usan este plan conservan el nombre que guardaron.</p>}
                 {falla && <p role="alert" className={ERROR}>{falla.error}</p>}
               </div>

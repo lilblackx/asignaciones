@@ -8,6 +8,7 @@ import { stripEmojis } from '../../utils/sanitizeInput';
 import { evaluarSerialCaja } from '../../utils/serialOlt';
 import { claseCampo } from '../estilos';
 import Casilla from '../Casilla';
+import Campo from '../Campo';
 
 const claseInput = (error, correcto = false) => claseCampo('grande', error ? 'error' : correcto ? 'ok' : 'normal');
 const claseEtiqueta = 'text-xs font-bold text-card-foreground ml-1';
@@ -32,10 +33,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
       <>
       <p className="text-etiqueta text-muted-foreground ml-1">Estos datos se escriben en la plantilla de la orden, que luego puedes copiar completa.</p>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-serial" className={claseEtiqueta}>
-          Serial <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-serial" etiqueta="Serial" requisito="obligatorio">
         <div className="flex items-stretch gap-2">
         <input
           id="pf-serial"
@@ -59,12 +57,9 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           : serialVerde
           ? <p id="pf-serial-error" role="status" className="text-etiqueta text-emerald-700 dark:text-emerald-400 font-bold ml-1">{evaluacionSerial.mensaje}</p>
           : <p className="text-etiqueta text-muted-foreground ml-1">Escríbelo o escanea el código de barras de la caja: el que dice <b>PON S/N</b> o <b>GPON SN</b>.</p>}
-      </div>
+      </Campo>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-vlan" className={claseEtiqueta}>
-          VLAN <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-vlan" etiqueta="VLAN" requisito="obligatorio" error={errores.vlan}>
         <input
           id="pf-vlan"
           type="text"
@@ -78,8 +73,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           aria-describedby={errores.vlan ? 'pf-vlan-error' : undefined}
           className={claseInput(errores.vlan)}
         />
-        {errores.vlan && <p id="pf-vlan-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.vlan}</p>}
-      </div>
+      </Campo>
 
       <NapPuertoCampos nap={nap} onNap={onNap} napError={errores.nap} puerto={puerto} onPuerto={onPuerto} puertoError={errores.puerto} />
       </>
@@ -148,10 +142,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
         {errores.posteadura && <p id="pf-postes-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.posteadura}</p>}
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-puertos-disponibles" className={claseEtiqueta}>
-          Puertos disponibles <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-puertos-disponibles" etiqueta="Puertos disponibles" requisito="obligatorio">
         <input
           id="pf-puertos-disponibles"
           type="text"
@@ -167,7 +158,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
         {errores.puertosDisponibles
           ? <p id="pf-puertos-disponibles-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.puertosDisponibles}</p>
           : <p className="text-etiqueta text-muted-foreground ml-1">Los que quedan libres en la NAP (si no queda ninguno, escribe 0).</p>}
-      </div>
+      </Campo>
       </>
       )}
     </div>

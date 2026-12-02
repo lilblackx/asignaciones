@@ -5,6 +5,7 @@ import CampoHora from './CampoHora';
 import SelectorDias from './SelectorDias';
 import { enOrdenDeSemana } from '../utils/diasSemana';
 import { errorHorario, horaDeMinutos, minutosDeHora, opcionesDeTiempo, textoHorario } from '../utils/inactividadTecnicos';
+import Campo from './Campo';
 
 const ETIQUETA = 'block text-xs font-bold text-muted-foreground';
 
@@ -28,8 +29,7 @@ export default function AjustesInactividad({ config, deshabilitado, onCambiar })
 
   return (
     <div className="space-y-4">
-      <div className="max-w-[12rem] space-y-1">
-        <label htmlFor="config-inactividadTecnicos-tiempo" className={ETIQUETA}>Tiempo sin usar la app</label>
+      <Campo id="config-inactividadTecnicos-tiempo" etiqueta="Tiempo sin usar la app" className="max-w-[12rem]">
         <SelectMenu
           id="config-inactividadTecnicos-tiempo"
           ariaLabel="Tiempo sin usar la app"
@@ -38,7 +38,7 @@ export default function AjustesInactividad({ config, deshabilitado, onCambiar })
           disabled={deshabilitado}
           onChange={(minutos) => { if (minutos !== config.minutos) onCambiar({ minutos }); }}
         />
-      </div>
+      </Campo>
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -57,14 +57,12 @@ export default function AjustesInactividad({ config, deshabilitado, onCambiar })
             <SelectorDias idEtiqueta="config-horario-dias" dias={horario.horarioDias} onAlternar={alternarDia} disabled={deshabilitado} />
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-3">
-            <div className="space-y-1.5">
-              <label htmlFor="config-horario-desde" className={ETIQUETA}>Entrada</label>
+            <Campo id="config-horario-desde" etiqueta="Entrada">
               <CampoHora id="config-horario-desde" ariaLabel="Hora de entrada" disabled={deshabilitado} valor={horaDeMinutos(horario.horarioDesde)} onChange={(v) => cambiarHorario({ horarioDesde: minutosDeHora(v) })} />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="config-horario-hasta" className={ETIQUETA}>Salida</label>
+            </Campo>
+            <Campo id="config-horario-hasta" etiqueta="Salida">
               <CampoHora id="config-horario-hasta" ariaLabel="Hora de salida" disabled={deshabilitado} valor={horaDeMinutos(horario.horarioHasta)} onChange={(v) => cambiarHorario({ horarioHasta: minutosDeHora(v) })} />
-            </div>
+            </Campo>
           </div>
           <p role="status" className={`text-xs font-bold ${error ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>
             {error || `Horario laboral: ${textoHorario(horario)} (hora de Venezuela).`}

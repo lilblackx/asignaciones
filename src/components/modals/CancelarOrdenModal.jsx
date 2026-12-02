@@ -9,6 +9,7 @@ import { cambioMientrasAbierta } from '../../utils/concurrencia';
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 // Cancelar una orden (el único estado de "baja" que existe: ya no hay eliminadas). Pide el motivo, que se ve en la lista, el historial, ventas y los
 // reportes. `ticket` es la orden en vivo: si otra persona la cancela o la finaliza mientras se escribe el motivo, se avisa y no se deja cancelar.
@@ -46,10 +47,7 @@ export default function CancelarOrdenModal({ ticket, onConfirmar, onClose }) {
         </div>
 
         <div className="p-4 space-y-4">
-          <div className="space-y-1">
-            <label htmlFor="motivo-cancelar-orden" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1 flex items-center gap-1">
-              <Ban className="w-3.5 h-3.5" aria-hidden="true" /> Motivo de la cancelación <span className="font-normal">(obligatorio)</span>
-            </label>
+          <Campo id="motivo-cancelar-orden" icono={Ban} tono="peligro" etiqueta="Motivo de la cancelación" requisito="obligatorio">
             <textarea
               id="motivo-cancelar-orden"
               value={motivo}
@@ -65,7 +63,7 @@ export default function CancelarOrdenModal({ ticket, onConfirmar, onClose }) {
             <p className="text-etiqueta text-muted-foreground ml-1">
               La orden queda cancelada y se ve en la lista, el historial, ventas y los reportes.{ticket.tecnico ? ` ${legible(ticket.tecnico)} recibe un aviso con el motivo.` : ''}
             </p>
-          </div>
+          </Campo>
           <AccionesConfirmacion
             nivel="error"
             cancelLabel="Volver"

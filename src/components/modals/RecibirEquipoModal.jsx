@@ -5,10 +5,11 @@ import BotonCerrar from '../BotonCerrar';
 import Spinner from '../Spinner';
 import Aviso from '../Aviso';
 import Casilla from '../Casilla';
-import { AREA_TEXTO, ETIQUETA_CAMPO } from '../estilos';
+import { AREA_TEXTO } from '../estilos';
 import { MAX_MOTIVO_ALMACEN, SIN_TIPO_DE_EQUIPO, queSeEntrega, tipoPorRecibir } from '../../utils/almacen';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 // Almacén marca que recibió el equipo de una orden: si todo cuadra es un solo toque; si no, se marca la casilla y se escribe qué pasó.
 // `fila`: la de filasDeAlmacen; `onRecibir({ diferencia, motivo })` guarda y devuelve { ok } o { error, campo }.
@@ -56,10 +57,9 @@ export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
           {diferencia && (
             <div className="space-y-2">
               <Aviso nivel="atencion" compact>La orden pasará a Revisión marcada con la diferencia.</Aviso>
-              <div>
-                <label htmlFor="almacen-motivo" className={ETIQUETA_CAMPO}>Qué pasó (obligatorio)</label>
+              <Campo id="almacen-motivo" etiqueta="Qué pasó" requisito="obligatorio">
                 <textarea id="almacen-motivo" value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(null); }} maxLength={MAX_MOTIVO_ALMACEN} rows={2} aria-invalid={error?.campo === 'motivo'} className={`${AREA_TEXTO} mt-1`} />
-              </div>
+              </Campo>
             </div>
           )}
           {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error.texto}</p>}

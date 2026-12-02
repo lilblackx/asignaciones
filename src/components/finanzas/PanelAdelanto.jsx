@@ -72,7 +72,7 @@ export default function PanelAdelanto({ tecnico, porDescontar = 0, tasa, ocupado
             <CampoHora id="adelanto-hora" ariaLabel="Hora del adelanto" valor={form.hora} onChange={(v) => cambiar('hora', v)} claseSelector={SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7')} alto="h-9" />
           </Campo>
 
-          <Campo id="adelanto-nota" etiqueta="Nota" nota="(opcional)" error={texto('nota')}>
+          <Campo id="adelanto-nota" etiqueta="Nota" requisito="opcional" error={texto('nota')}>
             <input id="adelanto-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={MAX_NOTA} autoComplete="off" className={CAMPO} />
           </Campo>
 

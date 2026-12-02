@@ -8,6 +8,7 @@ import { MAX_LARGO_MOTIVO, RESULTADO_CERRADA, RESULTADO_DEVUELTA, enInfraestruct
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 const OPCIONES = [
   {
@@ -78,8 +79,7 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
                 ))}
               </fieldset>
 
-              <div className="space-y-1">
-                <label htmlFor="nota-infraestructura" className="text-xs font-bold text-card-foreground ml-1">Nota para el técnico <span className="font-normal text-muted-foreground">(opcional)</span></label>
+              <Campo id="nota-infraestructura" etiqueta="Nota para el técnico" requisito="opcional">
                 <textarea
                   id="nota-infraestructura"
                   value={nota}
@@ -89,7 +89,7 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
                   placeholder="Ej. Poste instalado, ya puedes tender el cable."
                   className={`${claseArea('normal')} resize-none`}
                 />
-              </div>
+              </Campo>
 
               <div className="flex gap-2 pt-1">
                 <button type="button" onClick={onClose} disabled={enviando} className="flex-1 py-3 text-xs font-bold text-card-foreground bg-card dark:bg-secondary border border-input hover:bg-secondary rounded-campo transition-colors disabled:opacity-50">Cancelar</button>

@@ -5,8 +5,8 @@ import { extraerCodigoNap } from '../../utils/whatsapp';
 import { buscarNapTomodat } from '../../lib/tomodat';
 import { buscarNapConocida } from '../../utils/napsConocidas';
 import { claseCampo } from '../estilos';
+import Campo from '../Campo';
 
-const ETIQUETA_NAP = 'text-etiqueta font-bold text-muted-foreground ml-1';
 
 // Coordenadas que ya se usaron en órdenes anteriores con el mismo código de NAP
 // (`conocidas`, la más reciente primero). Si todas coinciden se usan de una vez,
@@ -96,17 +96,17 @@ export default function NapCoordenadasField({ idPrefix, wrapperClassName, nap, v
   const mensaje = estado && estado.codigo === consulta ? estado : null;
 
   return (
-    <div className={wrapperClassName}>
-      <div className="flex items-end justify-between gap-2">
-        {suave
-          ? <label htmlFor={`${idPrefix}-nap-coords`} className="text-xs font-bold text-muted-foreground ml-1">Coordenadas de la NAP <span className="font-normal text-muted-foreground">(opcional)</span></label>
-          : <label htmlFor={`${idPrefix}-nap-coords`} className={ETIQUETA_NAP}>Coordenadas NAP <span className="font-normal text-muted-foreground">(Lat / Lng, opcional)</span></label>}
-        {consulta && (
-          <button type="button" onClick={buscarAhora} disabled={mensaje?.tipo === 'buscando'} className="inline-flex items-center gap-1 text-etiqueta font-bold text-red-700 dark:text-red-400 hover:underline disabled:opacity-60">
-            {mensaje?.tipo === 'buscando' ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Search className="w-3 h-3" aria-hidden="true" />} Buscar {consulta} en Tomodat
-          </button>
-        )}
-      </div>
+    <Campo
+      id={`${idPrefix}-nap-coords`}
+      etiqueta={suave ? 'Coordenadas de la NAP' : 'Coordenadas NAP'}
+      nota={suave ? '(opcional)' : '(Lat / Lng, opcional)'}
+      className={wrapperClassName}
+      accion={consulta ? (
+        <button type="button" onClick={buscarAhora} disabled={mensaje?.tipo === 'buscando'} className="inline-flex items-center gap-1 text-etiqueta font-bold text-red-700 dark:text-red-400 hover:underline disabled:opacity-60">
+          {mensaje?.tipo === 'buscando' ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Search className="w-3 h-3" aria-hidden="true" />} Buscar {consulta} en Tomodat
+        </button>
+      ) : null}
+    >
       <input id={`${idPrefix}-nap-coords`} type="text" maxLength="100" name="napCoordenadas" placeholder="Lat: 10.6616 / Lng: -71.7061" value={value || ''} onChange={handleChange} aria-invalid={!!parseada.error} className={claseCampo('compacto', parseada.error ? 'error' : 'normal')} />
       {parseada.error && <p role="alert" className="text-etiqueta font-bold text-red-700 dark:text-red-400 ml-1">{parseada.error}</p>}
       {mensaje?.tipo === 'buscando' && <p role="status" className="text-etiqueta text-muted-foreground ml-1">Buscando {consulta} en Tomodat...</p>}
@@ -135,6 +135,6 @@ export default function NapCoordenadasField({ idPrefix, wrapperClassName, nap, v
         </div>
       )}
       {parseada.enlace && <a href={parseada.enlace} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 max-lg:min-h-11 text-etiqueta font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Ver NAP en el mapa</a>}
-    </div>
+    </Campo>
   );
 }

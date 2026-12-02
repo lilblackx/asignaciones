@@ -34,9 +34,8 @@ import { CATALOGO_VACIO, fotoDePlan, limpiarNotaCosto, parseCostoInstalacion } f
 import { montoParaCampo } from '../../utils/montoCalculadora';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
+import Campo from '../Campo';
 
-const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
-const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
 const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 // El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
@@ -267,11 +266,10 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           {!sinCliente && (
           <>
           <Seccion primera>Cliente</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-nombre" className={ETIQUETA}>Nombre{OBLIGATORIO}</label>
+          <Campo id="ed-nombre" etiqueta="Nombre" requisito="obligatorio" className="col-span-2">
             <input id="ed-nombre" disabled={isTecnico} required type="text" maxLength="100" name="nombre" value={editingTicket.nombre || ''} onChange={handleEditChange} aria-invalid={veFalta(faltaNombre) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaNombre) ? 'error' : 'normal')} />
             {veFalta(faltaNombre) && <p role="alert" className={AVISO}>Escribe el nombre del cliente.</p>}
-          </div>
+          </Campo>
           <CedulaField
             variant="create"
             wrapperClassName="col-span-2 space-y-0.5"
@@ -282,8 +280,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
             disabled={isTecnico}
             error={veFalta(faltaCedula) ? 'Escribe la cédula o el RIF del cliente.' : ''}
           />
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-telefono" className={ETIQUETA}>Teléfono{OBLIGATORIO}</label>
+          <Campo id="ed-telefono" etiqueta="Teléfono" requisito="obligatorio" className="col-span-2">
             <TelefonosField
               id="ed-telefono"
               required
@@ -293,7 +290,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
               inputClassName={claseCampo('compacto', veFalta(faltaTelefono) ? 'error' : 'normal')}
             />
             {veFalta(faltaTelefono) && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
-          </div>
+          </Campo>
           </>
           )}
           <Seccion primera={sinCliente}>Trabajo</Seccion>
@@ -305,8 +302,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
             onChange={handleTipoTrabajoChange}
             disabled={isTecnico}
           />
-          <div className="col-span-1 space-y-0.5">
-            <label htmlFor="ed-falla" className={ETIQUETA}>Tipo</label>
+          <Campo id="ed-falla" etiqueta="Tipo" className="col-span-1">
             <SelectMenu
               id="ed-falla"
               ariaLabel="Tipo"
@@ -317,18 +313,15 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
               className={SELECTOR_ORDEN_NORMAL}
               chevronClassName="w-3.5 h-3.5 right-2"
             />
-          </div>
-          <div className="col-span-1 space-y-0.5">
-            <label htmlFor="ed-codigo" className={ETIQUETA}>Código{OBLIGATORIO}</label>
+          </Campo>
+          <Campo id="ed-codigo" etiqueta="Código" requisito="obligatorio" className="col-span-1">
             <input id="ed-codigo" disabled={isTecnico} required type="text" maxLength="7" name="codigo" value={editingTicket.codigo} onChange={handleEditChange} aria-invalid={veFalta(faltaCodigo) ? 'true' : undefined} className={`${claseCampo('compacto', veFalta(faltaCodigo) ? 'error' : 'normal')} uppercase`} />
             {veFalta(faltaCodigo) && <p role="alert" className={AVISO}>Escribe el código de la orden.</p>}
-          </div>
-          <div className="col-span-1 space-y-0.5">
-            <label htmlFor="ed-fechaprog" className={ETIQUETA}>Programada{OPCIONAL}</label>
+          </Campo>
+          <Campo id="ed-fechaprog" etiqueta="Programada" requisito="opcional" className="col-span-1">
             <CampoFecha id="ed-fechaprog" ariaLabel="Fecha programada" vacio="Sin fecha" disabled={isTecnico} valor={editingTicket.fechaProgramada || ''} onChange={(v) => handleEditChange({ target: { name: 'fechaProgramada', value: v, type: 'text' } })} permitirBorrar clase={CAMPO_FECHA_ORDEN} />
-          </div>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-estado" className={ETIQUETA}>Estado</label>
+          </Campo>
+          <Campo id="ed-estado" etiqueta="Estado" className="col-span-2">
             <SelectMenu
               id="ed-estado"
               ariaLabel="Estado"
@@ -341,12 +334,9 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
             />
             {isTecnico && <p className="text-xs text-muted-foreground ml-1">Usa el botón "Pre-finalizar" de la lista para cambiar el estado.</p>}
             {!isTecnico && editingTicket.estado !== 'FINALIZADO' && <p className="text-xs text-muted-foreground ml-1">Para finalizar usa "Finalizar" o "Aprobar" en la lista: ahí se elige el cobro resultante.</p>}
-          </div>
+          </Campo>
           {!isTecnico && editingTicket.estado === 'CANCELADO' && (
-            <div className="col-span-2 space-y-0.5">
-              <label htmlFor="ed-motivo-cancelacion" className={ETIQUETA}>
-                Motivo de la cancelación{cancelaAhora(ordenAlAbrir, editingTicket) && OBLIGATORIO}
-              </label>
+            <Campo id="ed-motivo-cancelacion" etiqueta="Motivo de la cancelación" requisito={cancelaAhora(ordenAlAbrir, editingTicket) ? 'obligatorio' : null} error={errorMotivo} className="col-span-2">
               <textarea
                 id="ed-motivo-cancelacion"
                 name="motivoCancelacion"
@@ -358,9 +348,8 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
                 placeholder="Ej. El cliente ya no quiere el servicio, no hay cobertura en la zona..."
                 className={`${CAMPO_ORDEN} resize-none`}
               />
-              {errorMotivo && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{errorMotivo}</p>}
               <p className="text-xs text-muted-foreground ml-1">Se ve en la lista, el historial, ventas y los reportes.</p>
-            </div>
+            </Campo>
           )}
           <TecnicoField
             variant="create"
@@ -398,41 +387,34 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           )}
           {esInstalacion && !isTecnico && (
             <PromotorField
-              suave
               id="ed-promotora"
               value={editingTicket.promotora ?? promotoraDeOrden(editingTicket)}
               onChange={handleEditChange}
               wrapperClassName="col-span-2 space-y-0.5"
-              labelClassName={ETIQUETA}
               inputClassName={claseCampo('compacto', veFalta(faltaPromotor) ? 'error' : 'normal')}
               ayuda="(con él lo ve el promotor)"
               error={veFalta(faltaPromotor) ? MENSAJE_PROMOTOR_CAMPO : ''}
             />
           )}
           {faltabaPlantilla && (
-            <div className="col-span-2 space-y-0.5">
-              <label htmlFor="ed-plantilla" className={ETIQUETA}>Plantilla de la promotora <span className="font-normal text-muted-foreground">{esInstalacion ? '(pégala tal cual: sin ella no se puede copiar la plantilla de esta orden)' : '(opcional: sin ella la plantilla sale en el formato de la app)'}</span></label>
+            <Campo id="ed-plantilla" etiqueta={<>Plantilla de la promotora <span className="font-normal text-muted-foreground">{esInstalacion ? '(pégala tal cual: sin ella no se puede copiar la plantilla de esta orden)' : '(opcional: sin ella la plantilla sale en el formato de la app)'}</span></>} className="col-span-2 space-y-0.5">
               <textarea id="ed-plantilla" rows="4" name="plantillaOriginal" value={editingTicket.plantillaOriginal || ''} onChange={handleEditChange} className={`${CAMPO_ORDEN} font-mono`} placeholder="Pega aquí la plantilla tal como la envió la promotora..." />
-            </div>
+            </Campo>
           )}
           <Seccion>Ubicación y red</Seccion>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-direccion" className={ETIQUETA}>{sinCliente ? 'Zona o dirección' : 'Dirección'}{OBLIGATORIO}</label>
+          <Campo id="ed-direccion" etiqueta={sinCliente ? 'Zona o dirección' : 'Dirección'} requisito="obligatorio" className="col-span-2">
             <input id="ed-direccion" disabled={isTecnico} required type="text" maxLength="200" name="direccion" value={editingTicket.direccion || ''} onChange={handleEditChange} aria-invalid={veFalta(faltaDireccion) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaDireccion) ? 'error' : 'normal')} />
             {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>Escribe la dirección del cliente.</p>}
-          </div>
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-ubicacion" className={ETIQUETA}>Ubicación (Google Maps){!isTecnico && ubicacionObligatoria(editingTicket) && OBLIGATORIO}</label>
+          </Campo>
+          <Campo id="ed-ubicacion" etiqueta="Ubicación (Google Maps)" requisito={!isTecnico && ubicacionObligatoria(editingTicket) ? 'obligatorio' : null} error={ubicacionParseada.error} className="col-span-2">
             <input id="ed-ubicacion" disabled={isTecnico} type="text" inputMode="url" maxLength="300" name="ubicacion" placeholder="https://maps.app.goo.gl/..." value={editingTicket.ubicacion || ''} onChange={handleEditChange} aria-invalid={!!ubicacionParseada.error || (faltaUbicacion && intentoSinUbicacion)} className={claseCampo('compacto', ubicacionParseada.error || (faltaUbicacion && intentoSinUbicacion) ? 'error' : 'normal')} />
             {faltaUbicacion && intentoSinUbicacion && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1">{MENSAJE_UBICACION_OBLIGATORIA}</p>}
-            {ubicacionParseada.error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1">{ubicacionParseada.error}</p>}
             {ubicacionParseada.valor && <a href={ubicacionParseada.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 max-lg:min-h-11 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Cómo llegar</a>}
-          </div>
+          </Campo>
           {!napEnSeccion && (
-            <div className="col-span-2 space-y-0.5">
-              <label htmlFor="ed-nap" className={ETIQUETA}>NAP</label>
+            <Campo id="ed-nap" etiqueta="NAP" className="col-span-2">
               <input id="ed-nap" type="text" maxLength="50" name="nap" value={editingTicket.nap || ''} onChange={handleEditChange} className={CAMPO_ORDEN} />
-            </div>
+            </Campo>
           )}
           <NapCoordenadasField
             idPrefix="ed"
@@ -443,13 +425,12 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
             autoBuscar
             napsConocidas={napsConocidas}
           />
-          <div className="col-span-2 space-y-0.5">
-            <label htmlFor="ed-potencia" className={ETIQUETA}>Potencia óptica (dBm)</label>
+          <Campo id="ed-potencia" etiqueta="Potencia óptica (dBm)" className="col-span-2">
             <input id="ed-potencia" type="text" inputMode="decimal" maxLength="7" name="potenciaDbm" placeholder="Ej. -19.5" value={editingTicket.potenciaDbm ?? ''} onChange={(e) => handleEditChange({ target: { name: 'potenciaDbm', value: e.target.value.replace(/[^0-9.,-]/g, ''), type: 'text' } })} aria-invalid={!!potenciaParseada.error} aria-describedby="ed-potencia-hint" className={claseCampo('compacto', potenciaParseada.error ? 'error' : 'normal')} />
             {(potenciaParseada.error || potenciaEval) && (
               <p id="ed-potencia-hint" className={`text-xs font-bold ml-1 ${potenciaParseada.error ? 'text-red-700 dark:text-red-400' : potenciaEval.clase}`}>{potenciaParseada.error || potenciaEval.texto}</p>
             )}
-          </div>
+          </Campo>
           {conDatosTecnico && (
             <DatosTecnicoEdicion
               instalacion={instalacionAlAbrir}

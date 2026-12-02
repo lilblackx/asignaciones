@@ -32,10 +32,8 @@ import { legible } from '../../utils/nombreTecnico';
 import PlanField from './PlanField';
 import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
+import Campo from '../Campo';
 
-const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
-const OPCIONAL = <span className="font-normal text-muted-foreground"> (opcional)</span>;
-const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 // El título de cada grupo de campos. Los grupos van separados por una línea fina; el primero no la lleva.
 function Seccion({ primera = false, children }) {
@@ -329,14 +327,12 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               </div>
             )}
 
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-nombre" className={ETIQUETA}>Nombre{OBLIGATORIO}</label>
+            <Campo id="tk-nombre" etiqueta="Nombre" requisito="obligatorio" className="col-span-2 sm:col-span-5">
               <input id="tk-nombre" required type="text" maxLength="100" name="nombre" value={formData.nombre} onChange={handleCreateChange} aria-invalid={veFalta(faltaNombre) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaNombre) ? 'error' : 'normal')} />
               {veFalta(faltaNombre) && <p role="alert" className={AVISO}>Escribe el nombre del cliente.</p>}
-            </div>
+            </Campo>
 
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-telefono" className={ETIQUETA}>Teléfono{OBLIGATORIO}</label>
+            <Campo id="tk-telefono" etiqueta="Teléfono" requisito="obligatorio" className="col-span-2 sm:col-span-5">
               <TelefonosField
                 id="tk-telefono"
                 required
@@ -345,16 +341,15 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
                 inputClassName={claseCampo('compacto', veFalta(faltaTelefono) ? 'error' : 'normal')}
               />
               {veFalta(faltaTelefono) && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
-            </div>
+            </Campo>
 
             </>
             )}
 
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-direccion" className={ETIQUETA}>{esValidacion ? 'Zona o dirección' : 'Dirección'}{OBLIGATORIO}</label>
+            <Campo id="tk-direccion" etiqueta={esValidacion ? 'Zona o dirección' : 'Dirección'} requisito="obligatorio" className="col-span-2 sm:col-span-5">
               <input id="tk-direccion" required type="text" maxLength="200" name="direccion" value={formData.direccion} onChange={handleCreateChange} aria-invalid={veFalta(faltaDireccion) ? 'true' : undefined} className={claseCampo('compacto', veFalta(faltaDireccion) ? 'error' : 'normal')} />
               {veFalta(faltaDireccion) && <p role="alert" className={AVISO}>{esValidacion ? 'Escribe la zona o dirección de la NAP.' : 'Escribe la dirección del cliente.'}</p>}
-            </div>
+            </Campo>
 
             <Seccion>Trabajo</Seccion>
             <TipoTrabajoField
@@ -377,8 +372,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               emptyOptionLabel="N/A"
             />
 
-            {!esValidacion && <div className="col-span-1 sm:col-span-3 space-y-0.5">
-              <label htmlFor="tk-falla" className={ETIQUETA}>Tipo{opcionesTipo.length > 0 && OBLIGATORIO}</label>
+            {!esValidacion && <Campo id="tk-falla" etiqueta="Tipo" requisito={opcionesTipo.length > 0 ? 'obligatorio' : null} className="col-span-1 sm:col-span-3">
               <SelectMenu
                 id="tk-falla"
                 ariaLabel="Tipo"
@@ -390,16 +384,14 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
                 chevronClassName="w-3.5 h-3.5 right-2"
               />
               {mostrarFaltaTipo && <p role="alert" className={AVISO}>Elige un tipo.</p>}
-            </div>}
-            <div className={`${esValidacion ? 'col-span-2 sm:col-span-5' : 'col-span-1 sm:col-span-2'} space-y-0.5`}>
-              <label htmlFor="tk-codigo" className={ETIQUETA}>Código{OPCIONAL}</label>
+            </Campo>}
+            <Campo id="tk-codigo" etiqueta="Código" requisito="opcional" className={esValidacion ? 'col-span-2 sm:col-span-5' : 'col-span-1 sm:col-span-2'}>
               <input id="tk-codigo" type="text" maxLength="7" name="codigo" placeholder={usaCodigoOriginal && codigosOriginales.length ? 'Original' : 'Auto'} value={formData.codigo} onChange={handleCreateChange} className={`${CAMPO_ORDEN} uppercase placeholder:normal-case placeholder:text-muted-foreground`} />
-            </div>
+            </Campo>
 
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-fecha-prog" className={ETIQUETA}>Programada{OPCIONAL}</label>
+            <Campo id="tk-fecha-prog" etiqueta="Programada" requisito="opcional" className="col-span-2 sm:col-span-5">
               <CampoFecha id="tk-fecha-prog" ariaLabel="Fecha programada" vacio="Sin fecha programada" valor={formData.fechaProgramada} onChange={(v) => handleCreateChange({ target: { name: 'fechaProgramada', value: v, type: 'text' } })} permitirBorrar clase={CAMPO_FECHA_ORDEN} />
-            </div>
+            </Campo>
 
             {usaCodigoOriginal && (
               <div className="col-span-2 sm:col-span-5 rounded border border-border px-2.5 py-2 space-y-1.5 text-etiqueta text-foreground">
@@ -454,23 +446,20 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
             />}
 
             {tipoUsaPlantillaPromotora(formData.tipoTrabajo) && (
-              <div className="col-span-2 sm:col-span-5 space-y-0.5">
-                <label htmlFor="tk-plantilla" className={ETIQUETA}>{esInstalacion ? 'Plantilla de la promotora' : 'Pegar plantilla'} <span className="font-normal text-muted-foreground">(pega el texto completo, autocompleta los campos)</span></label>
+              <Campo id="tk-plantilla" etiqueta={esInstalacion ? 'Plantilla de la promotora' : 'Pegar plantilla'} nota="(pega el texto completo, autocompleta los campos)" className="col-span-2 sm:col-span-5">
                 <textarea id="tk-plantilla" rows="4" value={formData.plantillaOriginal} onChange={handlePlantillaChange} className={`${CAMPO_ORDEN} font-mono`} placeholder={esInstalacion ? 'Pega aquí la plantilla tal como la envió la promotora...' : 'Pega aquí la plantilla completa...'} />
                 {!formData.plantillaOriginal?.trim() && (esInstalacion
                   ? <p className="text-xs font-bold text-amber-700 dark:text-amber-400 ml-1">Sin la plantilla pegada no se podrá copiar la plantilla de esta orden.</p>
                   : <p className="text-xs text-muted-foreground ml-1">Sin la plantilla de la promotora, la plantilla de esta orden se arma con el formato de la app.</p>)}
-              </div>
+              </Campo>
             )}
 
             {esInstalacion && (
               <PromotorField
-                suave
                 id="tk-promotora"
                 value={formData.promotora || ''}
                 onChange={handleCreateChange}
                 wrapperClassName="col-span-2 sm:col-span-5 space-y-0.5"
-                labelClassName={ETIQUETA}
                 inputClassName={claseCampo('compacto', veFalta(faltaPromotor) ? 'error' : 'normal')}
                 ayuda="(se llena con la plantilla)"
                 error={veFalta(faltaPromotor) ? MENSAJE_PROMOTOR_CAMPO : ''}
@@ -478,10 +467,9 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
             )}
 
             <Seccion>Ubicación y red</Seccion>
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-nap" className={ETIQUETA}>NAP{OPCIONAL}</label>
+            <Campo id="tk-nap" etiqueta="NAP" requisito="opcional" className="col-span-2 sm:col-span-5">
               <input id="tk-nap" type="text" maxLength="50" name="nap" value={formData.nap} onChange={handleCreateChange} className={CAMPO_ORDEN} />
-            </div>
+            </Campo>
 
             <NapCoordenadasField
               suave
@@ -494,14 +482,12 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               napsConocidas={napsConocidas}
             />
 
-            <div className="col-span-2 sm:col-span-5 space-y-0.5">
-              <label htmlFor="tk-ubicacion" className={ETIQUETA}>Ubicación{esInstalacion ? OBLIGATORIO : OPCIONAL}</label>
+            <Campo id="tk-ubicacion" etiqueta="Ubicación" requisito={esInstalacion ? 'obligatorio' : 'opcional'} error={ubicacionParseada.error} className="col-span-2 sm:col-span-5">
               <input id="tk-ubicacion" type="text" inputMode="url" maxLength="300" name="ubicacion" placeholder="https://maps.app.goo.gl/..." value={formData.ubicacion} onChange={handleCreateChange} aria-invalid={!!ubicacionParseada.error || mostrarFaltaUbicacion} aria-required={esInstalacion} className={claseCampo('compacto', ubicacionParseada.error || mostrarFaltaUbicacion ? 'error' : 'normal')} />
               <p className="text-xs text-muted-foreground ml-1">Enlace de Google Maps o coordenadas.</p>
               {mostrarFaltaUbicacion && <p role="alert" className={AVISO}>{MENSAJE_UBICACION_OBLIGATORIA}</p>}
-              {ubicacionParseada.error && <p role="alert" className={AVISO}>{ubicacionParseada.error}</p>}
               {ubicacionParseada.valor && <a href={ubicacionParseada.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 max-lg:min-h-11 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Probar enlace</a>}
-            </div>
+            </Campo>
 
             {pideCobroAcordado && (
               <CobroAcordadoField

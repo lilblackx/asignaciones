@@ -5,6 +5,7 @@ import SelectMenu from '../SelectMenu';
 import { MAX_LARGO_SERIAL } from '../../utils/instalacion';
 import { evaluarSerialCaja } from '../../utils/serialOlt';
 import { claseCampo } from '../estilos';
+import Campo from '../Campo';
 
 // Equipo de una visita de "Cambio de equipo" (el nuevo: su tipo MRTV, MTV, MR o SM y su serial, los dos obligatorios) o de "Reconexión" (solo su serial, obligatorio; `nuevo` false). El serial tiene el mismo
 // formato que el de la ONU de una instalación: letras y números, en mayúsculas.
@@ -21,18 +22,11 @@ export default function SerialEquipoCampo({ serial, onSerial, error, aviso = nul
   return (
     <div className="space-y-3 rounded-campo border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-3">
       {onTipoEquipo && (
-        <div className="space-y-1">
-          <label htmlFor="pf-tipo-equipo" className="text-xs font-bold text-card-foreground ml-1">
-            Tipo de equipo nuevo <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-          </label>
+        <Campo id="pf-tipo-equipo" etiqueta="Tipo de equipo nuevo" requisito="obligatorio" error={errorTipo}>
           <SelectMenu id="pf-tipo-equipo" ariaLabel="Tipo de equipo nuevo" value={tipoEquipo} onChange={onTipoEquipo} items={ITEMS_TIPO} />
-          {errorTipo && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errorTipo}</p>}
-        </div>
+        </Campo>
       )}
-      <div className="space-y-1">
-      <label htmlFor="pf-serial-equipo" className="text-xs font-bold text-card-foreground ml-1">
-        {nuevo ? 'Serial del equipo nuevo' : 'Serial del equipo'} <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-      </label>
+      <Campo id="pf-serial-equipo" etiqueta={nuevo ? 'Serial del equipo nuevo' : 'Serial del equipo'} requisito="obligatorio">
       <div className="flex items-stretch gap-2">
       <input
         id="pf-serial-equipo"
@@ -55,7 +49,7 @@ export default function SerialEquipoCampo({ serial, onSerial, error, aviso = nul
         ? <p id="pf-serial-equipo-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{error || evaluacion.mensaje}</p>
         : verde && <p id="pf-serial-equipo-error" role="status" className="text-etiqueta text-emerald-700 dark:text-emerald-400 font-bold ml-1">{evaluacion.mensaje}</p>}
       {aviso}
-      </div>
+      </Campo>
     </div>
   );
 }

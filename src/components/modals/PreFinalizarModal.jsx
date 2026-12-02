@@ -45,6 +45,7 @@ import ValidacionNapCampos from './ValidacionNapCampos';
 import { textoFotosConError, useFotosElegidas } from '../../hooks/useFotosElegidas';
 import { MAX_FOTOS_NAP, MIN_FOTOS_NAP, datosNapDe, errorFotosNap, esValidacionNap, fotosNapDe, parseValidacionNap } from '../../utils/validacionNap';
 import { oracion } from '../../utils/oracion';
+import Campo from '../Campo';
 
 const marcaTexto = (v) => (v == null ? '' : String(v));
 
@@ -406,10 +407,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const bloqueTipoVisita = (
     <>
           {!esInstalacion && !esValidacion && (
-          <div className="space-y-1">
-            <label htmlFor="pf-tipo-visita" className="text-xs font-bold text-card-foreground ml-1">
-              Tipo de visita <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-            </label>
+          <Campo id="pf-tipo-visita" etiqueta="Tipo de visita" requisito="obligatorio" error={tipoVisitaError}>
             <SelectMenu
               id="pf-tipo-visita"
               ariaLabel="Tipo de visita"
@@ -438,8 +436,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               }}
               items={TIPOS_VISITA_OBLIGATORIO}
             />
-            {tipoVisitaError && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{tipoVisitaError}</p>}
-          </div>
+          </Campo>
           )}
     </>
   );
@@ -606,10 +603,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     </>
   );
   const bloquePotencia = (
-          <div className="space-y-1">
-            <label htmlFor="pf-potencia" className="text-xs font-bold text-card-foreground ml-1">
-              Potencia óptica (dBm) <span className="font-normal text-muted-foreground">(opcional)</span>
-            </label>
+          <Campo id="pf-potencia" etiqueta="Potencia óptica (dBm)" requisito="opcional">
             <input
               id="pf-potencia"
               type="text"
@@ -626,7 +620,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               {potenciaParseada.error || (potenciaEval ? potenciaEval.texto : 'Potencia recibida en la ONU. Si omites el signo se toma como negativa.')}
             </p>
             {ticket.cedula && <SenalSmartOlt ticketId={ticket.id} onCapturar={capturarSenal} />}
-          </div>
+          </Campo>
   );
   const bloqueReporteAnterior = (
     <>
@@ -639,10 +633,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     </>
   );
   const bloqueObservacion = (
-          <div className="space-y-1">
-            <label htmlFor="pf-obs"className="text-xs font-bold text-card-foreground ml-1">
-              Observación / detalles del trabajo <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-            </label>
+          <Campo id="pf-obs" etiqueta="Observación / detalles del trabajo" requisito="obligatorio">
             <textarea
               id="pf-obs"
               required
@@ -655,7 +646,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               className={`${claseArea('grande', obsError ? 'error' : 'normal')} resize-none`}
             />
             {obsError && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{obsError}</p>}
-          </div>
+          </Campo>
   );
   const bloqueAvisoPre = (
           <Aviso nivel="atencion" icono={AlertCircle} compact>Esta orden quedará en estado <strong>pre-finalizada</strong> para que el administrador u operador revise y realice la finalización definitiva.</Aviso>

@@ -89,7 +89,7 @@ export default function PanelPago({ fila, rango, etiqueta, tasa, etiquetaTasa = 
             <CampoHora id="pago-hora" ariaLabel="Hora del pago" valor={form.hora} onChange={(v) => cambiar('hora', v)} claseSelector={SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7')} alto="h-9" />
           </Campo>
 
-          <Campo id="pago-nota" etiqueta="Nota" nota="(opcional)">
+          <Campo id="pago-nota" etiqueta="Nota" requisito="opcional">
             <input id="pago-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={300} autoComplete="off" className={CAMPO} />
           </Campo>
 

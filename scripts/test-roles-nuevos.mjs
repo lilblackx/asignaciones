@@ -195,6 +195,15 @@ check('ninguna pantalla pinta una casilla a mano: todas usan el componente Casil
   recorrer(raiz);
   return sueltas;
 })(), []);
+// Las etiquetas de los campos son un solo componente (Campo). Excepciones: Casilla (su propia etiqueta), el login (su propio estilo de marca), la fila del tabulador de precios, la cuadrícula NAP/puerto (dos columnas alineadas por filas) y las etiquetas ocultas (sr-only).
+check('ninguna pantalla pinta la etiqueta de un campo a mano: todas usan el componente Campo', (() => {
+  const raiz = new URL('../src/', import.meta.url);
+  const permitidos = ['Campo.jsx', 'Casilla.jsx', 'LoginScreen.jsx', 'TabuladorPrecios.jsx', 'NapPuertoCampos.jsx'];
+  const sueltas = [];
+  const recorrer = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const ruta = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) recorrer(ruta); else if (e.name.endsWith('.jsx') && !permitidos.includes(e.name) && readFileSync(ruta, 'utf8').split('\n').some((l) => /<label htmlFor/.test(l) && !/sr-only/.test(l))) sueltas.push(e.name); } };
+  recorrer(raiz);
+  return sueltas;
+})(), []);
 // INFRAESTRUCTURA con permiso de pagos adicionales (puedeAgregarPagos): solo vale en ese rol, en la sesión, en el Worker, en Usuarios y en las reglas.
 check('el permiso de pagos adicionales viene de la sesión y solo vale para INFRAESTRUCTURA', /puedeAgregarPagos: profile\?\.role === 'INFRAESTRUCTURA' && profile\?\.puedeAgregarPagos === true/.test(leer('../src/hooks/useAuth.js')), true);
 check('el Worker guarda el permiso de pagos adicionales solo en INFRAESTRUCTURA', /puedeAgregarPagos: \{ booleanValue: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true \}/.test(worker), true);

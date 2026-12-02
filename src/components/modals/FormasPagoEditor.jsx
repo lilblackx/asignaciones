@@ -6,9 +6,9 @@ import Spinner from '../Spinner';
 import Boton from '../Boton';
 import EstadoVacio from '../EstadoVacio';
 import { TARJETA, claseCampo } from '../estilos';
+import Campo from '../Campo';
 
 const INPUT_CLASS = claseCampo('grande');
-const LABEL_CLASS = 'text-xs font-bold text-muted-foreground ml-1';
 
 // Sin nada guardado todavía (el documento no existe) se precarga con los datos de
 // la empresa para que el ADMIN solo revise y guarde. Si ya hay un documento, manda
@@ -67,8 +67,7 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
               </button>
             </div>
             {CAMPOS_POR_TIPO[forma.tipo].map(({ clave, etiqueta, maxLength }) => (
-              <div key={clave} className="space-y-1">
-                <label htmlFor={`fp-${i}-${clave}`} className={LABEL_CLASS}>{etiqueta}</label>
+              <Campo key={clave} id={`fp-${i}-${clave}`} etiqueta={etiqueta}>
                 <input
                   id={`fp-${i}-${clave}`}
                   type="text"
@@ -77,7 +76,7 @@ export default function FormasPagoEditor({ formasPago, onGuardar }) {
                   onChange={(e) => setCampo(i, clave, e.target.value)}
                   className={INPUT_CLASS}
                 />
-              </div>
+              </Campo>
             ))}
           </div>
         );

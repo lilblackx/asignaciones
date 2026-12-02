@@ -14,7 +14,7 @@ import PanelAdelanto from './PanelAdelanto';
 import PanelDescuento from './PanelDescuento';
 import PanelAdicional from './PanelAdicional';
 import DetalleOrdenFinanzas from './DetalleOrdenFinanzas';
-import { BOTON_FILA, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION, ETIQUETA_CAMPO } from './estilos';
+import { BOTON_FILA, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { SIN_TECNICO, adelantosDelPeriodo, cifrasPagos, dolares, grupoDePago, pagosDelPeriodo, sumaPagado, textoOrdenes } from '../../utils/finanzas';
 import { textoDelAviso } from '../../utils/avisoOrdenPagada';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
@@ -24,6 +24,7 @@ import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
 import { useEsPantallaGrande } from '../../hooks/useEsPantallaGrande';
 import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
+import Campo from '../Campo';
 
 // La pantalla de pago a técnicos: arriba las cifras y los avisos, y debajo la lista de técnicos a la izquierda y todo lo del técnico elegido a la derecha (en el celular, la lista y,
 // al elegir uno, su pantalla con un botón para volver). "Pagar", "Adelanto" y "Descuento" abren su formulario en esa misma pantalla, no en una ventana.
@@ -153,12 +154,11 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
             <h3 className={TITULO_SECCION}>{general === 'descuento' ? 'Nuevo descuento' : general === 'adicional' ? 'Nuevo pago adicional' : 'Nuevo adelanto'}</h3>
             <p className={TEXTO_SUAVE}>{general === 'adicional' ? 'Elige a quién. No hace falta que tenga órdenes por pagar: se suma a su próximo pago.' : 'Elige a quién. No hace falta que tenga órdenes por pagar: queda por descontar de su próximo pago.'}</p>
           </div>
-          <div>
-            <label htmlFor="general-tecnico" className={ETIQUETA_CAMPO}>Técnico</label>
+          <Campo id="general-tecnico" etiqueta="Técnico">
             <div className="mt-1">
               <SelectMenu id="general-tecnico" ariaLabel={general === 'descuento' ? 'Técnico del descuento' : general === 'adicional' ? 'Técnico del pago adicional' : 'Técnico del adelanto'} className={SELECTOR} value={tecnicoGeneral} onChange={setTecnicoGeneral} items={[{ value: '', label: 'Elige el técnico' }, ...tecnicosTodos.map((t) => ({ value: t, label: t }))]} />
             </div>
-          </div>
+          </Campo>
           {!tecnicoGeneral ? (
             <Boton variante="secundario" tamano="normal" onClick={cerrarGeneral}>Cancelar</Boton>
           ) : general === 'descuento' ? (

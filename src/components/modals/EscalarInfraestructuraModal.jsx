@@ -10,6 +10,7 @@ import AvisoRevision from '../AvisoRevision';
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 // El técnico (o la oficina) deja la orden esperando a infraestructura, con el motivo (ver utils/infraestructura).
 // `onConfirmar(ticket, motivo)` guarda y avisa; devuelve true si se pudo. `esTecnico` solo cambia lo que se explica.
@@ -48,10 +49,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
         </div>
 
         <div className="p-4 space-y-4">
-          <div className="space-y-1">
-            <label htmlFor="motivo-infraestructura" className="text-xs font-bold text-orange-700 dark:text-orange-400 ml-1 flex items-center gap-1">
-              <HardHat className="w-3.5 h-3.5" aria-hidden="true" /> ¿Qué hace falta de infraestructura? <span className="font-normal">(obligatorio)</span>
-            </label>
+          <Campo id="motivo-infraestructura" icono={HardHat} tono="aviso" etiqueta="¿Qué hace falta de infraestructura?" requisito="obligatorio">
             <textarea
               id="motivo-infraestructura"
               value={motivo}
@@ -69,7 +67,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
                 ? 'La orden sale de tu lista y la oficina recibe un aviso. Cuando infraestructura termine, la oficina decide cómo sigue.'
                 : `La orden sale de la lista del técnico${ticket.tecnico ? ` (${legible(ticket.tecnico)})` : ''} y queda esperando en "En infraestructura". Tú decides cómo sigue.`}
             </p>
-          </div>
+          </Campo>
           <AccionesConfirmacion
             nivel="atencion"
             cancelLabel="Cancelar"

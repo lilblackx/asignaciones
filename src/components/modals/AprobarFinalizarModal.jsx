@@ -35,6 +35,7 @@ import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 const PASO_ETIQUETA = { revisar: 'Revisar', autorizar: 'Autorizar', cobro: 'Cobro', valores: 'Valores', decision: 'Decisión' };
 const PASO_DE = (clave) => ({ clave, etiqueta: PASO_ETIQUETA[clave] });
@@ -372,10 +373,8 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
   const motivoNode = (
           <Colapsable>
             {devolviendo && (
-              <div ref={mostrarMotivo} className="space-y-1">
-                <label htmlFor="aprobar-motivo" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1 flex items-center gap-1">
-                  <Undo2 className="w-3.5 h-3.5" aria-hidden="true" /> Motivo de la devolución <span className="font-normal">(obligatorio)</span>
-                </label>
+              <div ref={mostrarMotivo}>
+              <Campo id="aprobar-motivo" icono={Undo2} tono="peligro" etiqueta="Motivo de la devolución" requisito="obligatorio">
                 <textarea
                   value={motivo}
                   onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setMotivoError(''); }}
@@ -390,6 +389,7 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
                 <p className="text-etiqueta text-muted-foreground ml-1">
                   La orden vuelve a PENDIENTE y el técnico recibe una notificación con este motivo.
                 </p>
+              </Campo>
               </div>
             )}
           </Colapsable>

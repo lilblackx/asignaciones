@@ -12,6 +12,7 @@ import { TARJETA, TITULO_SECCION, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
 import Pestanas from '../Pestanas';
 import ResumenCifras from '../finanzas/ResumenCifras';
+import Campo from '../Campo';
 
 // Convierte una tasa/monto (número) a los dígitos que representarían sus centavos,
 // para poder editarlos como una calculadora: cada dígito que se escribe entra por la derecha.
@@ -126,8 +127,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
               <form onSubmit={handleManualSubmit} aria-labelledby="tasa-ajuste" className={`${TARJETA} p-4 sm:p-5 space-y-3`}>
                 <h3 id="tasa-ajuste" className={TITULO_SECCION}>Ajuste manual</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="tasa-manual" className="text-xs font-bold text-muted-foreground ml-1">Tasa (Bs por EUR)</label>
+                  <Campo id="tasa-manual" etiqueta="Tasa (Bs por EUR)">
                     <input
                       id="tasa-manual"
                       required
@@ -137,9 +137,8 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
                       onChange={(e) => setTasaDigits(digitsFromInput(e.target.value))}
                       className={NUMBER_INPUT_CLASS}
                     />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="monto-manual" className="text-xs font-bold text-muted-foreground ml-1">Monto base (EUR)</label>
+                  </Campo>
+                  <Campo id="monto-manual" etiqueta="Monto base (EUR)">
                     <input
                       id="monto-manual"
                       required
@@ -149,7 +148,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
                       onChange={(e) => setMontoDigits(digitsFromInput(e.target.value))}
                       className={NUMBER_INPUT_CLASS}
                     />
-                  </div>
+                  </Campo>
                 </div>
                 <Boton variante="principal" tamano="grande" className="w-full sm:w-auto" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar manual'}</Boton>
               </form>

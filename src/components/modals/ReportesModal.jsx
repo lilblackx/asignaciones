@@ -29,6 +29,7 @@ import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
 import ContenidoConPie from '../ContenidoConPie';
 import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
+import Campo from '../Campo';
 
 // Los reportes, agrupados por tema. Para sumar uno: agrega aquí su entrada y su vista más abajo.
 //   documento(contexto): el contenido del PDF y del Word (ver modelosReporte.js). contexto = { eventos, ordenes, rango, tecnico, metaHoras, contadores, tickets, ventana, ahora, generadoPor }.
@@ -205,8 +206,8 @@ export default function ReportesModal({
           {/* Como página dentro del marco el menú lateral de la app ya ocupa la izquierda: el reporte se elige en un dropdown arriba (no un segundo menú lateral). */}
           {enPagina && (
             <div className="shrink-0 px-4 sm:px-6 lg:px-[max(1.5rem,calc((100%-80rem)/2))] pt-3 pb-1">
-              <label htmlFor="reporte-pagina" className="block text-etiqueta font-black text-muted-foreground mb-1 ml-1">Reporte</label>
-              <div className="w-full sm:w-80">
+              <Campo id="reporte-pagina" etiqueta="Reporte" className="w-full sm:w-80">
+              <div>
                 <SelectMenu
                   id="reporte-pagina"
                   ariaLabel="Reporte"
@@ -216,6 +217,7 @@ export default function ReportesModal({
                   items={GRUPOS.map((g) => ({ group: g.titulo, options: g.reportes.map((r) => ({ value: r.id, label: r.nombre })) }))}
                 />
               </div>
+              </Campo>
             </div>
           )}
 

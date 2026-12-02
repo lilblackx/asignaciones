@@ -7,7 +7,7 @@ import BuscadorOrden from '../BuscadorOrden';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import SelectMenu from '../SelectMenu';
 import Colapsable from '../Colapsable';
-import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, ETIQUETA_CAMPO } from '../finanzas/estilos';
+import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE } from '../finanzas/estilos';
 import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
@@ -24,6 +24,7 @@ import InsigniaJM from '../InsigniaJM';
 import PagoDelCliente from '../PagoDelCliente';
 import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 // Una orden en la revisión de pagos: lo que se paga por ella, su estado y las acciones del administrador (aprobar, retener, excluir, corregir o volver a pendiente). Retener y excluir
 // piden un motivo y corregir deja elegir otro técnico y otro concepto: esos formularios se despliegan debajo de la fila. Una garantía de otro técnico (o cualquier orden, si la oficina olvidó marcarla) se
@@ -195,11 +196,9 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
 
       <Colapsable>{(abierto === 'RETENER' || abierto === 'EXCLUIR' || abierto === 'SIN_DETALLES') && (
         <div className="mt-1 rounded-campo border border-input p-3 space-y-3">
-          <div>
-            <label htmlFor={`motivo-${item.clave}`} className={ETIQUETA_CAMPO}>{abierto === 'RETENER' ? 'Por qué se retiene (no pasa a Finanzas por ahora)' : abierto === 'EXCLUIR' ? 'Por qué se excluye (no se paga)' : 'Por qué se aprueba sin los detalles de la orden (obligatorio)'}</label>
-            <input id={`motivo-${item.clave}`} value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={`${CAMPO} mt-1`} />
-            {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 mt-1">{error}</p>}
-          </div>
+          <Campo id={`motivo-${item.clave}`} etiqueta={abierto === 'RETENER' ? 'Por qué se retiene (no pasa a Finanzas por ahora)' : abierto === 'EXCLUIR' ? 'Por qué se excluye (no se paga)' : 'Por qué se aprueba sin los detalles de la orden (obligatorio)'} error={error}>
+            <input id={`motivo-${item.clave}`} value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={CAMPO} />
+          </Campo>
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={() => confirmar(abierto)} disabled={ocupado}>{abierto === 'RETENER' ? 'Retener' : abierto === 'EXCLUIR' ? 'Excluir' : 'Aprobar sin detalles'}</Boton>
             <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
@@ -259,20 +258,18 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
                 <AvisoCargarAnteriores variante="busqueda" hayMas={cierres?.hayMas} cargando={cierres?.cargando} onCargar={cierres?.onCargar} />
                 {garantia.origen?.id && <p className={`${TEXTO_SUAVE} mt-1`}>{topeOrigen > 0 ? `Esa orden cobra ${dolares(topeOrigen)}: el descuento no puede pasar de ahí.` : 'No se pudo calcular lo que cobra esa orden: revisa bien el monto.'} Si ya se le pagó, el monto se descuenta de su próximo pago.</p>}
               </div>
-              <div className="max-w-xs">
-                <label htmlFor={`monto-${item.clave}`} className={ETIQUETA_CAMPO}>Monto a descontar (en dólares)</label>
-                <div className="relative mt-1">
+              <Campo id={`monto-${item.clave}`} etiqueta="Monto a descontar (en dólares)" className="max-w-xs">
+                <div className="relative">
                   <input id={`monto-${item.clave}`} value={garantia.monto} onChange={(e) => { setGarantia((g) => ({ ...g, monto: montoCalculadora(e.target.value) })); setError(''); }} inputMode="numeric" autoComplete="off" placeholder="0,00" className={`${CAMPO} pr-9 text-right tabular-nums`} />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground pointer-events-none" aria-hidden="true">$</span>
                 </div>
-              </div>
+              </Campo>
             </div>
           )}
           {garantia.modo === 'SIN' && (
-            <div>
-              <label htmlFor={`sin-${item.clave}`} className={ETIQUETA_CAMPO}>Por qué no se descuenta nada</label>
+            <Campo id={`sin-${item.clave}`} etiqueta="Por qué no se descuenta nada">
               <input id={`sin-${item.clave}`} value={garantia.sinDescuento} onChange={(e) => { setGarantia((g) => ({ ...g, sinDescuento: stripEmojis(e.target.value) })); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={`${CAMPO} mt-1`} />
-            </div>
+            </Campo>
           )}
           {error && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex flex-wrap gap-2">

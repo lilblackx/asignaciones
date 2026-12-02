@@ -3,6 +3,7 @@ import { ChevronDown, Download, FileSpreadsheet, FileText, FileType, Loader2, X 
 import { useSoloLectura } from '../../../utils/contextoSoloLectura';
 import { claseBoton, claseSelector } from '../../estilos';
 import SelectMenu from '../../SelectMenu';
+import Campo from '../../Campo';
 
 const OPCIONES = {
   pdf: { etiqueta: 'PDF', corta: 'PDF', detalle: 'Para presentar o imprimir', Icono: FileText },
@@ -88,11 +89,10 @@ function Menu({ formatos, grupos, onElegir, ocupado, extra = '', alinear = 'dere
             </button>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor={idReporte} className="block text-xs font-bold text-muted-foreground">1. Reporte</label>
+          <Campo id={idReporte} etiqueta="1. Reporte">
             <SelectMenu id={idReporte} ariaLabel="Reporte a exportar" value={grupo.clave} onChange={setClave} items={grupos.map((g) => ({ value: g.clave, label: g.titulo }))} className={`${claseSelector('normal')} w-full aria-expanded:border-red-600`} />
             {grupo.detalle && <p className="text-xs text-muted-foreground">{grupo.detalle}</p>}
-          </div>
+          </Campo>
 
           <div className="space-y-1.5">
             <p className="text-xs font-bold text-muted-foreground">2. Formato</p>

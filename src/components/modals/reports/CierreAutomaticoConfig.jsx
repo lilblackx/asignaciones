@@ -7,6 +7,7 @@ import CampoHora from '../../CampoHora';
 import SelectorDias from '../../SelectorDias';
 import { DIAS_SEMANA, enOrdenDeSemana, resumenDias } from '../../../utils/diasSemana';
 import Interruptor from '../../Interruptor';
+import Campo from '../../Campo';
 
 const TODOS_LOS_DIAS = DIAS_SEMANA.map(d => d.valor);
 const HORA_POR_DEFECTO = '23:30';
@@ -113,10 +114,9 @@ export default function CierreAutomaticoConfig({ isAdmin, usuario }) {
       {isAdmin && (
         <div className="mt-4 pt-4 border-t border-border space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-8">
-            <div className="space-y-1.5">
-              <label htmlFor="cierre-hora" className="block text-xs font-bold text-muted-foreground">Hora</label>
+            <Campo id="cierre-hora" etiqueta="Hora">
               <CampoHora id="cierre-hora" ariaLabel="Hora del cierre" valor={valores.hora} onChange={(v) => cambio({ hora: v })} />
-            </div>
+            </Campo>
             <div className="space-y-1.5">
               <p id="cierre-dias" className="text-xs font-bold text-muted-foreground">Días</p>
               <SelectorDias idEtiqueta="cierre-dias" dias={valores.dias} onAlternar={toggleDia} />

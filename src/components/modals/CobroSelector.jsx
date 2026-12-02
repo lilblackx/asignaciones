@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { COBRO_EXONERADO, COBRO_OTRO, COBRO_VISITA, ETIQUETA_COBRO, MONEDA_BS, MONEDA_USD } from '../../utils/cobro';
 import { ETIQUETA_CAMPO, claseCampo } from '../estilos';
 import Segmentado from '../Segmentado';
+import Campo from '../Campo';
 
 // Qué cobro se le informa al técnico al finalizar la orden: "Visita técnica" (el monto de
 // siempre), "Otro monto" (escrito a mano; es el que verá el técnico en su aviso final) o
@@ -63,7 +64,7 @@ export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion
       {esOtro && (
         <div className="space-y-1">
           <Segmentado llena grande ariaLabel="Moneda del cobro" opciones={[{ id: MONEDA_BS, etiqueta: 'Bs (bolívares)' }, { id: MONEDA_USD, etiqueta: '$ (dólares)' }]} valor={moneda} onCambiar={(valor) => onChange({ ...seleccion, moneda: valor })} />
-          <label htmlFor={`${idBase}-otro`} className={`${ETIQUETA_CAMPO} ml-1`}>Monto a cobrar ({moneda === MONEDA_USD ? '$' : 'Bs'})</label>
+          <Campo id={`${idBase}-otro`} etiqueta={`Monto a cobrar (${moneda === MONEDA_USD ? '$' : 'Bs'})`}>
           <input
             id={`${idBase}-otro`}
             ref={inputRef}
@@ -78,6 +79,7 @@ export default function CobroSelector({ idBase = 'cobro', montoVisita, seleccion
             aria-describedby={error ? `${idBase}-error` : undefined}
             className={`${claseCampo('grande', error ? 'error' : 'normal')} font-bold text-right tabular-nums`}
           />
+          </Campo>
           <p className="text-xs text-muted-foreground ml-1">Escribe solo los números: se llenan de derecha a izquierda y los dos últimos son los decimales (569600 se ve 5.696,00).</p>
           {error && <p id={`${idBase}-error`} role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{error}</p>}
         </div>

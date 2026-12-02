@@ -7,9 +7,10 @@ import Cifras from './Cifras';
 import TablaReporte from './TablaReporte';
 import Spinner from '../../Spinner';
 import CampoFecha from '../../CampoFecha';
-import { CAMPO, claseFecha, ETIQUETA_CAMPO } from '../../estilos';
+import { CAMPO, claseFecha } from '../../estilos';
 import Boton from '../../Boton';
 import Aviso from '../../Aviso';
+import Campo from '../../Campo';
 
 
 // La hoja de VN y TA: la única del Registro de estadísticas que se llena a mano (ver utils/registroVnTa). Arriba el formulario para agregar una fila
@@ -85,27 +86,23 @@ export default function VnTaView({ registros, cargando, error, agregar, actualiz
       {!soloLectura && <form onSubmit={guardar} className="bg-card border border-border rounded-card p-4 sm:p-5 shadow-sm mb-4">
         <h3 className="text-sm font-bold text-foreground mb-3">{editandoId ? 'Corregir registro' : 'Agregar registro'}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="space-y-1">
-            <label htmlFor="vnta-trabajo" className={ETIQUETA_CAMPO}>Trabajo realizado</label>
+          <Campo id="vnta-trabajo" etiqueta="Trabajo realizado">
             <select id="vnta-trabajo" value={form.trabajo} onChange={(e) => cambiar('trabajo', e.target.value)} disabled={Boolean(editandoId)} className={`${CAMPO} disabled:opacity-60`}>
               {Object.entries(TRABAJOS_VNTA).map(([clave, { nombre }]) => <option key={clave} value={clave}>{nombre}</option>)}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="vnta-tecnico" className={ETIQUETA_CAMPO}>Técnico que apoyó <span className="font-normal">(opcional)</span></label>
+          </Campo>
+          <Campo id="vnta-tecnico" etiqueta="Técnico que apoyó" requisito="opcional">
             <select id="vnta-tecnico" value={form.tecnico} onChange={(e) => cambiar('tecnico', e.target.value)} className={CAMPO}>
               <option value="">Sin técnico</option>
               {tecnicos.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
             </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="vnta-fecha" className={ETIQUETA_CAMPO}>Fecha</label>
+          </Campo>
+          <Campo id="vnta-fecha" etiqueta="Fecha">
             <CampoFecha id="vnta-fecha" ariaLabel="Fecha del trabajo" valor={form.fecha} onChange={(v) => v && cambiar('fecha', v)} flotante clase={claseFecha('normal')} />
-          </div>
-          <div className="space-y-1 sm:col-span-2 lg:col-span-4">
-            <label htmlFor="vnta-observacion" className={ETIQUETA_CAMPO}>Observación <span className="font-normal">(opcional)</span></label>
+          </Campo>
+          <Campo id="vnta-observacion" etiqueta="Observación" requisito="opcional" className="sm:col-span-2 lg:col-span-4">
             <textarea id="vnta-observacion" value={form.observacion} onChange={(e) => cambiar('observacion', stripEmojis(e.target.value))} rows={2} maxLength={MAX_LARGO_OBSERVACION} placeholder="Ej. Apoyo en reparar NAP en residencia la colina" className={`${CAMPO} resize-none`} />
-          </div>
+          </Campo>
         </div>
         {errorForm && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 mt-2">{errorForm}</p>}
         <div className="flex flex-wrap items-center gap-2 mt-3">

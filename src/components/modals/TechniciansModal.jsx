@@ -12,7 +12,8 @@ import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import SelectMenu from '../SelectMenu';
 import ContenidoConPie from '../ContenidoConPie';
 import EstadoVacio from '../EstadoVacio';
-import { CAMPO_FORMULARIO, ETIQUETA_CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
+import { CAMPO_FORMULARIO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
+import Campo from '../Campo';
 
 // Arranca del orden guardado (filtrando técnicos que ya no existen) y agrega
 // al final cualquiera que todavía no esté en la lista (técnico nuevo, o la
@@ -221,10 +222,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
               {/* Nuevo técnico */}
               {!soloLectura && <form onSubmit={onSubmit} className={`${TARJETA} p-4 space-y-4`}>
                 <h3 className={TITULO_SECCION}>Nuevo técnico</h3>
-                <div className="space-y-1">
-                  <label htmlFor="tech-name" className={ETIQUETA_CAMPO}>Nombre</label>
+                <Campo id="tech-name" etiqueta="Nombre">
                   <input id="tech-name" required type="text" maxLength="60" value={newTech.name} onChange={(e) => setNewTech({ ...newTech, name: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej. LUIS FERNÁNDEZ" />
-                </div>
+                </Campo>
                 <div className="flex items-center gap-3">
                   <span className={`px-2.5 py-1.5 rounded-campo text-xs font-bold ${colorActual}`}>{newTech.name.trim() || 'ETIQUETA'}</span>
                   <span className={`${TEXTO_SUAVE} flex-1`}>{newTech.color ? 'Color elegido' : 'Color automático'}</span>

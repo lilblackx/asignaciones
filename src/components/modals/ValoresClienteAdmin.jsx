@@ -4,6 +4,7 @@ import { calidadValor } from '../../utils/valoresCliente';
 import { parsePotencia } from '../../utils/potencia';
 import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import Campo from '../Campo';
 
 const NOTA_SMARTOLT = 'Los valores quedaron en los campos de abajo. Es la última medición de SmartOLT; puedes corregirlos y luego guardarlos.';
 
@@ -11,10 +12,7 @@ function CampoValor({ id, etiqueta, valor, onChange, error, placeholder, obligat
   const parseado = parsePotencia(valor);
   const calidad = parseado.valor !== undefined ? calidadValor(parseado.valor) : null;
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-xs font-bold text-card-foreground ml-1">
-        {etiqueta} <span className={`font-normal ${obligatorio ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{obligatorio ? '(obligatorio)' : '(opcional)'}</span>
-      </label>
+    <Campo id={id} etiqueta={<>{etiqueta} <span className={`font-normal ${obligatorio ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{obligatorio ? '(obligatorio)' : '(opcional)'}</span></>}>
       <input
         id={id}
         type="text"
@@ -30,7 +28,7 @@ function CampoValor({ id, etiqueta, valor, onChange, error, placeholder, obligat
       <p id={`${id}-nota`} role={error ? 'alert' : undefined} className={`text-etiqueta font-bold ml-1 ${error ? 'text-red-700 dark:text-red-400' : calidad ? calidad.clase : 'text-muted-foreground font-normal'}`}>
         {error || (calidad ? calidad.texto : 'En dBm. Sin signo se toma como negativo.')}
       </p>
-    </div>
+    </Campo>
   );
 }
 

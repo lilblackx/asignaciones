@@ -4,13 +4,14 @@ import Modal from '../Modal';
 import BotonCerrar from '../BotonCerrar';
 import Spinner from '../Spinner';
 import Aviso from '../Aviso';
-import { AREA_TEXTO, CAMPO_FORMULARIO, ETIQUETA_CAMPO } from '../estilos';
+import { AREA_TEXTO, CAMPO_FORMULARIO } from '../estilos';
 import { MAX_MOTIVO_CAJA, efectivoDe, textoEfectivo } from '../../utils/caja';
 import { montoCalculadora, montoDelCampo, montoParaCampo } from '../../utils/montoCalculadora';
 import { formatoMontoBs, parseMontoBs, textoMonto } from '../../utils/cobro';
 import { partesDePago } from '../../utils/pagoCliente';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 const MONEDAS = [['USD', 'usd', 'Recibido en dólares ($)'], ['BS', 'bs', 'Recibido en bolívares (Bs)']];
 
@@ -61,21 +62,19 @@ export default function RecibirEfectivoModal({ fila, onRecibir, onClose }) {
           </div>
 
           {MONEDAS.filter(([moneda]) => esperado[moneda] > 0).map(([, clave, etiqueta]) => (
-            <div key={clave}>
-              <label htmlFor={`caja-${clave}`} className={ETIQUETA_CAMPO}>{etiqueta}</label>
+            <Campo key={clave} id={`caja-${clave}`} etiqueta={etiqueta}>
               <input id={`caja-${clave}`} value={escrito[clave]} onFocus={(e) => e.target.select()} onChange={(e) => cambiar(clave, montoCalculadora(e.target.value))} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={error?.campo === clave} className={`${CAMPO_FORMULARIO} mt-1 text-right text-lg font-black tabular-nums`} />
               {textoError(clave)}
-            </div>
+            </Campo>
           ))}
 
           {distinto && (
             <div className="space-y-2">
               <Aviso nivel="atencion" compact>El monto no coincide con lo registrado. La orden pasará a Revisión marcada con la diferencia.</Aviso>
-              <div>
-                <label htmlFor="caja-motivo" className={ETIQUETA_CAMPO}>Motivo de la diferencia (obligatorio)</label>
+              <Campo id="caja-motivo" etiqueta="Motivo de la diferencia" requisito="obligatorio">
                 <textarea id="caja-motivo" value={escrito.motivo} onChange={(e) => cambiar('motivo', stripEmojis(e.target.value))} maxLength={MAX_MOTIVO_CAJA} rows={2} aria-invalid={error?.campo === 'motivo'} className={`${AREA_TEXTO} mt-1`} />
                 {textoError('motivo')}
-              </div>
+              </Campo>
             </div>
           )}
           {error && !error.campo && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error.texto}</p>}
