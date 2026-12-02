@@ -41,10 +41,13 @@ service cloud.firestore {
     // El rol se compara ANTES de revisar la sesión: las reglas de lectura (órdenes, técnicos...) prueban un rol tras otro y Firestore corta cada petición
     // a las 1.000 expresiones evaluadas. Revisar la sesión completa por cada rol que no es el de la persona (cuando pasan de 24 h y el técnico entra por su
     // plazo de 7 días, es lo más caro) se comía ese tope y le rechazaba al técnico sus órdenes y su técnico. Así un rol ajeno cuesta unas pocas expresiones.
+    // Una comprobación de rol que coincide gastaba unas 80 expresiones de las 1.000; leyendo el perfil una vez, unas 60 (ver scripts/medir-margen-pagos.mjs).
     function esRol(appId, rol) {
       return exists(profilePath(appId))
-        && get(profilePath(appId)).data.role == rol
-        && isActiveUser(appId);
+        && perfilConRol(get(profilePath(appId)).data, rol);
+    }
+    function perfilConRol(perfil, rol) {
+      return perfil.role == rol && sesionConPerfil(perfil);
     }
 
     function isAdminUser(appId) {
@@ -439,6 +442,14 @@ service cloud.firestore {
           && request.resource.data.get('historialEdiciones', []).hasAll(resource.data.get('historialEdiciones', []));
       }
 
+      // ADMINISTRACION corrige el pago del cliente (corregirPagoCliente): además del documento de pago y del cobro, deja la copia del pago y su entrada de historial en la orden. Solo esos dos
+      // campos, y el historial solo crece. Va al final: el técnico y la oficina, que son los que más escriben, no gastan expresiones en esta rama.
+      function correccionDePagoEnOrden() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'historialEdiciones'])
+          && request.resource.data.pagoCliente is map
+          && request.resource.data.get('historialEdiciones', []).hasAll(resource.data.get('historialEdiciones', []));
+      }
+
       function updateTicketValido(appId) {
         let perfil = get(profilePath(appId)).data;
         let rol = perfil.role;
@@ -446,6 +457,7 @@ service cloud.firestore {
           && (
             (rol in ['ADMIN', 'USUARIO'] && noPisaElCierre())
             || (rol == 'TECNICO' && tecnicoUpdateValido(appId, docId, perfil))
+            || (rol == 'ADMINISTRACION' && correccionDePagoEnOrden())
           );
       }
 
@@ -1114,10 +1126,11 @@ service cloud.firestore {
         && request.resource.data.historial.size() == 1
         && request.resource.data.creadoPor == usuarioFinanzas(appId);
       // El técnico va primero: comprobar su rol cuesta poco y, si no, la regla gasta las 1.000 expresiones que Firestore permite en las comprobaciones de la oficina antes de llegar a él.
-      allow update: if (isTecnicoRole(appId)
-          && resource.data.tecnico == tecnicoAsociado(appId)
+      // En cada rama, primero qué campos cambian y después el rol: comprobar un rol gasta mucho más y estas reglas viven cerca del tope de 1.000 expresiones.
+      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente'])
           && !('pagoCliente' in resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente'])
+          && isTecnicoRole(appId)
+          && resource.data.tecnico == tecnicoAsociado(appId)
           && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente)
           && request.resource.data.pagoCliente.registradoPor == usuarioFinanzas(appId))
         // El técnico dueño de la orden copia aquí, una sola vez, el resumen del pago que registró en su orden para que Administración y Finanzas lo vean junto al cobro: solo ese campo, nada más.
@@ -1125,8 +1138,8 @@ service cloud.firestore {
         // expresiones: como solo cambian esos tres campos, el resto del cobro queda igual.
         || ('pagoCliente' in request.resource.data
           && !('pagoCliente' in resource.data)
-          && isAdministracionRole(appId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
+          && isAdministracionRole(appId)
           && request.resource.data.actualizadoEn is int
           && request.resource.data.historial is list && request.resource.data.historial.size() <= 200
           && request.resource.data.historial.size() > resource.data.historial.size()
@@ -1139,17 +1152,17 @@ service cloud.firestore {
         && request.resource.data.ticketId == resource.data.ticketId
         && (
           // Administración: carga, devuelve a pendiente o confirma un cambio de monto (quien carga queda en cargadoPor).
-          (llevaAdministracion(appId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'monto', 'moneda', 'montoCambio', 'anulado', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial', 'costoNota'])
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'monto', 'moneda', 'montoCambio', 'anulado', 'cargadoPor', 'cargadoEn', 'actualizadoEn', 'historial', 'costoNota'])
+            && llevaAdministracion(appId)
             && (request.resource.data.get('costoNota', '') == resource.data.get('costoNota', '') || notaIgualALaOrden())
             && (request.resource.data.cargadoPor == resource.data.cargadoPor || request.resource.data.cargadoPor == '' || request.resource.data.cargadoPor == usuarioFinanzas(appId)))
-          // El ADMIN corrige el pago del cliente (su copia en el cobro): solo ese campo, con su entrada en el historial.
-          || (isAdminUser(appId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
+          // El ADMIN y ADMINISTRACION corrigen el pago del cliente (su copia en el cobro): solo ese campo, con su entrada en el historial.
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pagoCliente', 'actualizadoEn', 'historial'])
+            && llevaAdministracion(appId)
             && pagoClienteValido(appId, ticketId, request.resource.data.pagoCliente))
           // La oficina: el cobro sigue a la orden (se actualiza el monto o su nota, se retira o queda el aviso de cambio), sin cambiar su estado.
-          || (oficinaCierra(appId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monto', 'moneda', 'montoCambio', 'anulado', 'actualizadoEn', 'historial', 'costoNota'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['monto', 'moneda', 'montoCambio', 'anulado', 'actualizadoEn', 'historial', 'costoNota'])
+            && oficinaCierra(appId)
             && request.resource.data.estado == resource.data.estado)
         ));
       allow delete: if false;

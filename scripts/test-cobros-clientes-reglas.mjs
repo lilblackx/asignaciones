@@ -213,17 +213,24 @@ await check('el pago debe ser válido y a nombre de quien lo copia', async () =>
   await assertFails(copiar(ctx, 'n8', 'Pagó en efectivo'));
   await assertSucceeds(intento({}));
 });
-await check('el ADMIN corrige el pago del cobro con una entrada en el historial; Administración, la oficina y el técnico no', async () => {
+await check('el ADMIN y Administración corrigen el pago del cobro con una entrada en el historial; la oficina y el técnico no', async () => {
   const antes = await leer('n1');
   const corregido = { ...PAGO, pago: { ...PAGO.pago, referencia: 'Z2' }, corregidoPor: 'admin', corregidoEn: AHORA + 5 };
   const cambios = { pagoCliente: corregido, actualizadoEn: AHORA + 5, historial: [...antes.historial, { en: AHORA + 5, por: 'admin', detalle: 'Pago del cliente corregido: Zelle · Z2 | Era otra referencia' }] };
-  await assertFails(cobros(como('admon-uid')).doc('n1').update(cambios));
   await assertFails(cobros(como('usuario-uid')).doc('n1').update(cambios));
   await assertFails(cobros(como('gerardo-uid')).doc('n1').update(cambios));
+  await assertFails(cobros(como('admon-off-uid')).doc('n1').update(cambios));
   await assertFails(cobros(como('admin-uid')).doc('n1').update({ pagoCliente: corregido, actualizadoEn: AHORA + 5 }));
   await assertFails(cobros(como('admin-uid')).doc('n1').update({ ...cambios, monto: 1 }));
+  await assertFails(cobros(como('admon-uid')).doc('n1').update({ pagoCliente: corregido, actualizadoEn: AHORA + 5 }));
+  await assertFails(cobros(como('admon-uid')).doc('n1').update({ ...cambios, monto: 1 }));
   await assertSucceeds(cobros(como('admin-uid')).doc('n1').update(cambios));
   if ((await leer('n1')).pagoCliente.pago.referencia !== 'Z2') throw new Error('la corrección no quedó');
+  // Administración también: otra entrada de historial sobre lo que ya quedó (la referencia sigue siendo Z2).
+  const despues = await leer('n1');
+  const deAdmon = { pagoCliente: { ...corregido, corregidoPor: 'admon', corregidoEn: AHORA + 6 }, actualizadoEn: AHORA + 6, historial: [...despues.historial, { en: AHORA + 6, por: 'admon', detalle: 'Pago del cliente corregido: Zelle · Z2 | Nota de Administración' }] };
+  await assertSucceeds(cobros(como('admon-uid')).doc('n1').update(deAdmon));
+  if ((await leer('n1')).pagoCliente.corregidoPor !== 'admon') throw new Error('la corrección de Administración no quedó');
 });
 await check('con el pago puesto, Administración carga y devuelve el cobro y la oficina lo sigue: el pago no estorba', async () => {
   await assertSucceeds(cobros(como('admon-uid')).doc('n1').update(armarCarga(await leer('n1'), {}, { por: 'admon', ahora: AHORA + 10 }).cambios));
@@ -243,6 +250,18 @@ await check('la oficina emite el cobro ya con el pago si la orden lo traía (una
 // --- La red de seguridad de Administración (utils/conciliarCobros) ---
 const guardado = (extra = {}) => ({ pago: { ...PAGO.pago }, nota: PAGO.nota, compartidoCon: null, monedaDistinta: false, diferencia: false, registradoPor: 'gerardo', registradoEn: AHORA, ...extra });
 const sembrar = (coleccion, id, datos) => testEnv.withSecurityRulesDisabled(async (ctx) => base(ctx).collection(coleccion).doc(id).set(datos));
+// La corrección también deja la copia del pago y su entrada de historial en la orden (corregirPagoCliente): ADMINISTRACION solo puede escribir esos dos campos, y el historial solo crece.
+await check('Administración deja la copia del pago corregido en la orden (solo pagoCliente e historialEdiciones, y el historial solo crece); no edita nada más', async () => {
+  await sembrar('tickets', 'corr1', orden('corr1', { estado: 'FINALIZADO', historialEdiciones: [{ en: 1, por: 'admin' }] }));
+  const orden1 = (ctx) => base(ctx).collection('tickets').doc('corr1');
+  const copia = { pagoCliente: PAGO, historialEdiciones: [{ en: 1, por: 'admin' }, { en: AHORA + 7, por: 'admon' }] };
+  await assertFails(orden1(como('admon-off-uid')).update(copia));
+  await assertFails(orden1(como('admon-uid')).update({ ...copia, observacion: 'cambio' }));
+  await assertFails(orden1(como('admon-uid')).update({ ...copia, estado: 'CANCELADO' }));
+  await assertFails(orden1(como('admon-uid')).update({ ...copia, historialEdiciones: [] }));
+  await assertFails(orden1(como('admon-uid')).update({ ...copia, pagoCliente: 5 }));
+  await assertSucceeds(orden1(como('admon-uid')).update(copia));
+});
 for (const id of ['r1', 'r2', 'r3']) await sembrar('cobrosClientes', id, armarCobro(orden(id), { por: 'usuario', ahora: AHORA }));
 await sembrar('pagosOrdenes', 'r1', guardado());
 await sembrar('pagosOrdenes', 'r3', guardado({ pago: null, nota: 'Paga el viernes' }));
@@ -253,18 +272,21 @@ await check('Administración copia el pago que no llegó al cobro, con su entrad
   }
   if ((await leer('r1')).pagoCliente?.pago?.referencia !== 'Z1') throw new Error('el pago no quedó en el cobro');
 });
-await check('Administración no inventa un pago, no copia uno distinto al guardado ni reemplaza el que ya está', async () => {
+// Desde el 2026-12-02 Administración también corrige el pago (ver "el ADMIN y Administración corrigen el pago"): la regla de la copia ya no es el único camino. Lo que sigue sin poder: tocar otros campos del cobro,
+// quitar o saltarse la entrada del historial, ni Finanzas ni nadie más.
+await check('Administración copia el pago guardado y también puede corregir uno ya puesto, pero solo ese campo y con su entrada de historial; Finanzas no', async () => {
   const cambios = cambiosPorPago(await leer('r2'), guardado(), { por: 'admon', ahora: AHORA + 20 });
   const ctx = como('admon-uid');
-  await assertFails(cobros(ctx).doc('r2').update(cambios));
   await sembrar('pagosOrdenes', 'r2', guardado());
-  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, pagoCliente: { ...cambios.pagoCliente, pago: { ...cambios.pagoCliente.pago, monto: 1 } } }));
-  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, pagoCliente: { ...cambios.pagoCliente, registradoEn: AHORA + 1 } }));
   await assertFails(cobros(ctx).doc('r2').update({ ...cambios, monto: 1 }));
+  await assertFails(cobros(ctx).doc('r2').update({ pagoCliente: cambios.pagoCliente, actualizadoEn: AHORA + 20 }));
+  await assertFails(cobros(ctx).doc('r2').update({ ...cambios, pagoCliente: { ...cambios.pagoCliente, tipo: 'OTRO' } }));
   await assertFails(cobros(como('finanzas-uid')).doc('r2').update(cambios));
   await assertSucceeds(cobros(ctx).doc('r2').update(cambios));
   const otro = await leer('r1');
-  await assertFails(cobros(ctx).doc('r1').update({ pagoCliente: { ...otro.pagoCliente, nota: 'Otra' }, actualizadoEn: AHORA + 30, historial: [...otro.historial, { en: AHORA + 30, por: 'admon', detalle: 'x' }] }));
+  await assertFails(cobros(ctx).doc('r1').update({ pagoCliente: { ...otro.pagoCliente, nota: 'Otra' }, actualizadoEn: AHORA + 30 }));
+  await assertFails(cobros(ctx).doc('r1').update({ pagoCliente: { ...otro.pagoCliente, nota: 'Otra' }, actualizadoEn: AHORA + 30, historial: [...otro.historial, { en: AHORA + 30, por: 'admon', detalle: 'x' }], monto: 1 }));
+  await assertSucceeds(cobros(ctx).doc('r1').update({ pagoCliente: { ...otro.pagoCliente, nota: 'Otra' }, actualizadoEn: AHORA + 30, historial: [...otro.historial, { en: AHORA + 30, por: 'admon', detalle: 'x' }] }));
 });
 await check('también copia un pago mixto de cuatro partes (cabe en el tope de expresiones)', async () => {
   await sembrar('cobrosClientes', 'r4', armarCobro(orden('r4'), { por: 'usuario', ahora: AHORA }));
