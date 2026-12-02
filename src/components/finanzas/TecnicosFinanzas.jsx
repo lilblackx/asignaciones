@@ -1,12 +1,13 @@
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRef, useState } from 'react';
-import { HandCoins, MinusCircle, PlusCircle } from 'lucide-react';
+import { ChevronDown, HandCoins, MinusCircle, Plus, PlusCircle } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
 import AvisoHistorial from '../modals/reports/AvisoHistorial';
 import ConfirmModal from '../modals/ConfirmModal';
 import Colapsable from '../Colapsable';
 import SelectMenu from '../SelectMenu';
 import Boton from '../Boton';
+import Menu, { ItemMenu } from '../Menu';
 import ListaTecnicos from './ListaTecnicos';
 import DetalleTecnico from './DetalleTecnico';
 import PanelPago from './PanelPago';
@@ -139,11 +140,21 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={TITULO_SECCION}>Técnicos · {etiquetaPeriodo || etiquetaRango(rango)}</h2>
           {!soloLectura && !general && (
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="secundario" tamano="normal" icono={MinusCircle} onClick={() => abrirGeneral('descuento')} disabled={ocupado}>Nuevo descuento</Boton>
-              <Boton variante="secundario" tamano="normal" icono={HandCoins} onClick={() => abrirGeneral('adelanto')} disabled={ocupado}>Nuevo adelanto</Boton>
-              <Boton variante="secundario" tamano="normal" icono={PlusCircle} onClick={() => abrirGeneral('adicional')} disabled={ocupado}>Nuevo pago adicional</Boton>
-            </div>
+            <Menu
+              etiqueta="Nuevo movimiento a un técnico"
+              ancho={240}
+              alto={140}
+              className="p-1.5"
+              boton={({ ref, abierto, alternar }) => (
+                <Boton ref={ref} variante="principal" icono={Plus} onClick={alternar} disabled={ocupado} aria-haspopup="menu" aria-expanded={abierto}>
+                  Nuevo <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                </Boton>
+              )}
+            >
+              <ItemMenu icono={MinusCircle} grande onClick={() => abrirGeneral('descuento')}>Descuento</ItemMenu>
+              <ItemMenu icono={HandCoins} grande onClick={() => abrirGeneral('adelanto')}>Adelanto</ItemMenu>
+              <ItemMenu icono={PlusCircle} grande onClick={() => abrirGeneral('adicional')}>Pago adicional</ItemMenu>
+            </Menu>
           )}
         </div>
       )}
