@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Phone } from 'lucide-react';
 import { getEnlaceLlamada, getEnlaceWhatsApp, parseTelefonos } from '../utils/telefono';
 
+// Llamar y Chat comparten el mismo color: el que llama y el que escribe son dos caminos al mismo cliente.
+const COLOR = 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50';
+
 const ACCIONES = {
   llamar: {
     Icon: Phone,
@@ -63,7 +66,7 @@ export default function TelefonoAccion({ telefono, tipo, nombre, className }) {
         {...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         aria-label={aria(nombre)}
         title={titulo}
-        className={`${className} max-lg:min-h-11`}
+        className={`${className} ${COLOR} max-lg:min-h-11`}
       >
         {contenido}
       </a>
@@ -78,7 +81,7 @@ export default function TelefonoAccion({ telefono, tipo, nombre, className }) {
         aria-haspopup="dialog"
         aria-label={`${aria(nombre)}: elegir número`}
         title={`${titulo}: elegir número`}
-        className={`${className} max-lg:min-h-11`}
+        className={`${className} ${COLOR} max-lg:min-h-11`}
       >
         {contenido}
       </button>
