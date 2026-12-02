@@ -104,6 +104,52 @@ export const armarAdicional = (tecnico, datos, { por, ahora, notificar = false }
   notificado: Boolean(notificar),
 });
 
+// El pago adicional que registra INFRAESTRUCTURA (solo con el permiso `puedeAgregarPagos`, lo marca el ADMIN en Usuarios): sin ítem del tabulador, con un monto en dólares y un motivo. Se guarda en
+// la misma colección y con la misma forma (concepto fijo, nombre fijo, precio = monto, cantidad 1, el motivo en la nota), así que Finanzas lo suma al próximo pago del técnico igual que los demás.
+// Entra directo (sin aprobación) y sin aviso al técnico. Las reglas piden exactamente esta forma y el tope.
+export const CONCEPTO_INFRA = 'infraestructura';
+export const NOMBRE_INFRA = 'Infraestructura';
+export const MAX_MONTO_INFRA = 500;
+export const MAX_MOTIVO_INFRA = MAX_NOTA_ADICIONAL;
+
+// "5" / "5,50" / "5.50" -> dólares (más de 0 y hasta MAX_MONTO_INFRA, dos decimales) o { error }.
+export function parseMontoInfra(texto) {
+  const limpio = String(texto ?? '').trim().replace(',', '.');
+  if (limpio === '') return { error: 'Escribe el monto.' };
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(limpio)) return { error: 'Escribe solo números, con hasta 2 decimales. Ejemplo: 5 o 5,50' };
+  const valor = Number(limpio);
+  if (!(valor > 0)) return { error: 'El monto debe ser mayor a 0.' };
+  if (valor > MAX_MONTO_INFRA) return { error: `El monto no puede pasar de ${MAX_MONTO_INFRA} $. Para más, díselo a Finanzas.` };
+  return { valor };
+}
+
+// Lo que escribe Infraestructura: { tecnico, monto, motivo } (texto) + los técnicos que se pueden elegir -> { valor: { tecnico, monto, motivo } } o { error, campo }.
+export function parseAdicionalInfra({ tecnico = '', monto = '', motivo = '' } = {}, tecnicos = []) {
+  if (!tecnico || !tecnicos.includes(tecnico)) return { error: 'Elige el técnico.', campo: 'tecnico' };
+  const m = parseMontoInfra(monto);
+  if (m.error) return { error: m.error, campo: 'monto' };
+  const motivoLimpio = limpiar(motivo);
+  if (!motivoLimpio) return { error: 'Escribe el motivo.', campo: 'motivo' };
+  if (motivoLimpio.length > MAX_MOTIVO_INFRA) return { error: `El motivo es demasiado largo (máximo ${MAX_MOTIVO_INFRA} caracteres).`, campo: 'motivo' };
+  return { valor: { tecnico, monto: m.valor, motivo: motivoLimpio } };
+}
+
+// El documento listo para guardar (la misma forma que armarAdicional, fija en lo que las reglas piden). `por`: el usuario de quien lo registra.
+export const armarAdicionalInfra = ({ tecnico, monto, motivo }, { por, ahora }) => ({
+  tecnico,
+  concepto: CONCEPTO_INFRA,
+  nombre: NOMBRE_INFRA,
+  precio: redondear(monto),
+  cantidad: 1,
+  monto: redondear(monto),
+  aplicado: 0,
+  nota: motivo,
+  por,
+  creadoEn: ahora,
+  anulado: false,
+  notificado: false,
+});
+
 // Los pagos adicionales con saldo de un técnico, del más viejo al más nuevo.
 export const adicionalesConSaldo = (adicionales, tecnico) => adicionales
   .filter((a) => a.tecnico === tecnico && saldoAdelanto(a) > 0)

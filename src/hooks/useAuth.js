@@ -168,6 +168,8 @@ export function useAuth() {
     puedeCrearVentas: profile?.role === 'PROMOTORA' && profile?.puedeCrearVentas === true,
     // INFRAESTRUCTURA con permiso de historial: además de las instalaciones ve el historial de órdenes como el administrador (lo marca el ADMIN en Usuarios).
     puedeVerHistorial: profile?.role === 'INFRAESTRUCTURA' && profile?.puedeVerHistorial === true,
+    // INFRAESTRUCTURA con permiso de pagos adicionales: registra a un técnico un monto con su motivo, que Finanzas suma a su próximo pago (lo marca el ADMIN en Usuarios).
+    puedeAgregarPagos: profile?.role === 'INFRAESTRUCTURA' && profile?.puedeAgregarPagos === true,
     isTecnico: profile?.role === 'TECNICO',
     canCerrar: profile?.role === 'ADMIN' || (profile?.role !== 'ADMIN_LECTURA' && profile?.puedeCerrar === true),
     authReady,

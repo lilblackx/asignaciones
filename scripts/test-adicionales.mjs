@@ -1,7 +1,7 @@
 // Prueba los pagos adicionales (src/utils/adicionales.js y lo que usan de finanzas.js): los ítems del tabulador (nombre y precio), lo que se le suma a un técnico (ítem por cantidad), cómo entra en lo que
 // se le paga junto a las órdenes, los adelantos y los descuentos, el pago que lo lleva y el aviso al técnico. No necesita el emulador. Uso: `node scripts/test-adicionales.mjs`.
 import {
-  MAX_CANTIDAD_ADICIONAL, MAX_ITEMS_ADICIONALES, MAX_NOMBRE_ADICIONAL, adicionalesConSaldo, armarAdicional, idItemAdicional, itemsAdicionales, parseAdicional, parseCantidadAdicional,
+  CONCEPTO_INFRA, MAX_CANTIDAD_ADICIONAL, MAX_ITEMS_ADICIONALES, MAX_MONTO_INFRA, MAX_MOTIVO_INFRA, MAX_NOMBRE_ADICIONAL, NOMBRE_INFRA, adicionalesConSaldo, armarAdicional, armarAdicionalInfra, parseAdicionalInfra, parseMontoInfra, idItemAdicional, itemsAdicionales, parseAdicional, parseCantidadAdicional,
   parseCatalogoAdicionales, parseItemAdicional, parsePrecioAdicional, sePuedeAnularAdicional, textoAdicional,
 } from '../src/utils/adicionales.js';
 import { armarPago, avisoDeAdicional, avisoDePago, estadoDeFila, ordenesPagables, resumenPagos, tarifasCompletas, tienePorPagar } from '../src/utils/finanzas.js';
@@ -85,6 +85,25 @@ check('un pago sin adicionales no trae el campo', 'adicionales' in armarPago(sin
 check('el aviso del pago menciona los pagos adicionales', [avisoDePago(armado.pago).body.includes('Incluye: Domingo trabajado × 3.'), avisoDePago(armadoSolo.pago).body.includes('por pagos adicionales')], [true, true]);
 check('un pago ya hecho con adicionales deja la lista, y sin ellos el aviso no cambia', avisoDePago({ ...armado.pago, adicionales: undefined }).body.includes('Incluye'), false);
 check('las filas que lo piden tienen su lista al pagar', adicionalesConSaldo([adicional('p1', 30), adicional('p2', 10, { creadoEn: DIA(26) }), adicional('p3', 5, { anulado: true })], 'GERARDO').map((a) => a.id), ['p2', 'p1']);
+
+// --- El pago adicional que registra Infraestructura (monto libre y motivo, sin ítem del tabulador) ---
+check('el monto de Infraestructura: dólares con hasta 2 decimales, más de 0 y con tope', ['10', '10,5', '7.25', '', '0', '-3', 'abc', '500', '500,01', '1.234', '1e3'].map((t) => parseMontoInfra(t).valor ?? 'error'), [10, 10.5, 7.25, 'error', 'error', 'error', 'error', 500, 'error', 'error', 'error']);
+const TECNICOS = ['GERARDO MOLERO', 'LUIS PEREZ'];
+check('lo que escribe Infraestructura sale limpio', parseAdicionalInfra({ tecnico: 'GERARDO MOLERO', monto: '12,5', motivo: '  Cable   extra  en la NAP ' }, TECNICOS), { valor: { tecnico: 'GERARDO MOLERO', monto: 12.5, motivo: 'Cable extra en la NAP' } });
+check('cada error señala su campo (técnico que no está en la lista, monto, motivo vacío o largo)', [
+  parseAdicionalInfra({ tecnico: '', monto: '5', motivo: 'x' }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'OTRO', monto: '5', motivo: 'x' }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'LUIS PEREZ', monto: '', motivo: 'x' }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'LUIS PEREZ', monto: '501', motivo: 'x' }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'LUIS PEREZ', monto: '5', motivo: '   ' }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'LUIS PEREZ', monto: '5', motivo: 'x'.repeat(MAX_MOTIVO_INFRA + 1) }, TECNICOS).campo,
+  parseAdicionalInfra({ tecnico: 'LUIS PEREZ', monto: '5', motivo: 'x'.repeat(MAX_MOTIVO_INFRA) }, TECNICOS).campo,
+], ['tecnico', 'tecnico', 'monto', 'monto', 'motivo', 'motivo', undefined]);
+const infra = armarAdicionalInfra({ tecnico: 'GERARDO MOLERO', monto: 12.5, motivo: 'Cable extra' }, { por: 'infra1', ahora: 5000 });
+check('el documento tiene la forma del pago adicional, con lo fijo que piden las reglas', infra, { tecnico: 'GERARDO MOLERO', concepto: CONCEPTO_INFRA, nombre: NOMBRE_INFRA, precio: 12.5, cantidad: 1, monto: 12.5, aplicado: 0, nota: 'Cable extra', por: 'infra1', creadoEn: 5000, anulado: false, notificado: false });
+check('el tope es 500 y la forma coincide con la de Finanzas (mismas claves)', [MAX_MONTO_INFRA, Object.keys(infra).sort().join()], [500, Object.keys(armarAdicional('X', { item: { id: 'i', nombre: 'n', precio: 1 }, cantidad: 1, nota: '', monto: 1 }, { por: 'f', ahora: 1 })).sort().join()]);
+const conInfra = resumenPagos([], tarifas, new Set(), [], [], [], hoy, [{ id: 'pi', ...infra }]).find((f) => f.tecnico === 'GERARDO MOLERO');
+check('Finanzas lo suma como cualquier pago adicional: bono, saldo y se puede anular', [conInfra.adicionales, conInfra.bonos, adicionalesConSaldo([{ id: 'pi', ...infra }], 'GERARDO MOLERO').length, sePuedeAnularAdicional({ id: 'pi', ...infra }), textoAdicional(infra)], [12.5, 12.5, 1, true, 'Infraestructura']);
 
 console.log(failures === 0 ? '\nTodo bien.' : `\n${failures} fallo(s).`);
 process.exit(failures === 0 ? 0 : 1);

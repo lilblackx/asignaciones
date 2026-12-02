@@ -85,6 +85,10 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await base.collection('users').doc('infra-historial-off-uid').set({ role: 'INFRAESTRUCTURA', disabled: true, username: 'infrahist-off', puedeVerHistorial: true });
   await base.collection('users').doc('almacen-con-historial-uid').set({ role: 'ALMACEN', disabled: false, username: 'almhist', puedeVerHistorial: true });
   await base.collection('users').doc('tecnico-con-historial-uid').set({ role: 'TECNICO', disabled: false, username: 'techist', tecnicoAsociado: 'GERARDO MOLERO', puedeVerHistorial: true });
+  // Con el permiso de pagos adicionales (puedeAgregarPagos): registra pagos adicionales a un técnico. Desactivado, sin el permiso o en otro rol no puede.
+  await base.collection('users').doc('infra-pagos-uid').set({ role: 'INFRAESTRUCTURA', disabled: false, username: 'infrapagos', puedeAgregarPagos: true });
+  await base.collection('users').doc('infra-pagos-off-uid').set({ role: 'INFRAESTRUCTURA', disabled: true, username: 'infrapagos-off', puedeAgregarPagos: true });
+  await base.collection('users').doc('almacen-con-pagos-uid').set({ role: 'ALMACEN', disabled: false, username: 'almpagos', puedeAgregarPagos: true });
   await base.collection('tickets').doc('instalacion-final').set({ codigo: 'IO9', tipoTrabajo: 'INSTALACIÓN', estado: 'FINALIZADO', nombre: 'Cliente instalado', cedula: '9', tecnico: 'GERARDO MOLERO', nap: 'NAP O02D10 - Puerto 3' });
   await base.collection('historialInstalaciones').doc('hist-1').set({ codigo: 'IO0', estado: 'FINALIZADO', archivadoEn: Date.now(), promotora: 'Sariana', promotoraClave: 'sariana' });
   await base.collection('historialInstalaciones').doc('hist-otra').set({ codigo: 'IO9', estado: 'FINALIZADO', archivadoEn: Date.now(), promotora: 'Maria', promotoraClave: 'maria' });
@@ -1618,6 +1622,44 @@ await check('Pago adicional: cada técnico lee solo los suyos; no escribe ni lee
   await assertFails(fin(asOtroTecnico(), 'pagosAdicionales').doc('adic-1').get());
   await assertFails(fin(asTecnico(), 'pagosAdicionales').doc('adic-1').update({ aplicado: 0 }));
   await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('adic-1').get());
+});
+// Pago adicional de INFRAESTRUCTURA (monto libre y motivo): solo con el permiso puedeAgregarPagos, con la forma fija y hasta 500 $; sin aviso, sin leer nada de Finanzas
+const asInfraPagos = () => testEnv.authenticatedContext('infra-pagos-uid').firestore();
+const adicionalInfraDe = (extra = {}) => ({ tecnico: 'GERARDO MOLERO', concepto: 'infraestructura', nombre: 'Infraestructura', precio: 12.5, cantidad: 1, monto: 12.5, aplicado: 0, nota: 'Cable extra en la NAP', por: 'infrapagos', creadoEn: 6, anulado: false, notificado: false, ...extra });
+await check('Pago adicional de Infraestructura: con el permiso lo registra a su nombre (forma fija, monto hasta 500 y motivo); sin el permiso, desactivado o en otro rol no', async () => {
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').set(adicionalInfraDe()));
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-2').set(adicionalInfraDe({ precio: 500, monto: 500 })));
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-3').set(adicionalInfraDe({ precio: 7, monto: 7 })));
+  await assertFails(fin(asInfra(), 'pagosAdicionales').doc('infra-sin').set(adicionalInfraDe({ por: 'infra' })));
+  await assertFails(fin(asInfraHistorial(), 'pagosAdicionales').doc('infra-hist').set(adicionalInfraDe({ por: 'infrahist' })));
+  await assertFails(fin(testEnv.authenticatedContext('infra-pagos-off-uid').firestore(), 'pagosAdicionales').doc('infra-off').set(adicionalInfraDe({ por: 'infrapagos-off' })));
+  await assertFails(fin(testEnv.authenticatedContext('almacen-con-pagos-uid').firestore(), 'pagosAdicionales').doc('alm-pagos').set(adicionalInfraDe({ por: 'almpagos' })));
+});
+await check('Pago adicional de Infraestructura: más de 500, sin motivo o con otro monto/precio/cantidad, con concepto o nombre propios, a nombre de otro, ya aplicado, anulado o con aviso, o con campos de más, no se guarda', async () => {
+  const intentos = [{ precio: 500.01, monto: 500.01 }, { precio: 0, monto: 0 }, { precio: -5, monto: -5 }, { monto: 13 }, { cantidad: 2, monto: 25 }, { cantidad: 0, monto: 0 }, { nota: '' }, { nota: 'x'.repeat(301) }, { nota: 5 },
+    { concepto: 'dom' }, { nombre: 'Domingo trabajado' }, { por: 'otro' }, { por: '' }, { aplicado: 5 }, { anulado: true }, { notificado: true }, { tecnico: '' }, { tecnico: 'x'.repeat(101) }, { creadoEn: 'ayer' }, { extra: 1 }, { pagoId: 'p1' }];
+  for (const [i, extra] of intentos.entries()) await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc(`infra-mal-${i}`).set(adicionalInfraDe(extra)));
+  const sinNota = adicionalInfraDe(); delete sinNota.nota;
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-sin-nota').set(sinNota));
+});
+await check('Pago adicional de Infraestructura: no lee, anula ni borra nada (ni lo suyo ni lo de Finanzas); lee los técnicos solo con el permiso; Finanzas ve y anula lo que registró', async () => {
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').get());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').get());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').update({ anulado: true, anuladoPor: 'infrapagos', anuladoEn: 9 }));
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').update({ monto: 1 }));
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').delete());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('adic-1').update({ anulado: true, anuladoPor: 'infrapagos', anuladoEn: 9 }));
+  for (const c of ['pagosTecnicos', 'adelantosTecnicos', 'descuentosTecnicos', 'ajustesTecnicos']) await assertFails(fin(asInfraPagos(), c).get());
+  await assertFails(fin(asInfraPagos(), 'adelantosTecnicos').doc('infra-adel').set({ tecnico: 'GERARDO MOLERO', monto: 5 }));
+  await assertFails(datos(asInfraPagos()).collection('tarifasPago').doc('adicionales').set({ items: [{ id: 'dom', nombre: 'Domingo', precio: 10 }], por: 'infrapagos', en: 1 }));
+  await assertFails(datos(asInfraPagos()).collection('users').doc('infra-pagos-uid').update({ puedeAgregarPagos: false }));
+  await assertSucceeds(datos(asInfraPagos()).collection('technicians').get());
+  await assertFails(datos(asInfra()).collection('technicians').get());
+  await assertFails(datos(testEnv.authenticatedContext('infra-pagos-off-uid').firestore()).collection('technicians').get());
+  await assertFails(datos(testEnv.authenticatedContext('almacen-con-pagos-uid').firestore()).collection('pagosAdicionales').get());
+  await assertFails(datos(asInfraPagos()).collection('tickets').get());
+  await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('infra-1').get());
+  await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('infra-1').update({ anulado: true, anuladoPor: 'fina', anuladoEn: 9 }));
 });
 // Los ítems del tabulador: un solo documento, "adicionales", junto a las tarifas
 const catalogoDe = (extra = {}) => ({ items: [{ id: 'dom', nombre: 'Domingo trabajado', precio: 10 }], por: 'fina', en: 1, ...extra });

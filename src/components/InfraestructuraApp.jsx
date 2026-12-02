@@ -24,6 +24,9 @@ import Boton from './Boton';
 import RangoFechas from './RangoFechas';
 import { FilaDeslizable } from './BarraFiltros';
 import HistorialInfra from './HistorialInfra';
+import PagoAdicionalInfra from './PagoAdicionalInfra';
+import Pestanas from './Pestanas';
+import { usePagoAdicionalInfra } from '../hooks/usePagoAdicionalInfra';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { legible } from '../utils/nombreTecnico';
@@ -39,15 +42,23 @@ const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 // `onAbrirMenu`: cuando un administrador está aquí dentro del menú lateral, el botón ☰ que lo abre en el celular.
 export default function InfraestructuraApp({ auth, onAbrirMenu }) {
   const soloLectura = useSoloLectura();
-  const { firebaseUser, currentUserName, currentUser, role, handleLogout, puedeVerHistorial } = auth;
-  // Con el permiso de historial hay dos pestañas: Instalaciones y el historial de órdenes (que se lee la primera vez que se abre y queda montado).
+  const { firebaseUser, currentUserName, currentUser, role, handleLogout, puedeVerHistorial, puedeAgregarPagos } = auth;
+  // Con el permiso de historial hay dos pestañas: Instalaciones y el historial de órdenes (que se lee la primera vez que se abre y queda montado). Con el de pagos adicionales, una más: Pago adicional.
   const [pestana, setPestana] = useState('instalaciones');
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [ranuraHistorial, setRanuraHistorial] = useState(null);
   const verHistorial = puedeVerHistorial === true && pestana === 'historial';
+  const verPagos = puedeAgregarPagos === true && pestana === 'pagos';
+  const hayPestanas = puedeVerHistorial === true || puedeAgregarPagos === true;
+  const opcionesPestanas = [
+    { id: 'instalaciones', etiqueta: 'Instalaciones' },
+    ...(puedeVerHistorial === true ? [{ id: 'historial', etiqueta: 'Historial' }] : []),
+    ...(puedeAgregarPagos === true ? [{ id: 'pagos', etiqueta: 'Pago adicional' }] : []),
+  ];
   const elegirPestana = (valor) => { setPestana(valor); if (valor === 'historial') setHistorialAbierto(true); };
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
+  const pago = usePagoAdicionalInfra({ firebaseUser: puedeAgregarPagos === true ? firebaseUser : null, usuario: currentUser, activo: verPagos, setToastMsg });
   const ahora = useAhora();
   const { instalaciones, marcas, marcar, cargado, error, actualizadoEn, actualizando, actualizar } = useInstalacionesInfra(firebaseUser);
   const [periodo, setPeriodo] = useState('30');
@@ -143,19 +154,21 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
         <EncabezadoSimple onAbrirMenu={onAbrirMenu} titulo="Infraestructura" icono={Network} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
 
-        {puedeVerHistorial === true && (
-          <div className="px-4 sm:px-6 pt-3 pb-3 max-w-[1400px] mx-auto w-full flex items-center gap-2 shrink-0">
-            <div className="flex gap-2" role="group" aria-label="Sección">
-              <Chip activo={!verHistorial} onClick={() => elegirPestana('instalaciones')}>Instalaciones</Chip>
-              <Chip activo={verHistorial} onClick={() => elegirPestana('historial')}>Historial</Chip>
-            </div>
-            {/* Hueco a la derecha de las pestañas: el historial pinta aquí "Actualizado hace…" y su botón Actualizar. */}
-            <div ref={setRanuraHistorial} className="ml-auto min-w-0 flex items-center gap-3" />
+        {hayPestanas && (
+          <div className="px-4 sm:px-6 pt-2 max-w-[1400px] mx-auto w-full shrink-0">
+            {/* `derecha`: hueco a la derecha de las pestañas; el historial pinta aquí "Actualizado hace…" y su botón Actualizar. */}
+            <Pestanas ariaLabel="Sección" opciones={opcionesPestanas} valor={pestana} onCambiar={elegirPestana} derecha={puedeVerHistorial === true ? <div ref={setRanuraHistorial} className="min-w-0 flex items-center gap-3 pb-1.5" /> : null} />
           </div>
         )}
         {puedeVerHistorial === true && historialAbierto && <HistorialInfra auth={auth} visible={verHistorial} copiar={copiar} setToastMsg={setToastMsg} ranura={ranuraHistorial} />}
 
-        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial ? ' hidden' : ''}`}>
+        {puedeAgregarPagos === true && (
+          <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1${verPagos ? '' : ' hidden'}`}>
+            {verPagos && <PagoAdicionalInfra pago={pago} />}
+          </main>
+        )}
+
+        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial || verPagos ? ' hidden' : ''}`}>
           {!cargado ? (
             <Cargando variante="lista" texto="Cargando instalaciones..." />
           ) : error && !actualizadoEn ? (

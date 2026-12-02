@@ -82,6 +82,12 @@ service cloud.firestore {
       return isInfraestructuraRole(appId) && get(profilePath(appId)).data.get('puedeVerHistorial', false) == true;
     }
 
+    // INFRAESTRUCTURA con el permiso puedeAgregarPagos (lo marca el ADMIN en Usuarios) lee la lista de técnicos y crea pagos adicionales para ellos (pagosAdicionales, más abajo): el monto es libre
+    // hasta un tope y lleva un motivo; Finanzas lo suma al próximo pago del técnico. No lee ni cambia nada más de Finanzas.
+    function infraAgregaPagos(appId) {
+      return isInfraestructuraRole(appId) && get(profilePath(appId)).data.get('puedeAgregarPagos', false) == true;
+    }
+
     // FINANZAS lee las órdenes, los técnicos y los reportes (sin escribir nada de eso) y lleva sus propias colecciones: la conciliación de
     // cobros, las tarifas y los pagos a técnicos (más abajo). El ADMIN también las escribe.
     function isFinanzasRole(appId) {
@@ -268,6 +274,8 @@ service cloud.firestore {
         || (isPromotoraRole(appId) && get(profilePath(appId)).data.get('puedeCrearVentas', false) == true)
         // INFRAESTRUCTURA con permiso de historial lee la lista para pintar el color de cada técnico en el historial.
         || infraVeHistorial(appId)
+        // INFRAESTRUCTURA con permiso de pagos adicionales lee la lista para elegir a qué técnico se lo registra.
+        || infraAgregaPagos(appId)
         || (isTecnicoRole(appId) && resource.data.name == tecnicoAsociado(appId));
 
       // Alta/baja/color son de ADMIN. El toggle de activo/inactivo (pantalla
@@ -962,7 +970,22 @@ service cloud.firestore {
           && d.notificado is bool;
       }
       allow read: if llevaFinanzas(appId) || (isTecnicoRole(appId) && resource.data.tecnico == tecnicoAsociado(appId));
-      allow create: if llevaFinanzas(appId) && adicionalValido();
+      // El de INFRAESTRUCTURA con permiso: sin ítem del tabulador (concepto y nombre fijos), cantidad 1, el monto es el precio (hasta 500 $), el motivo va en la nota y sin aviso al técnico.
+      function adicionalInfraValido() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['tecnico', 'concepto', 'nombre', 'precio', 'cantidad', 'monto', 'aplicado', 'nota', 'por', 'creadoEn', 'anulado', 'notificado'])
+          && d.tecnico is string && d.tecnico.size() > 0 && d.tecnico.size() <= 100
+          && d.concepto == 'infraestructura' && d.nombre == 'Infraestructura'
+          && (d.precio is int || d.precio is float) && d.precio > 0 && d.precio <= 500
+          && d.cantidad == 1 && d.monto == d.precio
+          && d.aplicado == 0
+          && d.nota is string && d.nota.size() > 0 && d.nota.size() <= 300
+          && d.por == usuarioFinanzas(appId) && d.por != ''
+          && d.creadoEn is int
+          && d.anulado == false
+          && d.notificado == false;
+      }
+      allow create: if (llevaFinanzas(appId) && adicionalValido()) || (infraAgregaPagos(appId) && adicionalInfraValido());
       allow update: if llevaFinanzas(appId) && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aplicado', 'pagoId'])
           && (request.resource.data.aplicado is int || request.resource.data.aplicado is float)

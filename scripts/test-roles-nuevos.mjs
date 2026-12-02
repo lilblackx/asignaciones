@@ -175,7 +175,30 @@ check('Infraestructura con permiso de historial ve el Detalle completo igual que
   /allow get: if perfilActivo\(\)\s*&& perfilDe\(request\.auth\.uid\)\.role == 'INFRAESTRUCTURA'\s*&& perfilDe\(request\.auth\.uid\)\.get\('puedeVerHistorial', false\) == true;/.test(leer('../storage.rules')),
 ], [true, true, true]);
 check('el historial de Infraestructura se lee sin listeners de órdenes', !/onSnapshot/.test(leer('../src/hooks/useHistorialOrdenes.js')) && /getDocs/.test(leer('../src/hooks/useHistorialOrdenes.js')), true);
-check('Infraestructura muestra las pestañas solo con el permiso', /puedeVerHistorial === true && \(\s*<div[^>]*>\s*<div[^>]*role="group" aria-label="Sección"/.test(leer('../src/components/InfraestructuraApp.jsx')), true);
+check('Infraestructura muestra las pestañas solo con algún permiso (historial o pagos adicionales), con el componente único de pestañas', [
+  /const hayPestanas = puedeVerHistorial === true \|\| puedeAgregarPagos === true;/.test(leer('../src/components/InfraestructuraApp.jsx')),
+  /\{hayPestanas && \(\s*<div[^>]*>[^<]*(\{\/\*[^}]*\*\/\}\s*)?<Pestanas ariaLabel="Sección"/.test(leer('../src/components/InfraestructuraApp.jsx')),
+  /\.\.\.\(puedeVerHistorial === true \? \[\{ id: 'historial', etiqueta: 'Historial' \}\] : \[\]\)/.test(leer('../src/components/InfraestructuraApp.jsx')),
+  /\.\.\.\(puedeAgregarPagos === true \? \[\{ id: 'pagos', etiqueta: 'Pago adicional' \}\] : \[\]\)/.test(leer('../src/components/InfraestructuraApp.jsx')),
+], [true, true, true, true]);
+// Las pestañas de sección son un solo componente (Pestanas): ninguna pantalla pinta las suyas con role="tablist".
+check('ninguna pantalla pinta pestañas a mano: todas usan el componente Pestanas', [
+  ['CajaApp.jsx', 'FinanzasApp.jsx', 'InfraestructuraApp.jsx', 'almacen/ModuloAlmacen.jsx', 'modals/TasaBcvModal.jsx', 'modals/reports/RegistroEstadisticasView.jsx'].every((a) => /<Pestanas /.test(leer('../src/components/' + a))),
+  ['CajaApp.jsx', 'FinanzasApp.jsx', 'InfraestructuraApp.jsx', 'almacen/ModuloAlmacen.jsx', 'modals/TasaBcvModal.jsx', 'modals/reports/RegistroEstadisticasView.jsx'].every((a) => !/role="tab(list)?"/.test(leer('../src/components/' + a))),
+  (leer('../src/components/Pestanas.jsx').match(/role="tablist"/g) || []).length,
+], [true, true, 1]);
+// INFRAESTRUCTURA con permiso de pagos adicionales (puedeAgregarPagos): solo vale en ese rol, en la sesión, en el Worker, en Usuarios y en las reglas.
+check('el permiso de pagos adicionales viene de la sesión y solo vale para INFRAESTRUCTURA', /puedeAgregarPagos: profile\?\.role === 'INFRAESTRUCTURA' && profile\?\.puedeAgregarPagos === true/.test(leer('../src/hooks/useAuth.js')), true);
+check('el Worker guarda el permiso de pagos adicionales solo en INFRAESTRUCTURA', /puedeAgregarPagos: \{ booleanValue: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true \}/.test(worker), true);
+check('las reglas dan los pagos adicionales y la lista de técnicos solo a INFRAESTRUCTURA con el permiso', [
+  /function infraAgregaPagos\(appId\) \{\s*return isInfraestructuraRole\(appId\) && get\(profilePath\(appId\)\)\.data\.get\('puedeAgregarPagos', false\) == true;/.test(reglas),
+  /allow create: if \(llevaFinanzas\(appId\) && adicionalValido\(\)\) \|\| \(infraAgregaPagos\(appId\) && adicionalInfraValido\(\)\);/.test(reglas),
+  /\|\| infraAgregaPagos\(appId\)\s*\|\| \(isTecnicoRole\(appId\) && resource\.data\.name == tecnicoAsociado\(appId\)\);/.test(reglas),
+], [true, true, true]);
+check('al cambiar de rol se quita el permiso de pagos adicionales, y en Usuarios se marca aparte', [
+  /\.\.\.\(role !== 'INFRAESTRUCTURA' && \{ puedeVerHistorial: false, puedeAgregarPagos: false \}\)/.test(leer('../src/hooks/useUsers.js')),
+  /onCambiar: \(v\) => onTogglePuedeAgregarPagos\(u\.id, v\)/.test(leer('../src/components/modals/UsersModal.jsx')),
+], [true, true]);
 check('Finanzas tiene su pantalla y no importa hooks de la oficina', /FinanzasApp/.test(root) && !/useTickets'|usePushToken|useUsers/.test(leer('../src/components/FinanzasApp.jsx')), true);
 
 console.log(failures ? `\n${failures} prueba(s) fallaron.` : '\nTodas las pruebas pasaron.');

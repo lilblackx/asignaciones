@@ -215,6 +215,30 @@ export default [
   { id: 'administracion', usuario: 'administracion', clave: 'Administracion1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') }, { id: 'cobro-ver', preparar: (n) => clicTexto(n, 'ver'), limpiar: (n) => n.esc(), espera: 1500 }, { id: 'sin-resultados', preparar: async (n) => { await n.escribir('input[type="search"]', 'zzzzzz'); await n.dormir(800); return true; }, espera: 800 }] },
   // Infraestructura (instalaciones realizadas): la lista y su panel de filtros.
   { id: 'infraestructura', usuario: 'infra', clave: 'Infra1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') }] },
+  // INFRAESTRUCTURA con el permiso de pagos adicionales (puedeAgregarPagos, cuenta infrapagos del seed-infra-minimo): la pestaña, el formulario con errores y el formulario lleno con su vista previa.
+  { id: 'infraestructura-pagos', usuario: 'infrapagos', clave: 'Infra1234', pantallas: [
+    { id: 'pestana', preparar: async (n) => { const ok = await n.clic('pago adicional'); await n.dormir(1200); return ok; }, espera: 1200 },
+    { id: 'errores', preparar: async (n) => { await n.clic('pago adicional'); await n.dormir(900); return n.clic('registrar pago adicional'); }, espera: 900 },
+    { id: 'lleno', preparar: async (n) => {
+      await n.clic('pago adicional'); await n.dormir(900);
+      await n.clic('elige el técnico'); await n.dormir(500);
+      await n.clic('gerardo'); await n.dormir(400);
+      await n.escribir('#infra-pago-monto', '12,5');
+      await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
+      return true;
+    }, espera: 1000 },
+    // Registra de verdad (en el emulador): el aviso de éxito y la lista "Registrados ahora".
+    { id: 'guardado', preparar: async (n) => {
+      await n.clic('pago adicional'); await n.dormir(900);
+      await n.clic('elige el técnico'); await n.dormir(500);
+      await n.clic('gerardo'); await n.dormir(400);
+      await n.escribir('#infra-pago-monto', '12,5');
+      await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
+      await n.dormir(300);
+      const ok = await n.clic('registrar pago adicional'); await n.dormir(1500);
+      return ok;
+    }, espera: 1200 },
+  ] },
   // Las secciones de la vista propia de Finanzas (cada rol tiene su vista, distinta de la del administrador). La pestaña Historial de Infraestructura solo existe con el permiso `puedeVerHistorial` (se marca en Usuarios): sin él no hay nada que abrir.
   // El calendario del campo de fecha (Rango de Finanzas): el desplegable "Desde" abierto.
   { id: 'finanzas-calendario', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [

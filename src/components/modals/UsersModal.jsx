@@ -53,7 +53,7 @@ const claseRol = (rol) => (rol === ROLES.ADMIN || rol === ROLES.ADMIN_LECTURA
       ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'
       : 'bg-secondary text-secondary-foreground');
 
-const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false };
+const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false, puedeAgregarPagos: false };
 
 export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConfirm }) {
   const darAdmin = rol === ROLES.ADMIN;
@@ -83,7 +83,7 @@ export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConf
   );
 }
 
-export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
+export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
   const soloLectura = useSoloLectura();
   const [roleEditId, setRoleEditId] = useState(null);
   const [roleDraft, setRoleDraft] = useState('');
@@ -255,6 +255,12 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     setTogglingId(null);
   };
 
+  const onTogglePuedeAgregarPagos = async (id, puedeAgregarPagos) => {
+    setTogglingId(id);
+    await setUserPuedeAgregarPagos(id, puedeAgregarPagos);
+    setTogglingId(null);
+  };
+
   const onTogglePuedeCerrar = async (id, puedeCerrar) => {
     setTogglingId(id);
     await setUserPuedeCerrar(id, puedeCerrar);
@@ -297,9 +303,14 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     }
     if (u.role === ROLES.INFRAESTRUCTURA) {
       const veHistorial = u.puedeVerHistorial === true;
+      const agregaPagos = u.puedeAgregarPagos === true;
+      const activos = [veHistorial && 'Ve el historial', agregaPagos && 'Agrega pagos'].filter(Boolean);
       return {
-        resumen: veHistorial ? 'Ve el historial' : 'Sin permisos',
-        opciones: [{ clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) }],
+        resumen: activos.length ? activos.join(' · ') : 'Sin permisos',
+        opciones: [
+          { clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) },
+          { clave: 'pagos', etiqueta: 'Agregar pagos adicionales a técnicos', ayuda: 'Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.', marcado: agregaPagos, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeAgregarPagos(u.id, v) },
+        ],
         acciones: [],
       };
     }
@@ -589,6 +600,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     Ver el historial de órdenes
                   </label>
                   <p className="text-etiqueta text-muted-foreground ml-1">Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar.</p>
+                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
+                    <input type="checkbox" checked={newUser.puedeAgregarPagos} onChange={(e) => setNewUser({ ...newUser, puedeAgregarPagos: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
+                    Agregar pagos adicionales a técnicos
+                  </label>
+                  <p className="text-etiqueta text-muted-foreground ml-1">Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.</p>
                 </div>
               )}
 

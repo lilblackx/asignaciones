@@ -31,6 +31,14 @@ await base.collection('technicians').doc('REINEL BRAVO').set({ name: 'REINEL BRA
 console.log('OK  usuario infrahist / Infra1234 (con permiso de historial)');
 await pausa();
 
+// Una tercera cuenta de INFRAESTRUCTURA con el permiso de pagos adicionales (infrapagos / Infra1234): registra un monto y un motivo a un técnico; Finanzas lo suma a su próximo pago.
+const emailPagos = 'infrapagos@usuarios.seguimientons-f2026.internal';
+let uidPagos;
+try { uidPagos = (await auth.getUserByEmail(emailPagos)).uid; await auth.updateUser(uidPagos, { password: 'Infra1234' }); } catch { uidPagos = (await auth.createUser({ email: emailPagos, password: 'Infra1234', emailVerified: true })).uid; }
+await base.collection('users').doc(uidPagos).set({ username: 'infrapagos', nombre: 'Infra con pagos', role: 'INFRAESTRUCTURA', tecnicoAsociado: null, promotoraNombres: [], promotoraClaves: [], puedeCerrar: false, puedeAgregarPagos: true, disabled: false, createdAt: Date.now(), createdBy: 'seed-script' });
+console.log('OK  usuario infrapagos / Infra1234 (con permiso de pagos adicionales)');
+await pausa();
+
 const MIN = 60000;
 const DIA = 24 * 60 * MIN;
 const ahora = Date.now();
