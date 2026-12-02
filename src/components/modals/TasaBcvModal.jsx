@@ -10,6 +10,7 @@ import PieVersion from '../PieVersion';
 import Boton from '../Boton';
 import { TARJETA, TITULO_SECCION, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import Pestanas from '../Pestanas';
 import ResumenCifras from '../finanzas/ResumenCifras';
 
 // Convierte una tasa/monto (número) a los dígitos que representarían sus centavos,
@@ -88,33 +89,18 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={Coins} titulo="Tasa y pagos" onClose={onClose} enPagina={enPagina} />
 
-        <div className={`border-b border-border ${CENTRADO_AMPLIO}`}>
-        <div role="tablist" aria-label="Secciones de Tasa y pagos" className="flex">
-          {PESTANAS.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              id={`tab-${p.id}`}
-              aria-selected={pestana === p.id}
-              aria-controls={`panel-${p.id}`}
-              onClick={() => setPestana(p.id)}
-              className={`flex-1 lg:flex-none px-3 lg:px-5 py-3 text-sm font-bold border-b-2 -mb-px transition-colors ${pestana === p.id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
-              {p.etiqueta}
-            </button>
-          ))}
-        </div>
+        <div className={CENTRADO_AMPLIO}>
+          <Pestanas idBase="tasa" ariaLabel="Secciones de Tasa y pagos" opciones={PESTANAS} valor={pestana} onCambiar={setPestana} />
         </div>
 
         {pestana === 'formas' ? (
-          <div role="tabpanel" id="panel-formas" aria-labelledby="tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
+          <div role="tabpanel" id="tasa-panel-formas" aria-labelledby="tasa-tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
             <fieldset disabled={soloLectura} className="min-w-0">
               <FormasPagoEditor formasPago={formasPago} onGuardar={onGuardarFormasPago} />
             </fieldset>
           </div>
         ) : (
-          <div role="tabpanel" id="panel-tasa" aria-labelledby="tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
+          <div role="tabpanel" id="tasa-panel-tasa" aria-labelledby="tasa-tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
             {estaDesactualizada && (
               <Aviso nivel="atencion" compact>{dias === null ? 'Nunca se ha configurado la tasa.' : dias === 1 ? 'Tasa desactualizada: es de ayer.' : `Tasa desactualizada: tiene ${dias} días.`}</Aviso>
             )}

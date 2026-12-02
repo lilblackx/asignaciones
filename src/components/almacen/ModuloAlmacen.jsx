@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import EquiposAlmacen from './EquiposAlmacen';
 import MaterialesModal from '../modals/MaterialesModal';
+import Pestanas from '../Pestanas';
 import { ALMACEN_RECIBE_EQUIPOS } from '../../constants';
 
 const VISTAS = [['EQUIPOS', 'Equipos'], ['HISTORIAL', 'Historial'], ['MATERIALES', 'Materiales']];
@@ -13,11 +14,7 @@ export default function ModuloAlmacen({ materiales, ...equipos }) {
   return (
     <div className="w-full">
       <div className="px-4 sm:px-6 pt-2 max-w-[1400px] mx-auto w-full">
-        <div role="tablist" aria-label="Vistas de Almacén" className="flex border-b border-border">
-          {VISTAS.map(([id, nombre]) => (
-            <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} className={`flex-1 sm:flex-none h-11 px-2 sm:px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${vista === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}>{nombre}</button>
-          ))}
-        </div>
+        <Pestanas ariaLabel="Vistas de Almacén" opciones={VISTAS.map(([id, etiqueta]) => ({ id, etiqueta }))} valor={vista} onCambiar={setVista} />
       </div>
       {vista === 'MATERIALES' ? <MaterialesModal enPagina {...materiales} /> : (
         <div className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full">

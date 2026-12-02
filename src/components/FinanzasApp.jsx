@@ -38,6 +38,7 @@ import PagosClientes from './finanzas/PagosClientes';
 import TabuladorPrecios from './finanzas/TabuladorPrecios';
 import TabuladorAdicionales from './finanzas/TabuladorAdicionales';
 import Aviso from './Aviso';
+import Pestanas from './Pestanas';
 import { BOTON_ENCABEZADO } from './estilos';
 import Cargando from './Cargando';
 
@@ -211,23 +212,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
         )}
 
         <main className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3 text-sm">
-          <div className="flex items-end justify-between gap-4 border-b border-border">
-            <div role="tablist" aria-label="Secciones de Finanzas" className="flex w-full lg:w-auto">
-              {SECCIONES.map(({ id, nombre, corto }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={seccion === id}
-                  onClick={() => elegirSeccion(id)}
-                  className={`flex-1 lg:flex-none min-w-0 h-11 px-1 sm:px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${seccion === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}
-                >
-                  <span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{nombre}</span>
-                </button>
-              ))}
-            </div>
-            <div className="hidden lg:block pb-1.5"><TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} /></div>
-          </div>
+          <Pestanas ariaLabel="Secciones de Finanzas" opciones={SECCIONES.map(({ id, nombre, corto }) => ({ id, etiqueta: nombre, corto }))} valor={seccion} onCambiar={elegirSeccion} derecha={<div className="hidden lg:block pb-1.5"><TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} /></div>} />
 
           {/* En celular: la última actualización y el tamaño de letra comparten una fila (en PC la hora va en el encabezado y el tamaño junto a las pestañas). */}
           <div className="flex items-center justify-between gap-3 lg:hidden">

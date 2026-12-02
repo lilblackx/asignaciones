@@ -4,6 +4,7 @@ import { ROLES, etiquetaRol } from '../constants';
 import Aviso from './Aviso';
 import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Cargando from './Cargando';
+import Pestanas from './Pestanas';
 import EstadoVacio from './EstadoVacio';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
@@ -105,11 +106,7 @@ export default function CajaApp({ auth, onAbrirMenu }) {
             <Cargando variante="lista" texto="Cargando pagos en efectivo..." />
           ) : (
             <>
-              <div role="tablist" aria-label="Vistas de Caja" className="flex border-b border-border">
-                {VISTAS.map(([id, nombre]) => (
-                  <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} className={`flex-1 sm:flex-none h-11 px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${vista === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}>{nombre}</button>
-                ))}
-              </div>
+              <Pestanas ariaLabel="Vistas de Caja" opciones={VISTAS.map(([id, etiqueta]) => ({ id, etiqueta }))} valor={vista} onCambiar={setVista} />
 
               {vista === 'CAJA' && <ResumenCifras variante="tarjetas" items={cifras} elegida={filtro} onElegir={setFiltro} />}
 
