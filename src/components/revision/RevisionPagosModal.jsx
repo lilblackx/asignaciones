@@ -3,7 +3,7 @@ import { useRecibosDeCaja } from '../../hooks/useCaja';
 import { ALMACEN_RECIBE_EQUIPOS, CAJA_ACTIVA } from '../../constants';
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, RefreshCw, Search } from 'lucide-react';
+import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import SelectMenu from '../SelectMenu';
@@ -14,8 +14,6 @@ import DetalleOrdenModal from '../modals/DetalleOrdenModal';
 import FilaRevision from './FilaRevision';
 import RegistrarPagoOficinaModal from './RegistrarPagoOficinaModal';
 import ResumenCifras from '../finanzas/ResumenCifras';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
-import { BUSCADOR } from '../estilos';
 import { BOTON, CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
 import { DIAS_POR_PAGAR, corteTodaviaNoLlega, textoFechaCorte, SIN_TECNICO, agruparOrdenes, claveOrden, dolares, ordenesPagables, rangoDeLectura, rangoPagable, rangoPorRevisar } from '../../utils/finanzas';
 import { ESTADOS_REVISION, ETIQUETA_REVISION, aprobarPendientes, armarRevision, filtrarPorBusqueda, garantiasPorResolver, itemsParaRevisar, motivoSinAlmacen, motivoSinCaja, motivoSinPago, resumenRevision, revisar } from '../../utils/revisionPagos';
@@ -33,6 +31,7 @@ import Boton from '../Boton';
 import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 import { legible } from '../../utils/nombreTecnico';
+import Buscador from '../Buscador';
 
 // `enPagina`: el mismo contenido como página dentro del marco del administrador (sin ventana ni barra negra propia: el título y el menú los pone la pantalla que la contiene).
 // Revisión de órdenes (solo ADMIN): la barrera entre las órdenes y Finanzas. Aquí un administrador revisa lo que se va a pagar y solo lo que aprueba llega a Finanzas. Lo ya pagado no
@@ -227,11 +226,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
             )}
           />
 
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} autoComplete="off" className={BUSCADOR} />
-            <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-          </div>
+          <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" autoComplete="off" />
 
           {periodo === 'POR_REVISAR' && (
             <p role="status" className={`${TEXTO_SUAVE} max-sm:hidden rounded-campo border border-input bg-muted px-4 py-3`}>

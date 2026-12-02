@@ -1,21 +1,21 @@
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useState } from 'react';
-import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Search, Send, Unlock } from 'lucide-react';
+import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Send, Unlock } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
 import PieVersion from './PieVersion';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
 import Spinner from './Spinner';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR, TITULO_SECCION } from './estilos';
+import { TITULO_SECCION } from './estilos';
 import ChipFiltro from './Chip';
 import Boton from './Boton';
 import CorregirEnvioModal from './modals/CorregirEnvioModal';
 import Aviso from './Aviso';
 import EstadoVacio from './EstadoVacio';
 import { legible } from '../utils/nombreTecnico';
+import Buscador from './Buscador';
 
 const ETIQUETA_ESTADO = {
   SERIAL_NO_ENCONTRADO: 'Serial no existe',
@@ -396,18 +396,7 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
             </div>
 
             <div className="flex gap-2">
-              <label className="relative block flex-1 min-w-0">
-                <span className="sr-only">Buscar por código, cliente, serial o técnico</span>
-                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  placeholder="Código, cliente, serial o técnico"
-                  className={BUSCADOR}
-                />
-                <BotonLimpiarBusqueda valor={texto} onLimpiar={() => setTexto('')} />
-              </label>
+              <Buscador valor={texto} onCambiar={setTexto} etiqueta="Buscar por código, cliente, serial o técnico" placeholder="Código, cliente, serial o técnico" className="flex-1 min-w-0" />
               <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={(filtro !== 'TODOS' ? 1 : 0)} />
             </div>
             <Colapsable>{filtersOpen && (

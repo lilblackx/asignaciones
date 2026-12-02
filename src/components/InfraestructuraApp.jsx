@@ -1,9 +1,8 @@
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileText, Network, RefreshCw, Search, SearchX } from 'lucide-react';
+import { FileText, Network, RefreshCw, SearchX } from 'lucide-react';
 import { etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Colapsable from './Colapsable';
 import { useToast } from '../hooks/useToast';
 import { useTema } from '../hooks/useTema';
@@ -18,7 +17,6 @@ import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR } from './estilos';
 import Casilla from './Casilla';
 import Chip from './Chip';
 import Boton from './Boton';
@@ -31,6 +29,7 @@ import { usePagoAdicionalInfra } from '../hooks/usePagoAdicionalInfra';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { legible } from '../utils/nombreTecnico';
+import Buscador from './Buscador';
 
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const dato = (valor) => valor || '-';
@@ -176,18 +175,7 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
           ) : (
             <>
               <div className="flex gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Buscar por cliente, código, técnico o NAP"
-                    placeholder="Cliente, código o NAP"
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                    className={BUSCADOR}
-                  />
-                  <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-                </div>
+                <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por cliente, código, técnico o NAP" placeholder="Cliente, código o NAP" className="flex-1 min-w-0" />
                 <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={filtrosActivos} />
                 <BotonExportar
                   grande

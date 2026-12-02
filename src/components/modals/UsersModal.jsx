@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ban, Check, CheckCircle2, KeyRound, Pencil, Search, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
+import { Ban, Check, CheckCircle2, KeyRound, Pencil, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, ROLES, etiquetaRol } from '../../constants';
 import { errorNombresPromotora } from '../../utils/promotora';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
@@ -7,7 +7,6 @@ import { getPasswordPolicyError, PASSWORD_POLICY_HINT } from '../../utils/passwo
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import Casilla from '../Casilla';
 import SelectMenu from '../SelectMenu';
 
@@ -15,12 +14,13 @@ import Spinner from '../Spinner';
 import DialogoConfirmacion from './DialogoConfirmacion';
 
 import MenuPermisos from '../MenuPermisos';
-import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector } from '../estilos';
+import { CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector } from '../estilos';
 import Boton from '../Boton';
 import Chip from '../Chip';
 import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
 import Campo from '../Campo';
+import Buscador from '../Buscador';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -356,18 +356,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
             </div>
             <div className="p-3 space-y-3 border-b border-border">
             <div className="flex gap-2">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Buscar usuario"
-                  placeholder="Nombre o usuario..."
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  className={BUSCADOR}
-                />
-                <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-              </div>
+              <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar usuario" placeholder="Nombre o usuario..." className="flex-1 min-w-0" />
 
             </div>
             {/* Los filtros por rol siempre a la vista (antes estaban escondidos tras el botón Filtros). */}

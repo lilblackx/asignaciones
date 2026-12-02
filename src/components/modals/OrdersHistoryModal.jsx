@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import NombreTecnico from '../NombreTecnico';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, Search, SearchX } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, SearchX } from 'lucide-react';
 import DetalleOrdenModal from './DetalleOrdenModal';
 import { TIPOS_TRABAJO } from '../../constants';
 import { motivoCancelacion } from '../../utils/cancelacion';
@@ -17,10 +17,10 @@ import SelectMenu from '../SelectMenu';
 import PlantillaFinalModal from './PlantillaFinalModal';
 import Colapsable from '../Colapsable';
 import BotonExportar from '../BotonExportar';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
+import Buscador from '../Buscador';
 import BotonFiltros from '../BotonFiltros';
 import Chip from '../Chip';
-import { BUSCADOR, CAMPO_FECHA, SELECTOR } from '../estilos';
+import { CAMPO_FECHA, SELECTOR } from '../estilos';
 import { fallaVisible } from '../../utils/fallaVisible';
 import { oracion } from '../../utils/oracion';
 import EstadoVacio from '../EstadoVacio';
@@ -150,12 +150,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
 
         <div className={`px-6 py-4 shrink-0 bg-fondo border-b border-border space-y-3 ${CENTRADO_AMPLIO}`}>
           <div className="flex gap-2">
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-              <label htmlFor="history-search" className="sr-only">Buscar en el historial</label>
-              <input id="history-search" type="search" value={search} onChange={withReset(setSearch)} placeholder="Código, nombre o cédula..." title="Busca por código, nombre, cédula, dirección, teléfono o técnico" className={BUSCADOR} />
-              <BotonLimpiarBusqueda valor={search} onLimpiar={() => { setSearch(''); setPage(0); setExpandedKey(null); }} />
-            </div>
+            <Buscador id="history-search" valor={search} onCambiar={withResetValue(setSearch)} etiqueta="Buscar en el historial" placeholder="Código, nombre o cédula..." title="Busca por código, nombre, cédula, dirección, teléfono o técnico" className="flex-1 min-w-0" />
             <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={activeFiltersCount} />
           </div>
 

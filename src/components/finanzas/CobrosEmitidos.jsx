@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Search, SearchX } from 'lucide-react';
+import { AlertTriangle, SearchX } from 'lucide-react';
 import Segmentado from '../Segmentado';
 import { legible } from '../../utils/nombreTecnico';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import Boton from '../Boton';
 import CobroModal from '../modals/CobroModal';
 import PagoDelCliente from '../PagoDelCliente';
 import { pagoVisibleEnFinanzas } from '../../utils/pagoEnOrden';
-import { BUSCADOR } from '../estilos';
 import { TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { etiquetaRango } from '../../utils/periodoReporte';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import EstadoVacio from '../EstadoVacio';
 import Cargando from '../Cargando';
+import Buscador from '../Buscador';
 import { oracion } from '../../utils/oracion';
 import {
   ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, cobrosDelPeriodo, filtrarCobros, resumenCobros, textoDeCobro, tieneCambioDeMonto,
@@ -68,11 +67,7 @@ export default function CobrosEmitidos({ cobros, rango, tecnico, cargado, error 
       <p className={TEXTO_SUAVE}>Cada orden con cobro, y cada instalación, genera un cobro al finalizarse. Administración lo sube al portal de la empresa y lo marca como cargado; el cliente ve su factura y paga allá.</p>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative basis-full lg:basis-auto lg:flex-1 lg:min-w-72">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
-          <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-        </div>
+        <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" className="basis-full lg:basis-auto lg:flex-1 lg:min-w-72" />
         <Segmentado compacto ajustar ariaLabel="Estado del cobro" opciones={FILTROS_ESTADO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={estado} onCambiar={setEstado} />
         <Segmentado compacto ajustar ariaLabel="Tipo de orden" opciones={FILTROS_TIPO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
       </div>

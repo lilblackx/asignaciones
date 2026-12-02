@@ -1,18 +1,17 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, History, PackageCheck, Search, SearchX, UserRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, History, PackageCheck, SearchX, UserRound } from 'lucide-react';
 import Aviso from '../Aviso';
 import Boton from '../Boton';
 import Chip from '../Chip';
 import Cargando from '../Cargando';
 import EstadoVacio from '../EstadoVacio';
 import SelectMenu from '../SelectMenu';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import { FilaDeslizable } from '../BarraFiltros';
 import ResumenCifras from '../finanzas/ResumenCifras';
 import ConfirmModal from '../modals/ConfirmModal';
 import RecibirEquipoModal from '../modals/RecibirEquipoModal';
-import { BUSCADOR, CHEVRON_BARRA, CHIP, SELECTOR_BARRA } from '../estilos';
+import { CHEVRON_BARRA, CHIP, SELECTOR_BARRA } from '../estilos';
 import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaCubrir';
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useAhora } from '../../hooks/useAhora';
@@ -24,6 +23,7 @@ import { fechaISO } from '../../utils/calendario';
 import { diaDe } from '../../utils/totalesMes';
 import { legible } from '../../utils/nombreTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
+import Buscador from '../Buscador';
 
 const textoOrdenes = (n) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
 const CABECERA = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-3';
@@ -121,11 +121,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_16rem] gap-2">
-        <div className="relative min-w-0">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input type="search" aria-label="Buscar por código, cliente, cédula, serial o técnico" placeholder="Código, cliente o equipo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} autoComplete="off" className={BUSCADOR} />
-          <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-        </div>
+        <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula, serial o técnico" placeholder="Código, cliente o equipo" autoComplete="off" className="min-w-0" />
         <SelectMenu ariaLabel="Técnico" icon={UserRound} className={SELECTOR_BARRA} chevronClassName={CHEVRON_BARRA} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))]} />
       </div>
 

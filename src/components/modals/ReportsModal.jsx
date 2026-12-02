@@ -1,11 +1,11 @@
-import { BarChart, Search, X } from 'lucide-react';
+import { BarChart } from 'lucide-react';
 import ReportDetailsView from './reports/ReportDetailsView';
 import ArchivedSearchResults from './reports/ArchivedSearchResults';
 import ContenidoConPie from '../ContenidoConPie';
 import ReportsHistoryView from './reports/ReportsHistoryView';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
-import { BUSCADOR } from '../estilos';
+import Buscador from '../Buscador';
 
 export default function ReportsModal({
   reports,
@@ -58,14 +58,7 @@ export default function ReportsModal({
                 resumenHoy={resumenHoy}
                 buscador={(
                   // Busca entre las órdenes ya archivadas (en los cierres), no en la lista de hoy.
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-                    <label htmlFor="report-search" className="sr-only">Buscar una orden en los cierres</label>
-                    <input id="report-search" type="text" placeholder="Buscar una orden: código, nombre o cédula" className={BUSCADOR} value={reportSearchTerm} onChange={(e) => setReportSearchTerm(e.target.value)} />
-                    {reportSearchTerm && (
-                      <button type="button" onClick={() => setReportSearchTerm('')} aria-label="Limpiar búsqueda" className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-5 h-5" aria-hidden="true" /></button>
-                    )}
-                  </div>
+                  <Buscador id="report-search" valor={reportSearchTerm} onCambiar={setReportSearchTerm} etiqueta="Buscar una orden en los cierres" placeholder="Buscar una orden: código, nombre o cédula" />
                 )}
                 resultadosBusqueda={reportSearchTerm.trim() !== '' ? (
                   <ArchivedSearchResults

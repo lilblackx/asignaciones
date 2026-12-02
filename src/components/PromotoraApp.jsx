@@ -1,9 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownAZ, Building2, CalendarDays, ChevronDown, LayoutGrid, List, Megaphone, Search, SearchX, Tag } from 'lucide-react';
+import { ArrowDownAZ, Building2, CalendarDays, ChevronDown, LayoutGrid, List, Megaphone, SearchX, Tag } from 'lucide-react';
 import { ROLES, etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
 import ListaInstalaciones from './ListaInstalaciones';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import { useToast } from '../hooks/useToast';
 import { useTema } from '../hooks/useTema';
 import { useAhora } from '../hooks/useAhora';
@@ -32,11 +31,11 @@ import Spinner from './Spinner';
 import Segmentado from './Segmentado';
 import Colapsable from './Colapsable';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR } from './estilos';
 import Chip from './Chip';
 import Boton from './Boton';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
+import Buscador from './Buscador';
 
 const NuevaVentaModal = lazy(() => import('./modals/NuevaVentaModal'));
 const PlanesModal = lazy(() => import('./modals/PlanesModal'));
@@ -214,18 +213,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
           {verTodasInstalaciones && cargado && <TotalesMes mes={mes} meses={meses} onCambiarMes={setMes} totales={totales} error={errorTotales} />}
 
           <div className="flex gap-2">
-            <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label={verTodasInstalaciones ? 'Buscar por nombre, cédula, código o promotor' : 'Buscar por nombre, cédula o código'}
-                placeholder={verTodasInstalaciones ? 'Buscar nombre, cédula, código o promotor' : 'Buscar nombre, cédula o código'}
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                className={BUSCADOR}
-              />
-              <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-            </div>
+            <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta={verTodasInstalaciones ? 'Buscar por nombre, cédula, código o promotor' : 'Buscar por nombre, cédula o código'} placeholder={verTodasInstalaciones ? 'Buscar nombre, cédula, código o promotor' : 'Buscar nombre, cédula o código'} className="flex-1 min-w-0" />
             <BotonFiltros abierto={verFiltros} onClick={() => setVerFiltros((v) => !v)} cuenta={filtrosActivos} />
           </div>
 

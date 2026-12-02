@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Search, SearchX } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 import Segmentado from '../Segmentado';
 import { legible } from '../../utils/nombreTecnico';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
 import Boton from '../Boton';
 import SelectMenu from '../SelectMenu';
 import PagoRegistradoModal from '../modals/PagoRegistradoModal';
-import { BUSCADOR } from '../estilos';
 import { SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { etiquetaRango } from '../../utils/periodoReporte';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import EstadoVacio from '../EstadoVacio';
 import Cargando from '../Cargando';
+import Buscador from '../Buscador';
 import {
   CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, FILTROS_TIPO_PAGO, cifrasPagosClientes, filtrarPagosClientes, pagosClientesDelPeriodo, partesDePago, resumenPorForma, textoPago, tipoPagoFinanzas,
 } from '../../utils/pagoCliente';
@@ -74,11 +73,7 @@ export default function HistorialPagosClientes({ pagos, rango, tecnico, cargado,
       )}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="relative basis-full lg:basis-auto lg:flex-1 lg:min-w-72">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input type="search" aria-label="Buscar por código, cliente, cédula, técnico o referencia" placeholder="Código, cliente, cédula o referencia" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
-          <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-        </div>
+        <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula, técnico o referencia" placeholder="Código, cliente, cédula o referencia" className="basis-full lg:basis-auto lg:flex-1 lg:min-w-72" />
         <Segmentado compacto ajustar ariaLabel="Tipo de orden" opciones={FILTROS_TIPO_PAGO.map(({ valor, etiqueta }) => ({ id: valor, etiqueta }))} valor={tipo} onCambiar={setTipo} />
         <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex">
           <SelectMenu ariaLabel="Forma de pago" className={SELECTOR} value={forma} onChange={setForma} items={[{ value: '', label: 'Todas las formas' }, ...formas.map((f) => ({ value: f, label: f }))]} />

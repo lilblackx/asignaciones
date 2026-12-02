@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Banknote, Search, SearchX, UserRound } from 'lucide-react';
+import { Banknote, SearchX, UserRound } from 'lucide-react';
 import { ROLES, etiquetaRol } from '../constants';
 import Aviso from './Aviso';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Cargando from './Cargando';
 import Pestanas from './Pestanas';
 import EstadoVacio from './EstadoVacio';
@@ -15,7 +14,7 @@ import FilaCaja from './caja/FilaCaja';
 import HistorialCaja from './caja/HistorialCaja';
 import ConfirmModal from './modals/ConfirmModal';
 import RecibirEfectivoModal from './modals/RecibirEfectivoModal';
-import { BUSCADOR, CHEVRON_BARRA, SELECTOR_BARRA } from './estilos';
+import { CHEVRON_BARRA, SELECTOR_BARRA } from './estilos';
 import { useCaja } from '../hooks/useCaja';
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useTema } from '../hooks/useTema';
@@ -26,6 +25,7 @@ import { DIAS_DE_CAJA, filasDeCaja, recibidoDelRecibo, seccionesDeCaja, sumaEfec
 import { fechaISO } from '../utils/calendario';
 import { diaDe } from '../utils/totalesMes';
 import { legible } from '../utils/nombreTecnico';
+import Buscador from './Buscador';
 
 const ordenesTexto = (n) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
 const VISTAS = [['CAJA', 'Caja'], ['HISTORIAL', 'Historial']];
@@ -111,11 +111,7 @@ export default function CajaApp({ auth, onAbrirMenu }) {
               {vista === 'CAJA' && <ResumenCifras variante="tarjetas" items={cifras} elegida={filtro} onElegir={setFiltro} />}
 
               <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_16rem] gap-2">
-                <div className="relative min-w-0">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} autoComplete="off" className={BUSCADOR} />
-                  <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-                </div>
+                <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" autoComplete="off" className="min-w-0" />
                 <SelectMenu ariaLabel="Técnico" icon={UserRound} className={SELECTOR_BARRA} chevronClassName={CHEVRON_BARRA} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))]} />
               </div>
 

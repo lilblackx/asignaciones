@@ -195,6 +195,14 @@ check('ninguna pantalla pinta una casilla a mano: todas usan el componente Casil
   recorrer(raiz);
   return sueltas;
 })(), []);
+// El campo de búsqueda (lupa, campo y borrar) es un solo componente (Buscador): solo él dibuja la lupa y usa el botón de borrar de las búsquedas.
+check('ninguna pantalla arma su propio campo de búsqueda: todas usan el componente Buscador', (() => {
+  const raiz = new URL('../src/', import.meta.url);
+  const sueltas = [];
+  const recorrer = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const ruta = new URL(e.name + (e.isDirectory() ? '/' : ''), dir); if (e.isDirectory()) recorrer(ruta); else if (e.name.endsWith('.jsx') && !['Buscador.jsx', 'BotonLimpiarBusqueda.jsx', 'NapCoordenadasField.jsx'].includes(e.name) && /<Search className|<BotonLimpiarBusqueda/.test(readFileSync(ruta, 'utf8'))) sueltas.push(e.name); } };
+  recorrer(raiz);
+  return sueltas;
+})(), []);
 // Un dato (etiqueta y valor) y una sección son componentes únicos (Dato y Seccion): ninguna pantalla define los suyos. La excepción es MaterialesModal, cuyo "Dato" es una cifra grande en una tarjeta (va con las cifras).
 check('ninguna pantalla define su propio Dato ni su propia Seccion', (() => {
   const raiz = new URL('../src/', import.meta.url);

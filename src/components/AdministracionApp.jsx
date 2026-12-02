@@ -2,11 +2,10 @@ import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useConciliacionCobros } from '../hooks/useConciliacionCobros';
 import { TEXTO_ARREGLO } from '../utils/conciliarCobros';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Ban, Landmark, Search, SearchX } from 'lucide-react';
+import { AlertTriangle, Ban, Landmark, SearchX } from 'lucide-react';
 import { ROLES, etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
 import BotonFiltros from './BotonFiltros';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Aviso from './Aviso';
 import Boton from './Boton';
 import Chip from './Chip';
@@ -23,7 +22,6 @@ import CobroModal from './modals/CobroModal';
 import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import PagoDelCliente from './PagoDelCliente';
 import { pagoClienteDe } from '../utils/pagoEnOrden';
-import { BUSCADOR } from './estilos';
 import { SELECTOR } from './finanzas/estilos';
 import { useAhora } from '../hooks/useAhora';
 import { useNotifications } from '../hooks/useNotifications';
@@ -43,6 +41,7 @@ import { formatoMontoBs, textoMonto } from '../utils/cobro';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { oracion } from '../utils/oracion';
+import Buscador from './Buscador';
 
 const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
 const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
@@ -214,11 +213,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
               </div>
 
               <div className="flex gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
-                  <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-                </div>
+                <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" className="flex-1 min-w-0" />
                 <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={filtrosActivos} />
                 <BotonExportar
                   grande
