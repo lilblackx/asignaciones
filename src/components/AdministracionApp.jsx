@@ -62,9 +62,9 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   const soloLectura = useSoloLectura();
   const { firebaseUser, currentUserName, currentUser, role, handleLogout } = auth;
   const esAdministracion = role === ROLES.ADMINISTRACION;
-  // Solo el ADMIN corrige el pago que registró el técnico: él necesita las cuentas de la empresa para el formulario.
-  const esAdmin = role === ROLES.ADMIN;
-  const { formasPago } = useFormasPago(esAdmin ? firebaseUser : null);
+  // El ADMIN y ADMINISTRACION corrigen el pago que registró el técnico: necesitan las cuentas de la empresa para el formulario.
+  const puedeCorregirPago = role === ROLES.ADMIN || role === ROLES.ADMINISTRACION;
+  const { formasPago } = useFormasPago(puedeCorregirPago ? firebaseUser : null);
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
   const notifications = useNotifications(esAdministracion ? currentUser : null);
@@ -312,7 +312,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
             cobro={cobroAbierto}
             onTrabajar={trabajar}
             onVerPlantilla={verPlantilla}
-            correccion={esAdmin ? { cuentasEmpresa: normalizarFormasPago(formasPago), onCorregir: corregirPago } : null}
+            correccion={puedeCorregirPago ? { cuentasEmpresa: normalizarFormasPago(formasPago), onCorregir: corregirPago } : null}
             onClose={() => setAbierto(null)}
           />
         )}

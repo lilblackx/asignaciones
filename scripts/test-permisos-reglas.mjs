@@ -74,6 +74,7 @@ const SEMILLA = {
   'technicianLog/l1': { tecnico: 'OTRO' },
   'actividadTecnicos/OTRO': { tecnico: 'OTRO' },
   'tickets/neutra': orden(),
+  'tickets/con-historial': orden({ historialEdiciones: [{ en: 1 }] }),
   'tickets/borrable': orden(),
   'tickets/venta-propia': orden({ tipoTrabajo: 'INSTALACIÓN', promotoraClave: 'propia' }),
   'tickets/venta-ajena': orden({ tipoTrabajo: 'INSTALACIÓN', promotoraClave: 'ajena' }),
@@ -183,6 +184,8 @@ if (reglasAnteriores) {
     SEMILLA[`pagosOrdenes/${id}`] = { tecnico: 'PROPIO', tipoTrabajo: 'MUDANZA', tipoVisita: '', registradoEn: 1, pago: null };
   }
 }
+// El cobro cuyo pago corrige el ADMIN o ADMINISTRACION (con ya un pago copiado).
+SEMILLA['cobrosClientes/corrige'] = cobro({ ticketId: 'corrige', tecnico: 'OTRO', pagoCliente: pagoCopiado('antes') });
 for (const entorno of [testEnv, entornoAnterior].filter(Boolean)) {
   activo = entorno;
   await entorno.clearFirestore();
@@ -327,7 +330,11 @@ function testigosDeEscrituras() {
       b.update(d('descuentosTecnicos/de4'), { aplicado: 0 });
     }, ['pagosTecnicos/pgA', 'ordenesPagadas/oA', 'revisionPagos/rvA', 'adelantosTecnicos/ad4', 'ajustesTecnicos/aj4', 'pagosAdicionales/pa4', 'descuentosTecnicos/de4']),
 
-    // --- Administración: corregir el pago de una orden ---
+    // --- Administración: corregir el pago de una orden (el documento de pago, su copia en el cobro y su copia en la orden) ---
+    escribe('corrige la copia del pago en el cobro', 'cobrosClientes/corrige', ['cobros.administrar'], (ctx, p) => doc(ctx, 'cobrosClientes/corrige').update({ pagoCliente: pagoCopiado(p.username), actualizadoEn: 2, historial: [{ en: 1 }, { en: 2 }] })),
+    // La oficina (ADMIN y USUARIO) edita la orden entera; ADMINISTRACION solo la copia del pago y su historial.
+    escribe('corrige la copia del pago en la orden', 'tickets/neutra', ['ordenes.editar', 'cobros.administrar'], (ctx, p) => doc(ctx, 'tickets/neutra').update({ pagoCliente: { tipo: 'PAGO', corregidoPor: p.username }, historialEdiciones: [{ en: 1 }] })),
+    escribe('ADMINISTRACION no puede quitar el historial de una orden', 'tickets/con-historial', ['ordenes.editar'], (ctx) => doc(ctx, 'tickets/con-historial').update({ pagoCliente: { tipo: 'PAGO' }, historialEdiciones: [] })),
     escribe('corrige el pago de una orden', 'pagosOrdenes/corrige', ['cobros.administrar'], (ctx) => {
       const antes = SEMILLA['pagosOrdenes/corrige'];
       return doc(ctx, 'pagosOrdenes/corrige').set({ ...antes, notaAdministracion: 'x', actualizadoEn: AHORA + 1, historial: [...antes.historial, { ...antes.historial[0], en: AHORA + 1 }] });
