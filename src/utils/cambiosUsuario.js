@@ -1,6 +1,7 @@
 // Qué campos del perfil cambia cada acción de la pantalla Usuarios. Lo comparten la app (en el emulador, que no tiene Worker) y el Worker (en producción), para que las dos
 // vías hagan exactamente lo mismo y una sola prueba cubra a ambas. No toca nada: recibe el perfil actual y devuelve los campos nuevos, o el motivo por el que no se puede.
 import { parseNombresPromotora } from './promotora.js';
+import { permisosDe } from './permisos.js';
 
 // Mantener igual que ROLES de src/constants.js y ROLES_VALIDOS del Worker (lo comprueba `npm run test:usuariosworker`).
 export const ROLES_ASIGNABLES = ['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA', 'ADMIN_LECTURA'];
@@ -58,6 +59,15 @@ export function cambiosDeUsuario(accion, datos, perfil) {
   }
 
   return error('Acción desconocida.');
+}
+
+// Los permisos del perfil (campo `permisos`) se guardan junto a cada cambio de la cuenta, para que nunca queden atrasados respecto al rol y las casillas. Devuelve `campos` con `permisos`
+// añadido si lo que ya había guardado en el perfil no es lo que resulta de aplicar el cambio (o no había nada).
+export function conPermisos(perfil, campos) {
+  const permisos = permisosDe({ ...perfil, ...campos });
+  const guardados = Array.isArray(perfil?.permisos) ? perfil.permisos : null;
+  const iguales = guardados && guardados.length === permisos.length && guardados.every((p, i) => p === permisos[i]);
+  return iguales ? campos : { ...campos, permisos };
 }
 
 // Un cambio que deja al sistema sin administradores activos. `perfil`: la cuenta que cambia; `campos`: lo que se le escribiría.

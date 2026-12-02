@@ -6,7 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { SignJWT, exportJWK, exportPKCS8, generateKeyPair } from '../cf-worker/node_modules/jose/dist/browser/index.js';
 import worker from '../cf-worker/src/index.js';
-import { ACCIONES_USUARIO, ROLES_ASIGNABLES, cambiosDeUsuario, quitaUnAdministrador } from '../src/utils/cambiosUsuario.js';
+import { ACCIONES_USUARIO, ROLES_ASIGNABLES, cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../src/utils/cambiosUsuario.js';
+import { PLANTILLAS, permisosDe } from '../src/utils/permisos.js';
 import { parseNombresPromotora } from '../src/utils/promotora.js';
 
 let failures = 0;
@@ -195,7 +196,7 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: '
 check('cambiar el rol responde 200 y hace un solo commit con el perfil y su anotación', [r.status, commits.length, commits[0]?.length], [200, 1, 2]);
 const [perfilEsc, notaEsc] = commits[0] || [];
 check('solo se escriben los campos del cambio, con la versión leída como condición', [perfilEsc?.updateMask.fieldPaths, perfilEsc?.currentDocument, perfilEsc?.update.name], [
-  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
+  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'permisos'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
 ]);
 check('los valores escritos son los del cambio', [campo(perfilEsc, 'role'), campo(perfilEsc, 'puedeCerrar'), campo(perfilEsc, 'tecnicoAsociado')], [{ stringValue: 'ALMACEN' }, { booleanValue: false }, { nullValue: null }]);
 const nota = notaEsc ? auditoria(notaEsc) : {};
@@ -212,10 +213,33 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: '
 check('pasar a Ventas guarda nombres, claves y "ver todas"', [r.status, campo(commits[0][0], 'promotoraNombres').arrayValue.values.map((v) => v.stringValue), campo(commits[0][0], 'promotoraClaves').arrayValue.values.map((v) => v.stringValue), campo(commits[0][0], 'verTodasInstalaciones')], [200, ['Sariana', 'Alexis Añez'], ['sariana', 'alexis anez'], { booleanValue: true }]);
 reiniciar();
 r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'puedeCerrar', valor: false });
-check('quitar «Realizar cierres» escribe solo esa casilla', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['puedeCerrar']]);
+check('quitar «Realizar cierres» escribe esa casilla y actualiza los permisos', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['puedeCerrar', 'permisos']]);
 reiniciar();
 r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'deshabilitar', disabled: true });
-check('deshabilitar a un técnico escribe solo "disabled"', [r.status, commits[0]?.[0].updateMask.fieldPaths, campo(commits[0][0], 'disabled')], [200, ['disabled'], { booleanValue: true }]);
+check('deshabilitar a un técnico escribe "disabled" (y sus permisos, que aún no tenía guardados)', [r.status, commits[0]?.[0].updateMask.fieldPaths, campo(commits[0][0], 'disabled')], [200, ['disabled', 'permisos'], { booleanValue: true }]);
+
+// Los permisos del perfil se actualizan con cada cambio (campo `permisos`, calculado con el catálogo), sin tocar la anotación del cambio.
+const listaGuardada = (escritura) => escritura.update.fields.permisos?.arrayValue.values?.map((v) => v.stringValue) ?? [];
+reiniciar();
+r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: 'ALMACEN' });
+check('al cambiar de rol se guardan los permisos del rol nuevo', [r.status, listaGuardada(commits[0][0])], [200, [...PLANTILLAS.ALMACEN].sort()]);
+check('la anotación del cambio no lleva los permisos', Object.keys(commits[0][1].update.fields.despues.mapValue.fields).includes('permisos'), false);
+reiniciar(); perfiles['usuario-1'].puedeCerrar = false;
+r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'puedeCerrar', valor: true });
+check('dar «Realizar cierres» a un Usuario agrega los permisos de cierre', [r.status, ['cierres.ejecutar', 'cierres.ver'].every((p) => listaGuardada(commits[0][0]).includes(p))], [200, true]);
+reiniciar(); perfiles['tecnico-1'].permisos = [];
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'deshabilitar', disabled: true });
+check('si los permisos guardados ya son los correctos, no se vuelven a escribir', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['disabled']]);
+reiniciar(); perfiles['tecnico-1'].permisos = ['cierres.ver'];
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'Daniel' });
+check('si los guardados están atrasados, se corrigen con cualquier cambio', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['nombre', 'permisos']]);
+check('conPermisos devuelve los mismos campos si nada cambia y agrega la lista si falta o está atrasada', [
+  conPermisos({ role: 'ALMACEN', permisos: [...PLANTILLAS.ALMACEN].sort() }, { nombre: 'x' }),
+  Object.keys(conPermisos({ role: 'ALMACEN' }, { nombre: 'x' })), Object.keys(conPermisos({ role: 'ALMACEN', permisos: ['otro'] }, { nombre: 'x' })),
+], [{ nombre: 'x' }, ['nombre', 'permisos'], ['nombre', 'permisos']]);
+check('los permisos del alta y del cambio salen del mismo catálogo', [
+  permisosDe({ username: 'a', role: 'USUARIO', puedeCerrar: true }).includes('cierres.ejecutar'), permisosDe({ username: 'a', role: 'USUARIO' }).includes('cierres.ejecutar'),
+], [true, false]);
 
 // El último administrador
 reiniciar(); delete perfiles['admin-2'];
@@ -257,6 +281,7 @@ check('si el historial falla, la clave se cambia igual', r.status, 200);
 reiniciar();
 r = await llamar('/admin/create-user', 'admin-1', { email: 'nuevo@ns.test', password: 'Clave1234', username: 'nuevo', nombre: 'Nuevo Usuario', role: 'ALMACEN' });
 check('el alta responde 200, crea la cuenta y anota el alta', [r.status, cuentasCreadas, commits.length, commits[1] && auditoria(commits[1][0]).accion], [200, 1, 2, 'alta']);
+check('el alta guarda los permisos del rol', listaGuardada(commits[0][0]), [...PLANTILLAS.ALMACEN].sort());
 reiniciar(); let falla = 0; fallaCommit = (escrituras) => (escrituras[0].update.name.includes('/auditoriaUsuarios/') && ++falla ? 'INTERNAL' : null);
 r = await llamar('/admin/create-user', 'admin-1', { email: 'nuevo@ns.test', password: 'Clave1234', username: 'nuevo', nombre: 'Nuevo Usuario', role: 'ALMACEN' });
 check('si el historial falla, el alta se hace igual', [r.status, commits.length], [200, 1]);

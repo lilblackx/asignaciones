@@ -4,7 +4,8 @@ import { manejarConsultaCliente, RUTA_CONSULTA } from './consulta-cliente.js';
 import { liberarEquipoInventario, listarTecnicosInventario, manejarInventario, reenviarNotificacion, reintentarPendientes } from './inventario.js';
 import { USUARIOS_INVENTARIO } from '../../src/utils/accesoInventario.js';
 import { inicioDeSesionVigente } from '../../src/utils/sesion.js';
-import { ACCIONES_USUARIO, cambiosDeUsuario, quitaUnAdministrador } from '../../src/utils/cambiosUsuario.js';
+import { ACCIONES_USUARIO, cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../../src/utils/cambiosUsuario.js';
+import { permisosDe } from '../../src/utils/permisos.js';
 import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
@@ -300,6 +301,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
       verTodasInstalaciones: { booleanValue: veTodas },
       puedeCrearVentas: { booleanValue: role === 'PROMOTORA' && puedeCrearVentas === true },
       puedeVerHistorial: { booleanValue: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true },
+      permisos: valorFirestore(permisosDe({ username, role, puedeCerrar: role === 'USUARIO' && puedeCerrar === true, verTodasInstalaciones: veTodas, puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true, puedeVerHistorial: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true })),
       disabled: { booleanValue: false },
       createdAt: { integerValue: String(Date.now()) },
       createdBy: { stringValue: String(createdBy || '') },
@@ -385,9 +387,12 @@ async function handleUpdateUser(request, env, headers, callerUid) {
     const objetivo = await getUserDoc(env, accessToken, targetUserId);
     if (!objetivo) return new Response('Usuario no encontrado.', { status: 404, headers });
 
-    const perfil = { role: valorPlano(objetivo.fields?.role), disabled: valorPlano(objetivo.fields?.disabled) === true };
+    const perfil = Object.fromEntries(['role', 'username', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'permisos'].map((k) => [k, valorPlano(objetivo.fields?.[k])]));
+    perfil.disabled = valorPlano(objetivo.fields?.disabled) === true;
     const { campos, error } = cambiosDeUsuario(accion, datos, perfil);
     if (error) return new Response(error, { status: 400, headers });
+    // Los permisos del perfil se actualizan con el cambio; en el historial solo va lo que pidió el administrador.
+    const camposConPermisos = conPermisos(perfil, campos);
 
     if (quitaUnAdministrador(perfil, campos)) {
       const administradores = await runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: 'ADMIN' });
@@ -399,8 +404,8 @@ async function handleUpdateUser(request, env, headers, callerUid) {
     try {
       await commitFirestore(env, accessToken, [
         {
-          update: { name: objetivo.name, fields: Object.fromEntries(Object.entries(campos).map(([k, v]) => [k, valorFirestore(v)])) },
-          updateMask: { fieldPaths: Object.keys(campos) },
+          update: { name: objetivo.name, fields: Object.fromEntries(Object.entries(camposConPermisos).map(([k, v]) => [k, valorFirestore(v)])) },
+          updateMask: { fieldPaths: Object.keys(camposConPermisos) },
           // Si otro administrador cambió esta cuenta mientras tanto, no se pisa su cambio.
           currentDocument: objetivo.updateTime ? { updateTime: objetivo.updateTime } : { exists: true },
         },

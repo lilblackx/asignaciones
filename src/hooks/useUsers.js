@@ -6,7 +6,8 @@ import { onSnapshot, setDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { db, appId, firebaseConfig, NOTIFY_WORKER_URL } from '../lib/firebase';
 import { usernameToAuthEmail, normalizeUsername } from '../utils/authEmail';
 import { parseNombresPromotora } from '../utils/promotora';
-import { cambiosDeUsuario, quitaUnAdministrador } from '../utils/cambiosUsuario';
+import { cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../utils/cambiosUsuario';
+import { permisosDe } from '../utils/permisos';
 
 const SECONDARY_APP_NAME = 'user-admin-secondary';
 const USA_EMULADORES = import.meta.env.VITE_USE_EMULATORS === 'true';
@@ -95,6 +96,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
       const uid = await createAuthAccount(usernameToAuthEmail(username), clave);
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), {
         ...perfil,
+        permisos: permisosDe(perfil),
         disabled: false,
         createdAt: Date.now(),
         createdBy
@@ -142,7 +144,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
       return false;
     }
     try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), campos);
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), conPermisos(perfil, campos));
       return true;
     } catch {
       setToastMsg({ type: 'error', text: errorPorDefecto });

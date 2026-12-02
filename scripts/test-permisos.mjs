@@ -82,8 +82,9 @@ check('Infraestructura con historial = infra.historial', difieren((p) => p.role 
 check('subir un comprobante desde la oficina sigue siendo de ADMIN y ADMINISTRACION', storage.includes("&& (perfilDe(request.auth.uid).role in ['ADMIN', 'ADMINISTRACION']"), true);
 check('subir comprobantes desde la oficina = cobros.administrar', difieren((p) => p.role === 'ADMIN' || p.role === 'ADMINISTRACION', 'cobros.administrar'), []);
 
-// --- Todavía no lo usa nadie: este paso no puede cambiar el comportamiento de la app ---
-check('nada de la app ni de los Workers importa el catálogo todavía', [app, auth, inventario, tomodat, avisos].some((t) => /utils\/permisos(\.js)?'/.test(t)), false);
+// --- Todavía ninguna decisión de acceso usa el catálogo: solo se calculan y guardan los permisos al crear o cambiar una cuenta (cambiosUsuario.js, el Worker y la app en el emulador). Este paso no cambia lo que nadie puede hacer ---
+check('las pantallas, el inicio de sesión y los demás Workers no importan el catálogo', [app, auth, inventario, tomodat, promotora].some((t) => /utils\/permisos(\.js)?'/.test(t)), false);
+check('el Worker de avisos solo usa permisosDe (guardar la lista), nunca puede() para decidir', [/import \{ permisosDe \} from '\.\.\/\.\.\/src\/utils\/permisos\.js'/.test(avisos), /\bpuede\(/.test(avisos)], [true, false]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');
