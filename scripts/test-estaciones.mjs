@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { explicarFalloPush } from '../src/utils/fallosPush.js';
 import {
-  EN_LINEA_MS, UMBRALES, USUARIOS_ESTACIONES, alertasDe, anomaliaDe, armarReporte, avisosDePantalla, crearMedidor, describirEquipo, desfaseReloj, enLinea, haceCuanto,
+  DESCONEXION_LARGA_MS, EN_LINEA_MS, UMBRALES, USUARIOS_ESTACIONES, alertasDe, anomaliaDe, armarReporte, avisosDePantalla, crearMedidor, describirEquipo, desfaseReloj, enLinea, haceCuanto,
   ordenarEstaciones, principales, veEstaciones,
 } from '../src/utils/estaciones.js';
 
@@ -30,6 +30,56 @@ function check(name, actual, esperado) {
   check('el último error de la app, limpio', [v.erroresApp, m.ultimoError()], [1, 'Algo falló']);
   check('al reportar se corta la ventana y empieza otra; el total de la sesión sigue', [m.cortar().lecturas, m.ventana().lecturas, m.totales().lecturas, m.activos()], [72, 0, 72, 1]);
   check('lo de los últimos 5 minutos', [m.recientes(60 * 1000), m.recientes(6 * 60 * 1000), m.ultimos5(60 * 1000).escrituras], [72, 0, 3]);
+}
+
+// --- Relecturas que Firestore cobra y el navegador no ve (ver DESCONEXION_LARGA_MS) ---
+{
+  const MIN = 60 * 1000;
+  const T0 = 1000 * MIN;
+  const lecturasDe = (m) => { const v = m.ventana(); return [v.lecturas, v.porColeccion]; };
+
+  // Abrir la app a los pocos minutos: Firestore reanuda y solo cobra lo que cambió (el medidor ya lo contaba bien).
+  let m = crearMedidor();
+  m.abrirEscuchador(1, 'tickets', T0, false);
+  m.leyoDelServidor(1, 'tickets', 3, 400, T0);
+  check('apertura reciente: solo cuenta los cambios', lecturasDe(m), [3, { tickets: 3 }]);
+
+  // Abrir la página tras más de 30 minutos: el escuchador se cobra entero aunque el navegador solo vea 3 cambios.
+  m = crearMedidor();
+  m.abrirEscuchador(1, 'tickets', T0, true);
+  m.leyoDelServidor(1, 'tickets', 3, 400, T0);
+  check('apertura tras más de 30 minutos: cuenta el resto como releído', lecturasDe(m), [400, { tickets: 3, 'tickets (releída)': 397 }]);
+  m.leyoDelServidor(1, 'tickets', 1, 401, T0 + MIN);
+  check('solo la primera lectura se cobra entera: después, cada cambio es un cambio', lecturasDe(m), [401, { tickets: 4, 'tickets (releída)': 397 }]);
+
+  // Una colección que ya tiene un escuchador abierto no se cobra entera por abrir otro (está al día).
+  m = crearMedidor();
+  m.abrirEscuchador(1, 'cobrosClientes', T0, false); m.leyoDelServidor(1, 'cobrosClientes', 10, 10, T0);
+  m.abrirEscuchador(2, 'cobrosClientes', T0 + 40 * MIN, false); m.leyoDelServidor(2, 'cobrosClientes', 0, 16, T0 + 40 * MIN);
+  check('otro escuchador de una colección que sigue activa: sin relectura', lecturasDe(m), [11, { cobrosClientes: 11 }]);
+
+  // Cerrar un módulo y volver a abrirlo: dentro de 30 minutos es barato; pasado ese tiempo se cobra entero.
+  m = crearMedidor();
+  m.abrirEscuchador(1, 'planes', T0, false); m.leyoDelServidor(1, 'planes', 2, 2, T0); m.cerrarEscuchador(1, T0 + MIN);
+  m.abrirEscuchador(2, 'planes', T0 + 20 * MIN, false); m.leyoDelServidor(2, 'planes', 0, 2, T0 + 20 * MIN);
+  check('volver a abrir a los 20 minutos: solo cuenta lo que cambió (una consulta sin cambios, una)', lecturasDe(m), [3, { planes: 3 }]);
+  m.cerrarEscuchador(2, T0 + 21 * MIN);
+  m.abrirEscuchador(3, 'planes', T0 + 60 * MIN, false); m.leyoDelServidor(3, 'planes', 0, 2, T0 + 60 * MIN);
+  check('volver a abrir a los 39 minutos de cerrarlo: Firestore lo cobra entero', lecturasDe(m), [5, { planes: 4, 'planes (releída)': 1 }]);
+
+  // Volver de una desconexión larga: se vuelve a leer todo lo que estaba abierto.
+  m = crearMedidor();
+  m.abrirEscuchador(1, 'tickets', T0, false); m.leyoDelServidor(1, 'tickets', 19, 19, T0);
+  m.abrirEscuchador(2, 'users', T0, false); m.leyoDelServidor(2, 'users', 31, 31, T0);
+  m.abrirEscuchador(3, 'planes', T0, false);
+  m.cerrarEscuchador(2, T0 + MIN);
+  check('volver de una desconexión larga: suma el tamaño de cada escuchador abierto', [m.volvioDeDesconexionLarga(T0 + 90 * MIN), lecturasDe(m)], [19, [69, { tickets: 19, users: 31, 'tickets (releída)': 19 }]]);
+
+  check('el umbral es de 30 minutos', DESCONEXION_LARGA_MS, 30 * MIN);
+
+  // El envoltorio lo usa para todos los escuchadores y los cierra al cancelar.
+  const fuente = readFileSync(fileURLToPath(new URL('../src/lib/medidorFirestore.js', import.meta.url)), 'utf8');
+  check('onSnapshot abre, mide y cierra su escuchador en el medidor', [fuente.includes('medidor.abrirEscuchador('), fuente.includes('medidor.leyoDelServidor('), fuente.includes('medidor.cerrarEscuchador(')], [true, true, true]);
 }
 
 // --- Alertas ---

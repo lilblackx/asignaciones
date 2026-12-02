@@ -40,6 +40,14 @@ const MAX_CODIGOS = 6;
 const CUBO_MS = 10 * 1000;
 const sumarEn = (mapa, clave, n) => { mapa[clave] = (mapa[clave] || 0) + n; };
 
+// Firestore factura un escuchador que se reanuda solo por lo que cambió, pero si estuvo desconectado más de 30 minutos lo vuelve a cobrar entero
+// (como una consulta nueva), y el navegador no lo nota: ve los mismos documentos y avisa de 0 cambios. Por eso el medidor estima esas relecturas:
+// al abrir un escuchador de una colección que no tuvo ninguno activo en más de 30 minutos (o al abrir la página tras ese tiempo) y al volver de una
+// desconexión larga (equipo dormido, pestaña congelada, sin red). Van aparte en el reporte, como "<colección> (releída)": son una ESTIMACIÓN, y el
+// total de Google (estadoFirestore) es el que manda.
+export const DESCONEXION_LARGA_MS = 30 * 60 * 1000;
+export const sufijoReleida = ' (releída)';
+
 // Cuenta lo que hace la sesión con Firestore: el total de la sesión, lo que va desde el último reporte (la "ventana") y los últimos minutos
 // (para notar un pico sin esperar al reporte). `ahora` va por parámetro para poder probarlo.
 export function crearMedidor() {
@@ -48,6 +56,8 @@ export function crearMedidor() {
   let cubos = []; // [{ t, serie: { lecturas, ... } }] de 10 s
   let activos = 0;
   let ultimoError = '';
+  const escuchadores = new Map(); // id -> { coleccion, n, completa, primera }: el tamaño de cada escuchador abierto y si su primera lectura se cobra entera
+  const finPorColeccion = new Map(); // colección -> cuándo se cerró su último escuchador
 
   const anotar = (serie, n, ahora) => {
     if (!(n > 0)) return;
@@ -84,6 +94,41 @@ export function crearMedidor() {
     },
     suscrito(ahora) { activos++; anotar('suscripciones', 1, ahora); },
     desuscrito() { activos = Math.max(0, activos - 1); },
+    // Un escuchador nuevo de `coleccion`. `aperturaLarga`: la página se abrió tras más de 30 minutos sin actividad (lo guardado en el navegador ya venció para Firestore).
+    abrirEscuchador(id, coleccion, ahora, aperturaLarga = false) {
+      const hayAbierto = [...escuchadores.values()].some((e) => e.coleccion === coleccion);
+      const fin = finPorColeccion.get(coleccion);
+      const completa = hayAbierto ? false : fin === undefined ? Boolean(aperturaLarga) : ahora - fin > DESCONEXION_LARGA_MS;
+      escuchadores.set(id, { coleccion, n: 0, completa, primera: true });
+    },
+    cerrarEscuchador(id, ahora) {
+      const e = escuchadores.get(id);
+      if (!e) return;
+      escuchadores.delete(id);
+      finPorColeccion.set(e.coleccion, ahora);
+    },
+    // Una lectura del servidor del escuchador `id`: `cambios` son los documentos que cambiaron respecto a lo que el navegador ya tenía y `tamano` los que trae ahora.
+    // Cuenta los cambios (como siempre; una consulta vacía, uno) y, si es la primera de un escuchador que Firestore vuelve a cobrar entero, el resto como releído.
+    leyoDelServidor(id, coleccion, cambios, tamano, ahora) {
+      const e = escuchadores.get(id);
+      const contadas = cambios || (!e || e.primera ? 1 : 0);
+      this.sumar(coleccion, contadas, ahora);
+      if (!e) return;
+      if (e.primera && e.completa && tamano > contadas) this.sumarReleidas(coleccion, tamano - contadas, ahora);
+      e.n = tamano;
+      e.primera = false;
+    },
+    sumarReleidas(coleccion, n, ahora) {
+      if (!(n > 0)) return;
+      anotar('lecturas', n, ahora);
+      sumarEn(ventana.porColeccion, coleccion + sufijoReleida, n);
+    },
+    // Volvió de una desconexión larga: todos los escuchadores abiertos se leen enteros otra vez. Devuelve cuántas lecturas estimó.
+    volvioDeDesconexionLarga(ahora) {
+      let suma = 0;
+      for (const e of escuchadores.values()) { this.sumarReleidas(e.coleccion, e.n, ahora); suma += e.n; }
+      return suma;
+    },
     errorApp(mensaje, ahora) {
       anotar('erroresApp', 1, ahora);
       ultimoError = String(mensaje || 'Error sin mensaje').replace(/\s+/g, ' ').trim().slice(0, 200);
