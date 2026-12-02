@@ -79,6 +79,8 @@ const SEMILLA = {
   'tickets/inst-final': orden({ tipoTrabajo: 'INSTALACIÓN', estado: 'FINALIZADO', promotoraClave: 'ajena' }),
   // Una orden finalizada a la que le falta su cobro: lo que Administración completa desde su pantalla.
   'tickets/falta-cobro': orden({ estado: 'FINALIZADO', tecnico: 'NADIE' }),
+  // El contador que numera las órdenes (lo suben ADMIN y USUARIO al crear o asignar).
+  'counters/c1': { ultimo: 5, actualizadoEn: 1 },
   'planes/p1': { nombre: 'P1' },
   'planes/plan-venta': { nombre: 'Plan' },
   'bloqueosOrden/b0': { por: 'otro', venceEn: 0 },
@@ -248,6 +250,11 @@ const testigos = [
   crea('registra el pago de una orden a nombre del técnico', 'pagosOrdenes', ['pagosCliente.registrarPorTecnico'], (p, id) => armarPagoPendiente(
     { id, codigo: 'X1', nombre: 'Cliente', cedula: '12345678', telefono: '0414-1234567', tipoTrabajo: 'AVERÍA', falla: 'LOS', tipoVisita: '', tecnico: 'OTRO', estado: 'FINALIZADO' },
     { nota: 'El técnico no está' }, { por: p.username, ahora: AHORA, aNombreDelTecnico: true })),
+  // Numerar las órdenes y avisar a Finanzas de una orden pagada que cambió son parte de ordenes.editar (ver su descripción en el catálogo).
+  { nombre: 'todos: leen el contador de órdenes', esperado: () => true, op: (ctx) => doc(ctx, 'counters/c1').get() },
+  { nombre: 'numera una orden (crea el contador)', esperado: alguno('ordenes.editar'), op: (ctx) => doc(ctx, 'counters/nuevo').set({ ultimo: 1, actualizadoEn: AHORA }), limpiaDe: () => borrar('counters', 'nuevo') },
+  escribe('numera una orden (sube el contador)', 'counters/c1', ['ordenes.editar'], (ctx) => doc(ctx, 'counters/c1').update({ ultimo: 6, actualizadoEn: AHORA })),
+  { nombre: 'avisa a Finanzas que cambió una orden pagada', esperado: alguno('ordenes.editar'), op: (ctx, p) => doc(ctx, 'avisosOrdenPagada/nuevo').set({ ticketId: 't1', clave: 'c1', codigo: 'X1', tecnico: 'OTRO', tipo: 'CANCELADA', antes: 'a', despues: 'b', por: p.username, en: AHORA, resuelto: false }), limpiaDe: () => borrar('avisosOrdenPagada', 'nuevo') },
   borra('referenciasPago/borrable', ['cobros.administrar']),
   borra('cajaRecibos/borrable', ['caja.anular']),
   borra('recibosAlmacen/borrable', ['almacen.anular']),

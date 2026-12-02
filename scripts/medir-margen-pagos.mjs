@@ -1,7 +1,9 @@
 // El margen de las reglas de pagos y cobros, regla por regla: cuánto aguanta cada operación de sus pruebas antes del tope de 1.000 expresiones. Para cada bloque `match`, añade comparaciones de más
 // solo a sus `allow` (después de la condición) y anota con cuántas deja de pasar cada prueba. Así se ve cuál es la regla apretada y cuánto gana un cambio. Necesita `npm run emulators`.
 // No toca firestore.rules ni los datos del emulador (cada corrida usa un proyecto propio).
-// Uso: node scripts/medir-margen-pagos.mjs [ruta de las reglas, por defecto firestore.rules] [--json=salida.json] [--permisos]
+// Uso: node scripts/medir-margen-pagos.mjs [ruta de las reglas, por defecto firestore.rules] [--json=salida.json] [--permisos] [--claims]
+// Con --claims, cada sesión de prueba lleva en su token el rol, el usuario y las casillas del perfil que se sembró (como los pondría el Worker con setCustomUserClaims), para medir reglas que leen el rol del token
+// en vez de leer el perfil. Una cuenta deshabilitada o sin rol va sin esos datos. Las pruebas que cambian un perfil a mitad de camino ya no coinciden con su token: se anotan y se dejan fuera de la medición.
 // Con --permisos, los perfiles de prueba se siembran además con su lista `permisos` (la del catálogo, src/utils/permisos.js), para medir reglas que comprueban permisos en vez del rol.
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -9,7 +11,8 @@ import { spawnSync } from 'node:child_process';
 const rutaReglas = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'firestore.rules';
 const salidaJson = process.argv.find((a) => a.startsWith('--json='))?.slice(7);
 const conPermisos = process.argv.includes('--permisos');
-const SUITES = ['test-pagos-cliente-reglas.mjs', 'test-cobros-clientes-reglas.mjs'];
+const conClaims = process.argv.includes('--claims');
+const SUITES = process.argv.find((a) => a.startsWith('--suites='))?.slice('--suites='.length).split(',') || ['test-pagos-cliente-reglas.mjs', 'test-cobros-clientes-reglas.mjs'];
 const lista = (nombre, porDefecto) => process.argv.find((a) => a.startsWith(`--${nombre}=`))?.slice(nombre.length + 3).split(',') || porDefecto;
 const BLOQUES = lista('bloques', ['cobrosClientes', 'pagosOrdenes', 'referenciasPago', 'tickets']);
 // De comparaciones de más (cada una gasta unas 6,5 expresiones): hasta dónde se busca.
@@ -42,6 +45,15 @@ function fallan(reglas) {
       codigo = codigo.replace(/^(.*collection\('users'\)\.doc\([^)]*\)\.set\()(\{.*\})(\);\s*)$/gm, '$1conPermisos($2)$3');
       codigo = "import { permisosDe } from '../src/utils/permisos.js';\nconst conPermisos = (p) => ({ ...p, permisos: permisosDe(p) });\n" + codigo;
     }
+    if (conClaims) {
+      codigo = codigo.replace(/^(.*collection\('users'\)\.doc\(')([^']*)('\)\.set\()(\{.*\})(\);\s*)$/gm, '$1$2$3registraPerfil(\'$2\', $4)$5');
+      codigo = codigo.replace(/(conSesionReciente\(testEnv\);\r?\n)/,`$1const __perfiles = {};
+const registraPerfil = (uid, p) => { __perfiles[uid] = p; return p; };
+const __claimsDe = (uid) => { const p = __perfiles[uid]; return !p || p.disabled === true || !p.role ? {} : { role: p.role, username: p.username ?? '', tecnicoAsociado: p.tecnicoAsociado ?? '', puedeCerrar: p.puedeCerrar === true, puedeCrearVentas: p.puedeCrearVentas === true, puedeVerHistorial: p.puedeVerHistorial === true, verTodasInstalaciones: p.verTodasInstalaciones === true, promotoraClaves: p.promotoraClaves ?? [] }; };
+const __auth = testEnv.authenticatedContext.bind(testEnv);
+testEnv.authenticatedContext = (uid, opciones) => __auth(uid, { ...__claimsDe(uid), ...(opciones || {}) });
+`);
+    }
     const copia = `scripts/zz-${marca}-${suite}`;
     writeFileSync(copia, codigo);
     try {
@@ -58,11 +70,13 @@ function fallan(reglas) {
 
 try {
   const base = fallan(original);
-  if (base.todas.size) throw new Error(`Con las reglas sin relleno ya fallan: ${[...base.todas].join(' / ')}`);
+  if (base.todas.size && !conClaims) throw new Error(`Con las reglas sin relleno ya fallan: ${[...base.todas].join(' / ')}`);
+  if (base.todas.size) console.log(`Fuera de la medición (ya fallan sin relleno): ${base.todas.size}\n${[...base.todas].map((n) => `  - ${n.slice(0, 150)}`).join('\n')}`);
   const resultado = {};
   for (const bloque of BLOQUES) {
     for (const n of PASOS) {
       for (const nombre of fallan(conExtra(bloque, n)).todas) {
+        if (base.todas.has(nombre)) continue;
         resultado[nombre] ||= {};
         resultado[nombre][bloque] ??= n;
       }
