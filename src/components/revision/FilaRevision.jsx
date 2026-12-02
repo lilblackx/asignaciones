@@ -7,7 +7,7 @@ import BuscadorOrden from '../BuscadorOrden';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import SelectMenu from '../SelectMenu';
 import Colapsable from '../Colapsable';
-import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, colorInsignia } from '../finanzas/estilos';
+import { CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, colorInsignia } from '../finanzas/estilos';
 import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
@@ -201,7 +201,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           </Campo>
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={() => confirmar(abierto)} disabled={ocupado}>{abierto === 'RETENER' ? 'Retener' : abierto === 'EXCLUIR' ? 'Excluir' : 'Aprobar sin detalles'}</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>
@@ -222,7 +222,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={() => confirmar('CORREGIR')} disabled={ocupado}>Guardar corrección</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>
@@ -274,7 +274,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {error && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={guardarGarantia} disabled={ocupado}>Guardar decisión</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>

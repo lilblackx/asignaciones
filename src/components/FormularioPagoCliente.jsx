@@ -9,7 +9,7 @@ import CampoFecha from './CampoFecha';
 import CampoHora from './CampoHora';
 import CampoBanco from './finanzas/CampoBanco';
 import ConfirmarPagoModal from './modals/ConfirmarPagoModal';
-import { AREA_TEXTO, BOTON, CAMPO_FECHA, CAMPO_FORMULARIO, ETIQUETA_CAMPO } from './estilos';
+import { AREA_TEXTO, CAMPO_FECHA, CAMPO_FORMULARIO, ETIQUETA_CAMPO } from './estilos';
 import { SELECTOR } from './finanzas/estilos';
 import { MAX_REFERENCIA, MAX_TITULAR } from '../utils/datosPago';
 import { stripEmojis } from '../utils/sanitizeInput';
@@ -26,6 +26,7 @@ import {
 } from '../utils/pagoCliente';
 import { formatoMontoBs, parseMontoBs, textoMonto } from '../utils/cobro';
 import Campo from './Campo';
+import Boton from './Boton';
 
 // La hora cabe en una sola fila desde 320 px: selectores con menos relleno.
 const SELECTOR_HORA = SELECTOR.replace('pl-3 pr-9', 'pl-2.5 pr-7');
@@ -446,9 +447,9 @@ export default function FormularioPagoCliente({
           </div>
 
           {partes.length < MAX_PAGOS_MIXTOS && (
-            <button type="button" onClick={agregarParte} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
+            <Boton variante="secundario" tamano="normal" className="w-full h-11" type="button" onClick={agregarParte} disabled={bloqueado}>
               <Plus className="w-4 h-4" aria-hidden="true" /> Agregar otra forma de pago (pago mixto)
-            </button>
+            </Boton>
           )}
 
           {esMixto && (
@@ -474,9 +475,9 @@ export default function FormularioPagoCliente({
             <div className="space-y-2 pt-1">
               <SelectMenu id={id('otra')} ariaLabel="Otra orden" className={SELECTOR} value={otraElegida} onChange={(v) => { setOtraElegida(v); setError(null); }} items={[{ value: '', label: 'Elige la otra orden' }, ...candidatas.map((c) => ({ value: c.id, label: c.etiqueta }))]} />
               <MensajeError texto={textoError('otraOrden')} />
-              <button type="button" onClick={confirmarCompartido} disabled={bloqueado} className={`${BOTON} w-full`}>
+              <Boton variante="secundario" tamano="normal" className="w-full" type="button" onClick={confirmarCompartido} disabled={bloqueado}>
                 {guardando ? <Spinner /> : <Link2 className="w-4 h-4" aria-hidden="true" />} Pagó junto con otra orden
-              </button>
+              </Boton>
             </div>
           )}
         </Aviso>
@@ -488,21 +489,21 @@ export default function FormularioPagoCliente({
 
       {!incrustado && (
         <div className="space-y-2 pt-1">
-          <button type="button" onClick={guardar} disabled={bloqueado} className="w-full inline-flex items-center justify-center gap-2 h-12 rounded-campo bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-black text-sm transition-colors">
+          <Boton variante="exito" tamano="grande" type="button" onClick={guardar} disabled={bloqueado} className="w-full h-12 font-black">
             {guardando ? <Spinner /> : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />} {guardarTexto}
-          </button>
+          </Boton>
 
           {onPagaDespues && permitirPagarDespues && (
             <>
-              <button type="button" onClick={() => elegirPagaDespues(!pagaDespues)} aria-expanded={pagaDespues} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
+              <Boton variante="secundario" tamano="normal" className="w-full h-11" type="button" onClick={() => elegirPagaDespues(!pagaDespues)} aria-expanded={pagaDespues} disabled={bloqueado}>
                 <Clock className="w-4 h-4" aria-hidden="true" /> El cliente paga después
-              </button>
+              </Boton>
               <Colapsable>{pagaDespues && (
                 <div ref={mostrarPagaDespues} className="space-y-2">
                   {areaPaga}
-                  <button type="button" onClick={confirmarPagaDespues} disabled={bloqueado} className={`${BOTON} w-full h-11`}>
+                  <Boton variante="secundario" tamano="normal" className="w-full h-11" type="button" onClick={confirmarPagaDespues} disabled={bloqueado}>
                     {guardando ? <Spinner /> : null} Confirmar: el cliente paga después
-                  </button>
+                  </Boton>
                 </div>
               )}</Colapsable>
             </>

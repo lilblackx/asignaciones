@@ -9,13 +9,14 @@ import CampoFecha from '../CampoFecha';
 import SelectMenu from '../SelectMenu';
 import ConfirmModal from '../modals/ConfirmModal';
 import Spinner from '../Spinner';
-import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
+import { CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
 import { CAMPO_FECHA } from '../estilos';
 import { aBs, bolivares, dolares } from '../../utils/finanzas';
 import { FRECUENCIAS, MAX_CUOTAS, MAX_MOTIVO, parseDescuento, parseMontoDescuento, parseProgramacion, planDeCuotas, saldoTrasDescuento } from '../../utils/descuentos';
 import { fechaCorta } from '../../utils/calendario';
 import { diaDe } from '../../utils/totalesMes';
 import { stripEmojis } from '../../utils/sanitizeInput';
+import Boton from '../Boton';
 
 // Registrar un descuento a un técnico: siempre en dólares y con un motivo (sin motivo no se guarda). Queda por descontar y se resta de lo que tenga pendiente en su próximo pago;
 // la fecha y la hora son las de ahora. Si es más de lo que se le puede descontar hoy, pide confirmar antes de guardar. Va en la misma pantalla (no es una ventana).
@@ -58,7 +59,7 @@ export default function PanelDescuento({ tecnico, neto = 0, porDescontar = 0, ta
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
-        <button type="button" onClick={onVolver} disabled={ocupado} className={`${BOTON} mb-3`}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> {volverTexto}</button>
+        <Boton variante="secundario" tamano="normal" className="mb-3" type="button" onClick={onVolver} disabled={ocupado}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> {volverTexto}</Boton>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-base font-bold text-foreground">{entraYa ? 'Registrar' : 'Programar'} un descuento a {legible(tecnico)}</h2>
           <span className={`${CHIP} ${ESTADO.CON_ADELANTO.clase}`}>Descuento</span>
@@ -108,10 +109,10 @@ export default function PanelDescuento({ tecnico, neto = 0, porDescontar = 0, ta
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={guardar} disabled={ocupado} className={`${BOTON_GRANDE} bg-primary hover:bg-primary-hover text-white`}>
+        <Boton variante="principal" tamano="grande" type="button" onClick={guardar} disabled={ocupado}>
           {ocupado ? <Spinner /> : <MinusCircle className="w-5 h-5" aria-hidden="true" />} {entraYa ? 'Registrar descuento' : 'Programar descuento'}
-        </button>
-        <button type="button" onClick={onVolver} disabled={ocupado} className={BOTON_CON_BORDE_GRANDE}>Cancelar</button>
+        </Boton>
+        <Boton variante="secundario" tamano="grande" type="button" onClick={onVolver} disabled={ocupado}>Cancelar</Boton>
       </div>
 
       {confirmando && (

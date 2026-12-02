@@ -9,6 +9,7 @@ import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { textoCostoDeOrden } from '../utils/planes';
 import BotonCopiar from './BotonCopiar';
 import { useCopiado } from '../hooks/useCopiado';
+import Boton from './Boton';
 
 // Una orden vista por ventas o por la promotora: quién es el cliente, dónde, y en qué va. Solo lectura. En las finalizadas,
 // "Ver plantilla" (`onVerPlantilla`) abre la plantilla final ya llena por el técnico; ahí mismo está el botón para copiarla.
@@ -18,7 +19,6 @@ import { useCopiado } from '../hooks/useCopiado';
 const fecha = (ms) => (ms ? new Date(ms).toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 const VALOR = 'text-sm text-foreground mt-0.5 break-words';
-const BOTON = 'inline-flex items-center justify-center gap-1 text-etiqueta font-bold rounded-boton border border-input px-2.5 py-1 text-foreground hover:bg-secondary transition-colors';
 
 // `onCopy(texto, mensaje)` (opcional) copia y avisa con el toast; con él, el nombre del cliente lleva su botón de copiar.
 export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, mostrarTipo = false, ahora, indice = 0 }) {
@@ -120,9 +120,9 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
         <span className={`${ETIQUETA} tabular-nums`}>{cuando ? `${cerrada ? 'Cerrada' : 'Creada'} ${fecha(cuando)}` : ''}</span>
         {conPlantilla && (
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => onVerPlantilla(orden)} className={BOTON}>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={() => onVerPlantilla(orden)}>
               <FileText className="w-3 h-3 shrink-0" aria-hidden="true" /><span>Ver plantilla</span>
-            </button>
+            </Boton>
           </div>
         )}
       </div>

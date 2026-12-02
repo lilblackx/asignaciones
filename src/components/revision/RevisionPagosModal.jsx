@@ -14,7 +14,7 @@ import DetalleOrdenModal from '../modals/DetalleOrdenModal';
 import FilaRevision from './FilaRevision';
 import RegistrarPagoOficinaModal from './RegistrarPagoOficinaModal';
 import ResumenCifras from '../finanzas/ResumenCifras';
-import { BOTON, CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
+import { CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
 import { DIAS_POR_PAGAR, corteTodaviaNoLlega, textoFechaCorte, SIN_TECNICO, agruparOrdenes, claveOrden, dolares, ordenesPagables, rangoDeLectura, rangoPagable, rangoPorRevisar } from '../../utils/finanzas';
 import { ESTADOS_REVISION, ETIQUETA_REVISION, aprobarPendientes, armarRevision, filtrarPorBusqueda, garantiasPorResolver, itemsParaRevisar, motivoSinAlmacen, motivoSinCaja, motivoSinPago, resumenRevision, revisar } from '../../utils/revisionPagos';
 import { faltaElPago } from '../../utils/pagoCliente';
@@ -222,7 +222,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
             rango={{ desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true }}
             selector={<SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: t }))]} />}
             acciones={onActualizar && (
-              <button type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar" className={`${BOTON} max-sm:px-0 max-sm:w-11 max-sm:shrink-0`}><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></button>
+              <Boton variante="secundario" tamano="normal" className="max-sm:px-0 max-sm:w-11 max-sm:shrink-0" type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar"><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></Boton>
             )}
           />
 
@@ -324,7 +324,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
                     <span className={`${CHIP} bg-card border border-border dark:bg-secondary text-foreground`}>{lista.length} {lista.length === 1 ? 'orden' : 'órdenes'} · {dolares(lista.reduce((s, i) => s + precio(i), 0))}</span>
                   </div>
                   {!soloLectura && pendientes.length > 0 && nombre !== SIN_TECNICO && (
-                    <button type="button" onClick={() => prepararAprobacion(lista, `las pendientes de ${nombre}`)} disabled={datos.ocupado} className={BOTON}>Aprobar las {pendientes.length} pendientes</button>
+                    <Boton variante="secundario" tamano="normal" type="button" onClick={() => prepararAprobacion(lista, `las pendientes de ${nombre}`)} disabled={datos.ocupado}>Aprobar las {pendientes.length} pendientes</Boton>
                   )}
                 </div>
                 {agruparOrdenes(lista.map((i) => (i.concepto ? i : { ...i, concepto: 'AVERIA' })), { masNuevasPrimero: true }).map((g) => (

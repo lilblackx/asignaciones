@@ -9,13 +9,14 @@ import NumeroPulso from '../NumeroPulso';
 import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import CampoBanco from './CampoBanco';
-import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CAMPO_FECHA, CHIP, ESTADO, ETIQUETA, SELECTOR, TEXTO_SUAVE } from './estilos';
+import { CAMPO, CAMPO_FECHA, CHIP, ESTADO, ETIQUETA, SELECTOR, TEXTO_SUAVE } from './estilos';
 import CampoFecha from '../CampoFecha';
 import CampoHora from '../CampoHora';
 import { aBs, bolivares, dolares, textoOrdenes } from '../../utils/finanzas';
 import { MAX_REFERENCIA, MONEDA_BS, MONEDA_USD, esZelle, exigeBanco, exigeReferencia, fechaHoraDeMarca, formasDeMoneda, parseDatosPago } from '../../utils/datosPago';
 import { etiquetaRango } from '../../utils/periodoReporte';
 import { stripEmojis } from '../../utils/sanitizeInput';
+import Boton from '../Boton';
 
 // El segundo paso de pagar: los datos del pago (moneda, forma, banco, referencia, fecha y hora, nota y si se le avisa al técnico). Va en la misma pantalla que el detalle (no es una
 // ventana), con el total pendiente siempre a la vista. Solo "Confirmar pago" guarda. `onConfirmar({ datosPago, notificar, nota })` devuelve true si se guardó.
@@ -43,7 +44,7 @@ export default function PanelPago({ fila, rango, etiqueta, tasa, etiquetaTasa = 
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
-        <button type="button" onClick={onVolver} disabled={ocupado} className={`${BOTON} mb-3`}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> Volver al detalle</button>
+        <Boton variante="secundario" tamano="normal" className="mb-3" type="button" onClick={onVolver} disabled={ocupado}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> Volver al detalle</Boton>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-base font-bold text-foreground">Registrar el pago a {legible(fila.tecnico)}</h2>
           <span className={`${CHIP} ${ESTADO.POR_PAGAR.clase}`}>Paso 2 de 2</span>
@@ -98,10 +99,10 @@ export default function PanelPago({ fila, rango, etiqueta, tasa, etiquetaTasa = 
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={confirmar} disabled={ocupado} className={`${BOTON_GRANDE} bg-primary hover:bg-primary-hover text-white`}>
+        <Boton variante="principal" tamano="grande" type="button" onClick={confirmar} disabled={ocupado}>
           {ocupado ? <Spinner /> : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />} Confirmar pago
-        </button>
-        <button type="button" onClick={onVolver} disabled={ocupado} className={BOTON_CON_BORDE_GRANDE}>Cancelar</button>
+        </Boton>
+        <Boton variante="secundario" tamano="grande" type="button" onClick={onVolver} disabled={ocupado}>Cancelar</Boton>
       </div>
     </div>
   );

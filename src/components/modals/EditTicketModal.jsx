@@ -36,6 +36,7 @@ import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import Campo from '../Campo';
 import Seccion from '../Seccion';
+import Boton from '../Boton';
 
 const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
@@ -523,8 +524,8 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
           <div className="shrink-0 border-t border-border bg-card px-4 py-3 flex items-center justify-between gap-3">
             <p role="alert" className="min-w-0 text-xs font-bold text-red-700 dark:text-red-400">{mensajeInvalido}</p>
             <div className="flex gap-2 shrink-0 ml-auto">
-              <button type="button" onClick={onClose} disabled={isSubmitting} className="px-4 py-2 text-card-foreground text-sm font-bold bg-card border-2 border-input hover:bg-secondary rounded-boton transition-colors">Cancelar</button>
-              <button type="submit" disabled={isSubmitting} className={`min-w-[8.5rem] px-4 py-2 text-white text-sm font-bold rounded-boton transition-colors ${isSubmitting ? 'bg-zinc-400 cursor-not-allowed' : 'bg-primary hover:bg-primary-hover shadow-boton'}`}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Actualizar'}</button>
+              <Boton variante="secundario" onClick={onClose} disabled={isSubmitting}>Cancelar</Boton>
+              <Boton variante="principal" type="submit" className="min-w-[8.5rem]" disabled={isSubmitting}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Actualizar'}</Boton>
             </div>
           </div>
         </form>

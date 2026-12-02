@@ -10,6 +10,7 @@ import { MAX_MOTIVO_ALMACEN, SIN_TIPO_DE_EQUIPO, queSeEntrega, tipoPorRecibir } 
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
+import Boton from '../Boton';
 
 // Almacén marca que recibió el equipo de una orden: si todo cuadra es un solo toque; si no, se marca la casilla y se escribe qué pasó.
 // `fila`: la de filasDeAlmacen; `onRecibir({ diferencia, motivo })` guarda y devuelve { ok } o { error, campo }.
@@ -64,9 +65,9 @@ export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
           )}
           {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error.texto}</p>}
 
-          <button type="submit" disabled={guardando} className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-4 py-2 rounded-boton bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-black text-sm transition-colors">
+          <Boton variante="exito" tamano="grande" type="submit" disabled={guardando} className="w-full min-h-12 font-black">
             {guardando ? <Spinner /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />} {diferencia ? 'Aprobar con diferencia' : 'Recibí el equipo'}
-          </button>
+          </Boton>
         </form>
       </div>
     </Modal>

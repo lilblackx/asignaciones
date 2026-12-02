@@ -3,7 +3,7 @@ import { Plus, Tag } from 'lucide-react';
 import Spinner from '../Spinner';
 import Boton from '../Boton';
 import EstadoVacio from '../EstadoVacio';
-import { BOTON_FILA, BOTON_GRANDE, CAMPO, ETIQUETA, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { CAMPO, ETIQUETA, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { aBs, bolivares } from '../../utils/finanzas';
 import { MAX_ITEMS_ADICIONALES, MAX_NOMBRE_ADICIONAL, idItemAdicional, parseCatalogoAdicionales, parsePrecioAdicional } from '../../utils/adicionales';
@@ -57,7 +57,7 @@ function Formulario({ items, tasa, ocupado, onGuardar }) {
                   </div>
                   {aqui(f.id, 'precio') ? <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold mt-1">{error.texto}</p> : (precio > 0 && tasa > 0 && <p className={`${TEXTO_SUAVE} text-right font-bold tabular-nums mt-1`}>{bolivares(aBs(precio, tasa))}</p>)}
                 </div>
-                <button type="button" onClick={() => quitar(f.id)} disabled={ocupado} aria-label={`Quitar el ítem ${f.nombre || i + 1}`} className={`${BOTON_FILA} sm:mt-0.5`}>Quitar</button>
+                <Boton variante="secundario" tamano="compacto" className="sm:mt-0.5" type="button" onClick={() => quitar(f.id)} disabled={ocupado} aria-label={`Quitar el ítem ${f.nombre || i + 1}`}>Quitar</Boton>
               </li>
             );
           })}
@@ -68,9 +68,9 @@ function Formulario({ items, tasa, ocupado, onGuardar }) {
 
       <div className="flex flex-wrap items-center gap-4">
         <Boton variante="secundario" tamano="normal" icono={Plus} onClick={agregar} disabled={ocupado || filas.length >= MAX_ITEMS_ADICIONALES}>Agregar ítem</Boton>
-        <button type="button" onClick={guardar} disabled={ocupado || !cambiado} className={`${BOTON_GRANDE} bg-primary hover:bg-primary-hover text-white`}>
+        <Boton variante="principal" tamano="grande" type="button" onClick={guardar} disabled={ocupado || !cambiado}>
           {ocupado && <Spinner />}Guardar ítems
-        </button>
+        </Boton>
         <span className={`${ETIQUETA} text-sm`}>{cambiado ? 'Hay cambios sin guardar' : 'Ítems al día'}</span>
       </div>
     </section>

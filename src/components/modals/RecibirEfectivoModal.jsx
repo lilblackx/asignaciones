@@ -12,6 +12,7 @@ import { partesDePago } from '../../utils/pagoCliente';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
+import Boton from '../Boton';
 
 const MONEDAS = [['USD', 'usd', 'Recibido en dólares ($)'], ['BS', 'bs', 'Recibido en bolívares (Bs)']];
 
@@ -79,9 +80,9 @@ export default function RecibirEfectivoModal({ fila, onRecibir, onClose }) {
           )}
           {error && !error.campo && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error.texto}</p>}
 
-          <button type="submit" disabled={guardando} className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-4 py-2 rounded-boton bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-black text-sm transition-colors">
+          <Boton variante="exito" tamano="grande" type="submit" disabled={guardando} className="w-full min-h-12 font-black">
             {guardando ? <Spinner /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />} {distinto ? 'Marcar recibido con diferencia' : 'Recibí el efectivo completo'}
-          </button>
+          </Boton>
         </form>
       </div>
     </Modal>

@@ -14,7 +14,6 @@ import { MAX_NOMBRE_PLAN, validarPlan } from '../../utils/planes';
 import Campo from '../Campo';
 
 const PLAN_NUEVO = { id: '', nombre: '' };
-const BOTON_FILA = 'shrink-0 inline-flex items-center justify-center w-11 h-11 lg:w-9 lg:h-9 rounded-boton border border-input bg-card hover:bg-secondary transition-colors';
 const ERROR = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 
 // "Planes": la lista de planes de las instalaciones (ADMIN y ventas, desde el módulo Ventas). Un plan es solo su nombre. `catalogo`: lo que da usePlanes ({ planes, cargado, error, guardarPlan, borrarPlan }).
@@ -101,8 +100,8 @@ export default function PlanesModal({ catalogo, onClose }) {
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-bold text-foreground break-words">{p.nombre}</p>
                         </div>
-                        <button type="button" onClick={() => abrirForm(p)} aria-label={`Editar el plan ${p.nombre}`} title="Editar" className={`${BOTON_FILA} text-foreground`}><Pencil className="w-4 h-4" aria-hidden="true" /></button>
-                        <button type="button" onClick={() => { setFalla(null); setPorBorrar(p); }} aria-label={`Borrar el plan ${p.nombre}`} title="Borrar" className={`${BOTON_FILA} text-red-700 dark:text-red-400`}><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
+                        <Boton variante="secundario" tamano="compacto" className="text-foreground" type="button" onClick={() => abrirForm(p)} aria-label={`Editar el plan ${p.nombre}`} title="Editar"><Pencil className="w-4 h-4" aria-hidden="true" /></Boton>
+                        <Boton variante="secundario" tamano="compacto" className="text-red-700 dark:text-red-400" type="button" onClick={() => { setFalla(null); setPorBorrar(p); }} aria-label={`Borrar el plan ${p.nombre}`} title="Borrar"><Trash2 className="w-4 h-4" aria-hidden="true" /></Boton>
                       </li>
                     ))}
                   </ul>

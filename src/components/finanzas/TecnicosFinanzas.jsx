@@ -14,7 +14,7 @@ import PanelAdelanto from './PanelAdelanto';
 import PanelDescuento from './PanelDescuento';
 import PanelAdicional from './PanelAdicional';
 import DetalleOrdenFinanzas from './DetalleOrdenFinanzas';
-import { BOTON_FILA, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { SIN_TECNICO, adelantosDelPeriodo, cifrasPagos, dolares, grupoDePago, pagosDelPeriodo, sumaPagado, textoOrdenes } from '../../utils/finanzas';
 import { textoDelAviso } from '../../utils/avisoOrdenPagada';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
@@ -86,7 +86,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
               {avisosOrdenPagada.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/60 dark:bg-black/20 px-3 py-2">
                   <span className="min-w-0 flex-1 basis-60">{textoDelAviso(a)} <span className="opacity-75">Cambió el {fechaHoraLegible(a.en)} ({a.por}).</span></span>
-                  {!soloLectura && <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>}
+                  {!soloLectura && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onResolverAviso?.(a)}>Ya lo revisé</Boton>}
                 </li>
               ))}
             </ul>
@@ -123,7 +123,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
                     <span className="min-w-0 basis-full sm:basis-auto"><span className="font-bold">{item.orden.codigo || 'S/C'}</span> · {item.orden.nombre} · {diaLegible(item.dia).slice(0, 5)} · {item.tecnico === SIN_TECNICO ? 'sin técnico' : item.tecnico}</span>
                     <span className={soloLectura ? 'hidden' : 'inline-flex gap-2'}>
                       {['INTERNA', 'EXTERNA'].map((tipo) => (
-                        <button key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`} className={BOTON_FILA}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</button>
+                        <Boton variante="secundario" tamano="compacto" key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</Boton>
                       ))}
                     </span>
                   </li>

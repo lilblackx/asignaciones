@@ -6,11 +6,12 @@ import Casilla from '../Casilla';
 import Colapsable from '../Colapsable';
 import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
-import { BOTON, BOTON_CON_BORDE_GRANDE, BOTON_GRANDE, CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
+import { CAMPO, CHIP, ESTADO, SELECTOR, TEXTO_SUAVE } from './estilos';
 import { aBs, bolivares, dolares } from '../../utils/finanzas';
 import { MAX_NOTA_ADICIONAL, parseAdicional } from '../../utils/adicionales';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Aviso from '../Aviso';
+import Boton from '../Boton';
 
 // Sumarle un pago adicional a un técnico: eliges un ítem del tabulador, la cantidad y, si quieres, una nota. El monto es el precio por la cantidad, siempre en dólares, y entra entero en su próximo
 // pago. La fecha y la hora son las de ahora. Va en la misma pantalla (no es una ventana). `items`: los ítems del tabulador; `onGuardar(entrada, { notificar })` devuelve true si se guardó.
@@ -32,7 +33,7 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
-        <button type="button" onClick={onVolver} disabled={ocupado} className={`${BOTON} mb-3`}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> {volverTexto}</button>
+        <Boton variante="secundario" tamano="normal" className="mb-3" type="button" onClick={onVolver} disabled={ocupado}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> {volverTexto}</Boton>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-base font-bold text-foreground">Sumar un pago adicional a {legible(tecnico)}</h2>
           <span className={`${CHIP} ${ESTADO.PAGADO.clase}`}>Pago adicional</span>
@@ -69,11 +70,11 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
 
       <div className="flex flex-wrap items-center gap-3">
         {items.length > 0 && (
-          <button type="button" onClick={guardar} disabled={ocupado} className={`${BOTON_GRANDE} bg-primary hover:bg-primary-hover text-white`}>
+          <Boton variante="principal" tamano="grande" type="button" onClick={guardar} disabled={ocupado}>
             {ocupado ? <Spinner /> : <PlusCircle className="w-5 h-5" aria-hidden="true" />} Registrar pago adicional
-          </button>
+          </Boton>
         )}
-        <button type="button" onClick={onVolver} disabled={ocupado} className={BOTON_CON_BORDE_GRANDE}>Cancelar</button>
+        <Boton variante="secundario" tamano="grande" type="button" onClick={onVolver} disabled={ocupado}>Cancelar</Boton>
       </div>
     </div>
   );

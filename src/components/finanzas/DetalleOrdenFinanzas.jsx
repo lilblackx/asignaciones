@@ -2,7 +2,7 @@ import DatosValidacionNap from '../DatosValidacionNap';
 import { datosNapDe } from '../../utils/validacionNap';
 import { ClipboardList } from 'lucide-react';
 import VentanaFinanzas from './VentanaFinanzas';
-import { BOTON, colorInsignia } from './estilos';
+import { colorInsignia } from './estilos';
 import { formatearCedula } from '../../utils/cedula';
 import { estaExonerado, monedaDe, textoMonto } from '../../utils/cobro';
 import { esInstalacion } from '../../utils/instalacion';
@@ -22,6 +22,7 @@ import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
 import Dato from '../Dato';
+import Boton from '../Boton';
 
 // El detalle de una orden que se le paga al técnico: quién es el cliente, qué trabajo fue, cómo se cobró y con qué precio se le paga. Solo lectura.
 // Una fila del registro de VN y TA (item.registro) no es una orden: muestra el código, el trabajo, la fecha, quién la registró y la observación.
@@ -54,8 +55,8 @@ export default function DetalleOrdenFinanzas({ item, tarifas, tasa = null, onClo
 
   const pie = (
     <>
-      {onVerCompleto && !registro && <button type="button" onClick={() => onVerCompleto(orden)} className={BOTON}><ClipboardList className="w-4 h-4" aria-hidden="true" /> Ver detalle completo</button>}
-      <button type="button" onClick={onClose} className={BOTON}>Cerrar</button>
+      {onVerCompleto && !registro && <Boton variante="secundario" tamano="normal" type="button" onClick={() => onVerCompleto(orden)}><ClipboardList className="w-4 h-4" aria-hidden="true" /> Ver detalle completo</Boton>}
+      <Boton variante="secundario" tamano="normal" type="button" onClick={onClose}>Cerrar</Boton>
     </>
   );
 

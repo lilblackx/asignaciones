@@ -97,6 +97,9 @@ const VARIANTES_BOTON = {
   secundario: 'border border-input bg-card text-foreground hover:bg-secondary',
   peligro: 'border border-red-600 bg-card text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30',
   discreto: 'text-card-foreground hover:bg-accent',
+  // Confirmar algo que ya se hizo (recibí el efectivo, guardar el pago) y escalar a otra área (infraestructura): rellenos sólidos con la misma sombra que el principal.
+  exito: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton disabled:shadow-none',
+  atencion: 'bg-orange-500 hover:bg-orange-400 text-black shadow-boton disabled:shadow-none',
 };
 const TAMANOS_BOTON = {
   compacto: 'gap-1.5 h-8 px-2.5 rounded-boton text-xs',

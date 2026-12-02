@@ -34,6 +34,7 @@ import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 import Campo from '../Campo';
 import Seccion from '../Seccion';
+import Boton from '../Boton';
 
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
 export default function CreateTicketModal({ formData, handleCreateChange, handleCreateSubmit, verificarCodigoManual, technicians, tickets, reports = [], napsConocidas, turnoSugerido, cuentasEmpresa = [], catalogoPlanes = CATALOGO_VACIO, onClose }) {
@@ -537,8 +538,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
           <div className="shrink-0 border-t border-border bg-card px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
             <p role="alert" className="min-w-0 basis-full sm:basis-auto empty:sr-only text-xs font-bold text-red-700 dark:text-red-400">{mensajeInvalido}</p>
             <div className="flex gap-2 shrink-0 ml-auto">
-              <button type="button" onClick={onClose} disabled={isSubmitting} className="px-4 py-2 text-card-foreground text-sm font-bold bg-card border-2 border-input hover:bg-secondary rounded-boton transition-colors">Cancelar</button>
-              <button type="submit" disabled={isSubmitting || verificandoCodigo} className={`min-w-[8.5rem] px-4 py-2 text-white text-sm font-bold rounded-boton transition-colors ${isSubmitting || verificandoCodigo ? 'bg-zinc-400 cursor-not-allowed' : 'bg-primary hover:bg-primary-hover shadow-boton'}`}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Guardar'}</button>
+              <Boton variante="secundario" onClick={onClose} disabled={isSubmitting}>Cancelar</Boton>
+              <Boton variante="principal" type="submit" className="min-w-[8.5rem]" disabled={isSubmitting || verificandoCodigo}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Guardar'}</Boton>
             </div>
           </div>
         </form>

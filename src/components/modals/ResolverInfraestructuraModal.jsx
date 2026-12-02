@@ -10,6 +10,7 @@ import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
 import Insignia from '../Insignia';
+import Boton from '../Boton';
 
 const OPCIONES = [
   {
@@ -93,8 +94,8 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
               </Campo>
 
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={onClose} disabled={enviando} className="flex-1 py-3 text-xs font-bold text-card-foreground bg-card dark:bg-secondary border border-input hover:bg-secondary rounded-campo transition-colors disabled:opacity-50">Cancelar</button>
-                <button type="button" onClick={confirmar} disabled={enviando} className="flex-1 py-3 text-xs font-black text-black bg-orange-500 hover:bg-orange-400 rounded-campo transition-colors disabled:opacity-50">{enviando && <Spinner />}{enviando ? 'Guardando...' : resultado === RESULTADO_CERRADA ? 'Cerrar como TA' : 'Devolver al técnico'}</button>
+                <Boton variante="secundario" tamano="grande" onClick={onClose} disabled={enviando} className="flex-1">Cancelar</Boton>
+                <Boton variante="atencion" tamano="grande" onClick={confirmar} disabled={enviando} className="flex-1 font-black">{enviando && <Spinner />}{enviando ? 'Guardando...' : resultado === RESULTADO_CERRADA ? 'Cerrar como TA' : 'Devolver al técnico'}</Boton>
               </div>
             </>
           )}

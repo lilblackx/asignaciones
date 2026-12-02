@@ -8,12 +8,12 @@ import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { legible } from '../utils/nombreTecnico';
 import { textoCostoDeOrden } from '../utils/planes';
 import Insignia from './Insignia';
+import Boton from './Boton';
 
 // Las mismas órdenes que las tarjetas (TarjetaInstalacion), en modo lista: una fila por orden, más compacta, para ver muchas de un vistazo.
 // En pantallas anchas es una tabla; en el celular, filas apiladas con lo esencial. Solo lectura; "Ver plantilla" como en la tarjeta (el copiado está dentro de esa ventana).
 
 const fecha = (ms) => (ms ? new Date(ms).toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
-const BOTON = 'inline-flex items-center justify-center gap-1 text-etiqueta font-bold rounded-boton border border-input px-2.5 py-1 text-foreground hover:bg-secondary transition-colors whitespace-nowrap';
 const ENCABEZADOS = ['Código', 'Cliente', 'Dirección', 'Promotor', 'Técnico', 'Estado', 'Fecha', ''];
 
 // Lo que cada fila necesita de una orden, calculado una vez.
@@ -66,9 +66,9 @@ function Plantilla({ orden, d, onVerPlantilla }) {
   if (!d.conPlantilla) return null;
   return (
     <div className="flex items-center gap-1.5">
-      <button type="button" onClick={() => onVerPlantilla(orden)} className={BOTON}>
+      <Boton variante="secundario" tamano="normal" type="button" onClick={() => onVerPlantilla(orden)}>
         <FileText className="w-3 h-3 shrink-0" aria-hidden="true" /><span>Ver plantilla</span>
-      </button>
+      </Boton>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Spinner from '../Spinner';
 import { claseCampo } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import Campo from '../Campo';
+import Boton from '../Boton';
 
 // Pegado manual de la ubicación de una orden. Se abre cuando el portapapeles no
 // tenía un enlace válido, o para cambiar una ubicación ya guardada.
@@ -55,8 +56,8 @@ export default function UbicacionModal({ ticket, onSave, onClose }) {
             {parseada.valor && <a href={parseada.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Probar enlace</a>}
           </Campo>
           <div className="flex gap-2 justify-end">
-            <button type="button" onClick={onClose} disabled={isSubmitting} className="px-4 py-2 text-xs font-bold text-card-foreground bg-card border-2 border-input hover:bg-secondary rounded-boton transition-colors">Cancelar</button>
-            <button type="submit" disabled={!parseada.valor || isSubmitting} className="min-w-[8.5rem] px-4 py-2 text-xs font-bold text-white bg-sky-700 hover:bg-sky-800 disabled:bg-zinc-600 disabled:cursor-not-allowed rounded-boton transition-colors">{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Guardar'}</button>
+            <Boton variante="secundario" onClick={onClose} disabled={isSubmitting}>Cancelar</Boton>
+            <Boton variante="principal" type="submit" className="min-w-[8.5rem]" disabled={!parseada.valor || isSubmitting}>{isSubmitting && <Spinner />}{isSubmitting ? 'Guardando...' : 'Guardar'}</Boton>
           </div>
         </form>
       </div>
