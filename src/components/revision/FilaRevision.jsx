@@ -38,8 +38,6 @@ const CHIP_ESTADO = {
 };
 
 // `ordenesBusqueda`: las órdenes entre las que se busca la original; `precioOrigen(id)`: lo que cobra esa original (null si no se sabe); `tecnicoDe(orden)`: su técnico efectivo en la revisión.
-// El botón de la acción principal de una fila: 36 px en PC y 44 en celular.
-const BOTON_PRINCIPAL_FILA = 'inline-flex items-center justify-center gap-1.5 min-h-9 max-lg:min-h-11 px-4 rounded-boton text-sm font-bold disabled:cursor-not-allowed disabled:opacity-70 transition-colors';
 
 export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, onAccion, onDeshacer, onVerOrden, onRegistrarPago = null, ordenesBusqueda = [], precioOrigen = () => null, tecnicoDe = (o) => o.tecnico, cierres = null }) {
   const soloLectura = useSoloLectura();
@@ -179,14 +177,14 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       {/* A la vista, siempre en este orden: Aprobar (aunque esté apagado), lo que destraba la orden y el menú "⋯" con el resto. */}
       {!soloLectura && <div className="flex flex-wrap items-center gap-2">
         {(estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
-          <button type="button" onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined} className={`${BOTON_PRINCIPAL_FILA} bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar</button>
+          <Boton variante="exito" icono={CheckCircle2} onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined}>Aprobar</Boton>
         )}
-        {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
+        {sinPago && onRegistrarPago && <Boton variante="ambarFuerte" onClick={() => onRegistrarPago(item)} disabled={ocupado}>Registrar el pago</Boton>}
         {sinDetalles && !sinPago && !sinCaja && !sinAlmacen && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
-          <button type="button" onClick={() => abrir('SIN_DETALLES')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar sin detalles</button>
+          <Boton variante="ambarFuerte" icono={CheckCircle2} onClick={() => abrir('SIN_DETALLES')} disabled={ocupado}>Aprobar sin detalles</Boton>
         )}
         {garantiaPendiente && (
-          <button type="button" onClick={() => abrir('GARANTIA')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><ShieldAlert className="w-4 h-4" aria-hidden="true" /> Resolver garantía</button>
+          <Boton variante="ambarFuerte" icono={ShieldAlert} onClick={() => abrir('GARANTIA')} disabled={ocupado}>Resolver garantía</Boton>
         )}
         {itemsMenu.length > 0 && <RowMenu grande label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
       </div>}

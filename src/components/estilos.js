@@ -97,13 +97,15 @@ const coloresDeBoton = () => Object.fromEntries(['verde', 'ambar', 'azul', 'nara
   [`${t}Fuerte`, `${TONOS_INSIGNIA[t].fuerte} shadow-boton hover:brightness-110`],
 ]));
 const BASE_BOTON = 'inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+// Un botón sólido apagado (principal y éxito) se ve gris, no como su color desteñido: se entiende que todavía no se puede.
+const SOLIDO_APAGADO = 'disabled:shadow-none disabled:opacity-100 disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500';
 const VARIANTES_BOTON = {
-  principal: 'bg-primary hover:bg-primary-hover text-white shadow-boton disabled:shadow-none disabled:opacity-100 disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500 disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800',
+  principal: `bg-primary hover:bg-primary-hover text-white shadow-boton ${SOLIDO_APAGADO} disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800`,
   secundario: 'border border-input bg-card text-foreground hover:bg-secondary',
   peligro: 'border border-red-600 bg-card text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30',
   discreto: 'text-card-foreground hover:bg-accent',
   // Confirmar algo que ya se hizo (recibí el efectivo, guardar el pago) y escalar a otra área (infraestructura): rellenos sólidos con la misma sombra que el principal.
-  exito: 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton disabled:shadow-none',
+  exito: `bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton ${SOLIDO_APAGADO} disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800`,
   atencion: 'bg-orange-500 hover:bg-orange-400 text-black shadow-boton disabled:shadow-none',
   // Gris suave sin borde (copiar, acciones dentro de una tarjeta) y rojo de marca con borde fino (Hoy del calendario).
   suave: 'bg-secondary text-foreground hover:bg-accent',
