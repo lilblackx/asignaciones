@@ -6,6 +6,7 @@ import Colapsable from './Colapsable';
 import Buscador from './Buscador';
 import BotonFiltros from './BotonFiltros';
 import { oracion } from '../utils/oracion';
+import { legible } from '../utils/nombreTecnico';
 
 export default function FiltersBar({
   searchTerm, setSearchTerm,
@@ -52,7 +53,7 @@ export default function FiltersBar({
     { value: 'TECNICO', label: 'Técnico (A-Z)' },
     { value: 'TIPO_TRABAJO', label: 'Tipo de Trabajo (A-Z)' },
     { value: 'PROGRAMADA', label: 'Fecha programada (próximas primero)' },
-    { group: 'Filtrar por Técnico', options: technicians.map(t => ({ value: 'TEC:' + t.name, label: 'Solo: ' + t.name })) }
+    { group: 'Filtrar por Técnico', options: technicians.map(t => ({ value: 'TEC:' + t.name, label: 'Solo: ' + legible(t.name) })) }
   ];
 
   const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';

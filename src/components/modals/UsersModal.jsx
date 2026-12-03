@@ -22,6 +22,7 @@ import ContenidoConPie from '../ContenidoConPie';
 import Campo from '../Campo';
 import Buscador from '../Buscador';
 import BotonIcono from '../BotonIcono';
+import { legible } from '../../utils/nombreTecnico';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -128,8 +129,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     cancelRoleEdit();
   };
 
-  const techItemsInline = [{ value: '', label: 'Técnico...' }, ...technicians.map(t => ({ value: t.name, label: t.name }))];
-  const techItemsNuevo = [{ value: '', label: 'Selecciona el técnico...' }, ...technicians.map(t => ({ value: t.name, label: t.name }))];
+  const techItemsInline = [{ value: '', label: 'Técnico...' }, ...technicians.map(t => ({ value: t.name, label: legible(t.name) }))];
+  const techItemsNuevo = [{ value: '', label: 'Selecciona el técnico...' }, ...technicians.map(t => ({ value: t.name, label: legible(t.name) }))];
 
   const onChangeRole = async (u, role) => {
     if (role === u.role) {

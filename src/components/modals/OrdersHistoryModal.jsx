@@ -27,6 +27,7 @@ import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
 import { FilaDeslizable } from '../BarraFiltros';
 import Boton from '../Boton';
+import { legible } from '../../utils/nombreTecnico';
 
 const PAGE_SIZE = 25;
 const ESTADOS = ['PENDIENTE', 'PRE-FINALIZADO', 'FINALIZADO', 'CANCELADO'];
@@ -133,7 +134,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
   const withResetValue = (setter) => (v) => { setter(v); setPage(0); setExpandedKey(null); };
   const estadoItems = [{ value: '', label: 'Estado: todos' }, ...ESTADOS.map(s => ({ value: s, label: oracion(s) }))];
   const tipoItems = [{ value: '', label: 'Trabajo: todos' }, ...TIPOS_TRABAJO.map(s => ({ value: s, label: oracion(s) }))];
-  const tecnicoItems = [{ value: '', label: 'Técnico: todos' }, ...tecnicos.map(s => ({ value: s, label: oracion(s) }))];
+  const tecnicoItems = [{ value: '', label: 'Técnico: todos' }, ...tecnicos.map(s => ({ value: s, label: legible(s) }))];
 
   // Se renderiza solo una página a la vez: el DOM nunca pasa de PAGE_SIZE filas,
   // sin importar cuánto historial haya cargado.

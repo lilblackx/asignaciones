@@ -7,6 +7,7 @@ import { SELECTOR } from './estilos';
 import BarraFiltros from '../BarraFiltros';
 import CampoFiltros from '../CampoFiltros';
 import { useEsCelular } from '../../hooks/useEsCelular';
+import { legible } from '../../utils/nombreTecnico';
 
 // Actualizar y Exportar de Finanzas en pantallas angostas (en PC están en el encabezado, ver FinanzasApp).
 export function AccionesFinanzas({ cargando, onRecargar, formatosExportar, gruposExportar, onExportar, exportando }) {
@@ -31,14 +32,14 @@ export default function BarraFinanzas({ tasa = null, periodo, onPeriodo, conPorP
     periodo,
     onPeriodo,
     rango: { desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => onPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => onPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true },
-    selector: <SelectMenu id="finanzas-tecnico" ariaLabel="Técnico" icon={UserRound} className={SELECTOR} value={tecnico} onChange={onTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: t }))]} />,
+    selector: <SelectMenu id="finanzas-tecnico" ariaLabel="Técnico" icon={UserRound} className={SELECTOR} value={tecnico} onChange={onTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))]} />,
   };
 
   if (!celular) return <BarraFiltros {...filtros} derecha={tasa} acciones={<AccionesFinanzas {...acciones} />} />;
 
   return (
     <div className="space-y-2">
-      <CampoFiltros className={SELECTOR} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico || 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
+      <CampoFiltros className={SELECTOR} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico ? legible(tecnico) : 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
       {tasa}
     </div>
   );

@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import EstadoVacio from '../../EstadoVacio';
 import { useEsCelular } from '../../../hooks/useEsCelular';
+import { legible } from '../../../utils/nombreTecnico';
 
 // Una nota larga (cómo se calcula una columna) va plegada para no tapar la tabla; una corta se ve siempre.
 const NOTA_LARGA = 110;
@@ -8,10 +9,14 @@ const NOTA_LARGA = 110;
 // En celular una tabla de 4 columnas o más no cabe: un resumen (por técnico, por tipo) se pinta como lista, cada fila con su primera celda de título y las demás con su nombre de columna.
 const COLUMNAS_QUE_CABEN = 3;
 
+// Los técnicos se guardan en mayúsculas: en pantalla, la columna "Técnico" los muestra con mayúscula inicial. Las exportaciones salen de las filas originales.
+const enPantalla = (celda, columna) => (columna?.titulo === 'Técnico' && typeof celda === 'string' && celda === celda.toUpperCase() ? legible(celda) : celda);
+
 // Una tabla de reporte dentro de su tarjeta. columnas: [{ titulo, derecha? }]; filas: arreglos de celdas (texto o elementos). Sin filas, el estado vacío de la app con el texto de `vacio`.
 // `columnaFija`: para las listas largas (una fila por orden) y las matrices, que en celular siguen siendo tabla y se deslizan de lado: el número de la columna que se queda a la vista.
-export default function TablaReporte({ titulo, nota, columnas, filas, columnaFija = null, vacio = 'Sin datos en este periodo. Amplía el rango (7 días, Este mes o Rango).' }) {
+export default function TablaReporte({ titulo, nota, columnas, filas: originales, columnaFija = null, vacio = 'Sin datos en este periodo. Amplía el rango (7 días, Este mes o Rango).' }) {
   const celular = useEsCelular();
+  const filas = originales.map((fila) => fila.map((celda, j) => enPantalla(celda, columnas[j])));
   const enLista = celular && columnaFija === null && columnas.length > COLUMNAS_QUE_CABEN;
   const fija = (i) => (celular && i === columnaFija ? 'sticky left-0 bg-card border-r border-border pl-1' : '');
   return (

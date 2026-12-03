@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MAX_LARGO_OBSERVACION, TRABAJOS_VNTA, cifrasVnTa, columnasEstadisticaVnTa, columnasVnTa, estadisticaRegistros, fechaLegible, filaVnTa, filasEstadisticaVnTa, NOTA_VNTA } from '../../../utils/registroVnTa';
 import { stripEmojis } from '../../../utils/sanitizeInput';
 import Cifras from './Cifras';
+import { legible } from '../../../utils/nombreTecnico';
 import TablaReporte from './TablaReporte';
 import Spinner from '../../Spinner';
 import CampoFecha from '../../CampoFecha';
@@ -95,7 +96,7 @@ export default function VnTaView({ registros, cargando, error, agregar, actualiz
           <Campo id="vnta-tecnico" etiqueta="Técnico que apoyó" requisito="opcional">
             <select id="vnta-tecnico" value={form.tecnico} onChange={(e) => cambiar('tecnico', e.target.value)} className={CAMPO}>
               <option value="">Sin técnico</option>
-              {tecnicos.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+              {tecnicos.map((nombre) => <option key={nombre} value={nombre}>{legible(nombre)}</option>)}
             </select>
           </Campo>
           <Campo id="vnta-fecha" etiqueta="Fecha">

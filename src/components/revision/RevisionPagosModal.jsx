@@ -215,7 +215,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
     periodo,
     onPeriodo: setPeriodo,
     rango: { desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true },
-    selector: <SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: t }))]} />,
+    selector: <SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: legible(t) }))]} />,
   };
   const actualizar = onActualizar && (
     <Boton variante="secundario" tamano="normal" className="max-sm:px-0 max-sm:w-11 max-sm:shrink-0" type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar"><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></Boton>
@@ -233,7 +233,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
 
           {/* En celular periodo y técnico van tras un solo campo, igual al buscador; Actualizar pasa junto al título de la lista. */}
           {celular
-            ? <CampoFiltros className={`${SELECTOR_BARRA} w-full`} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico || 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
+            ? <CampoFiltros className={`${SELECTOR_BARRA} w-full`} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico ? legible(tecnico) : 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
             : <BarraFiltros {...filtros} acciones={actualizar} />}
 
           <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" autoComplete="off" />

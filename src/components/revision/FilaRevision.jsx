@@ -115,7 +115,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const esGarantiaDeOtro = Boolean(item.garantiaDe);
   const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre || '';
   const conceptos = [{ value: '', label: item.conceptoOriginal ? `Sin cambio (${nombreConcepto(item.conceptoOriginal)})` : 'Elige el concepto' }, ...CONCEPTOS_PAGO.map((c) => ({ value: c.id, label: c.nombre }))];
-  const nombresTecnicos = [{ value: '', label: `Sin cambio (${item.tecnicoOriginal})` }, ...tecnicos.map((t) => ({ value: t, label: t }))];
+  const nombresTecnicos = [{ value: '', label: `Sin cambio (${legible(item.tecnicoOriginal || '')})` }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))];
 
   // La garantía de otro técnico sin resolver es una decisión que bloquea la orden: va a la vista. El resto de las acciones, en el menú.
   const garantiaPendiente = esGarantiaDeOtro && !item.garantiaResuelta && (estado === 'PENDIENTE' || estado === 'APROBADA');

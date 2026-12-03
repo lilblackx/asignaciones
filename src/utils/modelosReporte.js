@@ -6,6 +6,7 @@
 //   { tipo: 'tabla', titulo?, nota?, columnas: [{ titulo, derecha? }], filas: [[texto, ...]], vacio? }
 //   { tipo: 'grafico', variante: 'columnas' | 'barras', titulo, subtitulo?, series: [{ nombre, color }], categorias: [{ etiqueta, valores, textos? }] }
 // Los textos son planos (sin JSX), así el mismo modelo sirve para el PDF y el Word.
+import { legible } from './nombreTecnico.js';
 import { lineasPeriodo } from './csvReporte.js';
 import { diaLegible } from './periodoReporte.js';
 import { estadisticasOperativas } from './estadisticasOperativas.js';
@@ -64,7 +65,7 @@ export function cifrasProductividad(filas) {
     { etiqueta: 'Órdenes finalizadas', valor: finalizadas, detalle: `${filas.filter((f) => f.finalizadas > 0).length} técnicos` },
     { etiqueta: 'Tiempo activo total', valor: formatoDuracion(activoMs), detalle: 'según el registro de activación' },
     { etiqueta: 'Finalizadas por hora activa', valor: activoMs >= 1800000 ? decimal(finalizadas / (activoMs / HORA_MS)) : '-', detalle: 'promedio de todos' },
-    { etiqueta: 'Mejor ritmo', valor: mejor ? mejor.tecnico : '-', detalle: mejor ? `${decimal(mejor.porHora)} por hora activa` : 'Sin datos suficientes' },
+    { etiqueta: 'Mejor ritmo', valor: mejor ? legible(mejor.tecnico) : '-', detalle: mejor ? `${decimal(mejor.porHora)} por hora activa` : 'Sin datos suficientes' },
   ];
 }
 
@@ -82,7 +83,7 @@ export function cifrasActivacion(a) {
   return [
     { etiqueta: 'Tiempo activo total', valor: formatoDuracion(a.total), detalle: `${a.tecnicos.length} ${a.tecnicos.length === 1 ? 'técnico' : 'técnicos'}` },
     { etiqueta: 'Promedio por técnico y día', valor: a.diasConTecnico ? formatoDuracion(a.total / a.diasConTecnico) : '-', detalle: `${a.diasConTecnico} ${a.diasConTecnico === 1 ? 'jornada' : 'jornadas'}` },
-    { etiqueta: 'Más activo', valor: lider ? lider.nombre : '-', detalle: lider ? formatoDuracion(lider.total) : 'Sin actividad' },
+    { etiqueta: 'Más activo', valor: lider ? legible(lider.nombre) : '-', detalle: lider ? formatoDuracion(lider.total) : 'Sin actividad' },
     { etiqueta: 'Movimientos', valor: a.movimientos.length, detalle: 'activar y desactivar' },
   ];
 }
