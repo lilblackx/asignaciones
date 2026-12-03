@@ -26,7 +26,8 @@ import { documentoPagosClientes, documentoPagosDetallados, documentoPagosTecnico
 import Toast from './Toast';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
-import BarraFinanzas from './finanzas/BarraFinanzas';
+import BarraFinanzas, { AccionesFinanzas } from './finanzas/BarraFinanzas';
+import { useEsCelular } from '../hooks/useEsCelular';
 import AccionesEncabezado from './AccionesEncabezado';
 import MenuExportar from './modals/reports/MenuExportar';
 import TasaBcv from './finanzas/TasaBcv';
@@ -73,6 +74,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   const { tickets, technicians, reports, cargado, error, actualizadoEn, actualizando, actualizar, hayMasReportes, cargandoReportes, cargarReportesAnteriores } = useDatosAlmacen(firebaseUser);
 
   const [nivelLetra, setNivelLetra] = useTamanoLetra();
+  const celular = useEsCelular();
   const [seccion, setSeccion] = useState('PAGOS');
   // Abre en "Por pagar" (solo en Técnicos): todo lo aprobado y sin pagar, de cualquier fecha, sin tener que elegir fechas.
   const [periodo, setPeriodo] = useState('POR_PAGAR');
@@ -187,6 +189,15 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     }
   };
 
+  const accionesBarra = {
+    cargando: actualizando,
+    onRecargar: () => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } },
+    formatosExportar: ['pdf', 'docx', 'csv'],
+    gruposExportar: seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined,
+    onExportar: exportar,
+    exportando,
+  };
+
   return (
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-dvh bg-fondo text-foreground flex flex-col font-sans transition-colors duration-200">
@@ -209,10 +220,10 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
         <main className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3 text-sm">
           <Pestanas ariaLabel="Secciones de Finanzas" opciones={SECCIONES.map(({ id, nombre, corto }) => ({ id, etiqueta: nombre, corto }))} valor={seccion} onCambiar={elegirSeccion} derecha={<div className="hidden lg:block pb-1.5"><TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} /></div>} />
 
-          {/* En celular: la última actualización y el tamaño de letra comparten una fila (en PC la hora va en el encabezado y el tamaño junto a las pestañas). */}
+          {/* En pantallas angostas: la última actualización y, en celular, Actualizar y Exportar (en PC van en el encabezado). */}
           <div className="flex items-center justify-between gap-3 lg:hidden">
             <span role="status" className="text-xs text-muted-foreground">{cargado ? (error ? 'No se pudo actualizar.' : `Última actualización: ${horaLegible(actualizadoEn)}`) : ''}</span>
-            <TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} />
+            {celular && cargado && seccion !== 'PRECIOS' && <AccionesFinanzas {...accionesBarra} />}
           </div>
 
           {/* La tasa va dentro de la barra de filtros; el Tabulador no tiene barra, así que la muestra sola. */}
@@ -236,12 +247,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   tecnico={tecnico}
                   onTecnico={setTecnico}
                   tecnicos={nombresTecnicos}
-                  cargando={actualizando}
-                  onRecargar={() => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } }}
-                  formatosExportar={['pdf', 'docx', 'csv']}
-                  gruposExportar={seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined}
-                  onExportar={exportar}
-                  exportando={exportando}
+                  {...accionesBarra}
                 />
               )}
               {errorExportar && <Aviso nivel="error">{errorExportar}</Aviso>}

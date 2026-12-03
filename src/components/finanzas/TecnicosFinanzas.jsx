@@ -77,7 +77,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
 
   return (
     <div className="space-y-5">
-      {!enDetalleMovil && <ResumenCifras items={cifrasPagos(tecnicos, sumaPagado(Object.values(pagadasPorTecnico)), tasa)} />}
+      {!enDetalleMovil && <ResumenCifras variante="destacada" items={cifrasPagos(tecnicos, sumaPagado(Object.values(pagadasPorTecnico)), tasa)} />}
 
       {!enDetalleMovil && (
         <AvisosAgrupados total={[avisosOrdenPagada, ordenesSinTecnico, sinTipo].filter((a) => a.length > 0).length + (esperandoRevision > 0 ? 1 : 0)}>

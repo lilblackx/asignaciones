@@ -437,9 +437,10 @@ export const NOTA_PAGOS = 'Se paga lo que el Registro de estadísticas cuenta co
 // `yaPagado`: { ordenes, monto } de lo que ya se pagó en el periodo.
 export function cifrasPagos(filas, yaPagado, tasa = null) {
   const conPendientes = filas.filter(tienePorPagar);
+  const ordenesPendientes = conPendientes.reduce((s, f) => s + f.pendientes.length, 0);
   return [
     { etiqueta: 'Total a pagar', valor: dolares(totalPendiente(filas)), detalle: tasa > 0 ? bolivares(aBs(totalPendiente(filas), tasa)) : 'con las tarifas de hoy' },
-    { etiqueta: 'Técnicos por pagar', valor: conPendientes.length, detalle: `${textoOrdenes(conPendientes.reduce((s, f) => s + f.pendientes.length, 0))} por pagar` },
+    { etiqueta: 'Técnicos por pagar', valor: conPendientes.length, detalle: `${textoOrdenes(ordenesPendientes)} por pagar`, renglones: [['Técnicos por pagar', conPendientes.length], ['Órdenes por pagar', ordenesPendientes]] },
     { etiqueta: 'Pagado', valor: dolares(yaPagado.monto), detalle: yaPagado.bs > 0 ? bolivares(yaPagado.bs) : `${textoOrdenes(yaPagado.ordenes)} del periodo` },
   ];
 }

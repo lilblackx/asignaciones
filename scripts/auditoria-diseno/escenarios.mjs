@@ -210,7 +210,7 @@ export default [
     ],
   },
   // Finanzas con su propio usuario: su pantalla de inicio con la barra de filtros.
-  { id: 'finanzas', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }] },
+  { id: 'finanzas', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'nuevo', preparar: (n) => n.clic('nuevo'), limpiar: (n) => n.esc(), espera: 900 }] },
   // Administración (concilia los cobros de los clientes): la lista y su panel de filtros.
   { id: 'administracion', usuario: 'administracion', clave: 'Administracion1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') }, { id: 'cobro-ver', preparar: (n) => clicTexto(n, 'ver'), limpiar: (n) => n.esc(), espera: 1500 }, { id: 'sin-resultados', preparar: async (n) => { await n.escribir('input[type="search"]', 'zzzzzz'); await n.dormir(800); return true; }, espera: 800 }] },
   // Infraestructura (instalaciones realizadas): la lista y su panel de filtros.
@@ -242,7 +242,7 @@ export default [
   // Las secciones de la vista propia de Finanzas (cada rol tiene su vista, distinta de la del administrador). La pestaña Historial de Infraestructura solo existe con el permiso `puedeVerHistorial` (se marca en Usuarios): sin él no hay nada que abrir.
   // El calendario del campo de fecha (Rango de Finanzas): el desplegable "Desde" abierto.
   { id: 'finanzas-calendario', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
-    { id: 'rango-desde', preparar: async (n) => { await clicTexto(n, 'rango'); await n.dormir(700); return n.clicEtiqueta('^desde:'); }, limpiar: (n) => n.esc(), espera: 1200 },
+    { id: 'rango-desde', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); await clicTexto(n, 'rango'); await n.dormir(700); return n.clicEtiqueta('^desde:'); }, limpiar: (n) => n.esc(), espera: 1200 },
   ] },
   // Anular el pago de una orden: Reporte de pagos > las órdenes de un técnico > Anular.
   { id: 'finanzas-anular', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
@@ -257,6 +257,7 @@ export default [
   // Finanzas por dentro (con scripts/seed-finanzas-emulator.mjs): el técnico elegido y los paneles de pago, adelanto, descuento y pago adicional.
   { id: 'finanzas-tecnico', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'tecnico', preparar: (n) => n.clic('gerardo molero'), espera: 1500 },
+    { id: 'total', preparar: (n) => n.ev(() => { const t = [...document.querySelectorAll('dt')].find((e) => e.textContent === 'Total pendiente por pagar'); if (!t) return false; t.scrollIntoView({ block: 'end' }); window.scrollBy(0, 90); return true; }), espera: 800 },
     { id: 'pagar', preparar: (n) => clicTexto(n, 'pagar'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'descuento', preparar: (n) => clicTexto(n, 'descuento'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'adelanto', preparar: (n) => clicTexto(n, 'adelanto'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },

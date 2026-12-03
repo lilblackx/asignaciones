@@ -2,7 +2,7 @@
 // items: [{ etiqueta, valor, detalle?, clave? }]. Si se pasa `onElegir`, cada cifra es un botón que elige su `clave` (la elegida, `elegida`, va en rojo y subrayada).
 import { TARJETA } from './estilos';
 
-// `variante="tarjetas"`: una tarjeta por cifra, con el número grande (Revisión de órdenes y Caja); la elegida lleva borde rojo. Un item con `ancha` ocupa toda la fila en el celular. Sin ella, la fila única de siempre (Finanzas).
+// `variante="tarjetas"`: una tarjeta por cifra, con el número grande (Revisión de órdenes y Caja); la elegida lleva borde rojo. Un item con `ancha` ocupa toda la fila en el celular. Sin ella, la fila única de siempre. `variante="destacada"` (Finanzas > Técnicos): en celular la primera cifra va grande y las demás en renglones chicos debajo; desde `sm`, la fila única.
 export default function ResumenCifras({ items, onElegir, elegida, variante = 'unica' }) {
   if (variante === 'tarjetas') {
     return (
@@ -26,8 +26,10 @@ export default function ResumenCifras({ items, onElegir, elegida, variante = 'un
       </section>
     );
   }
-  return (
-    <section aria-label="Resumen" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} className={`${TARJETA} grid gap-x-3 sm:gap-x-8 p-4`}>
+  const destacada = variante === 'destacada';
+  const [primera, ...resto] = items;
+  const fila = (
+    <section aria-label="Resumen" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} className={`${TARJETA} ${destacada ? 'max-sm:hidden ' : ''}grid gap-x-3 sm:gap-x-8 p-4`}>
       {items.map(({ etiqueta, valor, detalle, clave }, i) => {
         const elegido = Boolean(onElegir) && elegida === clave;
         const contenido = (
@@ -45,5 +47,27 @@ export default function ResumenCifras({ items, onElegir, elegida, variante = 'un
         );
       })}
     </section>
+  );
+  if (!destacada) return fila;
+  return (
+    <>
+      <section aria-label="Resumen" className={`${TARJETA} p-4 sm:hidden`}>
+        <p className="text-xs font-bold text-muted-foreground">{primera.etiqueta}</p>
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <p className="text-3xl font-black tabular-nums text-foreground">{primera.valor}</p>
+          <p className="text-sm font-bold tabular-nums text-muted-foreground">{primera.detalle}</p>
+        </div>
+        <dl className="mt-3 border-t border-input pt-2 space-y-1">
+          {/* Una cifra con dos datos (`renglones`) va en dos renglones, uno por dato. */}
+          {resto.flatMap((r) => r.renglones ?? [[r.etiqueta, `${r.valor} · ${r.detalle}`]]).map(([etiqueta, valor]) => (
+            <div key={etiqueta} className="flex justify-between gap-3 text-xs">
+              <dt className="text-muted-foreground">{etiqueta}</dt>
+              <dd className="text-right font-bold tabular-nums text-foreground">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {fila}
+    </>
   );
 }
