@@ -24,10 +24,10 @@ import Boton from '../Boton';
 const montoBs = (usd, tasa) => (tasa > 0 ? bolivares(aBs(usd, tasa)) : null);
 
 // Un monto en dólares con sus bolívares debajo.
-function Monto({ usd, tasa, grande = false, className = '' }) {
+function Monto({ usd, tasa, className = '' }) {
   return (
     <span className={`text-right shrink-0 ${className}`}>
-      <span className={`block font-bold tabular-nums whitespace-nowrap text-foreground ${grande ? 'text-base' : 'text-sm'}`}>{dolares(usd)}</span>
+      <span className="block text-sm font-bold tabular-nums whitespace-nowrap text-foreground">{dolares(usd)}</span>
       {tasa > 0 && <span className="block text-xs font-bold tabular-nums whitespace-nowrap text-muted-foreground">{montoBs(usd, tasa)}</span>}
     </span>
   );
@@ -166,7 +166,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
               <li key={d.id} className="py-3 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_4rem_6rem_7rem_9rem] items-center gap-x-4 gap-y-1">
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-foreground">{d.nombre}</span>
-                  <span className={`${TEXTO_SUAVE} tabular-nums lg:hidden`}>{d.cantidad} × {dolares(d.precio)}{tasa > 0 ? ` (${montoBs(d.precio, tasa)})` : ''}</span>
+                  <span className={`${TEXTO_SUAVE} tabular-nums lg:hidden`}>{d.cantidad} × {dolares(d.precio)}{tasa > 0 ? ` (${montoBs(d.precio, tasa)})` : ''} c/u</span>
                 </span>
                 <span className="hidden lg:block text-right text-sm font-bold tabular-nums text-foreground">{d.cantidad}</span>
                 <span className="hidden lg:block text-right text-sm tabular-nums text-foreground">{dolares(d.precio)}</span>
@@ -176,8 +176,9 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
               </li>
             ))}
           </ul>
-          <dl className="mt-1 border-t border-input divide-y divide-border">
-            {pendientes > 0 && <div className="py-3 flex items-center justify-between gap-4"><dt className="text-sm font-bold text-foreground">Total de órdenes</dt><dd><Monto usd={fila.total} tasa={tasa} /></dd></div>}
+          {/* El subtotal de las órdenes y lo que se le suma o resta solo salen si hay algo que sumar o restar: si no, repetirían el total de abajo. */}
+          {(bonos > 0 || extras > 0 || descuento > 0) && <dl className="border-t-2 border-input divide-y divide-border">
+            {pendientes > 0 && <div className="py-3 flex items-center justify-between gap-4"><dt className="text-sm font-black text-foreground">Total de órdenes</dt><dd><Monto usd={fila.total} tasa={tasa} /></dd></div>}
             {bonos > 0 && (
               <div className="py-3 flex items-center justify-between gap-4">
                 <dt className="text-sm font-bold text-foreground">Pago por garantías de otro técnico</dt>
@@ -196,7 +197,14 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
                 <dd className="text-right"><span className="block text-sm font-bold tabular-nums text-emerald-800 dark:text-emerald-300 whitespace-nowrap">− {dolares(descuento)}</span>{tasa > 0 && <span className="block text-xs font-bold tabular-nums text-muted-foreground whitespace-nowrap">− {montoBs(descuento, tasa)}</span>}</dd>
               </div>
             )}
-            <div className="py-3 flex items-center justify-between gap-4 bg-secondary px-3 -mx-3 rounded-campo"><dt className="text-sm font-bold text-foreground">Total pendiente por pagar</dt><dd><Monto usd={neto} tasa={tasa} grande /></dd></div>
+          </dl>}
+          {/* El total va aparte y en grande, sin recuadro: es la cifra que Finanzas paga. A la derecha, en columna con los demás montos. */}
+          <dl className="mt-1 border-t-2 border-input py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <dt className="text-sm font-black text-foreground">Total pendiente por pagar</dt>
+            <dd className="ml-auto text-right">
+              <span className="block text-3xl font-black tabular-nums whitespace-nowrap leading-tight text-foreground">{dolares(neto)}</span>
+              {tasa > 0 && <span className="block text-base font-bold tabular-nums whitespace-nowrap text-foreground">{montoBs(neto, tasa)}</span>}
+            </dd>
           </dl>
           {saldoQueda > 0 && <p className={`${TEXTO_SUAVE} mt-2`}>Le quedan {dolares(saldoQueda)} por descontar en un próximo pago.</p>}
         </Seccion>
