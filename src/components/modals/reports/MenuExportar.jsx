@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, Download, FileSpreadsheet, FileText, FileType, Loader2, X } from 'lucide-react';
 import { useSoloLectura } from '../../../utils/contextoSoloLectura';
-import { claseSelector } from '../../estilos';
+import { claseSelector, SELECTOR_ABIERTO } from '../../estilos';
 import SelectMenu from '../../SelectMenu';
 import Campo from '../../Campo';
 import Boton from '../../Boton';
@@ -66,7 +66,7 @@ function Exportar({ formatos, grupos, onElegir, ocupado, extra = '', alinear = '
             </div>
 
             <Campo id={idReporte} etiqueta="1. Reporte">
-              <SelectMenu id={idReporte} ariaLabel="Reporte a exportar" value={grupo.clave} onChange={setClave} items={grupos.map((g) => ({ value: g.clave, label: g.titulo }))} className={`${claseSelector('normal')} w-full aria-expanded:border-red-600`} />
+              <SelectMenu id={idReporte} ariaLabel="Reporte a exportar" value={grupo.clave} onChange={setClave} items={grupos.map((g) => ({ value: g.clave, label: g.titulo }))} className={`${claseSelector('normal')} w-full ${SELECTOR_ABIERTO}`} />
               {grupo.detalle && <p className="text-xs text-muted-foreground">{grupo.detalle}</p>}
             </Campo>
 

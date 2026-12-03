@@ -20,8 +20,8 @@ const archivos = [];
 
 const rel = (a) => relative(join(raiz, '..'), a);
 const esEstilos = (a) => a.endsWith(`components${sep}estilos.js`);
-// Un campo con pinta de campo: borde gris de campo + (outline-none o foco rojo).
-const esCampo = (t) => /border-zinc-[345]00/.test(t) && /((?<![:\w])outline-none|focus:border-red-[56]00?)/.test(t) && /\b(px-|pl-|py-|p-2|h-\d+)/.test(t);
+// Un campo con pinta de campo: borde gris de campo + (outline-none o un foco puesto a mano).
+const esCampo = (t) => /border-zinc-[345]00/.test(t) && /((?<![:\w])outline-none|focus:border-(red-[56]00?|foreground))/.test(t) && /\b(px-|pl-|py-|p-2|h-\d+)/.test(t);
 const radios = (t) => [...t.matchAll(/(?<![\w:-])rounded(-[a-z0-9]+)?(?![\w-])/g)].map((m) => m[0]);
 
 let fallas = 0;

@@ -10,18 +10,20 @@ export const TITULO_SECCION = 'text-base font-black text-foreground';
 
 
 // --- Campos: cajas de texto, áreas de texto, selectores y calendarios. SALEN TODOS DE AQUÍ (scripts/test-campos-radio.mjs falla si un campo trae sus clases a mano).
-// Un solo radio (rounded-xl), borde, fondo y foco rojo. Dos alturas fijas: 'compacto' y 'normal' de 36 px (la letra del compacto es más chica) y 'grande' de 44 px, cómoda para el dedo (formularios y
+// Un solo radio (rounded-xl), borde, fondo y foco oscuro (claro en modo oscuro): el rojo queda solo para el error. Dos alturas fijas: 'compacto' y 'normal' de 36 px (la letra del compacto es más chica) y 'grande' de 44 px, cómoda para el dedo (formularios y
 // pantallas del técnico). `estado`: 'normal', 'error' (borde rojo), 'ok' (borde verde) o 'lectura' (gris, no editable). Las medidas de un campo concreto (ancho, alineación, tipo de letra) se le suman en su sitio; el aspecto, no.
-const CAMPO_BASE = 'w-full border rounded-campo placeholder:text-muted-foreground focus:ring-0 outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const CAMPO_BASE = 'w-full border rounded-campo placeholder:text-muted-foreground outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 const FONDO_CAMPO = 'bg-card dark:bg-background text-foreground';
 const BORDE_CAMPO = {
-  normal: `${FONDO_CAMPO} border-input hover:border-muted-foreground focus:border-red-600`,
-  error: `${FONDO_CAMPO} border-red-500 focus:border-red-500`,
-  ok: `${FONDO_CAMPO} border-emerald-500 focus:border-emerald-500`,
+  normal: `${FONDO_CAMPO} border-input hover:border-muted-foreground focus:border-foreground focus:ring-1 focus:ring-foreground`,
+  error: `${FONDO_CAMPO} border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500`,
+  ok: `${FONDO_CAMPO} border-emerald-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500`,
   lectura: 'bg-muted text-muted-foreground border-border cursor-default', // dato que se ve pero no se edita (la fecha de la orden)
 };
 const MEDIDA_CAMPO = { compacto: 'h-9 px-3 text-xs', normal: 'h-9 px-3 text-sm', grande: 'h-11 px-3 text-sm' };
 export const claseCampo = (tamano = 'normal', estado = 'normal') => `${CAMPO_BASE} ${MEDIDA_CAMPO[tamano]} ${BORDE_CAMPO[estado]}`;
+// Un selector desplegado se ve como el campo activo.
+export const SELECTOR_ABIERTO = 'aria-expanded:border-foreground aria-expanded:ring-1 aria-expanded:ring-foreground';
 // Selector (el botón de SelectMenu): letra en negrita y sitio a la derecha para la flecha.
 export const claseSelector = (tamano = 'normal', estado = 'normal') => `${CAMPO_BASE} ${MEDIDA_CAMPO[tamano].replace('px-3', 'pl-3 pr-9')} font-bold ${BORDE_CAMPO[estado]}`;
 // Área de texto: sin altura fija (crece con `rows`).
@@ -81,12 +83,12 @@ export const ESTADO = {
 
 // --- Barra de búsqueda y sus botones (Filtros, Exportar): una familia más grande (44 px, borde grueso, esquinas redondeadas) que va siempre junta.
 // El resto de los controles usan la medida normal de arriba (36 px, borde fino).
-export const BUSCADOR = 'w-full bg-card border-2 border-input pl-9 pr-10 h-11 max-lg:h-12 rounded-boton text-sm text-ellipsis text-foreground placeholder:text-muted-foreground focus:ring-0 focus:border-ring outline-none transition-colors';
+export const BUSCADOR = 'w-full bg-card border-2 border-input pl-9 pr-10 h-11 max-lg:h-12 rounded-boton text-sm text-ellipsis text-foreground placeholder:text-muted-foreground focus:ring-0 focus:border-foreground outline-none transition-colors';
 export const BOTON_BARRA = 'shrink-0 inline-flex items-center justify-center gap-1.5 h-11 max-lg:h-12 px-3 rounded-boton border-2 text-sm font-bold transition-colors bg-card disabled:opacity-50 disabled:cursor-not-allowed';
 export const BOTON_BARRA_NORMAL = 'border-input text-foreground hover:border-muted-foreground';
 export const BOTON_BARRA_ACTIVO = 'border-primary text-primary dark:text-ring';
 // Un selector (SelectMenu) al lado del buscador: la misma altura, borde, fondo y esquinas, para que se vean como una sola barra. Con `icon`, el texto le deja sitio. Va con la flecha CHEVRON_BARRA.
-export const SELECTOR_BARRA = 'w-full bg-card border-2 border-input hover:border-muted-foreground focus:border-ring aria-expanded:border-red-600 pl-3 pr-10 h-11 max-lg:h-12 rounded-boton text-sm font-bold text-foreground outline-none transition-colors';
+export const SELECTOR_BARRA = 'w-full bg-card border-2 border-input hover:border-muted-foreground focus:border-foreground aria-expanded:border-foreground pl-3 pr-10 h-11 max-lg:h-12 rounded-boton text-sm font-bold text-foreground outline-none transition-colors';
 export const CHEVRON_BARRA = 'w-4 h-4 right-3.5';
 
 

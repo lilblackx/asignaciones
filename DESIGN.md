@@ -13,6 +13,7 @@ Dirección de diseño de la app de Network Speed Fibra (órdenes, técnicos, Fin
 - Negro, rojo y el logo NS real. Es una marca de telecomunicaciones: seria, directa, sin adornos.
 - El motivo propio es la **línea roja**: borde inferior del encabezado y del menú lateral (4 px, alineados a 62 px), borde vertical del login en PC, raya horizontal en el login del celular. No usarla como adorno en otros sitios.
 - El rojo es acento: línea, botón principal de marca, avisos de peligro. No pintar con rojo todo lo clicable.
+- El campo activo (o el selector abierto) lleva borde oscuro y más grueso, claro en modo oscuro; el borde rojo en un campo significa solo error. El login conserva su foco de marca.
 - Tema claro y oscuro con selector. Fondo de página gris (`zinc-200`) en claro y `zinc-950` en oscuro; las tarjetas son blancas o `zinc-900`.
 
 ## Login

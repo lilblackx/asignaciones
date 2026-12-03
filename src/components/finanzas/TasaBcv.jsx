@@ -2,7 +2,7 @@ import { CircleDollarSign, RefreshCw, TriangleAlert } from 'lucide-react';
 import SelectMenu from '../SelectMenu';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
 import { etiquetaDiaLarga, opcionElegida } from '../../utils/tasasDolar';
-import { claseSelector } from '../estilos';
+import { claseSelector, SELECTOR_ABIERTO } from '../estilos';
 import BotonIcono from '../BotonIcono';
 import { useEsCelular } from '../../hooks/useEsCelular';
 
@@ -33,7 +33,7 @@ export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, op
             )}
             <div className="min-w-0 flex-1 sm:flex-none sm:w-72 flex items-center gap-2">
               <div className="min-w-0 flex-1">
-              <SelectMenu id="finanzas-tasa-dia" icon={celular ? CircleDollarSign : undefined} ariaLabel="Tasa BCV para los pagos" className={`${claseSelector('normal')} aria-expanded:border-red-600 tabular-nums`} value={elegida.dia} onChange={onElegir} items={opciones.map((o) => ({ value: o.dia, label: o.texto }))} />
+              <SelectMenu id="finanzas-tasa-dia" icon={celular ? CircleDollarSign : undefined} ariaLabel="Tasa BCV para los pagos" className={`${claseSelector('normal')} ${SELECTOR_ABIERTO} tabular-nums`} value={elegida.dia} onChange={onElegir} items={opciones.map((o) => ({ value: o.dia, label: o.texto }))} />
               </div>
               {conBotonActualizar && botonActualizar}
             </div>

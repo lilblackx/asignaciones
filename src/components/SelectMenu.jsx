@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { usePresencia } from '../hooks/usePresencia';
-import { claseSelector } from './estilos';
+import { claseSelector, SELECTOR_ABIERTO } from './estilos';
 
-const DEFAULT_CLASS = `${claseSelector('normal')} aria-expanded:border-red-600`;
+const DEFAULT_CLASS = `${claseSelector('normal')} ${SELECTOR_ABIERTO}`;
 const PANEL_MAX_HEIGHT = 288;
 const PANEL_MAX_WIDTH = 320;
 const VIEWPORT_MARGIN = 8;
