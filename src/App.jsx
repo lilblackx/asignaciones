@@ -10,6 +10,8 @@ import { ordenesDelTecnico } from './utils/ordenesDelTecnico';
 import TasaIndicador from './components/TasaIndicador';
 import AvisoNotificaciones from './components/AvisoNotificaciones';
 import TituloLista from './components/TituloLista';
+import CabeceraTecnico from './components/CabeceraTecnico';
+import { esPendienteDelTecnico } from './utils/pendientesTecnico';
 import AvisoSinConexion from './components/AvisoSinConexion';
 import EnviosInventarioModal, { AvisoInventario } from './components/AlertaInventario';
 import { crearConAviso } from './utils/errores';
@@ -284,6 +286,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // con las flechas no se rehace cada vez que llega un cambio de sus órdenes.
   const paradasRuta = isTecnico && funciones.rutasActivas ? paradasDeRuta(ticketsParaVer) : null;
   const [rutaAbierta, setRutaAbierta] = useState(null);
+  const botonRuta = paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null;
   // Ubicación de un técnico en la calle (ver utils/ubicacionTecnico.js), con la función encendida en Configuración: el ADMIN la pide desde el módulo Ubicación del menú y el teléfono del técnico la envía en silencio (sin avisos) mientras la solicitud esté vigente.
   const { registrarPunto } = useCompartirUbicacion({ firebaseUser, tecnico: tecnicoAsociado, activo: isTecnico && funciones.ubicacionActiva, ahora });
   // El teléfono del técnico anota cuándo usa la app (para los inactivos automáticos).
@@ -798,7 +801,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         <AvisoSinConexion />
 
         <div className="p-4 sm:px-6 max-w-[1400px] mx-auto w-full flex-1">
-          <TituloLista titulo={isTecnico ? 'Mis órdenes' : 'Órdenes'} ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} />
+          {isTecnico
+            ? <CabeceraTecnico ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} porCompletar={ticketsParaVer.filter((t) => esPendienteDelTecnico(t)).length} tecnico={technicians[0]} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={botonRuta} />
+            : <TituloLista titulo="Órdenes" ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} />}
           {verInventario && <AvisoInventario cantidad={enviosInventario.length} pendientes={enviosPendientes.length} onAbrir={abrirVentana('INVENTARIO', setIsInventarioOpen)} />}
           {(isTecnico || canEditTickets) && <AvisoNotificaciones permiso={push.permiso} registro={push.registro} detalleError={push.detalleError} brave={push.brave} onActivar={push.activar} avisarFallo={isTecnico} />}
           <FiltersBar
@@ -814,13 +819,16 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             isTecnico={isTecnico}
           />
 
-          <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={veOficina} soloLectura={soloLectura} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
+          {/* En el celular el técnico no lleva esta fila ni el contador: su interruptor, la Ruta y las cuentas van en CabeceraTecnico. */}
+          <div className={isTecnico ? 'hidden lg:block' : 'contents'}>
+            <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={veOficina} soloLectura={soloLectura} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={botonRuta} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
+          </div>
 
           {/* lg:pr-2: en escritorio el texto termina alineado con el contenido de la
               última columna de la tabla (ACC), no en el borde exterior. */}
           {/* En móvil el contador y la tasa se apilan (juntos no caben en una línea);
               desde sm: van en fila, contador a la izquierda y tasa a la derecha. */}
-          <div className="text-xs text-muted-foreground mb-3 font-medium flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center lg:pr-2">
+          <div className={`text-xs text-muted-foreground mb-3 font-medium flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center lg:pr-2 ${isTecnico ? 'max-lg:hidden' : ''}`}>
             <span className="whitespace-nowrap">{visibleTickets.length} de {filteredTickets.length} registros</span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {veOficina && !tasaLoading && <TasaIndicador tasaConfig={tasaConfig} onClick={isAdmin ? abrirVentana('TASA', setIsTasaModalOpen) : undefined} />}

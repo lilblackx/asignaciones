@@ -3,12 +3,12 @@ import { Eye } from 'lucide-react';
 import Modal from './Modal';
 import BotonCerrar from './BotonCerrar';
 import FiltersBar from './FiltersBar';
-import TechnicianWorkload from './TechnicianWorkload';
 import TicketsMobileList from './TicketsMobileList';
-import TituloLista from './TituloLista';
+import CabeceraTecnico from './CabeceraTecnico';
 import { useFilteredTickets } from '../hooks/useFilteredTickets';
 import { ordenesDelTecnico } from '../utils/ordenesDelTecnico';
 import { esProgramadaFutura } from '../utils/programada';
+import { esPendienteDelTecnico } from '../utils/pendientesTecnico';
 import { legible } from '../utils/nombreTecnico';
 import Boton from './Boton';
 
@@ -35,7 +35,7 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          <TituloLista siempreVisible titulo="Mis órdenes" ahora={ahora} pendientes={suyas.filter((t) => t.estado === 'PENDIENTE').length} />
+          <CabeceraTecnico siempreVisible ahora={ahora} pendientes={suyas.filter((t) => t.estado === 'PENDIENTE').length} porCompletar={suyas.filter((t) => esPendienteDelTecnico(t)).length} tecnico={tecnico} onToggleActivo={onSoloLectura} />
           <FiltersBar
             prefijoId="ver-como-"
             searchTerm={searchTerm}
@@ -49,8 +49,6 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
             technicians={[]}
             isTecnico
           />
-          <TechnicianWorkload tickets={suyas} technicians={[tecnico]} getTecnicoColor={getTecnicoColor} canEditTickets={false} isTecnico onToggleActivo={onSoloLectura} ahora={ahora} />
-          <p className="text-xs text-muted-foreground mb-3 font-medium">{visibleTickets.length} de {filteredTickets.length} registros</p>
           <TicketsMobileList
             siempreVisible
             filteredTickets={visibleTickets}
