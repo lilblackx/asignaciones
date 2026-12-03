@@ -97,7 +97,8 @@ try {
   const buscar = (nodo, id) => {
     if (Array.isArray(nodo)) return nodo.reduce((hallado, hijo) => hallado || buscar(hijo, id), null);
     if (!nodo?.props) return null;
-    return nodo.props.id === id ? nodo : buscar(nodo.props.children, id);
+    // Campo lleva el mismo id que su control: se busca el que tiene el onChange.
+    return nodo.props.id === id && nodo.props.onChange ? nodo : buscar(nodo.props.children, id);
   };
   const recorrer = (Componente, props, pasos) => {
     let siguiente = 0;

@@ -41,18 +41,16 @@ check('un número incompleto sigue siendo inválido', errorTelefono(limpiarTelef
 // --- Los formularios y el guardado lo exigen (se leen del código, como el orden de la instalación) ---
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
 const campo = (codigo, id) => codigo.match(new RegExp(`<TelefonosField[^>]*id="${id}"[\\s\\S]*?/>`))?.[0] || '';
-const etiqueta = (codigo, id) => {
-  const m = codigo.match(new RegExp(`htmlFor="${id}"[^>]*>([\\s\\S]*?)</label>`))?.[1] || '';
-  return m.includes('{OBLIGATORIO}') || m.includes('*') ? m.replace(/{OBLIGATORIO}|\*|<[^>]+>/g, '').trim().toUpperCase() : undefined;
-};
+// El rótulo lo pinta Campo: con requisito="obligatorio" lleva "(obligatorio)" en rojo.
+const rotulo = (codigo, id) => codigo.match(new RegExp(`<Campo id="${id}" etiqueta="([^"]*)" requisito="obligatorio"`))?.[1];
 
 const crear = leer('../src/components/modals/CreateTicketModal.jsx');
 check('crear orden: el campo teléfono es obligatorio', /\srequired[\s/>]/.test(campo(crear, 'tk-telefono')), true);
-check('crear orden: el rótulo lleva el asterisco rojo', etiqueta(crear, 'tk-telefono'), 'TELÉFONO');
+check('crear orden: el rótulo dice que es obligatorio', rotulo(crear, 'tk-telefono'), 'Teléfono');
 
 const editar = leer('../src/components/modals/EditTicketModal.jsx');
 check('editar orden: el campo teléfono es obligatorio', /\srequired[\s/>]/.test(campo(editar, 'ed-telefono')), true);
-check('editar orden: el rótulo lleva el asterisco rojo', etiqueta(editar, 'ed-telefono'), 'TELÉFONO');
+check('editar orden: el rótulo dice que es obligatorio', rotulo(editar, 'ed-telefono'), 'Teléfono');
 check('editar orden: el técnico no puede editarlo, así que no se le exige', /disabled=\{isTecnico\}/.test(campo(editar, 'ed-telefono')), true);
 
 const campoTel = leer('../src/components/modals/TelefonosField.jsx');

@@ -21,7 +21,7 @@ check('el hook baja la pantalla suave, espera el despliegue, respeta "reducir mo
 check('"El cliente paga después": el bloque nuevo usa el hook y el foco va a la nota', [pago.includes('useMostrarAlAparecer({ enfocar: `${idPrefijo}-nota-pendiente` })'), pago.includes('<div ref={mostrarPagaDespues}'), pago.includes("id={id('nota-pendiente')}")], [true, true, true]);
 check('el cursor entra en la nota dentro del mismo toque (si llega después, el teclado del celular no se abre)', [pago.includes('flushSync(() => { setPagaDespues(abre); setError(null); });'), pago.includes('onClick={() => elegirPagaDespues(!pagaDespues)}')], [true, true]);
 check('"Devolver": el bloque del motivo usa el hook, deja libre la barra de botones y el foco va al motivo', [aprobar.includes("useMostrarAlAparecer({ margenInferior: porPasos ? 8 : 88, enfocar: 'aprobar-motivo' })"), aprobar.includes('<div ref={mostrarMotivo}'), aprobar.includes('id="aprobar-motivo"')], [true, true, true]);
-check('el motivo de la devolución tiene un solo id y su etiqueta apunta a él (antes tenía dos y la etiqueta no lo enlazaba)', [(aprobar.match(/id="motivo-devolucion"/g) || []).length, aprobar.includes('htmlFor="aprobar-motivo"'), aprobar.includes('autoFocus')], [0, true, false]);
+check('el motivo de la devolución tiene un solo id y su etiqueta apunta a él (antes tenía dos y la etiqueta no lo enlazaba)', [(aprobar.match(/id="motivo-devolucion"/g) || []).length, aprobar.includes('<Campo id="aprobar-motivo"'), aprobar.includes('autoFocus')], [0, true, false]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');
