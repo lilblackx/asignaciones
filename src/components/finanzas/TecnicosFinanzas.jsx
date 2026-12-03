@@ -142,7 +142,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
           {!soloLectura && !general && (
             <Menu
               etiqueta="Nuevo movimiento a un técnico"
-              ancho={240}
+              ancho={200}
               alto={140}
               className="p-1.5"
               boton={({ ref, abierto, alternar }) => (

@@ -29,12 +29,14 @@ export default function Menu({ boton, children, alinear = 'derecha', ancho = nul
     const r = el.getBoundingClientRect();
     const hoja = hojaEnMovil && window.innerWidth < 640;
     if (hoja) { setPos({ hoja: true }); return; }
-    const anchoPanel = ancho ? Math.min(ancho, window.innerWidth - MARGEN * 2) : null;
+    // El ancho sin la barra de desplazamiento: `right` se mide desde ahí, y con innerWidth el panel quedaba corrido respecto a su botón en PC.
+    const vista = document.documentElement.clientWidth;
+    const anchoPanel = ancho ? Math.min(ancho, vista - MARGEN * 2) : null;
     const abajo = window.innerHeight - r.bottom;
     const arriba = abajo < alto && r.top > abajo;
     const horizontal = alinear === 'izquierda'
-      ? { left: anchoPanel ? Math.min(Math.max(MARGEN, r.left), window.innerWidth - anchoPanel - MARGEN) : Math.max(MARGEN, r.left) }
-      : { right: anchoPanel ? Math.min(Math.max(MARGEN, window.innerWidth - r.right), window.innerWidth - anchoPanel - MARGEN) : Math.max(MARGEN, window.innerWidth - r.right) };
+      ? { left: anchoPanel ? Math.min(Math.max(MARGEN, r.left), vista - anchoPanel - MARGEN) : Math.max(MARGEN, r.left) }
+      : { right: anchoPanel ? Math.min(Math.max(MARGEN, vista - r.right), vista - anchoPanel - MARGEN) : Math.max(MARGEN, vista - r.right) };
     setPos({
       ...horizontal,
       ...(anchoPanel ? { width: anchoPanel } : {}),
