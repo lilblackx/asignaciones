@@ -132,7 +132,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
           <p className="text-sm text-foreground break-words">
-            <button type="button" onClick={() => onVerOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="font-bold underline decoration-2 underline-offset-2 hover:text-red-600 dark:hover:text-red-400">{item.orden.codigo || 'S/C'}</button>
+            {/* El código no se agranda a 44 px en celular (partía el nombre en otra línea): lo que crece es el área que responde al dedo. */}
+            <button type="button" data-sin-minimo onClick={() => onVerOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="relative max-lg:after:absolute max-lg:after:-inset-3 font-bold underline decoration-2 underline-offset-2 hover:text-red-600 dark:hover:text-red-400">{item.orden.codigo || 'S/C'}</button>
             {item.orden.nombre ? ` · ${item.orden.nombre}` : ''}
             <InsigniaJM orden={item.orden} className="ml-2" />
             {item.escalada && <span title={textoEscaladaRevision(item)} className={`${CHIP} ml-2 align-middle bg-orange-700 text-white`}>Infraestructura</span>}

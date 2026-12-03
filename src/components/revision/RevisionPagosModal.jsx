@@ -32,6 +32,9 @@ import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 import { legible } from '../../utils/nombreTecnico';
 import Buscador from '../Buscador';
+import CampoFiltros from '../CampoFiltros';
+import { SELECTOR_BARRA } from '../estilos';
+import { useEsCelular } from '../../hooks/useEsCelular';
 
 // `enPagina`: el mismo contenido como página dentro del marco del administrador (sin ventana ni barra negra propia: el título y el menú los pone la pantalla que la contiene).
 // Revisión de órdenes (solo ADMIN): la barrera entre las órdenes y Finanzas. Aquí un administrador revisa lo que se va a pagar y solo lo que aprueba llega a Finanzas. Lo ya pagado no
@@ -58,6 +61,7 @@ function textoOmitidas(omitidas, verbo) {
 
 export default function RevisionPagosModal({ technicians, tickets, reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onActualizar, usuario, firebaseUser, formasPago = null, setToastMsg, onClose, enPagina = false }) {
   const soloLectura = useSoloLectura();
+  const celular = useEsCelular();
   // Abre en "Pendientes": las órdenes de los últimos 35 días (con tope en el corte), para que ninguna quede sin revisar por no haber elegido fechas.
   const [periodo, setPeriodo] = useState('POR_REVISAR');
   const [hoy] = useState(() => diaDe(Date.now()));
@@ -205,6 +209,18 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
     }
   };
 
+  const periodos = [['POR_REVISAR', 'Pendientes'], ...PERIODOS];
+  const filtros = {
+    periodos,
+    periodo,
+    onPeriodo: setPeriodo,
+    rango: { desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true },
+    selector: <SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: t }))]} />,
+  };
+  const actualizar = onActualizar && (
+    <Boton variante="secundario" tamano="normal" className="max-sm:px-0 max-sm:w-11 max-sm:shrink-0" type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar"><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></Boton>
+  );
+
   const marco = (hijos) => (enPagina ? <>{hijos}</> : <Modal onClose={onClose} completa>{hijos}</Modal>);
 
   return marco(
@@ -215,16 +231,10 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
         <div className={enPagina ? 'flex-1 min-w-0 bg-fondo px-4 sm:px-6 py-4 space-y-4 text-sm max-w-[1400px] mx-auto w-full' : `flex-1 min-w-0 overflow-y-auto bg-fondo px-4 sm:px-6 py-4 space-y-4 text-sm ${CENTRADO_AMPLIO}`}>
           <p className={`${TEXTO_SUAVE} max-sm:hidden`}>Aquí se revisa lo que va a llegar a Finanzas: solo lo que apruebes se podrá pagar. Lo ya pagado no aparece.{corteTodaviaNoLlega() ? ` Comienza a contar a partir del ${textoFechaCorte()}.` : ''}</p>
 
-          <BarraFiltros
-            periodos={[['POR_REVISAR', 'Pendientes'], ...PERIODOS]}
-            periodo={periodo}
-            onPeriodo={setPeriodo}
-            rango={{ desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true }}
-            selector={<SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: t }))]} />}
-            acciones={onActualizar && (
-              <Boton variante="secundario" tamano="normal" className="max-sm:px-0 max-sm:w-11 max-sm:shrink-0" type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar"><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></Boton>
-            )}
-          />
+          {/* En celular periodo y técnico van tras un solo campo, igual al buscador; Actualizar pasa junto al título de la lista. */}
+          {celular
+            ? <CampoFiltros className={`${SELECTOR_BARRA} w-full`} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico || 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
+            : <BarraFiltros {...filtros} acciones={actualizar} />}
 
           <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" autoComplete="off" />
 
@@ -237,7 +247,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           <ResumenCifras
             items={ESTADOS_REVISION.map((e) => ({ clave: e, etiqueta: e === 'PENDIENTE' ? 'Pendientes' : `${ETIQUETA_REVISION[e]}s`, valor: resumen[e].cantidad, detalle: dolares(resumen[e].total) }))}
             elegida={filtroEstado}
-            variante="tarjetas"
+            variante={celular ? 'botones' : 'tarjetas'}
             onElegir={(e) => setFiltroEstado((actual) => (actual === e ? 'TODAS' : e))}
           />
 
@@ -297,13 +307,16 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           </AvisosAgrupados>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={TEXTO_SUAVE}>Pulsa una cifra para ver esas órdenes; vuelve a pulsarla para verlas todas.</p>
+            <p className={`${TEXTO_SUAVE} max-sm:hidden`}>Pulsa una cifra para ver esas órdenes; vuelve a pulsarla para verlas todas.</p>
             {!soloLectura && resumen.PENDIENTE.cantidad > 0 && (
               <Boton variante="principal" tamano="normal" type="button" onClick={() => prepararAprobacion(delTecnico, buscando ? 'las pendientes de la búsqueda' : 'todas las pendientes')} disabled={datos.ocupado}>{buscando ? 'Aprobar las pendientes de la búsqueda' : 'Aprobar todas las pendientes'} ({resumen.PENDIENTE.cantidad})</Boton>
             )}
           </div>
 
-          <h2 className={TITULO_SECCION}>{filtroEstado === 'TODAS' ? 'Todas las órdenes' : filtroEstado === 'PENDIENTE' ? 'Pendientes de revisión' : `${ETIQUETA_REVISION[filtroEstado]}s`} · {etiquetaRango(rango)}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={TITULO_SECCION}>{filtroEstado === 'TODAS' ? 'Todas las órdenes' : filtroEstado === 'PENDIENTE' ? 'Pendientes de revisión' : `${ETIQUETA_REVISION[filtroEstado]}s`} · {etiquetaRango(rango)}</h2>
+            {celular && actualizar}
+          </div>
           {caja.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Caja: las órdenes en efectivo aparecen como pendientes. Recarga la página.</p>}
           {almacen.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Almacén: los cambios y retiros de equipo aparecen como pendientes. Recarga la página.</p>}
           {datos.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudieron leer algunos datos de la revisión. Recarga la página.</p>}

@@ -26,6 +26,22 @@ export default function ResumenCifras({ items, onElegir, elegida, variante = 'un
       </section>
     );
   }
+  // `botones` (Revisión en celular): todas en una fila, solo número y nombre; tocar una la elige.
+  if (variante === 'botones') {
+    return (
+      <section aria-label="Resumen" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }} className={`${TARJETA} grid divide-x divide-input py-2`}>
+        {items.map(({ etiqueta, valor, clave }) => {
+          const elegido = elegida === clave;
+          return (
+            <button key={etiqueta} type="button" onClick={() => onElegir(clave)} aria-pressed={elegido} className="min-w-0 px-0.5 py-1 text-center">
+              <span className={`block text-xl font-black tabular-nums leading-tight ${elegido ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>{valor}</span>
+              <span className={`block text-xs font-bold text-muted-foreground ${elegido ? 'underline decoration-2 underline-offset-4 decoration-red-600' : ''}`}>{etiqueta}</span>
+            </button>
+          );
+        })}
+      </section>
+    );
+  }
   const destacada = variante === 'destacada';
   const [primera, ...resto] = items;
   const fila = (
