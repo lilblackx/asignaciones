@@ -17,7 +17,7 @@ export default function Pestanas({ opciones, valor, onCambiar, ariaLabel, derech
             aria-controls={idBase ? `${idBase}-panel-${id}` : undefined}
             aria-selected={valor === id}
             onClick={() => onCambiar(id)}
-            className={`flex-1 shrink-0 lg:flex-none min-w-0 h-11 px-3 sm:px-5 text-sm font-bold whitespace-nowrap border-b-2 -mb-px transition-colors ${valor === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}
+            className={`flex-1 shrink-0 lg:flex-none min-w-max h-11 px-3 sm:px-5 text-sm font-bold whitespace-nowrap border-b-2 -mb-px transition-colors ${valor === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}
           >
             {corto ? <><span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{etiqueta}</span></> : etiqueta}
           </button>

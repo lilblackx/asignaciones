@@ -17,7 +17,7 @@ export default function DetalleOrdenesModal({ titulo, subtitulo, columnas, filas
           <BotonCerrar onClick={onClose} />
         </div>
         <div className="p-4 overflow-y-auto bg-fondo">
-          <TablaReporte titulo={`${filas.length} ${filas.length === 1 ? 'orden' : 'órdenes'}`} columnas={columnas} filas={filas} vacio={vacio} />
+          <TablaReporte titulo={`${filas.length} ${filas.length === 1 ? 'orden' : 'órdenes'}`} columnas={columnas} filas={filas} columnaFija={0} vacio={vacio} />
         </div>
       </div>
     </Modal>

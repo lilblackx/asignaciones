@@ -128,6 +128,7 @@ export default function VnTaView({ registros, cargando, error, agregar, actualiz
         nota={cargando ? 'Cargando...' : 'Las filas del periodo elegido arriba, con las columnas de la hoja de cálculo.'}
         columnas={soloLectura ? columnasVnTa() : [...columnasVnTa(), { titulo: '' }]}
         filas={filas}
+        columnaFija={0}
         vacio="Ningún registro de VN o TA en este periodo."
       />
       <p className="text-etiqueta text-muted-foreground -mt-2 mb-4">Fecha de hoy: {fechaLegible(hoy)}.</p>

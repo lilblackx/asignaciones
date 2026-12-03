@@ -206,7 +206,7 @@ export default function ReportesModal({
           {/* Como página dentro del marco el menú lateral de la app ya ocupa la izquierda: el reporte se elige en un dropdown arriba (no un segundo menú lateral). */}
           {enPagina && (
             <div className="shrink-0 px-4 sm:px-6 lg:px-[max(1.5rem,calc((100%-80rem)/2))] pt-3 pb-1">
-              <Campo id="reporte-pagina" etiqueta="Reporte" className="w-full sm:w-80">
+              <Campo id="reporte-pagina" etiqueta="Reporte" className="w-full sm:w-80 max-sm:[&_label]:sr-only">
               <div>
                 <SelectMenu
                   id="reporte-pagina"
@@ -265,7 +265,7 @@ export default function ReportesModal({
               exportarBloqueado={faltan}
             />
             <p className="-mt-2 mb-3 text-etiqueta text-muted-foreground">
-              Los datos de Reportes se actualizan cada 15 minutos{reporte.usaLog || reporte.usaTotales ? '; usa Actualizar para ver lo último' : ''}.
+              <span className="sm:hidden">Datos cada 15 minutos.</span><span className="max-sm:hidden">Los datos de Reportes se actualizan cada 15 minutos{reporte.usaLog || reporte.usaTotales ? '; usa Actualizar para ver lo último' : ''}.</span>
             </p>
             {faltan && <Aviso nivel="atencion" compact className="mb-4">Faltan cierres de estas fechas: las cifras todavía no están completas y Exportar está desactivado. Se cargan solos; si no, usa "Cargar cierres anteriores", al final.</Aviso>}
             {errorExportar && <Aviso nivel="error" compact className="mb-4">{errorExportar}</Aviso>}

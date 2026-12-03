@@ -203,6 +203,8 @@ export default [
     pantallas: [
       { id: 'resumen-ejecutivo', preparar: (n) => n.irAModulo('Reportes') },
       { id: 'exportar', preparar: (n) => n.clic('exportar'), limpiar: (n) => n.esc() },
+      // El campo "Filtros" abierto con Rango (solo existe en celular; en PC la barra ya está a la vista).
+      { id: 'filtros', preparar: async (n) => { if (await n.clicEtiqueta('^filtros:')) { await n.dormir(500); await clicTexto(n, 'rango'); } return true; }, limpiar: async (n) => { await clicTexto(n, '7 días'); await n.clicEtiqueta('^filtros:'); }, espera: 900 },
       ...['Estadísticas', 'Registro de estadísticas', 'Causas de avería', 'Cobros y exoneraciones', 'Tendencia mensual', 'Tiempo de atención', 'Esperas del ciclo', 'Productividad', 'Calidad y reincidencias', 'Activación de técnicos']
         .map((nombre) => ({ id: nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ /g, '-'), preparar: vistaReporte(nombre), espera: 2200 })),
       // El detalle de las órdenes que forman una cifra del Registro (la ventana sobre el reporte).
