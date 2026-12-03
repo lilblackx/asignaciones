@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom';
 import { MessageCircle, Phone } from 'lucide-react';
 import { getEnlaceLlamada, getEnlaceWhatsApp, parseTelefonos } from '../utils/telefono';
 
-// Llamar y Chat comparten el mismo color: el que llama y el que escribe son dos caminos al mismo cliente.
-const COLOR = 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50';
+// Llamar es gris y Chat verde (el color de WhatsApp). El color vive aquí para que sea el mismo en todas las pantallas.
 
 const ACCIONES = {
   llamar: {
     Icon: Phone,
+    color: 'bg-secondary text-foreground hover:bg-accent',
     texto: 'Llamar',
     titulo: 'Llamar al cliente',
     aria: (nombre) => `Llamar a ${nombre || 'el cliente'}`,
@@ -17,6 +17,7 @@ const ACCIONES = {
   },
   chat: {
     Icon: MessageCircle,
+    color: 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50',
     texto: 'Chat',
     titulo: 'WhatsApp al cliente',
     aria: (nombre) => `Escribir por WhatsApp a ${nombre || 'el cliente'}`,
@@ -32,7 +33,7 @@ const ACCIONES = {
 export const PASTILLA_TELEFONO = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-boton text-xs font-bold transition-colors';
 
 export default function TelefonoAccion({ telefono, tipo, nombre, className = PASTILLA_TELEFONO }) {
-  const { Icon, texto, titulo, aria, enlace, externo } = ACCIONES[tipo];
+  const { Icon, color, texto, titulo, aria, enlace, externo } = ACCIONES[tipo];
   const [abierto, setAbierto] = useState(false);
   const primeraOpcion = useRef(null);
 
@@ -69,7 +70,7 @@ export default function TelefonoAccion({ telefono, tipo, nombre, className = PAS
         {...(externo ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
         aria-label={aria(nombre)}
         title={titulo}
-        className={`${className} ${COLOR} max-lg:min-h-11`}
+        className={`${className} ${color} max-lg:min-h-11`}
       >
         {contenido}
       </a>
@@ -84,7 +85,7 @@ export default function TelefonoAccion({ telefono, tipo, nombre, className = PAS
         aria-haspopup="dialog"
         aria-label={`${aria(nombre)}: elegir número`}
         title={`${titulo}: elegir número`}
-        className={`${className} ${COLOR} max-lg:min-h-11`}
+        className={`${className} ${color} max-lg:min-h-11`}
       >
         {contenido}
       </button>
