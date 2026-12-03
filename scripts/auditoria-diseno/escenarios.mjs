@@ -183,7 +183,7 @@ export default [
       { id: 'detalle-pd3', preparar: (n) => n.clic('ver detalle completo'), limpiar: seguir, espera: 1500 },
       { id: 'detalle-pd3-abajo', preparar: (n) => desplazarAbajo('[role="dialog"]')(n), espera: 800 },
       { id: 'revision', preparar: (n) => n.irAModulo('Revisión de órdenes') },
-      { id: 'revision-menu', preparar: (n) => n.ev(() => { const b = document.querySelector('button[aria-haspopup="menu"][aria-label^="Más acciones de la orden"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.click(); return true; }) },
+      { id: 'revision-menu', preparar: async (n) => { const sel = 'button[aria-haspopup="menu"][aria-label^="Más acciones de la orden"]'; await n.ev((s) => document.querySelector(s)?.scrollIntoView({ block: 'center' }), sel); await n.dormir(600); return n.ev((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel); } },
       { id: 'tecnicos', preparar: (n) => n.irAModulo('Técnicos') },
       { id: 'usuarios', preparar: (n) => n.irAModulo('Usuarios') },
       // El formulario de "Nuevo usuario" se abre con el botón rojo de la lista (a la derecha en PC; debajo en celular).

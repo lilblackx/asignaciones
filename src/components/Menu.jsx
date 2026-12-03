@@ -9,7 +9,7 @@ const MenuContexto = createContext(() => {});
 // su propio cierre. El panel va en un portal con posición fija, para que no lo recorte la tarjeta o la tabla que lo contiene, y se cierra al tocar fuera, con Escape, al desplazar la página o al cambiar el tamaño.
 //   boton: función ({ ref, abierto, alternar, id }) que dibuja el botón que lo abre (usa Boton o BotonIcono; pasa `ref`, `aria-expanded`, `aria-haspopup` y `onClick={alternar}`).
 //   children: el contenido del panel, o una función ({ cerrar }) que lo devuelve. Las filas de opción son <ItemMenu> (cierran el menú solas).
-//   alinear: de qué lado del botón se abre ('derecha' pega el panel al borde derecho del botón; 'izquierda', al izquierdo). ancho: el ancho del panel en px (sin él, el que pida el contenido). alto: lo que
+//   alinear: de qué lado del botón se abre ('derecha' pega el panel al borde derecho del botón; 'izquierda', al izquierdo). ancho: el ancho del panel en px (sin él, el que pida el contenido; con él, el panel nunca se sale de la pantalla). alto: lo que
 //   se calcula que mide el panel, para decidir si se abre hacia abajo o hacia arriba. rol: 'menu' (lista de acciones), 'group' o 'dialog'. etiqueta: su nombre para el lector de pantalla.
 //   hojaEnMovil: en celular (menos de 640 px) el panel sale pegado abajo y ocupa el ancho de la pantalla, en vez de junto al botón. `onAbrir` / `onCerrar`: avisos opcionales.
 export default function Menu({ boton, children, alinear = 'derecha', ancho = null, alto = 240, rol = 'menu', etiqueta, hojaEnMovil = false, className = '', onAbrir, onCerrar }) {
@@ -34,7 +34,7 @@ export default function Menu({ boton, children, alinear = 'derecha', ancho = nul
     const arriba = abajo < alto && r.top > abajo;
     const horizontal = alinear === 'izquierda'
       ? { left: anchoPanel ? Math.min(Math.max(MARGEN, r.left), window.innerWidth - anchoPanel - MARGEN) : Math.max(MARGEN, r.left) }
-      : { right: Math.max(MARGEN, window.innerWidth - r.right) };
+      : { right: anchoPanel ? Math.min(Math.max(MARGEN, window.innerWidth - r.right), window.innerWidth - anchoPanel - MARGEN) : Math.max(MARGEN, window.innerWidth - r.right) };
     setPos({
       ...horizontal,
       ...(anchoPanel ? { width: anchoPanel } : {}),
