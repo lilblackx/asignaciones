@@ -5,7 +5,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 // Solo hace lecturas. Consultas:
 //   POST /nap { codigo }     coordenadas de una caja NAP en Tomodat
 //   POST /onu { cedula }     datos del cliente en SmartOLT (ver buscarOnus)
-//   POST /onu/senal { ticketId }  potencia óptica de la ONU del cliente de esa orden
+//   POST /onu/senal { ticketId }  potencia óptica de la ONU del cliente de esa orden y la mediana de su NAP
 // El token de SmartOLT vive aquí también (secreto SMARTOLT_API_KEY).
 //
 // Descargar el catálogo completo de Tomodat es lento, así que las consultas
@@ -166,7 +166,7 @@ function buscar(puntos, codigo) {
 // Solo lo que necesita una orden nueva (nada de estado, señal ni datos de red).
 const CAMPOS_ONU = 'unique_external_id,name,address,zone_name,olt_name,odb_name,odb_port,latitude,longitude,contact,sn,authorization_date';
 // Para consultar la potencia: el mismo cliente más los valores de señal (dBm) y su calidad.
-const CAMPOS_SENAL = 'unique_external_id,name,address,zone_name,status,signal,signal_1310,signal_1490,sn,authorization_date';
+const CAMPOS_SENAL = 'unique_external_id,name,address,zone_name,status,signal,signal_1310,signal_1490,sn,authorization_date,odb_name,olt_name';
 const MAX_ONUS = 10;
 const SMARTOLT_TIMEOUT_MS = 20000;
 
@@ -290,12 +290,12 @@ export const estadoParaApp = (err) => (esFalloLento(err) ? 504 : 502);
 const sinDatos = (texto) => String(texto || '').replace(/\d+(?:\.\d{3})+|\d{5,}/g, '#').slice(0, 200);
 const anotarFallo = (datos) => console.error(JSON.stringify({ servicio: 'smartolt', ...datos }));
 
-async function pedirSmartOlt(env, ruta, consulta) {
+async function pedirSmartOlt(env, ruta, consulta, espera = SMARTOLT_TIMEOUT_MS) {
   const inicio = Date.now();
   try {
     const res = await fetch(`${env.SMARTOLT_BASE_URL}${ruta}`, {
       headers: { 'X-Token': env.SMARTOLT_API_KEY },
-      signal: AbortSignal.timeout(SMARTOLT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(espera),
     });
     if (!res.ok) anotarFallo({ consulta, codigo: res.status, ms: Date.now() - inicio, ray: res.headers?.get('cf-ray') || undefined });
     return res;
@@ -350,6 +350,59 @@ export async function completarSenal(env, onu, { pausa = PAUSA_REINTENTO_MS, int
 export function completarSenales(env, onus, opciones = {}) {
   const corte = {};
   return Promise.all(onus.map((onu) => completarSenal(env, onu, { ...opciones, corte })));
+}
+
+// Comparación con la NAP: la mediana de la señal de los demás clientes en línea de la misma NAP y OLT. Es una sola llamada y usa la señal guardada de cada vecino
+// (pedirla en vivo serían ráfagas). De los vecinos solo sale la mediana, nada que identifique a otro cliente. Es un dato extra: si falla, la consulta sigue sin él.
+const CAMPOS_VECINOS = 'unique_external_id,status,signal_1310,signal_1490,odb_name,olt_name';
+const MIN_VECINOS = 3;
+const NAP_TIMEOUT_MS = 5000;
+const mismoTexto = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
+
+export function resumirVecinos(onus, { nap, olt, propias }) {
+  const vecinos = onus.filter((o) => mismoTexto(o.odb_name, nap) && mismoTexto(o.olt_name, olt) && !propias.has(o.unique_external_id) && mismoTexto(o.status, 'online'));
+  const mediana = (campo) => {
+    const valores = vecinos.map((o) => numeroDeSenal(o[campo])).filter((v) => v !== null).map((v) => Number(v.replace(',', '.'))).sort((a, b) => a - b);
+    if (valores.length < MIN_VECINOS) return null;
+    const medio = Math.floor(valores.length / 2);
+    return Math.round((valores.length % 2 ? valores[medio] : (valores[medio - 1] + valores[medio]) / 2) * 100) / 100;
+  };
+  const resumen = { senal1310: mediana('signal_1310'), senal1490: mediana('signal_1490') };
+  return resumen.senal1310 === null && resumen.senal1490 === null ? null : resumen;
+}
+
+async function pedirResumenNap(env, { nap, olt }, propias, intervalo) {
+  try {
+    await esperarTurno(intervalo);
+    const params = new URLSearchParams({ page: '1', page_size: '100', fields: CAMPOS_VECINOS, odb: nap });
+    const res = await pedirSmartOlt(env, `/api/onu/get_all_onus_details?${params}`, 'comparar-nap', NAP_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data?.onus) ? resumirVecinos(data.onus, { nap, olt, propias }) : null;
+  } catch (err) {
+    console.error('No se pudo comparar con la NAP:', err.name);
+    return null;
+  }
+}
+
+// La señal de los equipos del cliente y, en los que están en línea y tienen NAP, el resumen de sus vecinos (`resumenNap`).
+export async function senalDeCliente(env, cedula, opciones = {}) {
+  const onus = await buscarOnus(env, cedula, CAMPOS_SENAL, (o) => ({ ...mapearSenal(o), nap: textoONulo(o.odb_name), olt: textoONulo(o.olt_name) }));
+  const propias = new Set(onus.map((o) => o.idExterno));
+  const porNap = new Map(); // varios equipos del cliente en la misma NAP: una sola llamada
+  const resumenDe = (onu) => {
+    if (!onu.nap || !estaEnLinea(onu.estado)) return null;
+    const clave = `${onu.olt}|${onu.nap}`.toUpperCase();
+    if (!porNap.has(clave)) porNap.set(clave, pedirResumenNap(env, onu, propias, opciones.intervalo ?? INTERVALO_EN_VIVO_MS));
+    return porNap.get(clave);
+  };
+  const [completas, resumenes] = await Promise.all([completarSenales(env, onus, opciones), Promise.all(onus.map(resumenDe))]);
+  return completas.map((completa, i) => {
+    const onu = { ...completa, ...(resumenes[i] ? { resumenNap: resumenes[i] } : {}) };
+    delete onu.nap;
+    delete onu.olt;
+    return onu;
+  });
 }
 
 // Si SmartOLT limita las consultas (429), espera lo que pide y reintenta una vez: crear órdenes seguidas
@@ -468,8 +521,7 @@ async function handleSenal(request, env, headers, idToken) {
     if (digitos.length < 6 || digitos.length > 12) {
       return new Response('La orden no tiene una cédula válida para consultar.', { status: 400, headers });
     }
-    const onus = await buscarOnus(env, digitos, CAMPOS_SENAL, mapearSenal);
-    return json({ resultados: await completarSenales(env, onus) }, 200, headers);
+    return json({ resultados: await senalDeCliente(env, digitos) }, 200, headers);
   } catch (err) {
     return responderFallo(err, '/onu/senal', headers);
   }

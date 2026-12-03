@@ -1,7 +1,7 @@
 import TipoRetiradoCampo from './TipoRetiradoCampo';
 import { datosTipoRetirado, errorTipoRetirado, pideTipoRetirado } from '../../utils/almacen';
 import { observacionParaTecnico } from '../../utils/observacion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, MapPin, Plug, Tag, Wrench } from 'lucide-react';
 import Modal from '../Modal';
 import AsistentePasos, { BotonesPasos } from '../AsistentePasos';
@@ -19,7 +19,6 @@ import { devolucionPendiente, reporteTecnicoInicial } from '../../utils/devoluci
 import ConfirmPreFinalizarModal from './ConfirmPreFinalizarModal';
 import { datosParaConfirmar } from '../../utils/confirmarPreFinalizar';
 import { evaluarPotencia, parsePotencia } from '../../utils/potencia';
-import { puedeCapturarPotencia } from '../../utils/senalOnu';
 import { TEXTO_DROP_EXISTENTE, TIPO_MUDANZA_EXTERNA, esDropExistente, llevaCable, TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita, napPuertoOpcional, parseNapPuertoOpcional } from '../../utils/tipoVisita';
 import { conceptoCobro, llevaCobro } from '../../utils/cobro';
 import { consultaCobroDe } from '../../utils/consultaCobro';
@@ -132,12 +131,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const [napError, setNapError] = useState('');
   const [puertoError, setPuertoError] = useState('');
   const [observacion, setObservacion] = useState(ini.observacion);
-  const [potencia, setPotenciaCampo] = useState(ini.potencia);
-  // La consulta a SmartOLT es asíncrona: lo que hay en el campo y lo último que ella escribió se
-  // leen de aquí, no del estado de cuando se tocó el botón (el técnico pudo escribir mientras tanto).
-  const potenciaEscrita = useRef(ini.potencia);
-  const potenciaDeSmartOlt = useRef('');
-  const setPotencia = (valor) => { potenciaEscrita.current = valor; setPotenciaCampo(valor); };
+  const [potencia, setPotencia] = useState(ini.potencia);
   const [potencia1490, setPotencia1490] = useState(ini.potencia1490);
   const [metrosInicial, setMetrosInicial] = useState(ini.metrosInicial);
   const [metrosFinal, setMetrosFinal] = useState(ini.metrosFinal);
@@ -209,17 +203,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const potenciaParseada = parsePotencia(potencia);
   const potenciaEval = potenciaParseada.valor !== undefined ? evaluarPotencia(potenciaParseada.valor) : null;
 
-  // SmartOLT solo rellena la potencia si nadie escribió nada: nunca pisa lo escrito. Devuelve si la escribió
-  // (o true si no había señal de 1310 nm que escribir: el campo queda como estaba).
-  const capturarSenal = (v1310, v1490) => {
-    const escribir = v1310 !== null && puedeCapturarPotencia(potenciaEscrita.current, potenciaDeSmartOlt.current);
-    if (escribir) {
-      setPotencia(v1310);
-      potenciaDeSmartOlt.current = v1310;
-    }
-    setPotencia1490(v1490 ?? '');
-    return v1310 === null ? true : escribir;
-  };
+  // El campo de potencia lo escribe el técnico: de "Ver valores" solo se guarda con la orden la señal de 1490 nm.
+  const capturarSenal = (_v1310, v1490) => setPotencia1490(v1490 ?? '');
 
   // Lo que se revisa del formulario, sin tocar el estado: lo leído de cada campo y los problemas que hay, en el orden de los pasos y, dentro de cada paso, en el del formulario. Cada problema dice en qué paso se arregla
   // y en qué campo (`id`) va el cursor. NAP y puerto están en el paso del equipo (instalación) o en el de los datos (visita).
