@@ -433,7 +433,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                   <div className="col-span-full grid grid-cols-[auto_minmax(0,1fr)] max-[350px]:grid-cols-1 gap-2 md:contents">
                   <div className="min-w-0 md:col-start-2 md:row-start-1">
                     {soloLectura || u.username === currentUsername ? (
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-campo ${claseRol(u.role)}`} title={soloLectura ? undefined : 'No puedes cambiar tu propio rol'}>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-boton ${claseRol(u.role)}`} title={soloLectura ? undefined : 'No puedes cambiar tu propio rol'}>
                         {etiquetaRol(u.role)}
                       </span>
                     ) : (
@@ -444,7 +444,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                         ariaLabel={`Rol de ${u.username}`}
                         items={ROL_ITEMS}
                         chevronClassName="w-3 h-3 right-1.5"
-                        className={`text-xs font-bold pl-2.5 pr-6 py-1 rounded-campo border-0 cursor-pointer disabled:opacity-50 ${claseRol(roleEditId === u.id ? roleDraft : u.role)}`}
+                        className={`text-xs font-bold pl-2.5 pr-6 py-1 rounded-boton border-0 cursor-pointer disabled:opacity-50 ${claseRol(roleEditId === u.id ? roleDraft : u.role)}`}
                       />
                     )}
                   </div>

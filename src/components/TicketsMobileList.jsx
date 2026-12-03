@@ -180,17 +180,17 @@ export default function TicketsMobileList({
               // aria-label completo para no gastar dos filas de alto por tarjeta.
               <div className="flex gap-2">
                 {enlaceUbicacion && (
-                  <a href={enlaceUbicacion} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-campo bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 text-xs font-bold hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors">
+                  <a href={enlaceUbicacion} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-boton bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 text-xs font-bold hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors">
                     <Navigation className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">Llegar</span>
                   </a>
                 )}
                 {enlaceNap && (
-                  <a href={enlaceNap} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la NAP de la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar a la NAP" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-campo bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-300 text-xs font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors">
+                  <a href={enlaceNap} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la NAP de la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar a la NAP" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-boton bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-300 text-xs font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors">
                     <Network className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">NAP</span>
                   </a>
                 )}
-                <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-campo text-xs font-bold transition-colors" />
-                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-campo text-xs font-bold transition-colors" />
+                <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
+                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
               </div>
             )}
             {/* El tipo de trabajo y la falla van en la cabecera de la tarjeta. */}
@@ -275,16 +275,16 @@ export default function TicketsMobileList({
                     {/* Una acción principal (la que sigue en la orden), una secundaria y el menú con el resto: la tarjeta pasa de cuatro botones iguales a una jerarquía clara. */}
                     {ticket.estado === 'PENDIENTE' && !enInfraestructura(ticket) && (
                       <Boton variante="exito" tamano="bloque" className="flex-1 min-w-0 font-black" onClick={() => onFinalizar(ticket)}>
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Finalizar
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" /> Finalizar
                       </Boton>
                     )}
                     {(ticket.estado === 'PRE-FINALIZADO' || ticket.estado === 'PRE-FINALIZADA') && (
                       <Boton variante="azulFuerte" tamano="bloque" className="flex-1 min-w-0 font-black" onClick={() => onAprobarFinalizar(ticket)}>
-                        <CheckCheck className="w-4 h-4" aria-hidden="true" /> Aprobar
+                        <CheckCheck className="w-4 h-4 shrink-0" aria-hidden="true" /> Aprobar
                       </Boton>
                     )}
                     <Boton variante="suave" tamano="bloque" className="flex-1 min-w-0" onClick={() => onEdit(ticket)}>
-                      <Edit className="w-4 h-4" aria-hidden="true" /> Editar
+                      <Edit className="w-4 h-4 shrink-0" aria-hidden="true" /> Editar
                     </Boton>
                     <RowMenu
                       grande

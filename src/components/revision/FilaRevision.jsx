@@ -187,7 +187,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
         {garantiaPendiente && (
           <Boton variante="ambarFuerte" icono={ShieldAlert} onClick={() => abrir('GARANTIA')} disabled={ocupado}>Resolver garantía</Boton>
         )}
-        {itemsMenu.length > 0 && <RowMenu grande label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
+        {itemsMenu.length > 0 && <RowMenu grande tamano="normal" label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
       </div>}
       {/* El aviso de la garantía sin resolver ya está arriba, con la orden original, y el del pago y el de las fotos también (junto a la orden): no se repiten. Aquí solo va lo que no se dijo arriba (sin concepto, sin técnico). */}
       {bloqueo && !(esGarantiaDeOtro && !item.garantiaResuelta) && <p className="text-xs text-amber-800 dark:text-amber-300">{bloqueo}</p>}

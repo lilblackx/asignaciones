@@ -68,7 +68,7 @@ function Formulario({ items, tasa, ocupado, onGuardar }) {
 
       <div className="flex flex-wrap items-center gap-4">
         <Boton variante="secundario" tamano="normal" icono={Plus} onClick={agregar} disabled={ocupado || filas.length >= MAX_ITEMS_ADICIONALES}>Agregar ítem</Boton>
-        <Boton variante="principal" tamano="grande" type="button" onClick={guardar} disabled={ocupado || !cambiado}>
+        <Boton variante="principal" tamano="grande" className="rounded-boton!" type="button" onClick={guardar} disabled={ocupado || !cambiado}>
           {ocupado && <Spinner />}Guardar ítems
         </Boton>
         <span className={`${ETIQUETA} text-sm`}>{cambiado ? 'Hay cambios sin guardar' : 'Ítems al día'}</span>

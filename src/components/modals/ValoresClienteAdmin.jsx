@@ -72,7 +72,7 @@ export default function ValoresClienteAdmin({ ticket, obligatorio = true, tecnic
         </p>
       )}
 
-      <Boton variante={guardados && !sucio ? 'secundario' : 'exito'} tamano="grande" className="w-full sm:w-auto text-xs font-black" id="vc-guardar" type="button" onClick={onGuardar} disabled={guardando}>
+      <Boton variante={guardados && !sucio ? 'secundario' : 'exito'} tamano="grande" className="w-full sm:w-auto rounded-boton! text-xs font-black" id="vc-guardar" type="button" onClick={onGuardar} disabled={guardando}>
         {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Save className="w-3.5 h-3.5" aria-hidden="true" />}
         {guardando ? 'Guardando...' : guardados && !sucio ? 'Guardar valores de nuevo' : 'Guardar valores'}
       </Boton>

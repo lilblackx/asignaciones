@@ -3,8 +3,8 @@ import Menu, { ItemMenu } from './Menu';
 import BotonIcono from './BotonIcono';
 
 // Menú de acciones secundarias de una fila (usa el Menu de la app: flota fuera de la tabla y no lo recorta su desborde).
-// `grande`: el botón y las opciones miden 44 px (la tarjeta de la orden en celular); sin ella, el tamaño chico de la tabla. Una opción con `disabled` se ve apagada y no hace nada (con `titulo` explica por qué).
-export default function RowMenu({ label, items, grande = false }) {
+// `grande`: el botón y las opciones miden 44 px (la tarjeta de la orden en celular); sin ella, el tamaño chico de la tabla. El botón es redondo, como los botones en cápsula que lo acompañan; `tamano` iguala su altura a la de ellos. Una opción con `disabled` se ve apagada y no hace nada (con `titulo` explica por qué).
+export default function RowMenu({ label, items, grande = false, tamano = grande ? 'grande' : 'mini' }) {
   return (
     <Menu
       etiqueta={label}
@@ -18,7 +18,8 @@ export default function RowMenu({ label, items, grande = false }) {
           etiqueta={label}
           titulo="Más acciones"
           tono="relleno"
-          tamano={grande ? 'grande' : 'mini'}
+          tamano={tamano}
+          redondo
           aria-haspopup="menu"
           aria-expanded={abierto}
           onClick={alternar}
