@@ -94,9 +94,11 @@ export const CHEVRON_BARRA = 'w-4 h-4 right-3.5';
 
 // --- Botones: variante (el color) y tamaño (la medida) se combinan; ver Boton.jsx.
 // Los colores por significado salen de la tabla de las insignias: `verde`, `ambar`... son el relleno suave y `verdeFuerte`, `ambarFuerte`... el relleno sólido.
-const coloresDeBoton = () => Object.fromEntries(['verde', 'ambar', 'azul', 'naranja', 'cielo', 'rojo'].flatMap((t) => [
+// El brillo va del color del botón (`shadow-boton` es rojo: con un botón verde o azul se ve rosado). Los de solo icono no lo llevan.
+const BRILLO = { verde: 'shadow-boton-verde', ambar: 'shadow-boton-ambar', naranja: 'shadow-boton-ambar', azul: 'shadow-boton-azul', cielo: 'shadow-boton-azul', rojo: 'shadow-boton' };
+const coloresDeBoton = (conBrillo = true) => Object.fromEntries(['verde', 'ambar', 'azul', 'naranja', 'cielo', 'rojo'].flatMap((t) => [
   [t, `${TONOS_INSIGNIA[t].suave} hover:brightness-95 dark:hover:brightness-125`],
-  [`${t}Fuerte`, `${TONOS_INSIGNIA[t].fuerte} shadow-boton hover:brightness-110`],
+  [`${t}Fuerte`, `${TONOS_INSIGNIA[t].fuerte} ${conBrillo ? BRILLO[t] : ''} hover:brightness-110`],
 ]));
 const BASE_BOTON = 'inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 // Un botón sólido apagado (principal y éxito) se ve gris, no como su color desteñido: se entiende que todavía no se puede.
@@ -106,9 +108,9 @@ const VARIANTES_BOTON = {
   secundario: 'border border-input bg-card text-foreground hover:bg-secondary',
   peligro: 'border border-red-600 bg-card text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30',
   discreto: 'text-card-foreground hover:bg-accent',
-  // Confirmar algo que ya se hizo (recibí el efectivo, guardar el pago) y escalar a otra área (infraestructura): rellenos sólidos con la misma sombra que el principal.
-  exito: `bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton ${SOLIDO_APAGADO} disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800`,
-  atencion: 'bg-orange-500 hover:bg-orange-400 text-black shadow-boton disabled:shadow-none',
+  // Confirmar algo que ya se hizo (recibí el efectivo, guardar el pago) y escalar a otra área (infraestructura): rellenos sólidos con la sombra de su color.
+  exito: `bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton-verde ${SOLIDO_APAGADO} disabled:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-800`,
+  atencion: 'bg-orange-500 hover:bg-orange-400 text-black shadow-boton-ambar disabled:shadow-none',
   // Gris suave sin borde (copiar, acciones dentro de una tarjeta) y rojo de marca con borde fino (Hoy del calendario).
   suave: 'bg-secondary text-foreground hover:bg-accent',
   // Rellenos suaves por significado (los mismos colores de las insignias), para acciones dentro de una tarjeta: copiar plantilla, pre-finalizar, registrar pago.
@@ -146,7 +148,7 @@ const TONOS_ICONO = {
   oscuro: 'text-zinc-300 hover:text-white hover:bg-zinc-800',
   principal: 'bg-primary hover:bg-primary-hover text-primary-foreground shadow-boton',
   sobreFoto: 'bg-black/70 text-white hover:bg-black/90',
-  ...coloresDeBoton(),
+  ...coloresDeBoton(false),
 };
 const TAMANOS_ICONO = {
   mini: 'w-6 h-6',
@@ -157,7 +159,9 @@ const TAMANOS_ICONO = {
   grande: 'w-11 h-11',
 };
 export const TAMANO_ICONO_GLIFO = { mini: 'w-3.5 h-3.5', compacto: 'w-3.5 h-3.5', normal: 'w-4 h-4', encabezado: 'w-4 h-4', grande: 'w-5 h-5', xl: 'w-5 h-5' };
-export const claseBotonIcono = (tono = 'suave', tamano = 'normal', redondo = false, posicionado = false) => `${redondo ? 'rounded-full' : 'rounded-campo'} ${posicionado ? '' : 'relative '}shrink-0 inline-flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent max-lg:after:absolute max-lg:after:-inset-1.5 ${TONOS_ICONO[tono]} ${TAMANOS_ICONO[tamano]}`;
+// Los del encabezado (menú, tema, cerrar sesión y el "+" de Nueva orden) van en cápsula, como la campana: en celular, un círculo.
+const esDeEncabezado = (tono) => tono === 'encabezado' || tono === 'principal';
+export const claseBotonIcono = (tono = 'suave', tamano = 'normal', redondo = false, posicionado = false) => `${redondo ? 'rounded-full' : esDeEncabezado(tono) ? 'rounded-boton' : 'rounded-campo'} ${posicionado ? '' : 'relative '}shrink-0 inline-flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent max-lg:after:absolute max-lg:after:-inset-1.5 ${TONOS_ICONO[tono]} ${TAMANOS_ICONO[tamano]}`;
 
 // --- Chips de filtro (los botones que se marcan en rojo al elegirlos): periodo, estado, rol... Ver Chip.jsx.
 const BASE_CHIP = 'inline-flex items-center justify-center gap-1 h-9 rounded-boton border font-bold whitespace-nowrap transition-colors';
