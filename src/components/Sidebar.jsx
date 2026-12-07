@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Banknote, BarChart, Cable, ChevronsLeft, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, Settings, ShieldCheck, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
+import { Banknote, BarChart, Cable, ChevronsLeft, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, Settings, ShieldCheck, Sparkles, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, etiquetaRol } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import { iniciales } from '../utils/nombreTecnico';
@@ -79,6 +79,8 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
     ] },
     { titulo: 'Sistema', items: [
       { id: 'configuracion', Icono: Settings, nombre: 'Configuración', accion: () => acciones.modulo('CONFIGURACION') },
+      // Solo el ADMIN (no la cuenta de solo lectura): lo que trajo cada actualización.
+      ...(acciones.novedades ? [{ id: 'novedades', Icono: Sparkles, nombre: 'Novedades', accion: acciones.novedades }] : []),
     ] },
   ];
 

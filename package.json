@@ -50,6 +50,7 @@
     "seed:almacen": "node scripts/seed-almacen-emulator.mjs",
     "test:almacen": "node scripts/test-almacen.mjs",
     "test:almacenreglas": "node scripts/test-almacen-reglas.mjs",
+    "test:novedades": "node scripts/test-novedades.mjs",
     "test:volverarriba": "node scripts/test-volver-arriba.mjs",
     "test:rules": "node scripts/test-rules.mjs",
     "test:correlativo": "node scripts/test-correlativo.mjs",

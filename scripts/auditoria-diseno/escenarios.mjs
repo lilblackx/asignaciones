@@ -241,6 +241,11 @@ export default [
       return ok;
     }, espera: 1200 },
   ] },
+  // Novedades del ADMIN: el navegador de la auditoría no las ha visto nunca, así que la ventana se abre sola al entrar (las de los últimos 7 días, por módulo).
+  { id: 'novedades', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'abierta', preparar: async (n) => { for (let i = 0; i < 20; i += 1) { if (await n.ev(() => [...document.querySelectorAll('[role="dialog"] h2')].some((h) => /novedades/i.test(h.innerText)))) return true; await n.dormir(500); } return false; }, limpiar: seguir, espera: 1200 },
+    { id: 'detalle', preparar: (n) => n.ev(() => { const s = document.querySelector('[role="dialog"] details summary'); if (!s) return false; s.click(); return true; }), espera: 800 },
+  ] },
   // INFRAESTRUCTURA con el permiso de historial (cuenta infrahist del seed-infra-minimo; equipos del seed:almacen): la pestaña Almacén, la ventana Recibir, el historial y Materiales.
   { id: 'infraestructura-almacen', usuario: 'infrahist', clave: 'Infra1234', pantallas: [
     { id: 'equipos', preparar: async (n) => { const ok = await n.clic('almacén'); await n.dormir(2500); return ok; }, espera: 1200 },

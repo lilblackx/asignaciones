@@ -22,6 +22,27 @@ const versionJson = () => ({
   },
 })
 
+// Las novedades para el administrador (ver src/utils/novedades.js): los últimos commits con su fecha y su mensaje, en /novedades.json. Va aparte del código para que
+// solo lo baje el ADMIN (y solo cuando cambia la versión); no entra en la caché de la app (no es js, css ni html), así que los técnicos nunca lo descargan.
+const COMMITS_EN_NOVEDADES = 60
+const leerNovedades = () => {
+  try {
+    const salida = execSync(`git log -${COMMITS_EN_NOVEDADES} --no-merges --format=%h%x1f%cI%x1f%B%x1e`, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20 * 1024 * 1024 }).toString('utf8')
+    const commits = salida.split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => { const [h, f, m] = r.split('\x1f'); return { h, f, m: (m || '').trim() } })
+    return JSON.stringify({ build, commits })
+  } catch { return JSON.stringify({ build, commits: [] }) }
+}
+const novedadesJson = () => ({
+  name: 'novedades-json',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'novedades.json', source: leerNovedades() })
+  },
+  // En `npm run dev` se sirve al pedirlo, con los commits de ese momento.
+  configureServer(server) {
+    server.middlewares.use('/novedades.json', (_req, res) => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(leerNovedades()) })
+  },
+})
+
 export default defineConfig({
   // `npm run dev` escucha en toda la red local (no solo en localhost) para abrir la app desde otra PC o desde el celular con la IP de esta PC (http://<IP>:5173).
   // Los emuladores ya escuchan en 0.0.0.0 y la app los busca en el mismo nombre con el que se abrió la página (ver src/lib/firebase.js).
@@ -54,6 +75,7 @@ export default defineConfig({
   plugins: [
     react(),
     versionJson(),
+    novedadesJson(),
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',

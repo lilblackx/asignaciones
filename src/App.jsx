@@ -17,6 +17,7 @@ import EnviosInventarioModal, { AvisoInventario } from './components/AlertaInven
 import { crearConAviso } from './utils/errores';
 import { usePushToken } from './hooks/usePushToken';
 import { useToast } from './hooks/useToast';
+import { useNovedades } from './hooks/useNovedades';
 import { useNotifications } from './hooks/useNotifications';
 import { useAvisosPagos } from './hooks/useAvisosPagos';
 import { useTechnicians } from './hooks/useTechnicians';
@@ -86,6 +87,8 @@ const TechniciansModal = lazy(() => import('./components/modals/TechniciansModal
 const UsersModal = lazy(() => import('./components/modals/UsersModal'));
 const VerComoTecnico = lazy(() => import('./components/VerComoTecnico'));
 const ConfiguracionView = lazy(() => import('./components/ConfiguracionView'));
+// Novedades: solo el ADMIN la abre, así que no va en lo que bajan los demás al entrar.
+const NovedadesModal = lazy(() => import('./components/modals/NovedadesModal'));
 const UbicacionView = lazy(() => import('./components/UbicacionView'));
 const RutaDelDiaModal = lazy(() => import('./components/modals/RutaDelDiaModal'));
 const ConfirmModal = lazy(() => import('./components/modals/ConfirmModal'));
@@ -138,6 +141,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // ADMIN_LECTURA ve la app como el administrador (isAdmin) y no edita nada. `veOficina` es lo que solo se mira; `canEditTickets`, lo que cambia órdenes.
   const soloLectura = role === ROLES.ADMIN_LECTURA;
   const isAdmin = role === ROLES.ADMIN || soloLectura;
+  // Lo que trajo cada actualización: solo el ADMIN (no la cuenta de solo lectura). Se abre sola una vez al entrar a una versión nueva.
+  const novedades = useNovedades({ uid, activo: role === ROLES.ADMIN });
   const canEditTickets = role === ROLES.ADMIN || role === ROLES.USUARIO;
   const veOficina = canEditTickets || soloLectura;
   const verCierres = canCerrar || soloLectura;
@@ -727,8 +732,21 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             veEstaciones={verEstaciones}
             veUbicacion={funciones.ubicacionActiva}
             alertasInventario={enviosInventario.length}
-            acciones={{ inicio: () => { onAbrirModulo(null); handleGoHome(); }, modulo: onAbrirModulo }}
+            acciones={{ inicio: () => { onAbrirModulo(null); handleGoHome(); }, modulo: onAbrirModulo, ...(role === ROLES.ADMIN ? { novedades: novedades.abrir } : {}) }}
           />
+        )}
+
+        {role === ROLES.ADMIN && novedades.ventana && (
+          <Suspense fallback={null}>
+            <NovedadesModal
+              novedades={novedades.ventana.novedades}
+              nuevas={novedades.ventana.nuevas}
+              error={novedades.ventana.error}
+              cargando={novedades.cargando}
+              onCopy={(texto, mensaje) => copyToClipboard(texto, mensaje, 'success', 'No se pudo copiar.')}
+              onClose={novedades.cerrar}
+            />
+          </Suspense>
         )}
 
         {isAdmin && ['FINANZAS', 'PROMOTORA', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA'].includes(moduloActivo) && (
