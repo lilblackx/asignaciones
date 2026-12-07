@@ -183,6 +183,16 @@ service cloud.firestore {
         && item.pagadoEn is int;
     }
 
+    // Las partes 3 y 4 de un pago mixto: lo mismo que pagoItemValido salvo el largo de banco, titular, cuenta y referencia (la app ya los limita al escribir). Revisar las cuatro partes enteras
+    // dejaba el pago de 4 partes a unas 6 expresiones del tope de 1.000 (medido pieza por pieza el 2026-12-07). Hoy un pago nuevo lleva hasta 3 partes; la 4ª queda para los de antes.
+    function pagoItemLiviano(item) {
+      return item.keys().hasOnly(['moneda', 'forma', 'monto', 'banco', 'titular', 'cuentaEmpresa', 'referencia', 'pagadoEn', 'comprobante'])
+        && item.moneda.matches('BS|USD')
+        && item.forma.matches('Pago móvil|Transferencia|Punto de venta|Efectivo|Zelle|Binance|Otro')
+        && item.monto > 0 && item.monto <= 999999999
+        && item.pagadoEn is int;
+    }
+
     // `comprobante` es el nombre de un archivo, con el mismo formato que utils/comprobante y storage.rules (`matches` rechaza de paso lo que no es texto). Aquí es opcional: solo se revisa si viene. Las reglas de
     // Firestore no pueden saber si el archivo existe en Storage. Se usa en el pago de una sola parte (el documento y su copia en la orden y el cobro); la copia de un pago mixto es igual a la del documento.
     function comprobanteBienFormado(item) {
@@ -195,8 +205,8 @@ service cloud.firestore {
         && lista.size() <= 4
         && lista[0] == primerPago
         && pagoItemValido(lista[1])
-        && (lista.size() < 3 || pagoItemValido(lista[2]))
-        && (lista.size() < 4 || pagoItemValido(lista[3]));
+        && (lista.size() < 3 || pagoItemLiviano(lista[2]))
+        && (lista.size() < 4 || pagoItemLiviano(lista[3]));
     }
 
     // La copia de un pago mixto no se vuelve a validar parte por parte (no alcanza el tope de 1.000 expresiones): tiene que ser igual a la del documento de pago de esa orden,
@@ -1322,8 +1332,7 @@ service cloud.firestore {
       function refsCount(pagos) {
         return (pagos[0].referencia != '' ? 1 : 0)
           + (pagos[1].referencia != '' ? 1 : 0)
-          + (pagos.size() >= 3 && pagos[2].referencia != '' ? 1 : 0)
-          + (pagos.size() >= 4 && pagos[3].referencia != '' ? 1 : 0);
+          + (pagos.size() >= 3 && pagos[2].referencia != '' ? 1 : 0);
       }
 
       // La clave queda reservada para esta orden al terminar el lote. Sin la reserva `getAfter` falla (se rechaza), y si ya era de otra orden no se puede reescribir (update: false) ni coincide el ticketId.
@@ -1334,7 +1343,8 @@ service cloud.firestore {
       // Tantas claves como partes con referencia, sin repetir, y todas reservadas en el mismo lote. Con una sola referencia no va `referenciasClaves`: es `referenciaClave`.
       function referenciasNuevasBien(appId, p) {
         let claves = p.get('referenciasClaves', []);
-        let conReferencia = p.get('pagos', null) == null ? (p.pago.referencia == '' ? 0 : 1) : refsCount(p.pagos);
+        // Un pago nuevo lleva hasta 3 partes (MAX_PAGOS_MIXTOS en utils/pagoCliente): con más, ninguna cuenta de referencias cuadra y se rechaza. Los de 4 partes que ya existían se siguen conciliando y corrigiendo (update).
+        let conReferencia = p.get('pagos', null) == null ? (p.pago.referencia == '' ? 0 : 1) : (p.pagos.size() <= 3 ? refsCount(p.pagos) : -1);
         return claves.size() == 0
           ? (p.referenciaClave == ''
               ? conReferencia == 0
@@ -1342,8 +1352,7 @@ service cloud.firestore {
           : (claves.size() == conReferencia && claves.toSet().size() == claves.size() && p.referenciaClave == claves[0]
               && claveReservadaEnLote(appId, claves[0])
               && claveReservadaEnLote(appId, claves[1])
-              && (claves.size() < 3 || claveReservadaEnLote(appId, claves[2]))
-              && (claves.size() < 4 || claveReservadaEnLote(appId, claves[3])));
+              && (claves.size() < 3 || claveReservadaEnLote(appId, claves[2])));
       }
 
       // Lo que un pago nuevo debe traer, lo cree el técnico o el ADMIN: sin conciliar, con una sola línea de historial y, o bien el pago con sus referencias reservadas en el mismo lote (nadie las tenía),

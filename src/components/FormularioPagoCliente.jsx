@@ -22,7 +22,7 @@ import { comprimirFoto } from '../lib/fotosOrden';
 import { noEsImagen } from '../utils/detallesOrden';
 import { exigeComprobante } from '../utils/comprobante';
 import {
-  MAX_PAGOS_MIXTOS, MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, clavesDePago, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
+  MAX_PAGOS_MIXTOS, MAX_PAGOS_MIXTOS_ANTES, MONEDA_BS, MONEDA_USD, MONEDAS_CLIENTE, aplicaBancoCliente, clavesDePago, cuentasParaForma, exigeReferencia, exigeTitularCliente, fechaHoraDeMarca, formasDeCliente, notaPagoCompartido, parsePagoCliente,
 } from '../utils/pagoCliente';
 import { formatoMontoBs, parseMontoBs, textoMonto } from '../utils/cobro';
 import Campo from './Campo';
@@ -90,11 +90,14 @@ function parteDesdeInicial(inicial, fallbackMoneda, fallbackMonto) {
 export default function FormularioPagoCliente({
   ticket = null, cobro = null, cuentasEmpresa = [], valoresIniciales = null, ocupado = false, onGuardar = null, onPagaDespues = null, otrasOrdenes = [],
   guardarTexto = 'Registrar pago', idPrefijo = 'pc', notaObligatoria = false, permitirPagarDespues = true, notaEtiqueta = 'Nota', incrustado = false, verificarReferencia = null, confirmar = true, ref = null,
-  comprobantes = null,
+  comprobantes = null, corrige = false,
 }) {
+  // Al corregir un pago de antes con 4 partes se guarda con sus 4 (las reglas lo aceptan al actualizar). Un pago nuevo llega hasta MAX_PAGOS_MIXTOS: si los datos
+  // anotados traen más, se muestran todos y al guardar se pide juntarlos (no se pierde ninguno sin avisar).
+  const [maxPartes] = useState(() => (corrige && Array.isArray(valoresIniciales) ? Math.min(Math.max(valoresIniciales.length, MAX_PAGOS_MIXTOS), MAX_PAGOS_MIXTOS_ANTES) : MAX_PAGOS_MIXTOS));
   const [partes, setPartes] = useState(() => {
     const lista = Array.isArray(valoresIniciales) ? valoresIniciales : valoresIniciales ? [valoresIniciales] : [];
-    if (lista.length > 0) return lista.slice(0, MAX_PAGOS_MIXTOS).map((x) => parteDesdeInicial(x, cobro?.moneda || MONEDA_BS, ''));
+    if (lista.length > 0) return lista.slice(0, MAX_PAGOS_MIXTOS_ANTES).map((x) => parteDesdeInicial(x, cobro?.moneda || MONEDA_BS, ''));
     return [parteDesdeInicial(null, cobro?.moneda || MONEDA_BS, montoComoTexto(cobro?.monto))];
   });
   const [nota, setNota] = useState('');
@@ -175,7 +178,7 @@ export default function FormularioPagoCliente({
   const hayMontoEnVivo = partes.every((p) => String(p.monto).trim() !== '');
   const diferencia = Boolean(cobro) && !monedaDistinta && hayMontoEnVivo && Math.abs(totalMonedaCobro - cobro.monto) > 0.005;
 
-  const validar = () => parsePagoCliente({ pagos: partes.map((p) => ({ ...p, tieneFoto: p.foto?.estado === 'lista' })), nota }, { cuentasEmpresa, cobro, pideComprobante: comprobantes === 'obligatorio' });
+  const validar = () => parsePagoCliente({ pagos: partes.map((p) => ({ ...p, tieneFoto: p.foto?.estado === 'lista' })), nota }, { cuentasEmpresa, cobro, pideComprobante: comprobantes === 'obligatorio', maxPartes });
 
   // Las miniaturas locales se liberan al cambiarlas y al cerrar el formulario.
   const urlsVivas = useRef(new Set());

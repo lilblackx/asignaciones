@@ -27,6 +27,7 @@ export default function CorregirPagoModal({ cobro, cuentasEmpresa = [], onCorreg
               : 'Cambia lo que esté mal y escribe qué corregiste. Queda en el historial con tu nombre y la hora; el pago que ven la oficina, Revisión, Finanzas y Administración se actualiza.'}
           </p>
           <FormularioPagoCliente
+            corrige
             idPrefijo="adm-corregir"
             ticket={cobro}
             cobro={esperado}

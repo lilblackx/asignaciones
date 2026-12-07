@@ -47,9 +47,12 @@ export { esZelle, exigeReferencia };
 
 const limpiar = (texto) => String(texto ?? '').replace(/\s+/g, ' ').trim();
 export const MAX_MONTO_PAGO = 999999999;
-export const MAX_PAGOS_MIXTOS = 4;
+// Un pago nuevo lleva hasta 3 formas de pago: con 4, la regla que lo guarda quedaba a unas 6 expresiones del tope de 1.000 de Firestore (ver firestore.rules,
+// pagoItemLiviano). Los de 4 partes que ya existían se pueden seguir corrigiendo con sus 4 partes (`maxPartes` en parsePagoCliente).
+export const MAX_PAGOS_MIXTOS = 3;
+export const MAX_PAGOS_MIXTOS_ANTES = 4;
 
-// Las partes individuales de un pago: un pago mixto trae `pagos` (2 a 4); uno simple trae `pago`.
+// Las partes individuales de un pago: un pago mixto trae `pagos` (2 a 3; los de antes, hasta 4); uno simple trae `pago`.
 export function partesDePago(x) {
   if (!x || typeof x !== 'object') return [];
   if (Array.isArray(x.pagos) && x.pagos.length > 0) return x.pagos;
@@ -161,11 +164,12 @@ function parsePartePago({ moneda, forma, monto, banco, titular, cuentaEmpresa, r
 //   cuentas / cuentasEmpresa: las cuentas de la empresa; si no hay ninguna cargada el campo no se pide.
 //   cobro: lo esperado ({ monto, moneda } o null): si el monto difiere (en la misma moneda) la nota es obligatoria.
 // `pideComprobante` (el técnico): cada parte que no es en efectivo debe traer su comprobante, ya guardado (`comprobante`) o recién elegido (`tieneFoto`).
-export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = null, cobro = null, ahora = Date.now(), pideComprobante = false } = {}) {
+export function parsePagoCliente(entrada = {}, { cuentas = [], cuentasEmpresa = null, cobro = null, ahora = Date.now(), pideComprobante = false, maxPartes = MAX_PAGOS_MIXTOS } = {}) {
   const esMixto = Array.isArray(entrada?.pagos);
   const lista = esMixto ? entrada.pagos : [entrada];
   if (esMixto && lista.length === 0) return { error: 'Agrega al menos una forma de pago.', campo: 'forma', indice: 0 };
-  if (lista.length > MAX_PAGOS_MIXTOS) return { error: `Puedes agregar hasta ${MAX_PAGOS_MIXTOS} formas de pago en un pago mixto.`, campo: 'forma', indice: MAX_PAGOS_MIXTOS - 1 };
+  const tope = Math.min(Math.max(maxPartes, MAX_PAGOS_MIXTOS), MAX_PAGOS_MIXTOS_ANTES);
+  if (lista.length > tope) return { error: `Puedes agregar hasta ${tope} formas de pago en un pago mixto.`, campo: 'forma', indice: tope - 1 };
 
   const partes = [];
   const clavesUsadas = new Set();
