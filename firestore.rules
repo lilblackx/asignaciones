@@ -415,7 +415,12 @@ service cloud.firestore {
           && orden.costoMoneda in ['USD', 'BS'];
       }
 
-      // Venta que carga una PROMOTORA con permiso de crear ventas. Solo estos campos (nada de cobro ni de la instalación), el código
+      // El plan de una reconexión que carga una promotora: debe existir y llamarse como dice la orden. La reconexión no lleva monto.
+      function planDeReconexionValido(appId, orden) {
+        return orden.planNombre == get(/databases/$(database)/documents/artifacts/$(appId)/public/data/planes/$(orden.planId)).data.nombre;
+      }
+
+      // Venta que carga una PROMOTORA con permiso de crear ventas: una instalación o una reconexión. Solo estos campos (nada de cobro ni de la instalación), el código
       // sin número ("IS") como lo arma la app, creada a su nombre, y con un promotor que ella pueda ver después: uno de sus nombres o,
       // con "ve todas" (ventas), cualquiera. El técnico solo puede ser el de la plantilla: uno registrado (ventaTecnicoId es su documento y su nombre debe ser el del técnico), y marcado como venta suya
       // (ventaTecnico igual a tecnico); sin técnico, ninguno. La oficina numera la orden y le avisa al técnico cuando la ve.
@@ -424,7 +429,6 @@ service cloud.firestore {
         return perfil.role == 'PROMOTORA'
           && perfil.get('puedeCrearVentas', false) == true
           && orden.keys().hasOnly(['fecha', 'fechaProgramada', 'codigo', 'nombre', 'cedula', 'tipoDocumento', 'direccion', 'telefono', 'nap', 'napCoordenadas', 'ubicacion', 'tipoTrabajo', 'falla', 'tecnico', 'ventaTecnico', 'ventaTecnicoId', 'observacion', 'observacionInterna', 'estado', 'plantillaOriginal', 'promotora', 'promotoraClave', 'creado', 'creadoNombre', 'createdAt', 'historialEdiciones', 'isAsignado', 'ventaPromotora', 'costoInstalacion', 'costoMoneda', 'costoNota', 'planId', 'planNombre'])
-          && orden.tipoTrabajo == 'INSTALACIÓN'
           && orden.estado == 'PENDIENTE'
           && orden.get('observacion', '') is string
           && orden.get('observacion', '').size() <= 500
@@ -440,27 +444,38 @@ service cloud.firestore {
           && orden.get('isAsignado', false) == false
           && orden.get('ventaPromotora', false) == true
           && orden.get('historialEdiciones', []).size() == 0
-          && orden.get('codigo', '').matches('^I[A-Z]{1,2}$')
           && orden.get('creado', '') == perfil.get('username', '')
           && orden.get('promotoraClave', '') != ''
           && (perfilVeTodas(perfil) || orden.get('promotoraClave', '') in perfil.get('promotoraClaves', []))
-          // El id se revisa antes de leer el plan: sin "/" no puede apuntar a otro documento. Si falta el plan (planId, planNombre) o el monto (costoInstalacion, costoMoneda), se rechaza.
+          // El id se revisa antes de leer el plan: sin "/" no puede apuntar a otro documento. Si falta el plan (planId, planNombre) se rechaza.
           && orden.planId.matches('[A-Za-z0-9_-]{1,100}')
-          && planYCostoValidos(appId, orden);
+          && (
+            // Instalación: código "IS" sin número y con el monto (costoInstalacion, costoMoneda).
+            (orden.tipoTrabajo == 'INSTALACIÓN'
+              && orden.get('codigo', '').matches('^I[A-Z]{1,2}$')
+              && planYCostoValidos(appId, orden))
+            // Reconexión: código "AS" sin número, la falla es el tipo de trabajo, sin técnico y sin monto.
+            || (orden.tipoTrabajo == 'RECONEXIÓN'
+              && orden.get('falla', '') == 'RECONEXIÓN'
+              && orden.get('codigo', '').matches('^A[A-Z]{1,2}$')
+              && orden.get('tecnico', '') == ''
+              && !orden.keys().hasAny(['costoInstalacion', 'costoMoneda', 'costoNota'])
+              && planDeReconexionValido(appId, orden))
+          );
       }
 
       // TECNICO solo ve/edita sus propios tickets (los que tienen su nombre en
       // "tecnico"); el cliente debe hacer el query con where('tecnico','==', ...)
       // igualado a este valor, si no el list completo es rechazado.
-      // ALMACEN cuenta el material de todas las órdenes; PROMOTORA solo ve las instalaciones que vendió ella (su
-      // promotoraClave está entre las suyas). El cliente debe consultar con where('tipoTrabajo','==','INSTALACIÓN') y
+      // ALMACEN cuenta el material de todas las órdenes; PROMOTORA solo ve las instalaciones y reconexiones que vendió ella (su
+      // promotoraClave está entre las suyas). El cliente debe consultar con where('tipoTrabajo','in',['INSTALACIÓN','RECONEXIÓN']) y
       // where('promotoraClave','==', una de sus claves), si no la lectura es rechazada.
       // Con una sola lectura del perfil (ver rolEntre).
       function leeOrden(perfil) {
         let orden = resource.data;
         return sesionConPerfil(perfil) && (
           perfil.role in ['ADMIN', 'USUARIO', 'ALMACEN', 'FINANZAS', 'ADMINISTRACION']
-          || (perfil.role == 'PROMOTORA' && orden.tipoTrabajo == 'INSTALACIÓN' && (perfilVeTodas(perfil) || orden.get('promotoraClave', '') in perfil.get('promotoraClaves', [])))
+          || (perfil.role == 'PROMOTORA' && orden.tipoTrabajo in ['INSTALACIÓN', 'RECONEXIÓN'] && (perfilVeTodas(perfil) || orden.get('promotoraClave', '') in perfil.get('promotoraClaves', [])))
           // Ventas (el PROMOTOR con "ve todas") también sigue las averías de tipo LOS: solo esas, y solo ellas.
           || (perfil.role == 'PROMOTORA' && perfilVeTodas(perfil) && orden.tipoTrabajo == 'AVERÍA' && orden.get('falla', '') == 'LOS')
           // INFRAESTRUCTURA ve las instalaciones ya finalizadas (con su NAP y puerto); la consulta debe pedir tipoTrabajo y estado.
@@ -471,7 +486,7 @@ service cloud.firestore {
       allow read: if exists(profilePath(appId)) && leeOrden(get(profilePath(appId)).data);
 
       // Crear órdenes es acción de ADMIN/USUARIO; TECNICO no tiene esa UI. Una PROMOTORA con permiso (puedeCrearVentas, lo
-      // marca el ADMIN) solo crea ventas: instalaciones pendientes, sin técnico y a nombre de su promotor.
+      // marca el ADMIN) solo crea ventas: instalaciones o reconexiones pendientes, a nombre de su promotor.
       function creaOrden(appId, perfil) {
         return sesionConPerfil(perfil)
           && (perfil.role in ['ADMIN', 'USUARIO'] || creaVentaPromotora(appId, perfil));

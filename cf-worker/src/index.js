@@ -499,6 +499,8 @@ async function commitFirestore(env, accessToken, writes) {
 // lo que ve ventas, que es lo más largo; cada pantalla descarta lo que le sobra).
 const RETENCION_MS_HISTORIAL = 30 * 24 * 60 * 60 * 1000;
 const TIPO_INSTALACION = 'INSTALACIÓN';
+// Las reconexiones también: las promotoras las cargan y las siguen (esReconexionDeLista en estadoInstalacion.js).
+const TIPO_RECONEXION = 'RECONEXIÓN';
 // Las averías LOS también pasan al historial: ventas las sigue junto con las instalaciones (esDeVentas en estadoInstalacion.js).
 const esAveriaLosFirestore = (f) => f?.tipoTrabajo?.stringValue === 'AVERÍA' && f?.falla?.stringValue === 'LOS';
 
@@ -567,6 +569,8 @@ function resumenInstalacionFirestore(t, ahoraMs) {
     direccion: { stringValue: direccionCliente(f.direccion?.stringValue) }, tecnico: texto('tecnico'), estado: texto('estado'),
     tipoTrabajo: { stringValue: f.tipoTrabajo?.stringValue || TIPO_INSTALACION }, falla: { stringValue: esAveriaLosFirestore(f) ? 'LOS' : '' },
     promotora: { stringValue: promotora }, promotoraClave: { stringValue: claveNombre(promotora) },
+    // El plan vendido: con él se cuentan las instaladas por plan también cuando la orden ya salió de la lista.
+    planNombre: texto('planNombre'),
     // La plantilla final se guarda en la orden al finalizarla (la app la arma); aquí solo se copia, sin repetir esa lógica.
     plantillaFinal: { stringValue: f.estado?.stringValue === 'FINALIZADO' && !esAveriaLosFirestore(f) ? (f.plantillaFinal?.stringValue || '') : '' },
     creadaEn: numero('createdAt'), finalizadoEn: numero('finalizadoEn'), canceladaEn: numero('canceladaEn'), archivadoEn: { integerValue: String(ahoraMs) },
@@ -577,7 +581,7 @@ function resumenInstalacionFirestore(t, ahoraMs) {
 
 async function guardarHistorialInstalaciones(env, accessToken, tickets, ahoraMs) {
   const escrituras = tickets
-    .filter((t) => t.fields?.tipoTrabajo?.stringValue === TIPO_INSTALACION || esAveriaLosFirestore(t.fields))
+    .filter((t) => [TIPO_INSTALACION, TIPO_RECONEXION].includes(t.fields?.tipoTrabajo?.stringValue) || esAveriaLosFirestore(t.fields))
     .map((t) => ({
       update: {
         name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${rutaDatos(env)}/historialInstalaciones/${t.name.split('/').pop()}`,

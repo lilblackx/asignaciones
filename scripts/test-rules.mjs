@@ -1000,6 +1000,49 @@ await check('PROMOTORA con permiso NO edita ni borra órdenes, ni toca los conta
   await assertFails(ticketPath(asCreadora(), 'venta-nueva').delete());
   await assertFails(datos(asCreadora()).collection('counters').doc('I_O_2026').set({ ultimo: 1, actualizadoEn: 1 }));
 });
+// --- Reconexión que carga la promotora: código "A.." sin número, sin técnico, sin monto, con plan y a nombre de su promotor ---
+const reconexionValida = (extra = {}) => {
+  const r = ventaValida({ tipoTrabajo: 'RECONEXIÓN', falla: 'RECONEXIÓN', codigo: 'AO' });
+  delete r.costoInstalacion;
+  delete r.costoMoneda;
+  return { ...r, ...extra };
+};
+const ventasDeTipos = (db, clave) => datos(db).collection('tickets').where('tipoTrabajo', 'in', ['INSTALACIÓN', 'RECONEXIÓN']).where('promotoraClave', '==', clave);
+await check('PROMOTORA con permiso crea una reconexión con plan y sin monto, y la puede leer', async () => {
+  await assertSucceeds(nuevaVenta(asCreadora(), 'rx-1').set(reconexionValida()));
+  await assertSucceeds(nuevaVenta(asVentasCrea(), 'rx-2').set(reconexionValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'ventas' })));
+  await assertSucceeds(ventasDeTipos(asCreadora(), 'sariana').get());
+  await assertSucceeds(datos(asVentas()).collection('tickets').where('tipoTrabajo', 'in', ['INSTALACIÓN', 'RECONEXIÓN']).get());
+});
+await check('PROMOTORA sin "ve todas" NO lee las reconexiones de otro promotor', async () => {
+  await assertFails(ventasDeTipos(asCreadora(), 'maria').get());
+});
+await check('PROMOTORA NO crea una reconexión sin plan, con monto, con técnico, con número, con otra falla o de otro promotor', async () => {
+  let n = 0;
+  for (const mala of [
+    (() => { const r = reconexionValida(); delete r.planId; return r; })(),
+    (() => { const r = reconexionValida(); delete r.planNombre; return r; })(),
+    reconexionValida({ planNombre: 'Otro nombre' }),
+    reconexionValida({ planId: 'no-existe' }),
+    reconexionValida({ costoInstalacion: 30, costoMoneda: 'USD' }),
+    reconexionValida({ costoNota: 'algo' }),
+    reconexionValida({ tecnico: 'EDGAR MONTERO', ventaTecnico: 'EDGAR MONTERO', ventaTecnicoId: 'EDGAR MONTERO' }),
+    reconexionValida({ codigo: 'AO15' }),
+    reconexionValida({ codigo: 'IO' }),
+    reconexionValida({ falla: 'MRTV' }),
+    reconexionValida({ promotora: 'Maria', promotoraClave: 'maria' }),
+    reconexionValida({ promotoraClave: '' }),
+    reconexionValida({ estado: 'FINALIZADO' }),
+    // Una instalación no puede llevar el código de reconexión.
+    ventaValida({ codigo: 'AO' }),
+  ]) {
+    const caso = n++;
+    await assertFails(nuevaVenta(asCreadora(), `rx-mala-${caso}`).set(mala)).catch((err) => { throw new Error(`caso ${caso}: ${err.message}`); });
+  }
+});
+await check('PROMOTORA sin permiso de crear ventas NO crea reconexiones', async () => {
+  await assertFails(nuevaVenta(asPromotora(), 'rx-sin-permiso').set(reconexionValida()));
+});
 await check('PROMOTORA de ventas con permiso crea ventas de cualquier promotor', async () => {
   await assertSucceeds(nuevaVenta(asVentasCrea(), 'venta-de-maria').set(ventaValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'ventas' })));
   await assertFails(nuevaVenta(asVentasCrea(), 'venta-ajena').set(ventaValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'otra' })));

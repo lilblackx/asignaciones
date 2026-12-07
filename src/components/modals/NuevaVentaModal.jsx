@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, Star } from 'lucide-react';
 import { TIPOS_POR_TRABAJO } from '../../constants';
 import { claveNombre, MENSAJE_PROMOTOR_CAMPO } from '../../utils/promotora';
-import { MAX_OBSERVACION, TIPO_VENTA, camposDePlantillaVenta, instaladorDePlantilla, tecnicoRegistradoDePlantilla } from '../../utils/ventaPromotora';
+import { MAX_OBSERVACION, TIPO_RECONEXION_VENTA, TIPO_VENTA, camposDePlantillaVenta, instaladorDePlantilla, tecnicoRegistradoDePlantilla } from '../../utils/ventaPromotora';
 import { leerTecnicos } from '../../hooks/useCrearVenta';
 import { MENSAJE_UBICACION_OBLIGATORIA, normalizarCoordenadasNap, normalizarUbicacion } from '../../utils/ubicacion';
 import { construirNapsConocidas } from '../../utils/napsConocidas';
@@ -24,6 +24,7 @@ import CostoInstalacionField from './CostoInstalacionField';
 import { CATALOGO_VACIO, avisoSinPlanes, parseCostoInstalacion } from '../../utils/planes';
 import Campo from '../Campo';
 import Seccion from '../Seccion';
+import Segmentado from '../Segmentado';
 
 const OBLIGATORIO = <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>;
 const AVISO = 'text-xs font-bold text-red-700 dark:text-red-400 ml-1';
@@ -31,11 +32,12 @@ const TIPOS_ITEMS = [{ value: '', label: 'Seleccione...' }, ...(TIPOS_POR_TRABAJ
 // "GERARDO MOLERO" -> "Gerardo Molero" (los técnicos se guardan en mayúsculas).
 const nombreBonito = (nombre) => nombre.toLowerCase().replace(/(^|\s)\S/g, (m) => m.toUpperCase());
 const ACTIVAS = new Set(['PENDIENTE', 'PRE-FINALIZADO']);
+const TIPOS_TRABAJO = [{ id: TIPO_VENTA, etiqueta: 'Instalación' }, { id: TIPO_RECONEXION_VENTA, etiqueta: 'Reconexión' }];
 
-const FORM_VACIO = (promotora) => ({ plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '' });
+const FORM_VACIO = (promotora) => ({ tipoTrabajo: TIPO_VENTA, plantillaOriginal: '', cedula: '', tipoDocumento: 'V', nombre: '', telefono: '', direccion: '', falla: '', promotora, ubicacion: '', nap: '', napCoordenadas: '', observacion: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '' });
 
-// Nueva venta de una PROMOTORA con permiso de crear ventas: solo instalaciones. La plantilla pegada rellena el resto; la oficina
-// asigna el técnico después. Con "ve todas" (ventas) el promotor se escribe; si no, se elige entre los nombres de su usuario.
+// Nueva venta de una PROMOTORA con permiso de crear ventas: instalación o reconexión. La plantilla pegada rellena el resto; la oficina
+// asigna el técnico después. La reconexión no lleva instalador, tipo ni monto, y la ubicación es opcional. Con "ve todas" (ventas) el promotor se escribe; si no, se elige entre los nombres de su usuario.
 export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATALOGO_VACIO, onCrear, onClose }) {
   const { verTodas, promotoraNombres } = perfil;
   const [form, setForm] = useState(() => FORM_VACIO(verTodas ? '' : promotoraNombres[0] || ''));
@@ -64,6 +66,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
     return () => { activo = false; };
   }, []);
 
+  const reconexion = form.tipoTrabajo === TIPO_RECONEXION_VENTA;
   const cambiar = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
   const poner = (name, value) => setForm((f) => ({ ...f, [name]: value }));
 
@@ -76,15 +79,15 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
   };
 
   // El técnico no se elige: sale solo del "Instalador:" de la plantilla, si es un técnico registrado.
-  const instalador = instaladorDePlantilla(form.plantillaOriginal);
-  const registrado = Array.isArray(tecnicos) ? tecnicoRegistradoDePlantilla(form.plantillaOriginal, tecnicos) : null;
+  const instalador = reconexion ? '' : instaladorDePlantilla(form.plantillaOriginal);
+  const registrado = !reconexion && Array.isArray(tecnicos) ? tecnicoRegistradoDePlantilla(form.plantillaOriginal, tecnicos) : null;
   const tecnico = registrado?.name || '';
   const esperandoTecnicos = Boolean(instalador) && !Array.isArray(tecnicos);
 
   const ubicacion = normalizarUbicacion(form.ubicacion);
   const duplicada = form.cedula && tickets.find((t) => t.cedula === form.cedula && ACTIVAS.has(t.estado));
-  const faltaTipo = intento && !form.falla;
-  const faltaUbicacion = intento && ubicacion.vacio;
+  const faltaTipo = intento && !reconexion && !form.falla;
+  const faltaUbicacion = intento && !reconexion && ubicacion.vacio;
   const faltaNombre = intento && !form.nombre.trim();
   const faltaDireccion = intento && !form.direccion.trim();
   const faltaTelefono = intento && !String(form.telefono || '').trim();
@@ -92,7 +95,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
   const faltaCedula = intento && !String(form.cedula || '').trim();
   const plan = catalogoPlanes.planes.find((p) => p.id === form.planId) || null;
   const faltaPlan = intento && !plan;
-  const montoLeido = parseCostoInstalacion(form.costo, form.costoMoneda);
+  const montoLeido = reconexion ? { valor: {} } : parseCostoInstalacion(form.costo, form.costoMoneda);
 
   const napCoordenadas = normalizarCoordenadasNap(form.napCoordenadas);
   // Con NAP escrita pero sin coordenadas, avisa y deja que decida (igual que al crear la orden en la oficina).
@@ -102,12 +105,12 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
     e.preventDefault();
     setIntento(true);
     setMensajeInvalido('');
-    if (!form.falla) { document.getElementById('nv-falla')?.focus(); return; }
+    if (!reconexion && !form.falla) { document.getElementById('nv-falla')?.focus(); return; }
     // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
     if (!plan) { setMensajeInvalido(avisoSinPlanes(catalogoPlanes)); document.getElementById('nv-plan')?.focus(); return; }
     if (montoLeido.error) { document.getElementById('nv-costo')?.focus(); return; }
     if (napCoordenadas.error) { document.getElementById('nv-nap-coords')?.focus(); return; }
-    if (ubicacion.error || ubicacion.vacio) { document.getElementById('nv-ubicacion')?.focus(); return; }
+    if (ubicacion.error || (ubicacion.vacio && !reconexion)) { document.getElementById('nv-ubicacion')?.focus(); return; }
     if (faltanNapCoordenadas) { setSinCoordenadas(true); return; }
     guardar();
   };
@@ -124,13 +127,14 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
     <Modal onClose={onClose} zIndexClass="z-50">
       <div className="bg-card rounded-card shadow-2xl w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden border border-border">
         <div className="encabezado-d bg-black px-4 py-3 border-b-2 border-red-600 flex justify-between items-center gap-3 shrink-0">
-          <h2 className="text-sm font-black text-white">Nueva venta</h2>
+          <h2 className="text-sm font-black text-white">{reconexion ? 'Nueva reconexión' : 'Nueva venta'}</h2>
           <BotonCerrar onClick={onClose} />
         </div>
 
         <form onSubmit={enviar} onInvalidCapture={alInvalidar} onInput={() => { if (mensajeInvalido) setMensajeInvalido(''); }} className="flex flex-col min-h-0 flex-1">
           <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-2 gap-x-2 gap-y-3 content-start">
-          <Seccion variante="grupo" className="col-span-2" primera>Plantilla</Seccion>
+          <Segmentado llena grande ariaLabel="Qué vas a cargar" className="col-span-2" opciones={TIPOS_TRABAJO} valor={form.tipoTrabajo} onCambiar={(v) => { poner('tipoTrabajo', v); setIntento(false); setMensajeInvalido(''); }} />
+          <Seccion variante="grupo" className="col-span-2">Plantilla</Seccion>
           <Campo id="nv-plantilla" etiqueta="Pégala completa y se llenan los datos" className="col-span-2">
             <textarea id="nv-plantilla" rows="4" value={form.plantillaOriginal} onChange={alPegar} className={`${CAMPO_ORDEN} font-mono`} placeholder="Pega aquí la plantilla tal como la enviaste..." />
           </Campo>
@@ -138,7 +142,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
           <Seccion variante="grupo" className="col-span-2">Cliente</Seccion>
           <CedulaField variant="create" wrapperClassName="col-span-2 space-y-0.5" idPrefix="nv" tipoDocumento={form.tipoDocumento} cedula={form.cedula} onChange={cambiar} error={faltaCedula ? 'Escribe la cédula o el RIF del cliente.' : ''} />
           {duplicada && (
-            <Aviso nivel="atencion" compact className="col-span-2">Ya hay una orden <strong>{oracion(duplicada.estado)}</strong> con esta cédula: <strong>{duplicada.codigo || 'S/C'}</strong> - {duplicada.nombre}. Puedes seguir si es otra venta.</Aviso>
+            <Aviso nivel="atencion" compact className="col-span-2">Ya hay una orden <strong>{oracion(duplicada.estado)}</strong> con esta cédula: <strong>{duplicada.codigo || 'S/C'}</strong> - {duplicada.nombre}. Puedes seguir si es {reconexion ? 'otra reconexión' : 'otra venta'}.</Aviso>
           )}
 
           <Campo id="nv-nombre" etiqueta="Nombre" requisito="obligatorio" className="col-span-2">
@@ -151,7 +155,8 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             {faltaTelefono && <p role="alert" className={AVISO}>Escribe el teléfono del cliente.</p>}
           </Campo>
 
-          <Seccion variante="grupo" className="col-span-2">Venta</Seccion>
+          <Seccion variante="grupo" className="col-span-2">{reconexion ? 'Reconexión' : 'Venta'}</Seccion>
+          {!reconexion && <>
           <Campo id="nv-instalador" etiqueta="Instalador" nota="(de la plantilla; define el técnico)" className="col-span-2">
             <input id="nv-instalador" readOnly type="text" value={instalador} placeholder="Sin instalador" className={claseCampo('compacto', 'lectura')} />
             {tecnico ? (
@@ -180,11 +185,12 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             />
             {faltaTipo && <p role="alert" className={AVISO}>Elige el tipo de instalación.</p>}
           </Campo>
+          </>}
 
           {verTodas ? (
-            <PromotorField id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName="col-span-2 sm:col-span-1 space-y-0.5" inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda="(quién la vendió)" error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
+            <PromotorField id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName={`col-span-2 ${reconexion ? '' : 'sm:col-span-1'} space-y-0.5`} inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda="(quién la vendió)" error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
           ) : (
-            <Campo id="nv-promotora" etiqueta="Promotor" className="col-span-2 sm:col-span-1">
+            <Campo id="nv-promotora" etiqueta="Promotor" className={`col-span-2 ${reconexion ? '' : 'sm:col-span-1'}`}>
               {promotoraNombres.length > 1 ? (
                 <SelectMenu
                   id="nv-promotora"
@@ -202,7 +208,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
           )}
 
           <PlanField id="nv-plan" catalogo={catalogoPlanes} value={form.planId} onChange={(v) => poner('planId', v)} falta={faltaPlan} wrapperClassName="col-span-2" />
-          <CostoInstalacionField
+          {!reconexion && <CostoInstalacionField
             idPrefix="nv"
             monto={form.costo}
             moneda={form.costoMoneda}
@@ -212,7 +218,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
             onNota={(v) => poner('costoNota', v)}
             error={intento ? montoLeido.error || '' : ''}
             wrapperClassName="col-span-2"
-          />
+          />}
 
           <Seccion variante="grupo" className="col-span-2">Ubicación y red</Seccion>
           <Campo id="nv-direccion" etiqueta="Dirección" requisito="obligatorio" className="col-span-2">
@@ -226,8 +232,8 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
 
           <NapCoordenadasField idPrefix="nv" wrapperClassName="col-span-2 space-y-0.5" nap={form.nap} value={form.napCoordenadas} onChange={(v) => poner('napCoordenadas', v)} autoBuscar napsConocidas={napsConocidas} />
 
-          <Campo id="nv-ubicacion" etiqueta={<>Ubicación{OBLIGATORIO}</>} nota="(enlace de Google Maps o coordenadas)" error={ubicacion.error} className="col-span-2">
-            <input id="nv-ubicacion" type="text" inputMode="url" maxLength="300" name="ubicacion" placeholder="https://maps.app.goo.gl/..." value={form.ubicacion} onChange={cambiar} aria-invalid={!!ubicacion.error || faltaUbicacion} aria-required="true" className={claseCampo('compacto', ubicacion.error || faltaUbicacion ? 'error' : 'normal')} />
+          <Campo id="nv-ubicacion" etiqueta={<>Ubicación{reconexion ? '' : OBLIGATORIO}</>} requisito={reconexion ? 'opcional' : null} nota="(enlace de Google Maps o coordenadas)" error={ubicacion.error} className="col-span-2">
+            <input id="nv-ubicacion" type="text" inputMode="url" maxLength="300" name="ubicacion" placeholder="https://maps.app.goo.gl/..." value={form.ubicacion} onChange={cambiar} aria-invalid={!!ubicacion.error || faltaUbicacion} aria-required={reconexion ? undefined : 'true'} className={claseCampo('compacto', ubicacion.error || faltaUbicacion ? 'error' : 'normal')} />
             {faltaUbicacion && <p role="alert" className={AVISO}>{MENSAJE_UBICACION_OBLIGATORIA}</p>}
             {ubicacion.valor && <a href={ubicacion.valor} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-400 hover:underline ml-1"><MapPin className="w-3 h-3" aria-hidden="true" /> Probar enlace</a>}
           </Campo>
@@ -253,7 +259,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
       </div>
 
       {sinCoordenadas && (
-        <ConfirmSinCoordenadasModal nap={form.nap.trim()} textoConfirmar="Crear la venta" onCancel={() => setSinCoordenadas(false)} onConfirm={guardar} />
+        <ConfirmSinCoordenadasModal nap={form.nap.trim()} textoConfirmar={reconexion ? 'Crear la reconexión' : 'Crear la venta'} onCancel={() => setSinCoordenadas(false)} onConfirm={guardar} />
       )}
     </Modal>
   );

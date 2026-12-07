@@ -1,7 +1,7 @@
 import { AlarmClock, CalendarClock, FileText } from 'lucide-react';
 import { promotoraDeOrden } from '../utils/whatsapp';
 import { ESTILO_ESTADO_PROMOTORA } from './estilosInstalacion';
-import { atrasoOrden, esAveriaLos, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
+import { ETIQUETA_CATEGORIA, TIPO_DE_CATEGORIA, atrasoOrden, categoriaOrden, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
 import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
@@ -19,14 +19,13 @@ const ENCABEZADOS = ['Código', 'Cliente', 'Dirección', 'Promotor', 'Técnico',
 // Lo que cada fila necesita de una orden, calculado una vez.
 function datos(orden, onVerPlantilla, ahora) {
   const { vista } = orden;
-  const esLos = esAveriaLos(orden);
   const programada = vista.clave === 'PROGRAMADA' ? fechaCorta(orden.fechaProgramada) : '';
   const cerrada = orden.origen === 'historial' || orden.estado === 'FINALIZADO' || orden.estado === 'CANCELADO';
   const cuando = fechaOrden(orden);
   return {
     vista,
-    esLos,
-    tipo: getTipoTrabajoEstilo(esLos ? 'AVERÍA' : 'INSTALACIÓN'),
+    categoria: categoriaOrden(orden),
+    tipo: getTipoTrabajoEstilo(TIPO_DE_CATEGORIA[categoriaOrden(orden)]),
     atraso: atrasoOrden(orden, ahora),
     programada,
     motivo: vista.clave === 'CANCELADA' ? motivoCancelacion(orden) : '',
@@ -84,7 +83,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
           <li key={orden.id} className="px-3 py-2.5 space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-black text-foreground tabular-nums">{orden.codigo || 'S/C'}</span>
-              {mostrarTipo && <span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${d.tipo.badge}`}>{d.esLos ? 'LOS' : 'INSTALACIÓN'}</span>}
+              {mostrarTipo && <span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${d.tipo.badge}`}>{ETIQUETA_CATEGORIA[d.categoria]}</span>}
               <span className={`ml-auto shrink-0 text-etiqueta font-bold rounded-full px-2.5 py-1 leading-none ${ESTILO_ESTADO_PROMOTORA[d.vista.clave]}`}>{d.vista.etiqueta}</span>
             </div>
             <p className="text-sm font-bold text-foreground leading-tight break-words">{orden.nombre || 'Sin nombre'}{d.cedula && <span className="font-normal text-xs tabular-nums text-muted-foreground"> · {d.cedula}</span>}</p>
@@ -114,7 +113,7 @@ export default function ListaInstalaciones({ ordenes, onVerPlantilla, mostrarTip
               <tr key={orden.id} className="align-top hover:bg-accent/50">
                 <td className="px-3 py-2.5 whitespace-nowrap">
                   <span className="font-black tabular-nums">{orden.codigo || 'S/C'}</span>
-                  {mostrarTipo && <span className={`block mt-1 w-fit text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${d.tipo.badge}`}>{d.esLos ? 'LOS' : 'INSTALACIÓN'}</span>}
+                  {mostrarTipo && <span className={`block mt-1 w-fit text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${d.tipo.badge}`}>{ETIQUETA_CATEGORIA[d.categoria]}</span>}
                 </td>
                 <td className="px-3 py-2.5 min-w-[11rem]">
                   <p className="font-bold leading-tight break-words">{orden.nombre || 'Sin nombre'}</p>

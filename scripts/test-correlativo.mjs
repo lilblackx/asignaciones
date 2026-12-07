@@ -127,7 +127,10 @@ await check('esCodigoSinNumero', () => {
   eq(esCodigoSinNumero('IS'), true);
   eq(esCodigoSinNumero('IMZ'), true);
   eq(esCodigoSinNumero('IS12'), false);
-  eq(esCodigoSinNumero('AS'), false);
+  // La reconexión que carga una promotora también llega sin número.
+  eq(esCodigoSinNumero('AS'), true);
+  eq(esCodigoSinNumero('AS12'), false);
+  eq(esCodigoSinNumero('VS'), false);
   eq(esCodigoSinNumero(''), false);
 });
 

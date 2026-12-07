@@ -44,7 +44,7 @@ check('todos los estados tienen lugar en el orden', [...ORDEN_ESTADOS_PROMOTORA]
 const completa = { ...base, id: 'x', cedula: '12.345.678', tipoDocumento: 'V', direccion: 'Calle 1', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO', createdAt: 100, finalizadoEn: 200,
   serial: 'SECRETO', vlan: '1700', cobroBs: '400', telefono: '0414-1', observacion: 'interna', plantillaOriginal: 'IO-0\n*Instalador:* \n*Serial:*', instalacion: { serial: 'ABC123' } };
 const resumen = resumenInstalacion(completa, 999);
-check('el resumen solo lleva lo que ve la promotora', Object.keys(resumen).sort(), ['archivadoEn', 'canceladaEn', 'cedula', 'codigo', 'creadaEn', 'direccion', 'estado', 'falla', 'finalizadoEn', 'motivoCancelacion', 'nombre', 'plantillaFinal', 'promotora', 'promotoraClave', 'tecnico', 'tipoDocumento', 'tipoTrabajo']);
+check('el resumen solo lleva lo que ve la promotora', Object.keys(resumen).sort(), ['archivadoEn', 'canceladaEn', 'cedula', 'codigo', 'creadaEn', 'direccion', 'estado', 'falla', 'finalizadoEn', 'motivoCancelacion', 'nombre', 'planNombre', 'plantillaFinal', 'promotora', 'promotoraClave', 'tecnico', 'tipoDocumento', 'tipoTrabajo']);
 check('el resumen de una cancelada lleva el motivo; el de una finalizada va vacío', [resumenInstalacion({ ...completa, estado: 'CANCELADO', motivoCancelacion: ' No hay  cobertura ' }, 1).motivoCancelacion, resumen.motivoCancelacion], ['No hay cobertura', '']);
 check('con sus valores', [resumen.codigo, resumen.nombre, resumen.cedula, resumen.estado, resumen.creadaEn, resumen.finalizadoEn, resumen.archivadoEn], ['IO1', 'Ana', '12.345.678', 'FINALIZADO', 100, 200, 999]);
 check('sin datos técnicos sueltos, de cobro ni de contacto (solo la plantilla final)', JSON.stringify({ ...resumen, plantillaFinal: '' }).match(/SECRETO|1700|400|0414|interna|ABC123/), null);
@@ -73,15 +73,17 @@ check('categoría: LOS o instalación (el historial viejo, sin tipo, es instalac
 check('una LOS tiene los mismos estados que una instalación', ['PENDIENTE', 'PRE-FINALIZADO', 'FINALIZADO', 'CANCELADO'].map((estado) => estadoParaPromotora({ ...los, estado }, AHORA)?.clave), ['ASIGNADA', 'EN_REVISION', 'INSTALADA', 'CANCELADA']);
 check('con otras palabras: no se "instala" una avería', [estadoParaPromotora({ ...los, estado: 'FINALIZADO' }, AHORA).etiqueta, estadoParaPromotora({ ...los, estado: 'PRE-FINALIZADO' }, AHORA).etiqueta], ['Resuelta', 'Atendida, en revisión']);
 check('las instalaciones conservan sus palabras de siempre', [estadoParaPromotora({ ...base, estado: 'FINALIZADO', tecnico: 'X' }, AHORA).etiqueta, estadoParaPromotora({ ...base, estado: 'PRE-FINALIZADO', tecnico: 'X' }, AHORA).etiqueta], ['Instalada', 'Instalada, en revisión']);
-check('filtros según lo que se ve', [etiquetaFiltroEstado('INSTALADA', 'INSTALACION'), etiquetaFiltroEstado('INSTALADA', 'LOS'), etiquetaFiltroEstado('INSTALADA', 'TODO'), etiquetaFiltroEstado('EN_REVISION', 'TODO'), etiquetaFiltroEstado('ASIGNADA', 'LOS')], ['Instalada', 'Resuelta', 'Instalada / Resuelta', 'En revisión', 'Asignada']);
+check('filtros según lo que se ve', [etiquetaFiltroEstado('INSTALADA', 'INSTALACION'), etiquetaFiltroEstado('INSTALADA', 'LOS'), etiquetaFiltroEstado('INSTALADA', 'TODO'), etiquetaFiltroEstado('EN_REVISION', 'TODO'), etiquetaFiltroEstado('ASIGNADA', 'LOS'), etiquetaFiltroEstado('INSTALADA', 'RECONEXION')], ['Instalada', 'Resuelta', 'Finalizada', 'En revisión', 'Asignada', 'Reconectada']);
 check('una LOS no tiene plantilla que ver', textoPlantillaFinal(los), '');
 check('el resumen de una LOS la marca para el historial', (({ tipoTrabajo, falla, plantillaFinal }) => [tipoTrabajo, falla, plantillaFinal])(resumenInstalacion(los, 1)), ['AVERÍA', 'LOS', '']);
 check('unirInstalaciones deja pasar las LOS y no otras averías', unirInstalaciones([los, { ...los, id: 'l2', falla: 'LOS', estado: 'PENDIENTE' }, { ...los, id: 'o', falla: 'LOS EN CASA', tipoTrabajo: 'AVERÍA' }, { ...los, id: 'm', tipoTrabajo: 'MUDANZA' }], [], AHORA).map((o) => o.id).sort(), ['l1', 'l2']);
 const reglasLos = leer('../firestore.rules');
-check('las reglas dejan leer las LOS solo al perfil de ventas, con falla LOS', /isPromotoraRole\(appId\) && promotoraVeTodas\(appId\) && resource\.data\.tipoTrabajo == 'AVERÍA' && resource\.data\.get\('falla', ''\) == 'LOS'/.test(reglasLos), true);
+check('las reglas dejan leer las LOS solo al perfil de ventas, con falla LOS', /perfil\.role == 'PROMOTORA' && perfilVeTodas\(perfil\) && orden\.tipoTrabajo == 'AVERÍA' && orden\.get\('falla', ''\) == 'LOS'/.test(reglasLos), true);
 check('ventas pide las LOS con los dos filtros que exigen las reglas', /where\('tipoTrabajo', '==', TIPO_AVERIA\), where\('falla', '==', FALLA_LOS\)/.test(leer('../src/hooks/useInstalacionesPromotora.js')), true);
 check('el cierre (app y Worker) archiva también las LOS', /filter\(esDeVentas\)/.test(leer('../src/hooks/useReports.js')) && /esAveriaLosFirestore\(t\.fields\)/.test(leer('../cf-worker/src/index.js')), true);
-check('solo ventas elige entre instalaciones, LOS o todo (las demás promotoras ven solo instalaciones)', /const vista = verTodasInstalaciones \? categoria : 'INSTALACION'/.test(leer('../src/components/PromotoraApp.jsx')), true);
+check('ventas elige entre todo, instalaciones, reconexiones o LOS; las demás promotoras ven el selector solo si tienen reconexiones, y sin LOS', /const conSelector = verTodasInstalaciones \|\| Boolean\(cuantasPorCategoria\.RECONEXION\)/.test(leer('../src/components/PromotoraApp.jsx')) && /categoria === 'LOS' && !verTodasInstalaciones \? 'TODO'/.test(leer('../src/components/PromotoraApp.jsx')), true);
+check('el cierre (app y Worker) archiva también las reconexiones, con el plan', /esReconexionDeLista\(t\)/.test(leer('../src/utils/estadoInstalacion.js')) && /\[TIPO_INSTALACION, TIPO_RECONEXION\]\.includes/.test(leer('../cf-worker/src/index.js')) && /planNombre: texto\('planNombre'\)/.test(leer('../cf-worker/src/index.js')), true);
+check('la promotora pide instalaciones y reconexiones (el filtro que exigen las reglas)', (leer('../src/hooks/useInstalacionesPromotora.js').match(/where\('tipoTrabajo', 'in', TIPOS_VENTA\)/g) || []).length === 2 && /orden\.tipoTrabajo in \['INSTALACIÓN', 'RECONEXIÓN'\]/.test(reglasLos), true);
 
 // --- Activas + historial ---
 const activas = [
@@ -123,21 +125,20 @@ check('y los nombres del administrador', parseW('Sariana, sariana pérez; SARIAN
 // El código guarda la promotora al crear y al editar, la pide el formulario y solo el ADMIN completa las viejas
 const hook = leer('../src/hooks/useTickets.js');
 check('al crear una instalación se guarda la promotora y su clave', /promotoraClave: claveNombre\(formData\.promotora\)/.test(hook), true);
-check('al editar se recalcula (menos el técnico, que no edita)', /role !== 'TECNICO' && esInstalacion\(editingTicket\.tipoTrabajo\)[\s\S]{0,200}promotoraClave = claveNombre/.test(hook), true);
-check('el formulario de crear y el de editar muestran el promotor de las instalaciones', /id="tk-promotora"/.test(leer('../src/components/modals/CreateTicketModal.jsx')) && /id="ed-promotora"/.test(leer('../src/components/modals/EditTicketModal.jsx')), true);
+check('al editar se recalcula en instalaciones y reconexiones (menos el técnico, que no edita)', /role !== 'TECNICO' && llevaPromotorYPlan\(editingTicket\.tipoTrabajo\)[\s\S]{0,200}promotoraClave = claveNombre/.test(hook), true);
+check('el formulario de crear y el de editar muestran el promotor de las instalaciones y reconexiones', /id="tk-promotora"/.test(leer('../src/components/modals/CreateTicketModal.jsx')) && /id="ed-promotora"/.test(leer('../src/components/modals/EditTicketModal.jsx')), true);
 const campoPromotor = leer('../src/components/modals/PromotorField.jsx');
-check('el promotor es obligatorio (no vale vacío, espacios ni "N/A")', /required/.test(campoPromotor) && /setCustomValidity\(falta \? MENSAJE_PROMOTOR_CAMPO/.test(campoPromotor) && /const falta = !claveNombre\(value\)/.test(campoPromotor), true);
-check('crear y editar usan el campo obligatorio', /<PromotorField/.test(leer('../src/components/modals/CreateTicketModal.jsx')) && /<PromotorField/.test(leer('../src/components/modals/EditTicketModal.jsx')), true);
-check('al guardar se vuelve a comprobar, al crear y al editar (menos el técnico)',
-  /includes\('INSTAL'\) && !claveNombre\(formData\.promotora\)[\s\S]{0,120}MENSAJE_PROMOTOR_OBLIGATORIO/.test(hook) && /role !== 'TECNICO' && esInstalacion\(editingTicket\.tipoTrabajo\) && !promotoraDeOrden\(editingTicket\)/.test(hook), true);
-check('el mensaje de promotor obligatorio', MENSAJE_PROMOTOR_OBLIGATORIO, 'Promotor: es obligatorio en una instalación, escribe el nombre como aparece en la plantilla.');
+check('el campo de promotor puede ser obligatorio (venta de la promotora) u opcional', /obligatorio = true/.test(campoPromotor) && /setCustomValidity\(falta \? MENSAJE_PROMOTOR_CAMPO/.test(campoPromotor) && /const falta = obligatorio && !claveNombre\(value\)|falta = .*obligatorio/.test(campoPromotor), true);
+check('en la oficina el promotor es opcional al crear y al editar', /<PromotorField[^>]*obligatorio=\{false\}/.test(leer('../src/components/modals/CreateTicketModal.jsx')) && /<PromotorField[^>]*obligatorio=\{false\}/.test(leer('../src/components/modals/EditTicketModal.jsx')), true);
+check('al guardar la oficina ya no exige el promotor', !/MENSAJE_PROMOTOR_OBLIGATORIO/.test(hook), true);
+check('el mensaje de promotor obligatorio (venta de la promotora)', MENSAJE_PROMOTOR_OBLIGATORIO, 'Promotor: es obligatorio, escribe el nombre como aparece en la plantilla.');
 const completar = leer('../src/hooks/useCompletarPromotoras.js');
 check('las instalaciones viejas se completan solo cuando entra un ADMIN y solo si les falta la clave', /role !== 'ADMIN'/.test(completar) && /t\.promotoraClave !== undefined/.test(completar), true);
 const usuarios = leer('../src/components/modals/UsersModal.jsx');
 check('Usuarios pide el nombre de la promotora al crearla y al cambiar el rol', /id="user-promotora"/.test(usuarios) && /startPromEdit/.test(usuarios) && /errorNombresPromotora/.test(usuarios), true);
 const reglasP = leer('../firestore.rules');
 check('las reglas comparan la promotora de la orden con las del perfil, en órdenes y en historial',
-  (reglasP.match(/resource\.data\.get\('promotoraClave', ''\) in promotoraClaves\(appId\)/g) || []).length === 2, true);
+  (reglasP.match(/\.get\('promotoraClave', ''\) in perfil\.get\('promotoraClaves', \[\]\)/g) || []).length === 3, true);
 check('el historial de la promotora no combina el filtro de fecha con el suyo (evita un índice nuevo); ventas lee por fecha y por páginas', /getDocs\(query\(ref, where\('promotoraClave', '==', c\)\)\)/.test(leer('../src/hooks/useHistorialInstalaciones.js')) && /where\('archivadoEn', '>=', desde\), orderBy\('archivadoEn', 'desc'\), limit\(TAMANO_PAGINA\)/.test(leer('../src/hooks/useHistorialInstalaciones.js')), true);
 check('el Worker exige un nombre para crear una promotora y lo normaliza', /nombresPromotora\.claves\.length === 0/.test(leer('../cf-worker/src/index.js')) && /promotoraClaves: \{ arrayValue/.test(leer('../cf-worker/src/index.js')), true);
 
@@ -150,7 +151,7 @@ check('almacén: no usa los hooks pesados de la oficina', /useTickets|useReports
 const historialHook = leer('../src/hooks/useHistorialInstalaciones.js');
 check('historial: una lectura, sin listener, y solo los últimos días', !/onSnapshot/.test(historialHook) && /getDocs/.test(historialHook) && /\(h\.archivadoEn \|\| 0\) >= desde/.test(historialHook), true);
 const promotora = leer('../src/hooks/useInstalacionesPromotora.js');
-check('promotora: pide solo sus instalaciones, una consulta por nombre (lo exigen las reglas y ahorra lecturas)', /where\('tipoTrabajo', '==', TIPO_INSTALACION\)/.test(promotora) && /where\('promotoraClave', '==', clave\)/.test(promotora), true);
+check('promotora: pide solo sus instalaciones y reconexiones, una consulta por nombre (lo exigen las reglas y ahorra lecturas)', /where\('tipoTrabajo', 'in', TIPOS_VENTA\)/.test(promotora) && /where\('promotoraClave', '==', clave\)/.test(promotora), true);
 const almacenApp = leer('../src/components/AlmacenApp.jsx');
 check('almacén: botón Actualizar', /onClick=\{actualizar\}/.test(almacenApp), true);
 
@@ -234,7 +235,7 @@ check('el Worker guarda el permiso de pagos adicionales solo en INFRAESTRUCTURA'
 check('las reglas dan los pagos adicionales y la lista de técnicos solo a INFRAESTRUCTURA con el permiso', [
   /function infraAgregaPagos\(appId\) \{\s*return isInfraestructuraRole\(appId\) && get\(profilePath\(appId\)\)\.data\.get\('puedeAgregarPagos', false\) == true;/.test(reglas),
   /allow create: if \(llevaFinanzas\(appId\) && adicionalValido\(\)\) \|\| \(infraAgregaPagos\(appId\) && adicionalInfraValido\(\)\);/.test(reglas),
-  /\|\| infraAgregaPagos\(appId\)\s*\|\| \(isTecnicoRole\(appId\) && resource\.data\.name == tecnicoAsociado\(appId\)\);/.test(reglas),
+  /perfil\.role == 'INFRAESTRUCTURA' && \(perfil\.get\('puedeVerHistorial', false\) == true \|\| perfil\.get\('puedeAgregarPagos', false\) == true\)/.test(reglas),
 ], [true, true, true]);
 check('al cambiar de rol se quita el permiso de pagos adicionales, y en Usuarios se marca aparte', [
   /\.\.\.\(role !== 'INFRAESTRUCTURA' && \{ puedeVerHistorial: false, puedeAgregarPagos: false \}\)/.test(leer('../src/hooks/useUsers.js')),

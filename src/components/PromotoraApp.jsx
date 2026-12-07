@@ -72,9 +72,8 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
     idsEnVivo.current = new Set(tickets.map((t) => t.id));
   }, [tickets, cargado, actualizarHistorial]);
   const [filtro, setFiltro] = useState('TODAS');
-  // Solo ventas (ve todas) trabaja con instalaciones y averías LOS: elige ver las dos juntas, solo instalaciones o solo LOS.
-  const [categoria, setCategoria] = usePreferencia(`categoria:${currentUser}`, 'TODO', (v) => ['TODO', 'INSTALACION', 'LOS'].includes(v));
-  const vista = verTodasInstalaciones ? categoria : 'INSTALACION';
+  // Qué órdenes ver: todo junto, instalaciones, reconexiones o (solo ventas, que ve todas) averías LOS.
+  const [categoria, setCategoria] = usePreferencia(`categoria:${currentUser}`, 'TODO', (v) => ['TODO', 'INSTALACION', 'RECONEXION', 'LOS'].includes(v));
   // Cómo se ven las órdenes: tarjetas o lista (se recuerda en este equipo, por usuario).
   const [formato, setFormato] = usePreferencia(`formatoOrdenes:${currentUser}`, 'TARJETAS', (v) => ['TARJETAS', 'LISTA'].includes(v));
   const [busqueda, setBusqueda] = useState('');
@@ -147,6 +146,9 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
       return cerrada ? mesDe(fechaOrden(o)) === mes : mes === mesActual;
     })), [todasLasOrdenes, verTodasInstalaciones, busqueda, mes, mesActual]);
   const cuantasPorCategoria = useMemo(() => todas.reduce((acc, o) => ({ ...acc, [categoriaOrden(o)]: (acc[categoriaOrden(o)] || 0) + 1 }), {}), [todas]);
+  // Una promotora sin reconexiones ve solo instalaciones, sin selector; ventas lo tiene siempre (por las LOS).
+  const conSelector = verTodasInstalaciones || Boolean(cuantasPorCategoria.RECONEXION);
+  const vista = !conSelector ? 'INSTALACION' : categoria === 'LOS' && !verTodasInstalaciones ? 'TODO' : categoria;
   // Lo que se ve según el selector de arriba; los demás filtros, el conteo y el buscador trabajan sobre esto.
   const ordenes = useMemo(() => (vista === 'TODO' ? todas : todas.filter((o) => categoriaOrden(o) === vista)), [todas, vista]);
   const porFecha = useMemo(() => ordenes.filter((o) => enRangoFecha(fechaOrden(o), claveFecha, ahora)), [ordenes, claveFecha, ahora]);
@@ -207,7 +209,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-dvh bg-fondo text-foreground flex flex-col font-sans transition-colors duration-200">
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
-        <EncabezadoSimple onAbrirMenu={onAbrirMenu} titulo={verTodasInstalaciones ? 'Instalaciones y LOS' : 'Instalaciones'} tituloCorto="Instalaciones" icono={Building2} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} accion={puedeCrearVentas ? { texto: 'Nuevo', onClick: () => setCreandoVenta(true), deshabilitado: !verTodasInstalaciones && promotoraClaves.length === 0, ayuda: !verTodasInstalaciones && promotoraClaves.length === 0 ? 'Tu usuario todavía no tiene un nombre de promotor asignado' : 'Nueva venta' } : null} />
+        <EncabezadoSimple onAbrirMenu={onAbrirMenu} titulo={verTodasInstalaciones ? 'Instalaciones y LOS' : 'Instalaciones'} tituloCorto="Instalaciones" icono={Building2} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} accion={puedeCrearVentas ? { texto: 'Nuevo', onClick: () => setCreandoVenta(true), deshabilitado: !verTodasInstalaciones && promotoraClaves.length === 0, ayuda: !verTodasInstalaciones && promotoraClaves.length === 0 ? 'Tu usuario todavía no tiene un nombre de promotor asignado' : 'Nueva venta o reconexión' } : null} />
 
         <main className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3">
           {verTodasInstalaciones && cargado && <TotalesMes mes={mes} meses={meses} onCambiarMes={setMes} totales={totales} error={errorTotales} />}
@@ -217,28 +219,28 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
             <BotonFiltros abierto={verFiltros} onClick={() => setVerFiltros((v) => !v)} cuenta={filtrosActivos} />
           </div>
 
-          {verTodasInstalaciones && (
+          {conSelector && (
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
-          {verTodasInstalaciones && (
-            <div role="group" aria-label="Qué órdenes ver" className="flex gap-1.5 p-1 rounded-campo bg-muted md:max-w-xl lg:w-[32rem] lg:shrink-0">
+            <div role="group" aria-label="Qué órdenes ver" className="flex gap-1 p-1 rounded-campo bg-muted overflow-x-auto [scrollbar-width:none] md:max-w-xl lg:w-[36rem] lg:shrink-0">
               {[
-                ['TODO', 'Todo', todas.length],
-                ['INSTALACION', 'Instalaciones', cuantasPorCategoria.INSTALACION || 0],
-                ['LOS', 'LOS', cuantasPorCategoria.LOS || 0],
-              ].map(([clave, texto, n]) => (
+                ['TODO', 'Todo', 'Todo', 'Todo', todas.length],
+                ['INSTALACION', 'Instalaciones', 'Instal.', 'Inst.', cuantasPorCategoria.INSTALACION || 0],
+                ['RECONEXION', 'Reconexiones', 'Reconex.', 'Rec.', cuantasPorCategoria.RECONEXION || 0],
+                ...(verTodasInstalaciones ? [['LOS', 'LOS', 'LOS', 'LOS', cuantasPorCategoria.LOS || 0]] : []),
+              ].map(([clave, texto, corto, minimo, n]) => (
                 <button
                   key={clave}
                   type="button"
-                  aria-pressed={categoria === clave}
+                  aria-pressed={vista === clave}
+                  aria-label={`${texto} (${n})`}
                   onClick={() => { setCategoria(clave); setFiltro('TODAS'); }}
-                  className={`flex-1 min-w-fit whitespace-nowrap px-2 py-2 rounded-campo text-xs sm:text-sm font-bold transition-colors ${categoria === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                  className={`flex-1 min-w-fit whitespace-nowrap px-1.5 sm:px-2 py-2 rounded-campo text-xs sm:text-sm font-bold transition-colors ${vista === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
                 >
-                  <span>{texto}</span>
-                  <Contador n={n} tono={categoria === clave ? 'bg-accent' : 'bg-muted'} />
+                  <span className="min-[360px]:hidden">{minimo}</span><span className="hidden min-[360px]:inline sm:hidden">{corto}</span><span className="hidden sm:inline">{texto}</span>
+                  <Contador n={n} tono={vista === clave ? 'bg-accent' : 'bg-muted'} />
                 </button>
               ))}
             </div>
-          )}
 
           {verTodasInstalaciones && (
             <div role="group" aria-label="Ver solo finalizadas o canceladas" className="flex flex-wrap gap-2">
@@ -303,7 +305,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-xs text-muted-foreground font-medium">
-              {visibles.length} de {ordenes.length} {vista === 'LOS' ? 'averías LOS' : vista === 'TODO' ? 'órdenes' : 'instalaciones'}
+              {visibles.length} de {ordenes.length} {vista === 'LOS' ? 'averías LOS' : vista === 'RECONEXION' ? 'reconexiones' : vista === 'TODO' ? 'órdenes' : 'instalaciones'}
               {verTodasInstalaciones && !busqueda.trim() && ` de ${nombreMes(mes)}`}
               {hayMasCerradas && <span className="text-muted-foreground"> · faltan cerradas por cargar</span>}
               {hayFiltros && <Boton variante="enlace" className="ml-2" type="button" onClick={limpiarFiltros}>Limpiar filtros</Boton>}
@@ -322,13 +324,13 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
             <Cargando variante="lista" texto="Cargando instalaciones..." />
           ) : visibles.length === 0 ? (
             ordenes.length === 0
-              ? <EstadoVacio titulo={vista === 'LOS' ? 'Todavía no hay averías LOS' : vista === 'TODO' ? 'Todavía no hay órdenes' : 'Todavía no hay instalaciones'} />
+              ? <EstadoVacio titulo={vista === 'LOS' ? 'Todavía no hay averías LOS' : vista === 'RECONEXION' ? 'Todavía no hay reconexiones' : vista === 'TODO' ? 'Todavía no hay órdenes' : 'Todavía no hay instalaciones'} />
               : <EstadoVacio icono={SearchX} titulo="Ninguna orden coincide con los filtros">Prueba quitar algún filtro o cambiar lo que buscas.</EstadoVacio>
           ) : formato === 'LISTA' ? (
-            <ListaInstalaciones key={`${categoria}-${vista}-lista`} className="animate-fade-in" ordenes={visibles} onVerPlantilla={setPlantillaDe} mostrarTipo={verTodasInstalaciones} ahora={ahora} />
+            <ListaInstalaciones key={`${categoria}-${vista}-lista`} className="animate-fade-in" ordenes={visibles} onVerPlantilla={setPlantillaDe} mostrarTipo={conSelector} ahora={ahora} />
           ) : (
             <ul key={`${categoria}-${vista}`} className="grid gap-2.5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 animate-fade-in">
-              {visibles.map((o, i) => <TarjetaInstalacion key={o.id} indice={i} orden={o} onVerPlantilla={setPlantillaDe} onCopy={copiar} mostrarTipo={verTodasInstalaciones} ahora={ahora} />)}
+              {visibles.map((o, i) => <TarjetaInstalacion key={o.id} indice={i} orden={o} onVerPlantilla={setPlantillaDe} onCopy={copiar} mostrarTipo={conSelector} ahora={ahora} />)}
             </ul>
           )}
 
@@ -342,7 +344,7 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
           )}
 
           <p className="text-etiqueta text-muted-foreground text-center pt-2">
-            {verTodasInstalaciones ? <>Ves las instalaciones de todas las promotoras y las averías LOS. </> : promotoraNombres.length > 0 && <>Ves las instalaciones de: {promotoraNombres.join(', ')}. </>}
+            {verTodasInstalaciones ? <>Ves las instalaciones y reconexiones de todas las promotoras y las averías LOS. </> : promotoraNombres.length > 0 && <>Ves las instalaciones y reconexiones de: {promotoraNombres.join(', ')}. </>}
             Las terminadas o canceladas se muestran durante {verTodasInstalaciones ? RETENCION_DIAS_HISTORIAL_VENTAS : RETENCION_DIAS_HISTORIAL} días.
           </p>
         </main>

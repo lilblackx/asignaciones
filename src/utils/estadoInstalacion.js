@@ -10,6 +10,7 @@ import { generarMensajeWhatsAppInstalacion, promotoraDeOrden } from './whatsapp.
 import { legible } from './nombreTecnico.js';
 
 export const TIPO_INSTALACION = 'INSTALACIÓN';
+export const TIPO_RECONEXION = 'RECONEXIÓN';
 export const TIPO_AVERIA = 'AVERÍA';
 // El perfil de ventas (el PROMOTOR con "Ver todas las instalaciones") también sigue las averías de tipo LOS.
 export const FALLA_LOS = 'LOS';
@@ -27,8 +28,15 @@ export const RETENCION_MS_HISTORIAL_VENTAS = RETENCION_DIAS_HISTORIAL_VENTAS * D
 // Una avería de tipo LOS: lo único que, además de las instalaciones, llega al módulo de ventas.
 export const esAveriaLos = (t) => t?.tipoTrabajo === TIPO_AVERIA && t?.falla === FALLA_LOS;
 
-// Con qué orden se trabaja en ventas: 'INSTALACION', 'LOS'. (Los resúmenes viejos del historial no traen tipoTrabajo: son instalaciones.)
-export const categoriaOrden = (t) => (esAveriaLos(t) ? 'LOS' : 'INSTALACION');
+// Una reconexión: la promotora también las carga y las sigue.
+export const esReconexionDeLista = (t) => t?.tipoTrabajo === TIPO_RECONEXION;
+
+// Con qué orden se trabaja en ventas: 'INSTALACION', 'RECONEXION', 'LOS'. (Los resúmenes viejos del historial no traen tipoTrabajo: son instalaciones.)
+export const categoriaOrden = (t) => (esAveriaLos(t) ? 'LOS' : esReconexionDeLista(t) ? 'RECONEXION' : 'INSTALACION');
+
+// La etiqueta de tipo de cada categoría (en mayúsculas, como en la tabla de la oficina) y el tipo de trabajo que da su color.
+export const ETIQUETA_CATEGORIA = { INSTALACION: 'INSTALACIÓN', RECONEXION: 'RECONEXIÓN', LOS: 'LOS' };
+export const TIPO_DE_CATEGORIA = { INSTALACION: TIPO_INSTALACION, RECONEXION: TIPO_RECONEXION, LOS: TIPO_AVERIA };
 
 export const ESTADOS_PROMOTORA = {
   SIN_TECNICO: 'Sin técnico asignado',
@@ -55,17 +63,25 @@ const ESTADOS_LOS = {
   INSTALADA: 'Resuelta',
 };
 
-// El texto de un filtro de estado según lo que se está viendo: 'INSTALACION', 'LOS' o 'TODO' (instalaciones y LOS juntas).
+// En una reconexión tampoco se "instala": se reconecta.
+const ESTADOS_RECONEXION = {
+  EN_REVISION: 'Reconectada, en revisión',
+  INSTALADA: 'Reconectada',
+};
+const ESTADOS_POR_CATEGORIA = { LOS: ESTADOS_LOS, RECONEXION: ESTADOS_RECONEXION };
+
+// El texto de un filtro de estado según lo que se está viendo: 'INSTALACION', 'RECONEXION', 'LOS' o 'TODO' (todo junto).
 export function etiquetaFiltroEstado(clave, categoria = 'INSTALACION') {
-  if (categoria === 'LOS') return ESTADOS_LOS[clave] || ESTADOS_PROMOTORA[clave];
-  if (categoria === 'TODO' && ESTADOS_LOS[clave]) return clave === 'INSTALADA' ? 'Instalada / Resuelta' : 'En revisión';
+  if (ESTADOS_POR_CATEGORIA[categoria]) return ESTADOS_POR_CATEGORIA[categoria][clave] || ESTADOS_PROMOTORA[clave];
+  if (categoria === 'TODO' && ESTADOS_LOS[clave]) return clave === 'INSTALADA' ? 'Finalizada' : 'En revisión';
   return ESTADOS_PROMOTORA[clave];
 }
 
 // { clave, etiqueta, detalle } o null si la orden no se muestra (otro estado interno).
 export function estadoParaPromotora(t, ahora = Date.now()) {
   if (!t) return null;
-  const hecho = (clave, detalle = '') => ({ clave, etiqueta: (esAveriaLos(t) && ESTADOS_LOS[clave]) || ESTADOS_PROMOTORA[clave], detalle });
+  const propias = ESTADOS_POR_CATEGORIA[categoriaOrden(t)];
+  const hecho = (clave, detalle = '') => ({ clave, etiqueta: (propias && propias[clave]) || ESTADOS_PROMOTORA[clave], detalle });
   switch (t.estado) {
     case 'FINALIZADO': return hecho('INSTALADA', t.tecnico || '');
     case 'CANCELADO': return hecho('CANCELADA');
@@ -106,6 +122,8 @@ export function resumenInstalacion(t, ahoraMs = Date.now()) {
     // Para que ventas distinga las averías LOS del historial de las instalaciones.
     tipoTrabajo: t.tipoTrabajo || TIPO_INSTALACION,
     falla: esAveriaLos(t) ? FALLA_LOS : '',
+    // El plan vendido: con él se cuentan las instaladas por plan también cuando la orden ya salió de la lista.
+    planNombre: t.planNombre || '',
     creadaEn: t.createdAt || null,
     finalizadoEn: t.finalizadoEn || null,
     canceladaEn: t.canceladaEn || null,
@@ -120,8 +138,8 @@ export function resumenInstalacion(t, ahoraMs = Date.now()) {
 
 export const esInstalacionDeLista = (t) => t?.tipoTrabajo === TIPO_INSTALACION;
 
-// Lo que se sigue desde este módulo: instalaciones y, para ventas, las averías LOS.
-export const esDeVentas = (t) => esInstalacionDeLista(t) || esAveriaLos(t);
+// Lo que se sigue desde este módulo: instalaciones, reconexiones y, para ventas, las averías LOS.
+export const esDeVentas = (t) => esInstalacionDeLista(t) || esReconexionDeLista(t) || esAveriaLos(t);
 
 // Instalaciones activas (en la colección de órdenes) más las ya cerradas (historial), cada una con su estado.
 // Si una orden está en las dos partes, gana la activa. Las activas van primero; dentro de cada grupo, las más recientes.
@@ -199,7 +217,7 @@ export function atrasoOrden(t, ahora = Date.now()) {
   if (!desde) return null;
   const dias = Math.floor((ahora - desde) / DIA_MS);
   if (dias < umbral[0]) return null;
-  const que = t.vista.clave === 'SIN_TECNICO' ? 'Sin técnico' : esAveriaLos(t) ? 'Sin resolver' : 'Sin instalar';
+  const que = t.vista.clave === 'SIN_TECNICO' ? 'Sin técnico' : esAveriaLos(t) ? 'Sin resolver' : esReconexionDeLista(t) ? 'Sin reconectar' : 'Sin instalar';
   return { nivel: dias >= umbral[1] ? 'urgente' : 'aviso', dias, que, texto: `${que} hace ${dias === 1 ? '1 día' : `${dias} días`}` };
 }
 

@@ -3,7 +3,7 @@
 // emulador (las reglas se prueban en `npm run test:rules`). Uso: `npm run test:venta`.
 import { readFileSync } from 'node:fs';
 import { MENSAJE_UBICACION_OBLIGATORIA, ubicacionObligatoria } from '../src/utils/ubicacion.js';
-import { armarVentaPromotora, camposDePlantillaVenta, errorVentaPromotora, esVentaPorNumerar, tecnicoDePlantilla, TEXTO_AVISO_NUEVA_VENTA } from '../src/utils/ventaPromotora.js';
+import { armarVentaPromotora, camposDePlantillaVenta, errorVentaPromotora, esReconexionPorNumerar, esVentaPorNumerar, tecnicoDePlantilla, textoAvisoVenta, TEXTO_AVISO_NUEVA_RECONEXION, TEXTO_AVISO_NUEVA_VENTA } from '../src/utils/ventaPromotora.js';
 import { esVentaDelTecnico } from '../src/utils/tecnicoVenta.js';
 
 let failures = 0;
@@ -57,7 +57,7 @@ check('sin promotor no se guarda', errorVentaPromotora({ ...datos, promotora: 'N
 check('el promotor de otra persona no vale (no la vería después)', errorVentaPromotora({ ...datos, promotora: 'María' }, propia) !== '', true);
 check('ventas (ve todas) puede poner cualquier promotor', errorVentaPromotora({ ...datos, promotora: 'María' }, { verTodas: true, promotoraClaves: [] }), '');
 check('el nombre con otra mayúscula o tilde sigue siendo el suyo', errorVentaPromotora({ ...datos, promotora: 'ALEXIS AÑEZ' }, { verTodas: false, promotoraClaves: ['alexis anez'] }), '');
-check('sin plan no se guarda', errorVentaPromotora({ ...datos, plan: null }, propia), 'Elige el plan de la instalación.');
+check('sin plan no se guarda', errorVentaPromotora({ ...datos, plan: null }, propia), 'Elige el plan.');
 
 // --- Plantilla ---
 const plantilla = 'Nombre: Ana Pérez\nC.I: V-12345678\nTeléfono: 0414-1234567\nDirección: Av. 5\nServicio a contratar: MRTV\nPromotor: Sariana\nInstalador: Gerardo Molero\nCosto de instalación: 30$';
@@ -88,7 +88,23 @@ check('el Worker guarda el permiso solo en PROMOTORA', /puedeCrearVentas: \{ boo
 check('el técnico se toma de la plantilla: el formulario no tiene selector de técnico', !/TecnicoField|technicians\.map/.test(leer('../src/components/modals/NuevaVentaModal.jsx')), true);
 check('la oficina numera y avisa al técnico de las ventas por numerar', /esVentaPorNumerar\(t\)/.test(leer('../src/hooks/useTickets.js')) && /notifyTicketChange\(null, guardada\)/.test(leer('../src/hooks/useTickets.js')), true);
 check('la marca "Tu venta" sale al técnico y "Venta" a la oficina (lista de celular y tabla)', ['../src/components/TicketsMobileList.jsx', '../src/components/TicketsTable.jsx'].every((r) => /<InsigniaVentaTecnico ticket=\{ticket\} paraTecnico=\{isTecnico\} \/>/.test(leer(r))), true);
-check('las reglas exigen el permiso, instalación pendiente y sin técnico', /function creaVentaPromotora/.test(leer('../firestore.rules')) && /creaVentaPromotora\(appId\);/.test(leer('../firestore.rules')), true);
+check('las reglas exigen el permiso, instalación pendiente y sin técnico', /function creaVentaPromotora/.test(leer('../firestore.rules')) && /creaVentaPromotora\(appId, perfil\)\);/.test(leer('../firestore.rules')), true);
+
+// Reconexión que carga la promotora: sin técnico, sin monto, código "A.." sin número, plan obligatorio y ubicación opcional.
+const datosRx = { ...datos, tipoTrabajo: 'RECONEXIÓN', falla: '', costo: '', ubicacion: '', tecnico: 'GERARDO MOLERO', tecnicoId: 't1' };
+const rx = armarVentaPromotora(datosRx, { username: 'sariana', nombre: 'Sariana Gómez' }, ahora);
+check('reconexión: tipo, falla, sin técnico y pendiente', [rx.tipoTrabajo, rx.falla, rx.tecnico, rx.estado, rx.ventaPromotora], ['RECONEXIÓN', 'RECONEXIÓN', '', 'PENDIENTE', true]);
+check('reconexión: código "A.." sin número', /^A[A-Z]{1,2}$/.test(rx.codigo), true);
+check('reconexión: sin monto ni marca de venta de técnico', ['costoInstalacion', 'costoMoneda', 'costoNota', 'ventaTecnico', 'ventaTecnicoId'].filter((c) => c in rx), []);
+check('reconexión: guarda el plan y el promotor', [rx.planId, rx.planNombre, rx.promotoraClave], ['plan1', 'Hasta 1 GB', 'sariana']);
+check('reconexión: sin ubicación, tipo ni monto se puede guardar', errorVentaPromotora(datosRx, propia), '');
+check('reconexión: el plan sigue siendo obligatorio', errorVentaPromotora({ ...datosRx, plan: null }, propia), 'Elige el plan.');
+check('reconexión: el promotor sigue siendo obligatorio', Boolean(errorVentaPromotora({ ...datosRx, promotora: '' }, { verTodas: true, promotoraClaves: [] })), true);
+check('reconexión: la oficina la numera aunque no tenga técnico', [esReconexionPorNumerar(rx), esVentaPorNumerar(rx)], [true, false]);
+check('reconexión: no numera la ya numerada, cancelada o de la oficina', [esReconexionPorNumerar({ ...rx, codigo: 'AS12' }), esReconexionPorNumerar({ ...rx, estado: 'CANCELADO' }), esReconexionPorNumerar({ ...rx, ventaPromotora: false })], [false, false, false]);
+check('el aviso dice "Nueva reconexión" o "Nueva venta"', [textoAvisoVenta(rx), textoAvisoVenta(venta)], [TEXTO_AVISO_NUEVA_RECONEXION, TEXTO_AVISO_NUEVA_VENTA]);
+check('la oficina numera las reconexiones por numerar', /esReconexionPorNumerar\(t\)/.test(leer('../src/hooks/useTickets.js')) && /numerarYGuardar\(/.test(leer('../src/hooks/useTickets.js')), true);
+check('las reglas aceptan la reconexión de la promotora (código A, sin técnico ni monto)', /orden\.tipoTrabajo == 'RECONEXIÓN'[\s\S]{0,200}\^A\[A-Z\]\{1,2\}\$/.test(leer('../firestore.rules')), true);
 
 console.log(failures === 0 ? '\nTodo bien.' : `\n${failures} fallo(s).`);
 process.exit(failures === 0 ? 0 : 1);

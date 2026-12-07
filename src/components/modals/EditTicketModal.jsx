@@ -18,7 +18,7 @@ import { formularioDatosTecnico, formularioModificado, tieneDatosDelTecnico, val
 import { todasLasOrdenes } from '../../utils/gestionTecnicos';
 import { CedulaField, GarantiaField, ObservacionField, ObservacionTecnicoField, TecnicoField, TipoTrabajoField, TurnoSugeridoBanner } from './TicketFormFields';
 import { promotoraDeOrden, tipoUsaPlantillaPromotora } from '../../utils/whatsapp';
-import { claveNombre, MENSAJE_PROMOTOR_CAMPO } from '../../utils/promotora';
+import { llevaPromotorYPlan } from '../../utils/promotora';
 import { devolucionPendiente } from '../../utils/devolucion';
 import { MAX_LARGO_MOTIVO_CANCELACION, cancelaAhora, parseMotivoCancelacion } from '../../utils/cancelacion';
 import { stripEmojis } from '../../utils/sanitizeInput';
@@ -66,6 +66,8 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   const faltaCodigo = !isTecnico && !String(editingTicket.codigo || '').trim();
   const faltaTelefono = !isTecnico && !sinCliente && !String(editingTicket.telefono || '').trim();
   const esInstalacion = editingTicket.tipoTrabajo?.toUpperCase().includes('INSTAL');
+  // La instalación y la reconexión llevan promotor (opcional en la oficina) y plan; el monto, solo la instalación.
+  const conPromotorYPlan = llevaPromotorYPlan(editingTicket.tipoTrabajo);
   // El plan es obligatorio solo si la orden ya guardaba uno; en las anteriores es opcional. '' deja la orden como está: con su plan guardado, aunque ese plan haya cambiado o ya no exista.
   const [planAlAbrir] = useState(() => (editingTicket.planNombre ? { etiqueta: `Mantener: ${editingTicket.planNombre}` } : null));
   const [planElegido, setPlanElegido] = useState('');
@@ -95,7 +97,8 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
   const errorMonto = !isTecnico && esInstalacion && (montoAlAbrir.monto || costo.monto) ? montoLeido.error || '' : '';
   // Lo del plan y el monto que se guarda junto con el resto de la orden.
   const datosPlanYMonto = () => {
-    if (isTecnico || !esInstalacion) return {};
+    if (isTecnico || !conPromotorYPlan) return {};
+    if (!esInstalacion) return planNuevo ? fotoDePlan(planNuevo) : {};
     const cambioMonto = costo.monto !== montoAlAbrir.monto || costo.moneda !== montoAlAbrir.moneda;
     return {
       ...(planNuevo ? fotoDePlan(planNuevo) : {}),
@@ -104,7 +107,6 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
     };
   };
 
-  const faltaPromotor = !isTecnico && esInstalacion && !claveNombre(editingTicket.promotora ?? promotoraDeOrden(editingTicket) ?? '');
   // Instalación o reconexión que se creó sin la plantilla de la promotora: aquí se puede pegar. Si ya la tiene, no se
   // edita (la original no se toca). Se decide al abrir, para que el campo no desaparezca mientras se pega.
   const [faltabaPlantilla] = useState(() => tipoUsaPlantillaPromotora(editingTicket.tipoTrabajo) && !isTecnico && !String(editingTicket.plantillaOriginal || '').trim());
@@ -382,15 +384,15 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
               turnoSugerido={turnoSugerido}
             />
           )}
-          {esInstalacion && !isTecnico && (
+          {conPromotorYPlan && !isTecnico && (
             <PromotorField
               id="ed-promotora"
+              obligatorio={false}
               value={editingTicket.promotora ?? promotoraDeOrden(editingTicket)}
               onChange={handleEditChange}
               wrapperClassName="col-span-2 space-y-0.5"
-              inputClassName={claseCampo('compacto', veFalta(faltaPromotor) ? 'error' : 'normal')}
+              inputClassName={claseCampo('compacto', 'normal')}
               ayuda="(con él lo ve el promotor)"
-              error={veFalta(faltaPromotor) ? MENSAJE_PROMOTOR_CAMPO : ''}
             />
           )}
           {faltabaPlantilla && (
@@ -479,7 +481,7 @@ export default function EditTicketModal({ editingTicket, handleEditChange, handl
                   permitirPagada
                 />
               )}
-              {esInstalacion && (
+              {conPromotorYPlan && (
                 <PlanField
                   id="ed-plan"
                   catalogo={catalogoPlanes}

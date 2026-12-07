@@ -7,7 +7,7 @@ import { MONEDA_BS, MONEDA_USD, formatoMontoBs, parseMontoBs, textoMonto } from 
 export const MAX_NOMBRE_PLAN = 80;
 export const MAX_COSTO_INSTALACION = 999999999;
 export const MAX_NOTA_COSTO = 300;
-export const MENSAJE_PLAN_OBLIGATORIO = 'Elige el plan de la instalación.';
+export const MENSAJE_PLAN_OBLIGATORIO = 'Elige el plan.';
 export const MENSAJE_COSTO_OBLIGATORIO = 'Escribe el monto de la instalación.';
 
 const juntar = (texto) => String(texto ?? '').replace(/\s+/g, ' ').trim();

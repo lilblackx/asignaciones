@@ -24,7 +24,7 @@ import CobroAcordadoField from './CobroAcordadoField';
 import { COBRO_PAGADA, resolverCobroAcordado } from '../../utils/cobroAcordado';
 import { llevaCobro } from '../../utils/cobro';
 import { CAMPO_FECHA_ORDEN, CAMPO_ORDEN, claseCampo, claseSelector } from '../estilos';
-import { MENSAJE_PROMOTOR_CAMPO, claveNombre } from '../../utils/promotora';
+import { llevaPromotorYPlan } from '../../utils/promotora';
 import Aviso from '../Aviso';
 import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
@@ -61,6 +61,8 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
     setTimeout(() => { primerInvalido.current?.focus(); primerInvalido.current = null; }, 0);
   };
   const esInstalacion = formData.tipoTrabajo?.toUpperCase().includes('INSTAL');
+  // La instalación y la reconexión llevan promotor (opcional en la oficina) y plan (obligatorio); el monto, solo la instalación.
+  const conPromotorYPlan = llevaPromotorYPlan(formData.tipoTrabajo);
   // Validación de NAP: sin datos del cliente, solo la zona o dirección.
   const esValidacion = esValidacionNap(formData.tipoTrabajo);
   // Instalación con plantilla de la promotora pegada: ya trae todos los datos y el
@@ -154,7 +156,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
         if (!r || r.tipo !== 'pago') return;
         pagada = r.valor;
       }
-      await handleCreateSubmit({ preventDefault: () => {} }, { pagada, plan: esInstalacion ? plan : null });
+      await handleCreateSubmit({ preventDefault: () => {} }, { pagada, plan: conPromotorYPlan ? plan : null });
     } finally {
       setIsSubmitting(false);
     }
@@ -207,15 +209,14 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
   const faltaNombre = !esValidacion && !formData.nombre?.trim();
   const faltaTelefono = !esValidacion && !formData.telefono?.trim();
   const faltaDireccion = !formData.direccion?.trim();
-  const faltaPromotor = esInstalacion && !claveNombre(formData.promotora || '');
-  const faltaPlan = esInstalacion && !plan;
+  const faltaPlan = conPromotorYPlan && !plan;
   const montoLeido = parseCostoInstalacion(formData.costo, formData.costoMoneda);
   const errorMonto = esInstalacion ? montoLeido.error || '' : '';
 
   const onSubmit = (e) => {
     e.preventDefault();
     setMensajeInvalido('');
-    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPromotor ? 'tk-promotora' : faltaPlan ? 'tk-plan' : errorMonto ? 'tk-costo' : null;
+    const sinDato = faltaCedula ? 'tk-cedula' : faltaNombre ? 'tk-nombre' : faltaTelefono ? 'tk-telefono' : faltaDireccion ? 'tk-direccion' : faltaPlan ? 'tk-plan' : errorMonto ? 'tk-costo' : null;
     if (sinDato) {
       setIntentoGuardar(true);
       // Sin planes (cargando, con error o sin ninguno) el selector está apagado: el motivo se dice también abajo.
@@ -451,15 +452,15 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               </Campo>
             )}
 
-            {esInstalacion && (
+            {conPromotorYPlan && (
               <PromotorField
                 id="tk-promotora"
+                obligatorio={false}
                 value={formData.promotora || ''}
                 onChange={handleCreateChange}
                 wrapperClassName="col-span-2 sm:col-span-5 space-y-0.5"
-                inputClassName={claseCampo('compacto', veFalta(faltaPromotor) ? 'error' : 'normal')}
+                inputClassName={claseCampo('compacto', 'normal')}
                 ayuda="(se llena con la plantilla)"
-                error={veFalta(faltaPromotor) ? MENSAJE_PROMOTOR_CAMPO : ''}
               />
             )}
 
@@ -500,7 +501,7 @@ export default function CreateTicketModal({ formData, handleCreateChange, handle
               />
             )}
 
-            {esInstalacion && (
+            {conPromotorYPlan && (
               <PlanField
                 id="tk-plan"
                 catalogo={catalogoPlanes}

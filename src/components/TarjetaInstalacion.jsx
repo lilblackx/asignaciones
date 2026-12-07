@@ -2,7 +2,7 @@ import { AlarmClock, CalendarClock, FileText } from 'lucide-react';
 import { promotoraDeOrden } from '../utils/whatsapp';
 import { ESTILO_ESTADO_PROMOTORA } from './estilosInstalacion';
 import { legible } from '../utils/nombreTecnico';
-import { atrasoOrden, esAveriaLos, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
+import { ETIQUETA_CATEGORIA, TIPO_DE_CATEGORIA, atrasoOrden, categoriaOrden, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
 import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
@@ -24,8 +24,8 @@ const VALOR = 'text-sm text-foreground mt-0.5 break-words';
 export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, mostrarTipo = false, ahora, indice = 0 }) {
   const { copiado, copiar } = useCopiado(onCopy);
   const { vista } = orden;
-  const esLos = esAveriaLos(orden);
-  const tipo = getTipoTrabajoEstilo(esLos ? 'AVERÍA' : 'INSTALACIÓN');
+  const categoria = categoriaOrden(orden);
+  const tipo = getTipoTrabajoEstilo(TIPO_DE_CATEGORIA[categoria]);
   const atraso = atrasoOrden(orden, ahora);
   const cerrada = orden.origen === 'historial' || orden.estado === 'FINALIZADO' || orden.estado === 'CANCELADO';
   const cuando = fechaOrden(orden);
@@ -41,7 +41,7 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
       <div className="px-5 pt-5 pb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="text-xl font-black text-foreground tabular-nums leading-none">{orden.codigo || 'S/C'}</span>
-          {mostrarTipo && <div className="mt-2"><span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${tipo.badge}`}>{esLos ? 'LOS' : 'INSTALACIÓN'}</span></div>}
+          {mostrarTipo && <div className="mt-2"><span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${tipo.badge}`}>{ETIQUETA_CATEGORIA[categoria]}</span></div>}
         </div>
         <span className={`shrink-0 text-etiqueta font-bold rounded-full px-3 py-1 leading-none ${ESTILO_ESTADO_PROMOTORA[vista.clave]}`}>{vista.etiqueta}</span>
       </div>
