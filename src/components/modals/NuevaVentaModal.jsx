@@ -188,7 +188,7 @@ export default function NuevaVentaModal({ perfil, tickets, catalogoPlanes = CATA
           </>}
 
           {verTodas ? (
-            <PromotorField id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName={`col-span-2 ${reconexion ? '' : 'sm:col-span-1'} space-y-0.5`} inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda="(quién la vendió)" error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
+            <PromotorField id="nv-promotora" value={form.promotora} onChange={cambiar} wrapperClassName={`col-span-2 ${reconexion ? '' : 'sm:col-span-1'} space-y-0.5`} inputClassName={claseCampo('compacto', faltaPromotor ? 'error' : 'normal')} ayuda={reconexion ? '(quién la vendió)' : undefined} error={faltaPromotor ? MENSAJE_PROMOTOR_CAMPO : ''} />
           ) : (
             <Campo id="nv-promotora" etiqueta="Promotor" className={`col-span-2 ${reconexion ? '' : 'sm:col-span-1'}`}>
               {promotoraNombres.length > 1 ? (
