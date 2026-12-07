@@ -247,7 +247,7 @@ export default [
     { id: 'recibir', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return n.clicEtiqueta('^recibir el equipo de la orden'); }, limpiar: (n) => n.esc(), espera: 1200 },
     // Recibe de verdad (en el emulador; las reglas tienen que dejar a infrahist): el aviso de éxito.
     { id: 'recibido', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); if (!(await n.clicEtiqueta('^recibir el equipo de la orden'))) return false; await n.dormir(800); const ok = await n.ev(() => { const b = [...([...document.querySelectorAll('[role="dialog"]')].pop() || document).querySelectorAll('button')].filter((e) => /^recibí el equipo$/i.test((e.innerText || '').trim())).pop(); if (!b) return false; b.click(); return true; }); await n.dormir(1500); return ok; }, espera: 800 },
-    { id: 'historial', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return clicTexto(n, 'historial'); }, espera: 1200 },
+    { id: 'recibidos', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return clicTexto(n, 'recibidos'); }, espera: 1200 },
     { id: 'materiales', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return clicTexto(n, 'materiales'); }, espera: 1800 },
   ] },
   // Las secciones de la vista propia de Finanzas (cada rol tiene su vista, distinta de la del administrador). La pestaña Historial de Infraestructura solo existe con el permiso `puedeVerHistorial` (se marca en Usuarios): sin él no hay nada que abrir.

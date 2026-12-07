@@ -179,7 +179,7 @@ check('el historial de Infraestructura se lee sin listeners de órdenes', !/onSn
 check('Infraestructura muestra las pestañas solo con algún permiso (historial o pagos adicionales), con el componente único de pestañas', [
   /const hayPestanas = puedeVerHistorial === true \|\| puedeAgregarPagos === true;/.test(leer('../src/components/InfraestructuraApp.jsx')),
   /\{hayPestanas && \(\s*<div[^>]*>[^<]*(\{\/\*[^}]*\*\/\}\s*)?<Pestanas ariaLabel="Sección"/.test(leer('../src/components/InfraestructuraApp.jsx')),
-  /\.\.\.\(puedeVerHistorial === true \? \[\{ id: 'historial', etiqueta: 'Historial' \}\] : \[\]\)/.test(leer('../src/components/InfraestructuraApp.jsx')),
+  /\.\.\.\(puedeVerHistorial === true \? \[\{ id: 'historial', etiqueta: 'Historial' \}, \{ id: 'almacen', etiqueta: 'Almacén' \}\] : \[\]\)/.test(leer('../src/components/InfraestructuraApp.jsx')),
   /\.\.\.\(puedeAgregarPagos === true \? \[\{ id: 'pagos', etiqueta: 'Pago adicional' \}\] : \[\]\)/.test(leer('../src/components/InfraestructuraApp.jsx')),
 ], [true, true, true, true]);
 // Las pestañas de sección son un solo componente (Pestanas): ninguna pantalla pinta las suyas con role="tablist".

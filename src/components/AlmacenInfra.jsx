@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+﻿import { RefreshCw } from 'lucide-react';
 import { useAhora } from '../hooks/useAhora';
 import { useDatosAlmacen } from '../hooks/useDatosAlmacen';
 import { tiempoTranscurrido } from '../utils/enCamino';
@@ -16,20 +16,19 @@ export default function AlmacenInfra({ auth, visible, setToastMsg }) {
 
   return (
     <main className={`flex-1 w-full${visible ? '' : ' hidden'}`}>
-      {cargado && (
-        <div className="px-4 sm:px-6 pt-3 max-w-[1400px] mx-auto w-full flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span aria-live="polite">{error ? 'No se pudo actualizar.' : `Actualizado ${tiempoTranscurrido(actualizadoEn, ahora)}.`}</span>
-          <Boton variante="secundario" tamano="normal" icono={RefreshCw} girando={actualizando} onClick={actualizar} disabled={actualizando} aria-label="Actualizar" title="Actualizar" className="shrink-0 max-sm:!px-0 max-sm:w-11">
-            <span className="max-sm:hidden">{actualizando ? 'Actualizando...' : 'Actualizar'}</span>
-          </Boton>
-        </div>
-      )}
       {error && !actualizadoEn ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-400 text-center py-10">No se pudieron cargar los datos. Revisa tu conexión e intenta de nuevo.</p>
       ) : !cargado ? (
         <Cargando texto="Cargando almacén..." />
       ) : (
         <ModuloAlmacen
+          enSegmentado
+          acciones={(
+            <Boton variante="secundario" tamano="normal" icono={RefreshCw} girando={actualizando} onClick={actualizar} disabled={actualizando} aria-label="Actualizar" title="Actualizar" className="shrink-0 max-sm:!px-0 max-sm:w-11">
+              <span className="max-sm:hidden">{actualizando ? 'Actualizando...' : 'Actualizar'}</span>
+            </Boton>
+          )}
+          contexto={<p className="text-xs text-muted-foreground" aria-live="polite">{error ? 'No se pudo actualizar.' : `Actualizado ${tiempoTranscurrido(actualizadoEn, ahora)}.`}</p>}
           firebaseUser={firebaseUser}
           usuario={currentUser}
           tickets={tickets}

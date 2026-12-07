@@ -176,7 +176,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
       ) : secciones.length === 0 ? (
         filtrando
           ? <EstadoVacio icono={SearchX} titulo="Ninguna orden coincide">Prueba quitar algún filtro o cambiar lo que buscas.</EstadoVacio>
-          : <EstadoVacio icono={PackageCheck} titulo={filtro === 'PENDIENTE' ? 'No hay equipos por recibir' : filtro === 'RECIBIDO' ? 'Hoy no se ha recibido ningún equipo' : filtro === RESULTADO_NO_DEVOLVIO ? 'Ningún cliente se quedó con el equipo' : 'No hay recepciones con diferencia'}>{filtro === 'RECIBIDO' ? 'Lo de días anteriores está en Historial.' : 'Aquí aparecen los cambios y retiros de equipo cuando la oficina finaliza la orden.'}</EstadoVacio>
+          : <EstadoVacio icono={PackageCheck} titulo={filtro === 'PENDIENTE' ? 'No hay equipos por recibir' : filtro === 'RECIBIDO' ? 'Hoy no se ha recibido ningún equipo' : filtro === RESULTADO_NO_DEVOLVIO ? 'Ningún cliente se quedó con el equipo' : 'No hay recepciones con diferencia'}>{filtro === 'RECIBIDO' ? 'Lo de días anteriores está en Recibidos.' : 'Aquí aparecen los cambios y retiros de equipo cuando la oficina finaliza la orden.'}</EstadoVacio>
       ) : (
         <div className={`grid gap-3 items-start ${secciones.length > 1 ? 'xl:grid-cols-2' : ''}`}>
           {secciones.map(([nombre, lista]) => (
