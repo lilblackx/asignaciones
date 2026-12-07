@@ -16,7 +16,7 @@ import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaC
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useAhora } from '../../hooks/useAhora';
 import { anularReciboEquipo, recibirEquipo } from '../../lib/almacen';
-import { DIAS_DE_ALMACEN, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, SIN_TIPO_DE_EQUIPO, clienteNoDevolvio, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
+import { DIAS_DE_ALMACEN, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, SIN_TIPO_DE_EQUIPO, clienteNoDevolvio, esDeReconexion, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
 import { PERIODOS_DE_HISTORIAL, antiguedadDeCaja as antiguedad, desdeDelHistorial, horaDeCaja as hora, tituloDelDia } from '../../utils/caja';
 import { todasLasOrdenes } from '../../utils/gestionTecnicos';
 import { fechaISO } from '../../utils/calendario';
@@ -33,6 +33,16 @@ const columnas = (conBoton) => `grid grid-cols-[minmax(0,1fr)] ${conBoton ? 'sm:
 // El tipo del equipo que se espera (MR, SM, MRTV o MTV): lo primero que Almacén mira.
 function TipoEquipo({ tipo }) {
   return <span className={`${CHIP} align-middle ${tipo ? 'bg-foreground text-background' : 'border border-input text-muted-foreground'}`}>{tipo ? `Equipo ${tipo}` : SIN_TIPO_DE_EQUIPO}</span>;
+}
+
+// El tipo y, si el equipo es de una reconexión, la marca.
+function EtiquetasEquipo({ tipo, orden }) {
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 py-0.5">
+      <TipoEquipo tipo={tipo} />
+      {orden && esDeReconexion(orden) && <Insignia tono="azul" fuerte>Reconexión</Insignia>}
+    </p>
+  );
 }
 
 // Lo que anotó Almacén cuando no recibió el equipo tal cual: la diferencia (en ámbar) o que el cliente no lo devolvió (en azul: no es culpa del técnico).
@@ -153,7 +163,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                 <li key={f.id} className={columnas(esAdmin)}>
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm text-foreground break-words"><span className="font-black">{f.codigo}</span>{f.nombre ? <span className="font-bold"> · {f.nombre}</span> : null}</p>
-                    <p className="py-0.5"><TipoEquipo tipo={f.tipoEquipo} /></p>
+                    <EtiquetasEquipo tipo={f.tipoEquipo} orden={f.orden} />
                     <p className="text-xs text-muted-foreground">{[hora(f.recibo.en), f.orden ? queSeEntrega(f.orden) : '', `de ${legible(f.tecnico)}`, `recibió ${f.recibo.por}`].filter(Boolean).join(' · ')}</p>
                     <Diferencia recibo={f.recibo} />
                   </div>
@@ -188,7 +198,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                     <li key={f.id} className={columnas(conBoton)}>
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-sm text-foreground break-words"><span className="font-black">{orden.codigo || 'S/C'}</span> <span className="font-bold">· {orden.nombre}</span></p>
-                        <p className="py-0.5"><TipoEquipo tipo={tipoPorRecibir(orden)} /></p>
+                        <EtiquetasEquipo tipo={tipoPorRecibir(orden)} orden={orden} />
                         <p className="text-xs text-muted-foreground">{queSeEntrega(orden)} · finalizada {cuando}</p>
                         {orden.serialEquipo && <p className="text-xs text-muted-foreground break-words">Instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
                         {pendiente && dias > 0 && <p><Insignia tono="ambar" fuerte>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia></p>}

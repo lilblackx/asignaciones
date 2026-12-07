@@ -21,6 +21,8 @@ const CASOS = [
   { n: 5, codigo: 'AE905', nombre: 'Ya recibido', tecnico: 'GERARDO MOLERO', tipoVisita: 'CAMBIO_EQUIPO', hace: 6 * HORA, serial: 'HWTC3A4B5C6D', tipoEquipo: 'SM', retirado: 'MRTV', recibido: {} },
   { n: 6, codigo: 'RE906', nombre: 'Recibido con diferencia', tecnico: 'REINEL BRAVO', tipoTrabajo: 'RETIRO EQUIPO', tipoVisita: 'RETIRO_EQUIPOS', hace: 7 * HORA, retirado: 'MTV', recibido: { diferencia: true, motivo: 'Entregó el equipo sin el cargador' } },
   { n: 7, codigo: 'AE907', nombre: 'Cliente no devolvió', tecnico: 'GERARDO MOLERO', tipoVisita: 'CAMBIO_EQUIPO', hace: 8 * HORA, serial: 'HWTC7E8F9A0B', tipoEquipo: 'MR', retirado: 'MRTV', recibido: { resultado: 'NO_DEVOLVIO', razon: 'Dice que el equipo es suyo (lo compró)', motivo: 'Tiene la factura' } },
+  { n: 8, codigo: 'AN908', nombre: 'Reconexión con cambio de equipo', tecnico: 'REINEL BRAVO', tipoVisita: 'RECONEXION_CAMBIO_EQUIPO', hace: 1 * HORA, serial: 'HWTC4D5E6F7A', tipoEquipo: 'MR', retirado: 'MR' },
+  { n: 9, codigo: 'AD909', nombre: 'Reconexión ya recibida', tecnico: 'GERARDO MOLERO', tipoTrabajo: 'RECONEXIÓN', tipoVisita: 'CAMBIO_EQUIPO', hace: 4 * HORA, serial: 'HWTC8B9C0D1E', tipoEquipo: 'SM', retirado: 'SM', recibido: {} },
 ];
 
 for (const caso of CASOS) {

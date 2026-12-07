@@ -6,7 +6,7 @@ import {
   TIPO_RECONEXION_CAMBIO_EQUIPO, avisaCobroAlPreFinalizar, datosConectores, datosSerialEquipo, errorTipoEquipoNuevo, esCambioEquipo, esReconexion, esRecableado, esVisitaConector,
   etiquetaTipoVisita, generaCobro, llevaConectores, parseSerialEquipo, pideNapPuertoVisita, pideSerialEquipo, tipoBase,
 } from '../src/utils/tipoVisita.js';
-import { payloadEnvioInventario } from '../src/utils/envioInventario.js';
+import { esEnvioDeReconexion, payloadEnvioInventario } from '../src/utils/envioInventario.js';
 import { conectoresPorColor, esCambioEquipoFinalizado, esRecableadoFinalizado, esVisitaConectorFinalizada } from '../src/utils/consumoMateriales.js';
 import { conceptoDePago, ordenesPagables } from '../src/utils/finanzas.js';
 import { datosParaConfirmar } from '../src/utils/confirmarPreFinalizar.js';
@@ -72,6 +72,11 @@ check('conector interno + cambio: una avería con los conectores y el serial (el
   [pCon.accion, pCon.serial, pCon.apc, pCon.upc, pCon.dropMetros], ['averia', 'ZXICC9BA671A', 1, 0, 0]);
 const pRecx = payloadEnvioInventario(reconexionCambio);
 check('reconexión + cambio: un cambio de equipo con el serial y sin material', [pRecx.accion, pRecx.serial, pRecx.apc, pRecx.upc, pRecx.dropMetros], ['cambio_equipo', 'VSOL00B994DA', 0, 0, 0]);
+check('reconexión + cambio: el motivo marca que el equipo es de una reconexión', pRecx.motivo, 'Reconexión - Orden #AN99');
+check('un cambio de equipo de una orden RECONEXIÓN también lleva la marca; uno normal no', [payloadEnvioInventario({ ...base, codigo: 'AD5', tipoTrabajo: 'RECONEXIÓN', tipoVisita: 'CAMBIO_EQUIPO' }).motivo, payloadEnvioInventario({ ...base, tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' }).motivo], ['Reconexión - Orden #AD5', '']);
+check('la auditoría del almacén muestra la reconexión en el cambio de equipo', textoAuditoria({ ...pRecx, tecnico: 'ABRAHAM' }).detalle.startsWith('CAMBIO DE EQUIPO (Reconexión - Orden #AN99): Serial [VSOL00B994DA]'), true);
+check('un cambio de equipo normal sigue igual en la auditoría', textoAuditoria({ ...payloadEnvioInventario({ ...base, tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' }), tecnico: 'ABRAHAM' }).detalle.startsWith('CAMBIO DE EQUIPO: Serial'), true);
+check('la pantalla de envíos reconoce el envío de una reconexión', [esEnvioDeReconexion(pRecx), esEnvioDeReconexion(pRec), esEnvioDeReconexion({ accion: 'cambio_equipo', motivo: '' })], [true, false, false]);
 check('el recableado simple sigue siendo una avería sin serial', [payloadEnvioInventario(recableadoSolo).accion, payloadEnvioInventario(recableadoSolo).serial, payloadEnvioInventario(recableadoSolo).motivo], ['averia', '', 'Recableado - Orden #AN10']);
 check('qué orden es cada una para los conteos de materiales',
   [esRecableadoFinalizado(recableadoCambio), esCambioEquipoFinalizado(recableadoCambio), esVisitaConectorFinalizada(conectorCambio), esCambioEquipoFinalizado(conectorCambio), esCambioEquipoFinalizado(reconexionCambio)],

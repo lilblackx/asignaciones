@@ -1,6 +1,6 @@
 // Prueba la recepción de equipos en Almacén (utils/almacen): qué órdenes pasan por él, lo que se anota al recibir y cómo frena la aprobación en Revisión. No necesita el emulador.
 // Uso: `npm run test:almacen`.
-import { clienteNoDevolvio, razonNoDevolvio, datosTipoRetirado, errorTipoRetirado, pideTipoRetirado, armarReciboEquipo, estadoDeAlmacen, filasDeAlmacen, historialDeAlmacen, llevaEquipoPorEntregar, motivoSinAlmacen, pasaPorAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen, MENSAJE_PENDIENTE_ALMACEN } from '../src/utils/almacen.js';
+import { clienteNoDevolvio, esDeReconexion, razonNoDevolvio, datosTipoRetirado, errorTipoRetirado, pideTipoRetirado, armarReciboEquipo, estadoDeAlmacen, filasDeAlmacen, historialDeAlmacen, llevaEquipoPorEntregar, motivoSinAlmacen, pasaPorAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen, MENSAJE_PENDIENTE_ALMACEN } from '../src/utils/almacen.js';
 import { aprobarPendientes, armarRevision, motivoSinAlmacen as barrera } from '../src/utils/revisionPagos.js';
 import { ALMACEN_RECIBE_EQUIPOS } from '../src/constants.js';
 
@@ -71,6 +71,10 @@ const recibidoItem = { ...item, almacen: conDiferencia };
 check('con el equipo recibido, aunque sea con diferencia, ya no la frena Almacén', [barrera(recibidoItem), Boolean(armarRevision(recibidoItem, 'APROBAR', { por: 'admin', ahora: futura }).error)], ['', false]);
 const bloque = aprobarPendientes([item, { ...recibidoItem, clave: 'o2' }], { por: 'admin', ahora: futura });
 check('aprobar en bloque deja fuera la que espera a Almacén y dice por qué', [bloque.documentos.map((d) => d.id), bloque.omitidas.map((o) => o.sinAlmacen)], ALMACEN_RECIBE_EQUIPOS ? [['o2'], [true]] : [['o1', 'o2'], []]);
+
+check('Almacén marca el equipo de una reconexión (visita o tipo de trabajo) y no el de un cambio normal',
+  [esDeReconexion({ tipoTrabajo: 'AVERÍA', tipoVisita: 'RECONEXION_CAMBIO_EQUIPO' }), esDeReconexion({ tipoTrabajo: 'RECONEXIÓN', tipoVisita: 'CAMBIO_EQUIPO' }), esDeReconexion({ tipoTrabajo: 'AVERÍA', tipoVisita: 'CAMBIO_EQUIPO' }), esDeReconexion({ tipoTrabajo: 'RETIRO EQUIPO', tipoVisita: 'RETIRO_EQUIPOS' }), esDeReconexion(null)],
+  [true, true, false, false, false]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

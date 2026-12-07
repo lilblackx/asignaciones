@@ -3,7 +3,7 @@
 // orden); si algo no cuadra (no lo entregó, entregó otro) lo aprueba escribiendo el motivo y la orden pasa a Revisión marcada con la diferencia. Si el cliente no quiso devolver el equipo, Almacén lo registra
 // con la razón (`clienteNoDevolvio`): no es culpa del técnico, así que la orden pasa a Revisión sin alerta, solo con la nota. La orden no cambia.
 // Funciones puras: las usan la pantalla de Almacén, Revisión y las pruebas.
-import { TIPO_RETIRO_EQUIPOS, esCambioEquipo, etiquetaTipoVisita } from './tipoVisita.js';
+import { TIPO_RETIRO_EQUIPOS, esCambioEquipo, esEquipoDeReconexion, etiquetaTipoVisita } from './tipoVisita.js';
 import { diaDe } from './totalesMes.js';
 import { ALMACEN_RECIBE_EQUIPOS, TIPOS_DE_EQUIPO } from '../constants.js';
 
@@ -23,6 +23,9 @@ const trabajoDe = (o) => String(o?.tipoTrabajo || '').trim().toUpperCase();
 export const llevaEquipoPorEntregar = (o) => esCambioEquipo(o?.tipoVisita) || o?.tipoVisita === TIPO_RETIRO_EQUIPOS || TRABAJOS_CON_EQUIPO.includes(trabajoDe(o));
 // "Retiro de equipos", "Cambio de equipo", "Recableado + cambio de equipo"...
 export const queSeEntrega = (o) => (o?.tipoVisita === TIPO_RETIRO_EQUIPOS || esCambioEquipo(o?.tipoVisita) ? etiquetaTipoVisita(o.tipoVisita) : trabajoDe(o) === 'RETIRO EQUIPO' ? 'Retiro de equipos' : 'Cambio de equipo');
+
+// ¿El equipo viene de una reconexión? Almacén lo ve marcado.
+export const esDeReconexion = (o) => esEquipoDeReconexion(o);
 
 // El tipo (MRTV, MTV, MR o SM) del equipo que el técnico retira, que es el que Almacén espera recibir. Lo elige el técnico al pre-finalizar y es obligatorio en cambios y retiros de equipo.
 export const pideTipoRetirado = (tipoTrabajo, tipoVisita, activa = ALMACEN_RECIBE_EQUIPOS) => activa && Boolean(tipoVisita) && llevaEquipoPorEntregar({ tipoTrabajo, tipoVisita });

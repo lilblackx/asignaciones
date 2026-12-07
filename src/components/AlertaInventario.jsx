@@ -5,7 +5,7 @@ import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
 import PieVersion from './PieVersion';
-import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
+import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO, esEnvioDeReconexion } from '../utils/envioInventario';
 import Spinner from './Spinner';
 import BotonFiltros from './BotonFiltros';
 import { TITULO_SECCION, colorInsignia } from './estilos';
@@ -38,6 +38,8 @@ const ESTILO_ESTADO = {
 };
 const ESTILO_ALERTA = colorInsignia('rojo', true);
 const ETIQUETA_ACCION = { instalacion_nueva: 'Instalación', cambio_equipo: 'Cambio de equipo', averia: 'Material de avería' };
+// "Cambio de equipo · Reconexión" cuando el equipo es de una reconexión.
+const etiquetaAccion = (e) => `${ETIQUETA_ACCION[e.accion] || 'Orden'}${esEnvioDeReconexion(e) ? ' · Reconexión' : ''}`;
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 
 // Aviso en la pantalla principal, solo para los usuarios del módulo: hay órdenes aprobadas que no se pudieron descontar del
@@ -70,7 +72,7 @@ function Chip({ estado }) {
 function Detalle({ envio }) {
   return (
     <p className="text-etiqueta text-muted-foreground">
-      {ETIQUETA_ACCION[envio.accion] || 'Orden'}{envio.tecnico || envio.tecnicoOrden ? ` · ${legible(envio.tecnico || envio.tecnicoOrden)}` : ''} · {fechaHora(envio.actualizadoEn)}
+      {etiquetaAccion(envio)}{envio.tecnico || envio.tecnicoOrden ? ` · ${legible(envio.tecnico || envio.tecnicoOrden)}` : ''} · {fechaHora(envio.actualizadoEn)}
     </p>
   );
 }
@@ -170,7 +172,7 @@ const unidad = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 function lineasEnvio(e) {
   const lineas = [
     `${e.codigo || 'S/C'}${e.cliente ? ` - ${e.cliente}` : ''}`,
-    `${ETIQUETA_ACCION[e.accion] || 'Orden'}${e.tecnico || e.tecnicoOrden ? ` · ${e.tecnico || e.tecnicoOrden}` : ''}`,
+    `${etiquetaAccion(e)}${e.tecnico || e.tecnicoOrden ? ` · ${e.tecnico || e.tecnicoOrden}` : ''}`,
     `Estado: ${ETIQUETA_ESTADO[e.estado] || e.estado}${e.intentos ? ` (${unidad(e.intentos, 'intento', 'intentos')})` : ''}`,
   ];
   if (e.serial) lineas.push(`Serial: ${e.serial}`);
@@ -251,7 +253,7 @@ function FilaReciente({ envio, columnas = false, onReintentar, onReenviar, onRee
           </div>
           {columnas && (
             <>
-              <span className="max-lg:hidden text-sm text-muted-foreground truncate">{ETIQUETA_ACCION[envio.accion] || 'Orden'}</span>
+              <span className="max-lg:hidden text-sm text-muted-foreground truncate">{etiquetaAccion(envio)}</span>
               <span className="max-lg:hidden text-sm font-bold text-foreground truncate">{legible(envio.tecnico || envio.tecnicoOrden || '') || '-'}</span>
               <span className="max-lg:hidden text-xs font-mono font-bold text-foreground break-all">{envio.serial || '-'}</span>
               <span className="max-lg:hidden text-sm text-muted-foreground tabular-nums">{fechaHora(envio.actualizadoEn)}</span>
