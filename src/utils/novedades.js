@@ -1,43 +1,22 @@
-// "Novedades" del administrador: lo que trae cada actualización, sacado de los mensajes de los commits (ver novedadesJson en vite.config.js, que
-// escribe /novedades.json al compilar con los últimos commits). Funciones puras: las usan el hook, la ventana y las pruebas.
+// "Novedades" del administrador: lo que trae cada actualización, en palabras sencillas. Los textos no son los mensajes de los commits (muy técnicos):
+// salen de novedades-redactadas.json (por código de commit) o de una línea "Novedad (Módulo): Título. Detalle." en el mensaje del commit. Un commit sin
+// texto redactado (pruebas, dependencias, arreglos internos) no se muestra. vite.config.js arma /novedades.json al compilar; estas funciones puras las
+// usan la compilación, el hook, la ventana y las pruebas.
 
 // Cuántas se muestran como mucho, y de cuántos días atrás cuando el dispositivo no sabe cuál fue la última que vio (primera vez, o la última ya no está en la lista).
-export const MAX_NOVEDADES = 30;
+export const MAX_NOVEDADES = 40;
 export const DIAS_SIN_REFERENCIA = 7;
 const DIA_MS = 86400000;
 
-// Líneas que agrega git o las herramientas y no son parte de lo que cambió.
-const LINEA_DE_FIRMA = /^(co-authored-by|signed-off-by|🤖 generated with)\b/i;
-
-// Un mensaje de commit -> { titulo, detalle }. El título es la primera frase de la primera línea (los mensajes de este repositorio suelen ser un párrafo largo
-// que empieza con el resumen: "Serial a recibir en Almacén, tomado de SmartOLT al agendar la orden. Al crear una orden..."); el detalle, todo lo demás.
-export function partirMensaje(mensaje) {
-  const lineas = String(mensaje || '').split(/\r?\n/).filter((l) => !LINEA_DE_FIRMA.test(l.trim()));
-  const texto = lineas.join('\n').trim();
-  const [primera = '', ...resto] = texto.split('\n');
-  const corte = primera.search(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿"'(])/);
-  const titulo = (corte > 0 ? primera.slice(0, corte) : primera).replace(/\.$/, '').trim();
-  const restoPrimera = corte > 0 ? primera.slice(corte + 1).trim() : '';
-  const detalle = [restoPrimera, resto.join('\n').trim()].filter(Boolean).join('\n\n');
-  return { titulo, detalle };
+// "Título. Detalle" -> { titulo, detalle }: el título es la primera frase.
+export function partirTexto(texto) {
+  const t = String(texto || '').trim();
+  const corte = t.search(/\.\s+(?=[A-ZÁÉÍÓÚÑ¿"'«(])/);
+  const titulo = (corte > 0 ? t.slice(0, corte) : t).replace(/\.$/, '').trim();
+  return { titulo, detalle: corte > 0 ? t.slice(corte + 1).trim() : '' };
 }
 
-// Las novedades que este dispositivo no ha visto. `commits`: [{ h, f, m }] del más nuevo al más viejo; `ultimoVisto`: el hash del más nuevo que ya vio.
-// Si lo encuentra, las de antes de él; si no (primera vez o es muy viejo), las de los últimos DIAS_SIN_REFERENCIA días.
-export function novedadesPendientes(commits, ultimoVisto) {
-  const lista = Array.isArray(commits) ? commits.filter((c) => c && c.h) : [];
-  if (!lista.length) return [];
-  const i = ultimoVisto ? lista.findIndex((c) => c.h === ultimoVisto) : -1;
-  if (i >= 0) return lista.slice(0, Math.min(i, MAX_NOVEDADES));
-  const desde = Date.parse(lista[0].f) - DIAS_SIN_REFERENCIA * DIA_MS;
-  return lista.filter((c) => Date.parse(c.f) >= desde).slice(0, MAX_NOVEDADES);
-}
-
-// El módulo de cada cambio, por las palabras de su título: gana el módulo que aparece primero en el título ("Almacén dentro de Infraestructura" es de
-// Almacén; "Infraestructura con permiso de historial usa el módulo de Almacén" es de Infraestructura). Lo que es solo de pruebas, scripts o documentos va a
-// "Interno", al final; lo que no nombra ningún módulo, a "General".
 export const MODULO_GENERAL = 'General';
-export const MODULO_INTERNO = 'Interno';
 export const MODULOS = [
   ['Almacén', /almac[eé]n/i],
   ['Envíos al inventario', /inventario/i],
@@ -52,14 +31,14 @@ export const MODULOS = [
   ['Historial', /historial/i],
   ['Usuarios', /usuarios?\b|\broles?\b|permisos?\b|sesi[oó]n/i],
   ['Configuración', /configuraci[oó]n/i],
-  ['Técnicos', /t[eé]cnicos?\b|pre-?finaliz/i],
+  ['Técnicos', /t[eé]cnicos?\b/i],
   ['Órdenes', /[oó]rden(es)?\b|cobros?\b|smartolt|plantilla/i],
 ];
-const ES_INTERNO = /^(pruebas?|tests?|docs?|documentaci[oó]n|scripts?|ci|chore|build|auditor[ií]a)\b/i;
+const NOMBRES = new Set(MODULOS.map(([n]) => n));
 
+// El módulo de un texto sin módulo escrito: el que aparece primero; si no nombra ninguno, General.
 export function moduloDe(titulo) {
   const texto = String(titulo || '');
-  if (ES_INTERNO.test(texto.trim())) return MODULO_INTERNO;
   let mejor = null;
   for (const [nombre, patron] of MODULOS) {
     const i = texto.search(patron);
@@ -67,30 +46,72 @@ export function moduloDe(titulo) {
   }
   return mejor ? mejor.nombre : MODULO_GENERAL;
 }
+const moduloValido = (modulo, titulo) => {
+  const m = String(modulo || '').trim();
+  const conocido = [...NOMBRES, MODULO_GENERAL].find((n) => n.localeCompare(m, 'es', { sensitivity: 'base' }) === 0);
+  return conocido || moduloDe(titulo);
+};
 
-// Las novedades agrupadas: [[módulo, [{ ...commit, titulo, detalle }]]] en el orden de MODULOS, luego General e Interno; dentro de cada uno, de la más nueva a la más vieja.
-export function agruparPorModulo(novedades) {
-  const grupos = new Map();
-  for (const c of Array.isArray(novedades) ? novedades : []) {
-    const partes = partirMensaje(c.m);
-    const modulo = moduloDe(partes.titulo);
-    if (!grupos.has(modulo)) grupos.set(modulo, []);
-    grupos.get(modulo).push({ ...c, ...partes });
-  }
-  const orden = [...MODULOS.map(([n]) => n), MODULO_GENERAL, MODULO_INTERNO];
-  return orden.filter((n) => grupos.has(n)).map((n) => [n, grupos.get(n)]);
+// Las novedades de un commit: las redactadas (un objeto o una lista) o, si no hay, las líneas "Novedad (Módulo): Título. Detalle." del mensaje.
+const LINEA_NOVEDAD = /^novedad(?:\s*\(([^)]*)\))?\s*:\s*(.+)$/i;
+export function novedadesDeCommit(mensaje, redactada) {
+  const lista = redactada ? (Array.isArray(redactada) ? redactada : [redactada]) : String(mensaje || '').split(/\r?\n/).map((l) => l.trim().match(LINEA_NOVEDAD)).filter(Boolean)
+    .map(([, modulo, texto]) => ({ modulo, ...partirTexto(texto) }));
+  return lista.filter((n) => n && String(n.titulo || '').trim()).map((n) => {
+    const titulo = String(n.titulo).trim();
+    return { modulo: moduloValido(n.modulo, titulo), titulo, detalle: String(n.detalle || '').trim() };
+  });
 }
 
-const fecha = (iso) => {
+// Para la compilación: los commits [{ h, f, m }] -> [{ h, f, n? }], sin el mensaje. Todos quedan (sus códigos marcan hasta dónde vio cada dispositivo), pero
+// solo los que tienen texto redactado llevan `n`. `redactadas`: { código: novedad o lista }, el código puede ser más corto o más largo que `h`.
+export function armarNovedades(commits, redactadas = {}) {
+  const claves = Object.keys(redactadas || {});
+  return (Array.isArray(commits) ? commits : []).filter((c) => c && c.h).map(({ h, f, m }) => {
+    const clave = claves.find((k) => k && (h.startsWith(k) || k.startsWith(h)));
+    const n = novedadesDeCommit(m, clave ? redactadas[clave] : null);
+    return n.length ? { h, f, n } : { h, f };
+  });
+}
+
+// Los commits -> una novedad por renglón: { h, f, modulo, titulo, detalle }, hasta MAX_NOVEDADES.
+const aplanar = (lista) => lista.flatMap((c) => (Array.isArray(c.n) ? c.n.map((n) => ({ h: c.h, f: c.f, ...n })) : [])).slice(0, MAX_NOVEDADES);
+const soloValidos = (commits) => (Array.isArray(commits) ? commits.filter((c) => c && c.h) : []);
+
+// Las que este dispositivo no ha visto. `commits` del más nuevo al más viejo; `ultimoVisto`: el código del más nuevo que ya vio. Si lo encuentra, las de
+// antes de él; si no (primera vez o es muy viejo), las de los últimos DIAS_SIN_REFERENCIA días.
+export function novedadesPendientes(commits, ultimoVisto) {
+  const lista = soloValidos(commits);
+  if (!lista.length) return [];
+  const i = ultimoVisto ? lista.findIndex((c) => c.h === ultimoVisto) : -1;
+  if (i >= 0) return aplanar(lista.slice(0, i));
+  const desde = Date.parse(lista[0].f) - DIAS_SIN_REFERENCIA * DIA_MS;
+  return aplanar(lista.filter((c) => Date.parse(c.f) >= desde));
+}
+
+// Desde el menú: las últimas, aunque ya las haya visto.
+export const novedadesRecientes = (commits) => aplanar(soloValidos(commits));
+
+// Agrupadas: [[módulo, [novedad]]] en el orden de MODULOS y General al final; dentro de cada uno, de la más nueva a la más vieja.
+export function agruparPorModulo(novedades) {
+  const grupos = new Map();
+  for (const n of Array.isArray(novedades) ? novedades : []) {
+    const modulo = moduloValido(n.modulo, n.titulo);
+    if (!grupos.has(modulo)) grupos.set(modulo, []);
+    grupos.get(modulo).push(n);
+  }
+  return [...MODULOS.map(([n]) => n), MODULO_GENERAL].filter((n) => grupos.has(n)).map((n) => [n, grupos.get(n)]);
+}
+
+export function fechaNovedad(iso) {
   const ms = Date.parse(iso);
   return Number.isFinite(ms) ? new Date(ms).toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Caracas' }) : '';
-};
-export const fechaNovedad = fecha;
+}
 
-// Todo el detalle, para copiar y pegar (por ejemplo en WhatsApp): por módulo, una novedad por bloque, con su fecha y su código.
+// Para copiar y pegar (por ejemplo en WhatsApp): por módulo, cada novedad con su título y su detalle.
 export function textoParaCopiar(novedades) {
   return agruparPorModulo(novedades).map(([modulo, lista]) => [
     `*— ${modulo.toUpperCase()} —*`,
-    ...lista.map(({ titulo, detalle, f, h }) => [`*${titulo}*`, `${fecha(f)} · ${h}`, detalle].filter(Boolean).join('\n')),
+    ...lista.map(({ titulo, detalle }) => [`*${titulo}*`, detalle].filter(Boolean).join('\n')),
   ].join('\n\n')).join('\n\n');
 }

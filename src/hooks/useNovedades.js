@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MAX_NOVEDADES, novedadesPendientes } from '../utils/novedades';
+import { novedadesPendientes, novedadesRecientes } from '../utils/novedades';
 
 // Novedades del administrador (ver utils/novedades.js). Solo con `activo` (rol ADMIN). Gasta lo mínimo: pide /novedades.json (del hosting, no es Firestore)
 // solo la primera vez que abre esta versión de la app en este dispositivo; si hay algo que no ha visto, la ventana se abre sola una vez. Desde el menú se
@@ -41,7 +41,7 @@ export function useNovedades({ uid, activo }) {
     setVentana({ novedades: [], nuevas: false });
     try {
       const commits = await pedirCommits();
-      setVentana({ novedades: commits.slice(0, MAX_NOVEDADES), nuevas: false });
+      setVentana({ novedades: novedadesRecientes(commits), nuevas: false });
     } catch (e) {
       console.warn('No se pudieron leer las novedades:', e);
       setVentana({ novedades: [], nuevas: false, error: true });

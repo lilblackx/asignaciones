@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { armarNovedades } from './src/utils/novedades.js'
 
 // La versión de la app (package.json) y de qué compilación es (fecha y commit), para el pie discreto de la app.
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')).version
@@ -22,14 +23,17 @@ const versionJson = () => ({
   },
 })
 
-// Las novedades para el administrador (ver src/utils/novedades.js): los últimos commits con su fecha y su mensaje, en /novedades.json. Va aparte del código para que
-// solo lo baje el ADMIN (y solo cuando cambia la versión); no entra en la caché de la app (no es js, css ni html), así que los técnicos nunca lo descargan.
+// Las novedades para el administrador (ver src/utils/novedades.js): los últimos commits con su fecha y, si lo tienen, su texto sencillo (de
+// novedades-redactadas.json o de la línea "Novedad (...):" del mensaje), en /novedades.json. Va aparte del código para que solo lo baje el ADMIN (y solo
+// cuando cambia la versión); no entra en la caché de la app (no es js, css ni html), así que los técnicos nunca lo descargan.
 const COMMITS_EN_NOVEDADES = 60
 const leerNovedades = () => {
   try {
     const salida = execSync(`git log -${COMMITS_EN_NOVEDADES} --no-merges --format=%h%x1f%cI%x1f%B%x1e`, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20 * 1024 * 1024 }).toString('utf8')
     const commits = salida.split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => { const [h, f, m] = r.split('\x1f'); return { h, f, m: (m || '').trim() } })
-    return JSON.stringify({ build, commits })
+    let redactadas = {}
+    try { redactadas = JSON.parse(readFileSync(new URL('./novedades-redactadas.json', import.meta.url), 'utf8')) } catch (e) { console.warn('novedades-redactadas.json:', e.message) }
+    return JSON.stringify({ build, commits: armarNovedades(commits, redactadas) })
   } catch { return JSON.stringify({ build, commits: [] }) }
 }
 const novedadesJson = () => ({

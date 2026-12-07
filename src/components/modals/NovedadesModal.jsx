@@ -1,4 +1,4 @@
-import { ChevronDown, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import Modal from '../Modal';
 import BotonCerrar from '../BotonCerrar';
 import Boton from '../Boton';
@@ -8,8 +8,8 @@ import EstadoVacio from '../EstadoVacio';
 import { useCopiado } from '../../hooks/useCopiado';
 import { agruparPorModulo, fechaNovedad, textoParaCopiar } from '../../utils/novedades';
 
-// Lo que trajo la actualización (solo ADMIN, ver hooks/useNovedades): cada cambio con su título y, al tocarlo, el detalle. "Copiar detalles" copia todo, con fecha y código.
-//   novedades: [{ h, f, m }]; nuevas: si se abrió sola por una actualización (cambia el título); onCopy(texto, mensaje): el copiado de la app.
+// Lo que trajo la actualización (solo ADMIN, ver hooks/useNovedades): por módulo, cada cambio con su título y una línea que lo explica. "Copiar detalles" copia todo.
+//   novedades: [{ h, f, modulo, titulo, detalle }]; nuevas: si se abrió sola por una actualización (cambia el título); onCopy(texto, mensaje): el copiado de la app.
 export default function NovedadesModal({ novedades = [], nuevas = false, cargando = false, error = false, onCopy, onClose }) {
   const { copiado, copiar } = useCopiado(onCopy);
   return (
@@ -42,17 +42,10 @@ export default function NovedadesModal({ novedades = [], nuevas = false, cargand
                 </h3>
                 <ul className="divide-y divide-border">
                   {lista.map(({ h, f, titulo, detalle }) => (
-                    <li key={h}>
-                      <details className="group px-4 py-3">
-                        <summary className={`flex items-start gap-2 list-none [&::-webkit-details-marker]:hidden ${detalle ? 'cursor-pointer' : ''}`}>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-bold text-foreground break-words">{titulo}</span>
-                            <span className="block text-xs text-muted-foreground">{fechaNovedad(f)}</span>
-                          </span>
-                          {detalle && <ChevronDown className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />}
-                        </summary>
-                        {detalle && <p className="mt-2 text-xs leading-relaxed text-card-foreground whitespace-pre-wrap break-words">{detalle}</p>}
-                      </details>
+                    <li key={`${h}-${titulo}`} className="px-4 py-3">
+                      <p className="text-sm font-bold text-foreground break-words">{titulo}</p>
+                      {detalle && <p className="mt-0.5 text-sm leading-snug text-card-foreground break-words">{detalle}</p>}
+                      <p className="mt-1 text-xs text-muted-foreground">{fechaNovedad(f)}</p>
                     </li>
                   ))}
                 </ul>
