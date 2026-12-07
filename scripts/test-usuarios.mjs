@@ -31,7 +31,7 @@ check('un rol que pide datos (Técnico, Ventas) no aplica nada al elegirlo; los 
 
 // Las ayudas dicen lo que las reglas permiten de verdad: si las reglas cambian, esta prueba avisa para revisar el texto.
 check('las reglas siguen dando a quien cierra el borrado de órdenes y a "ver todas" la edición de planes', [
-  /allow delete: if canCerrar\(appId\);/.test(reglas), /function llevaPlanes\(appId\) \{\s*return isAdminUser\(appId\) \|\| \(isPromotoraRole\(appId\) && promotoraVeTodas\(appId\)\);/.test(reglas),
+  /allow delete: if canCerrar\(appId\);/.test(reglas), /function perfilLlevaPlanes\(perfil\) \{\s*return sesionConPerfil\(perfil\) && \(perfil\.role == 'ADMIN' \|\| \(perfil\.role == 'PROMOTORA' && perfilVeTodas\(perfil\)\)\);/.test(reglas),
 ], [true, true]);
 check('las casillas avisan del borrado de órdenes y de los planes', [/const AYUDA_CIERRE = '[^']*borrar órdenes/.test(modal), /const AYUDA_VER_TODAS = '[^']*crear, cambiar y borrar planes/.test(modal)], [true, true]);
 check('cada explicación se usa en el menú de permisos y en el formulario', [(modal.match(/AYUDA_CIERRE\b/g) || []).length >= 3, (modal.match(/AYUDA_VER_TODAS\b/g) || []).length >= 4], [true, true]);
