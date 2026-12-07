@@ -7,7 +7,7 @@ import Aviso from '../Aviso';
 import SelectMenu from '../SelectMenu';
 import { AREA_TEXTO, ETIQUETA_CAMPO, claseSelector } from '../estilos';
 import {
-  MAX_MOTIVO_ALMACEN, RAZONES_NO_DEVOLVIO, RAZON_OTRA, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, RESULTADO_RECIBIDO, SIN_TIPO_DE_EQUIPO, esDeReconexion, queSeEntrega, tipoPorRecibir,
+  MAX_MOTIVO_ALMACEN, RAZONES_NO_DEVOLVIO, RAZON_OTRA, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, RESULTADO_RECIBIDO, SIN_SERIAL, SIN_TIPO_DE_EQUIPO, esDeReconexion, queSeEntrega, serialPorRecibir, tipoPorRecibir,
 } from '../../utils/almacen';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
@@ -63,8 +63,9 @@ export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
             <p className="text-xs font-bold text-muted-foreground">{legible(fila.tecnico)} tiene que entregar el equipo que le quitó al cliente</p>
             <p className="mt-1 text-3xl font-black text-foreground break-words">{tipoPorRecibir(orden) || SIN_TIPO_DE_EQUIPO}</p>
             <p className="text-sm font-bold text-card-foreground break-words">{queSeEntrega(orden)}</p>
+            <p className="mt-2 text-xs font-bold text-muted-foreground">Serial del equipo del cliente (SmartOLT)</p>
+            <p className={`break-all ${serialPorRecibir(orden) ? 'font-mono text-lg font-black text-foreground' : 'text-sm font-bold text-muted-foreground'}`}>{serialPorRecibir(orden) || SIN_SERIAL}</p>
             {esDeReconexion(orden) && <p className="mt-1"><Insignia tono="azul" fuerte>Reconexión</Insignia></p>}
-            {orden.serialEquipo && <p className="mt-1 text-xs text-card-foreground break-words">Equipo nuevo que instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
             {orden.observacionTecnico && <p className="mt-1 text-xs text-card-foreground break-words whitespace-pre-wrap">Nota del técnico: {orden.observacionTecnico}</p>}
           </div>
 

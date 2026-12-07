@@ -114,7 +114,7 @@ const EMPTY_FORM = () => ({
   fechaProgramada: '',
   codigo: '', nombre: '', cedula: '', tipoDocumento: 'V', direccion: '', telefono: '', nap: '', napCoordenadas: '', ubicacion: '',
   tipoTrabajo: 'AVERÍA', falla: '', tecnico: '', observacion: '', observacionInterna: false, estado: 'PENDIENTE',
-  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '',
+  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', serialSmartOlt: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '',
   // Cobro acordado con el cliente (formulario; se guarda como `cobroAcordado`, ver utils/cobroAcordado).
   cobroSel: { modo: '', otro: '', moneda: 'BS', nota: '' }
 });

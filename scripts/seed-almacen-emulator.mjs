@@ -32,6 +32,8 @@ for (const caso of CASOS) {
     id, codigo: caso.codigo, nombre: caso.nombre, cedula: `V-2100090${caso.n}`, telefono: '0414-5550142', direccion: 'Dirección de prueba (Almacén)', tecnico: caso.tecnico,
     tipoTrabajo: caso.tipoTrabajo || 'AVERÍA', falla: caso.tipoTrabajo ? '' : 'LOS', tipoVisita: caso.tipoVisita, estado: 'FINALIZADO', cobroTipo: 'EXONERADO', cobroBs: null,
     ...(caso.serial && { serialEquipo: caso.serial, tipoEquipoNuevo: caso.tipoEquipo }), ...(caso.retirado && { tipoEquipoRetirado: caso.retirado }), observacionTecnico: caso.nota || '', observacion: '',
+    // El serial que el cliente tenía en SmartOLT al agendar la orden (Almacén lo muestra); AE904 queda sin él, para ver "Serial no registrado".
+    ...(caso.codigo !== 'AE904' && { serialSmartOlt: `${['HWTC', 'TPLG', 'VSOL'][caso.n % 3]}${(0x10184360 + caso.n * 7919).toString(16).toUpperCase().padStart(8, '0')}` }),
     fecha: fechaDe(en).split('-').reverse().join('/'), createdAt: en - 3 * HORA, finalizadoEn: en, creadoPor: 'usuario',
   };
   await base.collection('tickets').doc(id).set(orden);

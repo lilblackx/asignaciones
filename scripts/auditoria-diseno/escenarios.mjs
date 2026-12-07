@@ -244,6 +244,8 @@ export default [
   // INFRAESTRUCTURA con el permiso de historial (cuenta infrahist del seed-infra-minimo; equipos del seed:almacen): la pestaña Almacén, la ventana Recibir, el historial y Materiales.
   { id: 'infraestructura-almacen', usuario: 'infrahist', clave: 'Infra1234', pantallas: [
     { id: 'equipos', preparar: async (n) => { const ok = await n.clic('almacén'); await n.dormir(2500); return ok; }, espera: 1200 },
+    // Una orden con el serial que el cliente tenía en SmartOLT (seed:almacen: todas menos AE904).
+    { id: 'con-serial', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); await n.escribir('input[placeholder^="Código, cliente"]', 'AE902'); await n.dormir(800); return n.ev(() => { const e = [...document.querySelectorAll('p')].find((p) => p.innerText.startsWith('Serial a recibir')); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }); }, espera: 800 },
     { id: 'recibir', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return n.clicEtiqueta('^recibir el equipo de la orden'); }, limpiar: (n) => n.esc(), espera: 1200 },
     // Recibe de verdad (en el emulador; las reglas tienen que dejar a infrahist): el aviso de éxito.
     { id: 'recibido', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); if (!(await n.clicEtiqueta('^recibir el equipo de la orden'))) return false; await n.dormir(800); const ok = await n.ev(() => { const b = [...([...document.querySelectorAll('[role="dialog"]')].pop() || document).querySelectorAll('button')].filter((e) => /^recibí el equipo$/i.test((e.innerText || '').trim())).pop(); if (!b) return false; b.click(); return true; }); await n.dormir(1500); return ok; }, espera: 800 },

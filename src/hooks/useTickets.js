@@ -47,7 +47,7 @@ import { ADMINISTRACION_ACTIVA } from '../constants';
 import { esDropExistente, llevaCable, nombreDatosCable, ETIQUETA_TIPO_VISITA, avisaCobroAlPreFinalizar, datosConectores, datosSerialEquipo, datosVlanVisita, errorCantidadesConector, errorNapPuertoVisita, errorTipoEquipoNuevo, errorTipoVisita, errorVlanVisita, esCambioEquipo, esConfigVlan, llevaConectores, parseSerialEquipo, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado } from '../utils/tipoVisita';
 import { lineaTecnico } from '../utils/historial';
 import { buscarClienteSmartOlt } from '../lib/smartolt';
-import { MIN_DIGITOS_CEDULA, soloDigitos } from '../utils/clienteSmartolt';
+import { MIN_DIGITOS_CEDULA, guardaSerialSmartOlt, serialUnico, soloDigitos } from '../utils/clienteSmartolt';
 import { oltUnica } from '../utils/olt';
 import { ejecutarAutomatica } from '../lib/escrituraAutomatica';
 import { legible } from '../utils/nombreTecnico';
@@ -314,6 +314,27 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         });
       })
       .catch((error) => console.warn('No se pudo guardar la OLT del cliente:', error));
+  };
+
+  // El serial del equipo del cliente (lo que Almacén espera recibir si se cambia o se retira) se guarda al crear la orden con la búsqueda del formulario. Si no llegó
+  // (SmartOLT no respondió a tiempo o no se esperó), se pide una vez en segundo plano, solo mientras la orden siga PENDIENTE: después del cambio SmartOLT ya tiene el equipo
+  // nuevo. Solo escribe con una única ONU para esa cédula y si la orden sigue sin serial y con la misma cédula.
+  const completarSerial = (ticket) => {
+    const digitos = soloDigitos(ticket?.cedula);
+    if (!firebaseUser || !ticket?.id || ticket.serialSmartOlt || ticket.estado !== 'PENDIENTE' || !guardaSerialSmartOlt(ticket.tipoTrabajo) || digitos.length < MIN_DIGITOS_CEDULA) return;
+    buscarClienteSmartOlt(digitos)
+      .then(async (onus) => {
+        const serial = serialUnico(onus);
+        if (!serial) return;
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'tickets', ticket.id);
+        await runTransaction(db, async (tx) => {
+          const actual = await tx.get(ref);
+          const datos = actual.exists() ? actual.data() : null;
+          if (!datos || datos.serialSmartOlt || datos.estado !== 'PENDIENTE' || soloDigitos(datos.cedula) !== digitos) return;
+          tx.update(ref, { serialSmartOlt: serial });
+        });
+      })
+      .catch((error) => console.warn('No se pudo guardar el serial del equipo del cliente:', error));
   };
 
   // Mismo criterio que el listener de abajo (nueva asignación / pre-finalizado /
@@ -779,6 +800,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
           detalle: `Cód: ${codigo} | Reconexión cargada por ${t.creadoNombre || t.creado || 'la promotora'}`,
         }],
       }), t);
+      // La promotora no busca en SmartOLT: el serial del equipo del cliente lo pide la oficina al numerarla.
+      completarSerial(t);
     };
   });
   // Escritura automática: si falla, se reintenta pocas veces y con espera, no en cada cambio de la lista (ver escrituraAutomatica.js).
@@ -879,9 +902,12 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const datosPlan = !conPromotor || !plan ? {} : esInstalacion ? { ...fotoDePlan(plan), ...parseCostoInstalacion(costo, costoMoneda).valor, ...(nota ? { costoNota: nota } : {}) } : fotoDePlan(plan);
     // En una validación de NAP no se guarda lo que haya quedado escrito en campos del cliente que ya no se ven (se cambió el tipo de trabajo a mitad del formulario).
     const sinCliente = esValidacionNap(formData.tipoTrabajo) ? { cedula: '', telefono: '', plantillaOriginal: '' } : null;
+    // El serial del equipo del cliente (de la búsqueda en SmartOLT del formulario) solo en las órdenes que lo guardan; la instalación no lo lleva.
+    const serialSmartOlt = guardaSerialSmartOlt(formData.tipoTrabajo) ? String(formData.serialSmartOlt || '').trim() : '';
     const armarTicket = (codigo) => ({
       ...datosOrden,
       ...sinCliente,
+      serialSmartOlt,
       nombre: sinCliente ? NOMBRE_VALIDACION_NAP : nombrePersona(formData.nombre),
       direccion: direccionCliente(formData.direccion),
       ...datosPromotora,
@@ -930,6 +956,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     setToastMsg({ type: 'success', text: 'Orden creada exitosamente.' });
     const creada = { id: newId, ...newTicket };
     notifyTicketChange(null, creada);
+    completarSerial(creada);
     return creada;
   };
 
@@ -1025,6 +1052,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       const ticketToSave = { ...editingTicket, nombre: nombrePersona(editingTicket.nombre), direccion: direccionCliente(editingTicket.direccion), codigo, potenciaDbm: potencia.valor ?? null, ubicacion: ubicacion.valor || '', napCoordenadas: napCoordenadas.valor || '' };
       // Otra cédula es otro cliente: la OLT guardada ya no vale (se vuelve a llenar al buscarlo o al aprobar o finalizar la orden).
       if (originalTicket?.olt && soloDigitos(originalTicket.cedula) !== soloDigitos(editingTicket.cedula)) ticketToSave.olt = '';
+      // Lo mismo con el serial del equipo del cliente (se vuelve a pedir después de guardar, mientras la orden siga pendiente).
+      if (originalTicket?.serialSmartOlt && soloDigitos(originalTicket.cedula) !== soloDigitos(editingTicket.cedula)) ticketToSave.serialSmartOlt = '';
       // Sin el check de garantía (o sin original elegida) la orden no lleva ese campo.
       if (!ticketToSave.garantiaDe?.id) delete ticketToSave.garantiaDe;
       // Fecha en que se finalizó (la usa el módulo de materiales para filtrar por período).
@@ -1123,6 +1152,9 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     const avisoInventario = avisoOrdenReabierta(originalTicket, ticketToSave);
     setToastMsg({ type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
     notifyTicketChange(originalTicket, ticketToSave);
+    // Otra cédula (o pasó de instalación a otro trabajo): el serial del equipo se vuelve a pedir, si la orden sigue pendiente.
+    // Solo con ese cambio: una orden cuyo cliente no está en SmartOLT no consulta en cada edición.
+    if (role !== 'TECNICO' && (soloDigitos(originalTicket?.cedula) !== soloDigitos(ticketToSave.cedula) || originalTicket?.tipoTrabajo !== ticketToSave.tipoTrabajo)) completarSerial({ ...ticketToSave, id: editingTicket.id });
     // Si estaba cerrada o queda cancelada (también una que se había reabierto), su cobro la sigue.
     if (originalTicket?.estado === 'FINALIZADO' || ticketToSave.estado === ESTADO_CANCELADO) sincronizarCobro(ticketToSave);
     // Si la orden pudo haberse pagado al técnico y ahora se cancela o cambia de tipo, Finanzas lo ve como aviso (exonerar no cuenta).

@@ -16,7 +16,7 @@ import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaC
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useAhora } from '../../hooks/useAhora';
 import { anularReciboEquipo, recibirEquipo } from '../../lib/almacen';
-import { DIAS_DE_ALMACEN, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, SIN_TIPO_DE_EQUIPO, clienteNoDevolvio, esDeReconexion, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
+import { DIAS_DE_ALMACEN, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, SIN_SERIAL, SIN_TIPO_DE_EQUIPO, clienteNoDevolvio, serialPorRecibir, esDeReconexion, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
 import { PERIODOS_DE_HISTORIAL, antiguedadDeCaja as antiguedad, desdeDelHistorial, horaDeCaja as hora, tituloDelDia } from '../../utils/caja';
 import { todasLasOrdenes } from '../../utils/gestionTecnicos';
 import { fechaISO } from '../../utils/calendario';
@@ -41,6 +41,17 @@ function EtiquetasEquipo({ tipo, orden }) {
     <p className="flex flex-wrap items-center gap-1.5 py-0.5">
       <TipoEquipo tipo={tipo} />
       {orden && esDeReconexion(orden) && <Insignia tono="azul" fuerte>Reconexión</Insignia>}
+    </p>
+  );
+}
+
+// El serial del equipo que el cliente tenía al agendar la orden (de SmartOLT, tal cual): lo que Almacén compara con el equipo que le entregan.
+function SerialEsperado({ orden }) {
+  const serial = serialPorRecibir(orden);
+  return (
+    <p className="text-xs break-words">
+      <span className="text-muted-foreground">Serial a recibir: </span>
+      {serial ? <span className="font-mono font-black text-foreground">{serial}</span> : <span className="font-bold text-muted-foreground">{SIN_SERIAL}</span>}
     </p>
   );
 }
@@ -82,7 +93,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
   const ordenes = useMemo(() => todasLasOrdenes(tickets, reports), [tickets, reports]);
   const todas = useMemo(() => filasDeAlmacen(ordenes, recibos), [ordenes, recibos]);
   const tecnicos = useMemo(() => [...new Set([...todas.map((f) => f.orden.tecnico), ...Object.values(recibos).map((r) => r.tecnico)].filter(Boolean))].sort(), [todas, recibos]);
-  const delTecnico = todas.filter((f) => (!tecnico || f.tecnico === tecnico) && coincideConBusqueda([f.orden.codigo, f.orden.nombre, f.tecnico, f.orden.cedula, f.orden.serialEquipo, tipoPorRecibir(f.orden)], busqueda));
+  const delTecnico = todas.filter((f) => (!tecnico || f.tecnico === tecnico) && coincideConBusqueda([f.orden.codigo, f.orden.nombre, f.tecnico, f.orden.cedula, serialPorRecibir(f.orden), tipoPorRecibir(f.orden)], busqueda));
   const pendientes = delTecnico.filter((f) => f.estado === 'PENDIENTE');
   const recibidas = delTecnico.filter((f) => f.estado === 'RECIBIDO');
   const recibidasHoy = recibidas.filter((f) => diaDe(Number(f.recibo.en) || 0) === hoy && !clienteNoDevolvio(f.recibo));
@@ -145,7 +156,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_16rem] gap-2">
-        <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula, serial o técnico" placeholder="Código, cliente o equipo" autoComplete="off" className="min-w-0" />
+        <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula, serial a recibir o técnico" placeholder="Código, cliente o equipo" autoComplete="off" className="min-w-0" />
         <SelectMenu ariaLabel="Técnico" icon={UserRound} className={SELECTOR_BARRA} chevronClassName={CHEVRON_BARRA} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))]} />
       </div>
 
@@ -164,6 +175,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm text-foreground break-words"><span className="font-black">{f.codigo}</span>{f.nombre ? <span className="font-bold"> · {f.nombre}</span> : null}</p>
                     <EtiquetasEquipo tipo={f.tipoEquipo} orden={f.orden} />
+                    {f.orden && <SerialEsperado orden={f.orden} />}
                     <p className="text-xs text-muted-foreground">{[hora(f.recibo.en), f.orden ? queSeEntrega(f.orden) : '', `de ${legible(f.tecnico)}`, `recibió ${f.recibo.por}`].filter(Boolean).join(' · ')}</p>
                     <Diferencia recibo={f.recibo} />
                   </div>
@@ -199,8 +211,8 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-sm text-foreground break-words"><span className="font-black">{orden.codigo || 'S/C'}</span> <span className="font-bold">· {orden.nombre}</span></p>
                         <EtiquetasEquipo tipo={tipoPorRecibir(orden)} orden={orden} />
+                        <SerialEsperado orden={orden} />
                         <p className="text-xs text-muted-foreground">{queSeEntrega(orden)} · finalizada {cuando}</p>
-                        {orden.serialEquipo && <p className="text-xs text-muted-foreground break-words">Instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
                         {pendiente && dias > 0 && <p><Insignia tono="ambar" fuerte>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia></p>}
                         {!pendiente && (clienteNoDevolvio(recibo) ? (
                           <>

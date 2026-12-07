@@ -37,6 +37,9 @@ export const errorTipoRetirado = (tipoTrabajo, tipoVisita, tipo, { exigir = true
 export const datosTipoRetirado = (tipoTrabajo, tipoVisita, tipo, activa) => ({ tipoEquipoRetirado: pideTipoRetirado(tipoTrabajo, tipoVisita, activa) && TIPOS_DE_EQUIPO.includes(tipo) ? tipo : '' });
 export const SIN_TIPO_DE_EQUIPO = 'Tipo sin indicar';
 export const tipoPorRecibir = (o) => (TIPOS_DE_EQUIPO.includes(o?.tipoEquipoRetirado) ? o.tipoEquipoRetirado : '');
+// El serial del equipo que el cliente tenía al agendar la orden, tal como lo da SmartOLT (ver utils/clienteSmartolt): el que Almacén espera recibir. '' si no se pudo tomar.
+export const serialPorRecibir = (o) => String(o?.serialSmartOlt || '').trim();
+export const SIN_SERIAL = 'Serial no registrado';
 
 // ¿Esta orden pasa por Almacén? Con la función encendida, finalizada desde que existe y con un equipo que entregar. `activa` y `desde` se cambian solo en las pruebas.
 export function pasaPorAlmacen(orden, { desde = FECHA_INICIO_ALMACEN, activa = ALMACEN_RECIBE_EQUIPOS } = {}) {
