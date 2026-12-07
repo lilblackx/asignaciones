@@ -41,6 +41,9 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await usuario('usuario-uid', 'USUARIO', 'usuario');
   await usuario('caja-uid', 'CAJA', 'caja');
   await usuario('gerardo-uid', 'TECNICO', 'gerardo', { tecnicoAsociado: 'GERARDO MOLERO' });
+  await usuario('infra-hist-uid', 'INFRAESTRUCTURA', 'infrahist', { puedeVerHistorial: true });
+  await usuario('infra-uid', 'INFRAESTRUCTURA', 'infra');
+  await usuario('infra-pagos-uid', 'INFRAESTRUCTURA', 'infrapagos', { puedeAgregarPagos: true });
 });
 
 const datos = (id, escrito = {}, por = 'almacen') => armarReciboEquipo(orden(id), escrito, { por, ahora: AHORA }).datos;
@@ -80,6 +83,26 @@ await check('oficina, Caja, técnicos y una cuenta de Almacén desactivada no le
   for (const uid of ['usuario-uid', 'caja-uid', 'gerardo-uid', 'almacen-off-uid']) {
     await assertFails(recibo(uid, 'o2').get());
     await assertFails(recibo(uid, 'o6').set(datos('o6')));
+  }
+});
+await check('Infraestructura con permiso de historial lee y marca recibido a su nombre, como Almacén', async () => {
+  await assertSucceeds(recibo('infra-hist-uid', 'i1').get());
+  await assertSucceeds(recibo('infra-hist-uid', 'i1').set(datos('i1', {}, 'infrahist')));
+  await assertSucceeds(base(como('infra-hist-uid')).collection('recibosAlmacen').where('en', '>=', 0).get());
+  await assertSucceeds(recibo('infra-hist-uid', 'i2').set(datos('i2', { diferencia: true, motivo: 'No entregó el equipo' }, 'infrahist')));
+});
+await check('Infraestructura con permiso de historial no anota a nombre de otro ni cambia o anula una recepción', async () => {
+  await assertFails(recibo('infra-hist-uid', 'i3').set(datos('i3', {}, 'almacen')));
+  await assertFails(recibo('infra-hist-uid', 'i1').set(datos('i1', { diferencia: true, motivo: 'cambio' }, 'infrahist')));
+  await assertFails(recibo('infra-hist-uid', 'i1').update({ motivo: 'cambio' }));
+  await assertFails(recibo('infra-hist-uid', 'i1').delete());
+  await assertFails(recibo('infra-hist-uid', 'o2').delete());
+});
+await check('Infraestructura sin permiso de historial (o solo con pagos adicionales) no lee ni escribe', async () => {
+  for (const [uid, username] of [['infra-uid', 'infra'], ['infra-pagos-uid', 'infrapagos']]) {
+    await assertFails(recibo(uid, 'o2').get());
+    await assertFails(base(como(uid)).collection('recibosAlmacen').where('en', '>=', 0).get());
+    await assertFails(recibo(uid, 'i4').set(datos('i4', {}, username)));
   }
 });
 await check('Almacén sigue sin poder cambiar las órdenes', async () => {

@@ -24,6 +24,7 @@ import RangoFechas from './RangoFechas';
 import { FilaDeslizable } from './BarraFiltros';
 import HistorialInfra from './HistorialInfra';
 import PagoAdicionalInfra from './PagoAdicionalInfra';
+import AlmacenInfra from './AlmacenInfra';
 import Pestanas from './Pestanas';
 import { usePagoAdicionalInfra } from '../hooks/usePagoAdicionalInfra';
 import EstadoVacio from './EstadoVacio';
@@ -47,15 +48,22 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
   const [pestana, setPestana] = useState('instalaciones');
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [ranuraHistorial, setRanuraHistorial] = useState(null);
+  // Con el permiso de historial también la pestaña Almacén (el módulo completo, como el rol ALMACEN); se lee la primera vez que se abre y queda montada.
+  const [almacenAbierto, setAlmacenAbierto] = useState(false);
   const verHistorial = puedeVerHistorial === true && pestana === 'historial';
+  const verAlmacen = puedeVerHistorial === true && pestana === 'almacen';
   const verPagos = puedeAgregarPagos === true && pestana === 'pagos';
   const hayPestanas = puedeVerHistorial === true || puedeAgregarPagos === true;
   const opcionesPestanas = [
     { id: 'instalaciones', etiqueta: 'Instalaciones' },
-    ...(puedeVerHistorial === true ? [{ id: 'historial', etiqueta: 'Historial' }] : []),
+    ...(puedeVerHistorial === true ? [{ id: 'historial', etiqueta: 'Historial' }, { id: 'almacen', etiqueta: 'Almacén' }] : []),
     ...(puedeAgregarPagos === true ? [{ id: 'pagos', etiqueta: 'Pago adicional' }] : []),
   ];
-  const elegirPestana = (valor) => { setPestana(valor); if (valor === 'historial') setHistorialAbierto(true); };
+  const elegirPestana = (valor) => {
+    setPestana(valor);
+    if (valor === 'historial') setHistorialAbierto(true);
+    if (valor === 'almacen') setAlmacenAbierto(true);
+  };
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
   const pago = usePagoAdicionalInfra({ firebaseUser: puedeAgregarPagos === true ? firebaseUser : null, usuario: currentUser, activo: verPagos, setToastMsg });
@@ -161,13 +169,15 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
         )}
         {puedeVerHistorial === true && historialAbierto && <HistorialInfra auth={auth} visible={verHistorial} copiar={copiar} setToastMsg={setToastMsg} ranura={ranuraHistorial} />}
 
+        {puedeVerHistorial === true && almacenAbierto && <AlmacenInfra auth={auth} visible={verAlmacen} setToastMsg={setToastMsg} />}
+
         {puedeAgregarPagos === true && (
           <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1${verPagos ? '' : ' hidden'}`}>
             {verPagos && <PagoAdicionalInfra pago={pago} />}
           </main>
         )}
 
-        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial || verPagos ? ' hidden' : ''}`}>
+        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial || verPagos || verAlmacen ? ' hidden' : ''}`}>
           {!cargado ? (
             <Cargando variante="lista" texto="Cargando instalaciones..." />
           ) : error && !actualizadoEn ? (

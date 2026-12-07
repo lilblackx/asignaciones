@@ -307,11 +307,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     if (u.role === ROLES.INFRAESTRUCTURA) {
       const veHistorial = u.puedeVerHistorial === true;
       const agregaPagos = u.puedeAgregarPagos === true;
-      const activos = [veHistorial && 'Ve el historial', agregaPagos && 'Agrega pagos'].filter(Boolean);
+      const activos = [veHistorial && 'Ve el historial y Almacén', agregaPagos && 'Agrega pagos'].filter(Boolean);
       return {
         resumen: activos.length ? activos.join(' · ') : 'Sin permisos',
         opciones: [
-          { clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) },
+          { clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar. Además usa el módulo de Almacén completo: recibe equipos como Almacén.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) },
           { clave: 'pagos', etiqueta: 'Agregar pagos adicionales a técnicos', ayuda: 'Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.', marcado: agregaPagos, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeAgregarPagos(u.id, v) },
         ],
         acciones: [],
@@ -577,7 +577,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
 
               {newUser.role === ROLES.INFRAESTRUCTURA && (
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
-                  <Casilla checked={newUser.puedeVerHistorial} onChange={(v) => setNewUser({ ...newUser, puedeVerHistorial: v })} ayuda="Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar.">Ver el historial de órdenes</Casilla>
+                  <Casilla checked={newUser.puedeVerHistorial} onChange={(v) => setNewUser({ ...newUser, puedeVerHistorial: v })} ayuda="Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar. Además usa el módulo de Almacén completo (recibe equipos).">Ver el historial de órdenes</Casilla>
                   <Casilla checked={newUser.puedeAgregarPagos} onChange={(v) => setNewUser({ ...newUser, puedeAgregarPagos: v })} ayuda="Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.">Agregar pagos adicionales a técnicos</Casilla>
                 </div>
               )}

@@ -1481,8 +1481,9 @@ service cloud.firestore {
       allow delete: if isAdminUser(appId);
     }
 
-    // El equipo que Almacén recibió por una orden con cambio o retiro de equipo (ver src/utils/almacen.js; el id es el de la orden). Solo se marca recibido; si algo no cuadra o el cliente no lo devolvió (`clienteNoDevolvio`, solo cuando es cierto), con motivo. Lo escriben ALMACEN y
-    // ADMIN, siempre a su nombre; corregirlo o anularlo es del ADMIN. Lo leen ALMACEN y ADMIN (Revisión). No se comprueba la orden: puede estar ya archivada en un cierre.
+    // El equipo que Almacén recibió por una orden con cambio o retiro de equipo (ver src/utils/almacen.js; el id es el de la orden). Solo se marca recibido; si algo no cuadra o el cliente no lo devolvió (`clienteNoDevolvio`, solo cuando es cierto), con motivo. Lo escriben ALMACEN,
+    // INFRAESTRUCTURA con permiso de historial (puedeVerHistorial, el mismo Almacén que ALMACEN) y ADMIN, siempre a su nombre; corregirlo o anularlo es del ADMIN. Lo leen ellos mismos (el ADMIN en Revisión).
+    // No se comprueba la orden: puede estar ya archivada en un cierre.
     match /artifacts/{appId}/public/data/recibosAlmacen/{ticketId} {
       function reciboEquipoValido(appId) {
         let r = request.resource.data;
@@ -1499,8 +1500,8 @@ service cloud.firestore {
           && r.historial is list && r.historial.size() >= 1 && r.historial.size() <= 20;
       }
       // `resource == null`: la pantalla lee la recepción dentro de la transacción antes de crearla.
-      allow read: if rolEntre(appId, ['ADMIN', 'ALMACEN']);
-      allow create: if (rolEntre(appId, ['ADMIN', 'ALMACEN'])) && reciboEquipoValido(appId);
+      allow read: if rolEntre(appId, ['ADMIN', 'ALMACEN']) || infraVeHistorial(appId);
+      allow create: if (rolEntre(appId, ['ADMIN', 'ALMACEN']) || infraVeHistorial(appId)) && reciboEquipoValido(appId);
       allow update: if isAdminUser(appId) && reciboEquipoValido(appId);
       allow delete: if isAdminUser(appId);
     }
