@@ -225,7 +225,7 @@ export default [
       await n.clic('pago adicional'); await n.dormir(900);
       await n.clic('elige el técnico'); await n.dormir(500);
       await n.clic('gerardo'); await n.dormir(400);
-      await n.escribir('#infra-pago-monto', '12,5');
+      await n.escribir('#infra-pago-monto', '1250');
       await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
       return true;
     }, espera: 1000 },
@@ -234,7 +234,7 @@ export default [
       await n.clic('pago adicional'); await n.dormir(900);
       await n.clic('elige el técnico'); await n.dormir(500);
       await n.clic('gerardo'); await n.dormir(400);
-      await n.escribir('#infra-pago-monto', '12,5');
+      await n.escribir('#infra-pago-monto', '1250');
       await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
       await n.dormir(300);
       const ok = await n.clic('registrar pago adicional'); await n.dormir(1500);

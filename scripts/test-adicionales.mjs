@@ -87,7 +87,7 @@ check('un pago ya hecho con adicionales deja la lista, y sin ellos el aviso no c
 check('las filas que lo piden tienen su lista al pagar', adicionalesConSaldo([adicional('p1', 30), adicional('p2', 10, { creadoEn: DIA(26) }), adicional('p3', 5, { anulado: true })], 'GERARDO').map((a) => a.id), ['p2', 'p1']);
 
 // --- El pago adicional que registra Infraestructura (monto libre y motivo, sin ítem del tabulador) ---
-check('el monto de Infraestructura: dólares con hasta 2 decimales, más de 0 y con tope', ['10', '10,5', '7.25', '', '0', '-3', 'abc', '500', '500,01', '1.234', '1e3'].map((t) => parseMontoInfra(t).valor ?? 'error'), [10, 10.5, 7.25, 'error', 'error', 'error', 'error', 500, 'error', 'error', 'error']);
+check('el monto de Infraestructura: dólares con hasta 2 decimales, más de 0 y con tope', ['10', '10,5', '7.25', '', '0', '-3', 'abc', '500', '500,01', '1.234', '1e3', '12,50', '0,05', '500,00', '1.234,00'].map((t) => parseMontoInfra(t).valor ?? 'error'), [10, 10.5, 7.25, 'error', 'error', 'error', 'error', 500, 'error', 'error', 'error', 12.5, 0.05, 500, 'error']);
 const TECNICOS = ['GERARDO MOLERO', 'LUIS PEREZ'];
 check('lo que escribe Infraestructura sale limpio', parseAdicionalInfra({ tecnico: 'GERARDO MOLERO', monto: '12,5', motivo: '  Cable   extra  en la NAP ' }, TECNICOS), { valor: { tecnico: 'GERARDO MOLERO', monto: 12.5, motivo: 'Cable extra en la NAP' } });
 check('cada error señala su campo (técnico que no está en la lista, monto, motivo vacío o largo)', [

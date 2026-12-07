@@ -5,6 +5,7 @@
 //   { tecnico, concepto (id del ítem), nombre, precio, cantidad, monto, aplicado, nota, por, creadoEn, anulado, notificado }   (anulado: anuladoPor y anuladoEn; pagoId: el último pago que lo tocó)
 // `aplicado` es lo que ya entró en pagos (sube al pagar, baja al anular el pago, nunca pasa de `monto`). Un pago adicional se suma entero al próximo pago del técnico.
 import { saldoAdelanto } from './adelantos.js';
+import { montoDelCampo } from './montoCalculadora.js';
 
 const redondear = (valor) => Math.round((Number(valor) || 0) * 100) / 100;
 const limpiar = (texto) => String(texto ?? '').replace(/\s+/g, ' ').trim();
@@ -112,9 +113,9 @@ export const NOMBRE_INFRA = 'Infraestructura';
 export const MAX_MONTO_INFRA = 500;
 export const MAX_MOTIVO_INFRA = MAX_NOTA_ADICIONAL;
 
-// "5" / "5,50" / "5.50" -> dólares (más de 0 y hasta MAX_MONTO_INFRA, dos decimales) o { error }.
+// "5" / "5,50" / "5.50" / el campo de calculadora ("1.234,50") -> dólares (más de 0 y hasta MAX_MONTO_INFRA, dos decimales) o { error }.
 export function parseMontoInfra(texto) {
-  const limpio = String(texto ?? '').trim().replace(',', '.');
+  const limpio = String(montoDelCampo(texto) ?? '').trim().replace(',', '.');
   if (limpio === '') return { error: 'Escribe el monto.' };
   if (!/^\d{1,6}(\.\d{1,2})?$/.test(limpio)) return { error: 'Escribe solo números, con hasta 2 decimales. Ejemplo: 5 o 5,50' };
   const valor = Number(limpio);

@@ -12,6 +12,7 @@ import { MAX_MONTO_INFRA, MAX_MOTIVO_INFRA, parseAdicionalInfra } from '../utils
 import { dolares } from '../utils/finanzas';
 import { stripEmojis } from '../utils/sanitizeInput';
 import { legible } from '../utils/nombreTecnico';
+import { montoCalculadora } from '../utils/montoCalculadora';
 
 const hora = (ms) => new Date(ms).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
 const VACIO = { tecnico: '', monto: '', motivo: '' };
@@ -59,8 +60,11 @@ export default function PagoAdicionalInfra({ pago }) {
           />
         </Campo>
 
-        <Campo id="infra-pago-monto" etiqueta="Monto en dólares" nota="(por ejemplo, 5 o 5,50)" error={texto('monto')}>
-          <input value={form.monto} onChange={(e) => cambiar('monto', stripEmojis(e.target.value))} inputMode="decimal" autoComplete="off" className={`${CAMPO} text-sm font-bold`} />
+        <Campo id="infra-pago-monto" etiqueta="Monto en dólares" error={texto('monto')}>
+          <div className="relative">
+            <input id="infra-pago-monto" value={form.monto} onChange={(e) => cambiar('monto', montoCalculadora(e.target.value))} aria-invalid={error?.campo === 'monto'} inputMode="numeric" autoComplete="off" placeholder="0,00" className={`${CAMPO} pr-10 text-sm font-bold text-right tabular-nums`} />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground pointer-events-none" aria-hidden="true">$</span>
+          </div>
         </Campo>
 
         <Campo id="infra-pago-motivo" etiqueta="Motivo" nota="(lo ve Finanzas y el técnico)" error={texto('motivo')}>
