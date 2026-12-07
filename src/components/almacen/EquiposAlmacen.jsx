@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, History, PackageCheck, SearchX, UserRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, History, Info, PackageCheck, SearchX, UserRound } from 'lucide-react';
 import Aviso from '../Aviso';
 import Boton from '../Boton';
 import Chip from '../Chip';
@@ -16,7 +16,7 @@ import { faltanCierres, useCargarHastaCubrir } from '../../hooks/useCargarHastaC
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useAhora } from '../../hooks/useAhora';
 import { anularReciboEquipo, recibirEquipo } from '../../lib/almacen';
-import { DIAS_DE_ALMACEN, SIN_TIPO_DE_EQUIPO, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
+import { DIAS_DE_ALMACEN, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, SIN_TIPO_DE_EQUIPO, clienteNoDevolvio, tipoPorRecibir, coincideConBusqueda, filasDeAlmacen, historialDeAlmacen, queSeEntrega, seccionesDeAlmacen, ventanaDeAlmacen } from '../../utils/almacen';
 import { PERIODOS_DE_HISTORIAL, antiguedadDeCaja as antiguedad, desdeDelHistorial, horaDeCaja as hora, tituloDelDia } from '../../utils/caja';
 import { todasLasOrdenes } from '../../utils/gestionTecnicos';
 import { fechaISO } from '../../utils/calendario';
@@ -35,7 +35,16 @@ function TipoEquipo({ tipo }) {
   return <span className={`${CHIP} align-middle ${tipo ? 'bg-foreground text-background' : 'border border-input text-muted-foreground'}`}>{tipo ? `Equipo ${tipo}` : SIN_TIPO_DE_EQUIPO}</span>;
 }
 
+// Lo que anotó Almacén cuando no recibió el equipo tal cual: la diferencia (en ámbar) o que el cliente no lo devolvió (en azul: no es culpa del técnico).
 function Diferencia({ recibo }) {
+  if (clienteNoDevolvio(recibo)) {
+    return (
+      <p className="flex items-start gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300 break-words">
+        <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /><span>El cliente no lo devolvió: {recibo.motivo}</span>
+      </p>
+    );
+  }
+  if (!recibo.diferencia) return null;
   return (
     <p className="flex items-start gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 break-words">
       <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /><span>Con diferencia: {recibo.motivo}</span>
@@ -56,7 +65,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
   const [tecnico, setTecnico] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [periodo, setPeriodo] = useState('7_DIAS');
-  const [soloDiferencia, setSoloDiferencia] = useState(false);
+  const [marca, setMarca] = useState('');
   const [abierta, setAbierta] = useState(null);
   const [anulando, setAnulando] = useState(null);
 
@@ -66,17 +75,18 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
   const delTecnico = todas.filter((f) => (!tecnico || f.tecnico === tecnico) && coincideConBusqueda([f.orden.codigo, f.orden.nombre, f.tecnico, f.orden.cedula, f.orden.serialEquipo, tipoPorRecibir(f.orden)], busqueda));
   const pendientes = delTecnico.filter((f) => f.estado === 'PENDIENTE');
   const recibidas = delTecnico.filter((f) => f.estado === 'RECIBIDO');
-  const recibidasHoy = recibidas.filter((f) => diaDe(Number(f.recibo.en) || 0) === hoy);
+  const recibidasHoy = recibidas.filter((f) => diaDe(Number(f.recibo.en) || 0) === hoy && !clienteNoDevolvio(f.recibo));
   const conDiferencia = recibidas.filter((f) => f.recibo.diferencia);
-  const visibles = filtro === 'PENDIENTE' ? pendientes : filtro === 'RECIBIDO' ? [...recibidasHoy].reverse() : [...conDiferencia].reverse();
+  const noDevueltos = recibidas.filter((f) => clienteNoDevolvio(f.recibo));
+  const visibles = filtro === 'PENDIENTE' ? pendientes : filtro === 'RECIBIDO' ? [...recibidasHoy].reverse() : filtro === RESULTADO_NO_DEVOLVIO ? [...noDevueltos].reverse() : [...conDiferencia].reverse();
   const secciones = seccionesDeAlmacen(visibles, { porAtraso: filtro === 'PENDIENTE' });
-  const historial = historialDeAlmacen(recibos, ordenes, { desde: desdeDelHistorial(periodo, hoy), hasta: hoy, tecnico, busqueda, soloDiferencia });
+  const historial = historialDeAlmacen(recibos, ordenes, { desde: desdeDelHistorial(periodo, hoy), hasta: hoy, tecnico, busqueda, marca });
   const quedanPorCargar = faltanCierres(reports, hasMoreReports, desde);
 
   const recibir = async (escrito) => {
     try {
       const r = await recibirEquipo(abierta.orden, escrito, { por: usuario });
-      if (r?.ok) setToastMsg?.({ type: 'success', text: r.recibo.diferencia ? 'Aprobada con diferencia: la orden pasa a Revisión marcada.' : 'Equipo recibido: la orden ya sigue a Revisión.' });
+      if (r?.ok) setToastMsg?.({ type: 'success', text: r.recibo.diferencia ? 'Aprobada con diferencia: la orden pasa a Revisión marcada.' : clienteNoDevolvio(r.recibo) ? 'Registrado: el cliente no devolvió el equipo. La orden sigue a Revisión.' : 'Equipo recibido: la orden ya sigue a Revisión.' });
       return r;
     } catch (e) {
       console.error('No se pudo anotar el equipo recibido:', e);
@@ -94,7 +104,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
     setAnulando(null);
   };
   const botonAnular = (id, codigo) => <Boton variante="discreto" tamano="normal" className="justify-self-end sm:w-full" onClick={() => setAnulando({ id, codigo })} aria-label={`Anular la recepción de la orden ${codigo}`}>Anular</Boton>;
-  const filtrando = Boolean(tecnico || busqueda.trim() || (vista === 'HISTORIAL' && soloDiferencia));
+  const filtrando = Boolean(tecnico || busqueda.trim() || (vista === 'HISTORIAL' && marca));
 
   if (!cargado) return <Cargando variante="lista" texto="Cargando equipos por recibir..." />;
 
@@ -104,19 +114,22 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
 
       {vista === 'EQUIPOS' ? (
         <ResumenCifras variante="tarjetas" elegida={filtro} onElegir={setFiltro} items={[
-          { clave: 'PENDIENTE', etiqueta: 'Por recibir', valor: pendientes.length, detalle: pendientes.length === 1 ? 'equipo' : 'equipos', ancha: true },
+          { clave: 'PENDIENTE', etiqueta: 'Por recibir', valor: pendientes.length, detalle: pendientes.length === 1 ? 'equipo' : 'equipos' },
           { clave: 'RECIBIDO', etiqueta: 'Recibidos hoy', valor: recibidasHoy.length, detalle: textoOrdenes(recibidasHoy.length) },
-          { clave: 'DIFERENCIA', etiqueta: 'Con diferencia', valor: conDiferencia.length, detalle: `${textoOrdenes(conDiferencia.length)} en ${DIAS_DE_ALMACEN} días` },
+          { clave: RESULTADO_DIFERENCIA, etiqueta: 'Con diferencia', valor: conDiferencia.length, detalle: `${textoOrdenes(conDiferencia.length)} en ${DIAS_DE_ALMACEN} días` },
+          { clave: RESULTADO_NO_DEVOLVIO, etiqueta: 'Cliente no devolvió', valor: noDevueltos.length, detalle: `${textoOrdenes(noDevueltos.length)} en ${DIAS_DE_ALMACEN} días` },
         ]} />
       ) : (
         <>
           <FilaDeslizable ariaLabel="Periodo del historial">
             {PERIODOS_DE_HISTORIAL.map(([valor, etiqueta]) => <Chip activo={periodo === valor} tamano="compacto" key={valor} onClick={() => setPeriodo(valor)}>{etiqueta}</Chip>)}
-            <Chip activo={soloDiferencia} tamano="compacto" onClick={() => setSoloDiferencia((v) => !v)}>Solo con diferencia</Chip>
+            <Chip activo={marca === RESULTADO_DIFERENCIA} tamano="compacto" onClick={() => setMarca((v) => (v === RESULTADO_DIFERENCIA ? '' : RESULTADO_DIFERENCIA))}>Solo con diferencia</Chip>
+            <Chip activo={marca === RESULTADO_NO_DEVOLVIO} tamano="compacto" onClick={() => setMarca((v) => (v === RESULTADO_NO_DEVOLVIO ? '' : RESULTADO_NO_DEVOLVIO))}>Cliente no devolvió</Chip>
           </FilaDeslizable>
           <ResumenCifras items={[
-            { etiqueta: historial.filas.length === 1 ? 'Equipo recibido' : 'Equipos recibidos', valor: historial.filas.length },
+            { etiqueta: historial.filas.length - historial.noDevueltos === 1 ? 'Equipo recibido' : 'Equipos recibidos', valor: historial.filas.length - historial.noDevueltos },
             { etiqueta: 'Con diferencia', valor: historial.diferencias },
+            { etiqueta: 'Cliente no devolvió', valor: historial.noDevueltos },
           ]} />
         </>
       )}
@@ -142,7 +155,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                     <p className="text-sm text-foreground break-words"><span className="font-black">{f.codigo}</span>{f.nombre ? <span className="font-bold"> · {f.nombre}</span> : null}</p>
                     <p className="py-0.5"><TipoEquipo tipo={f.tipoEquipo} /></p>
                     <p className="text-xs text-muted-foreground">{[hora(f.recibo.en), f.orden ? queSeEntrega(f.orden) : '', `de ${legible(f.tecnico)}`, `recibió ${f.recibo.por}`].filter(Boolean).join(' · ')}</p>
-                    {f.recibo.diferencia && <Diferencia recibo={f.recibo} />}
+                    <Diferencia recibo={f.recibo} />
                   </div>
                   {esAdmin && botonAnular(f.id, f.codigo)}
                 </li>
@@ -153,7 +166,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
       ) : secciones.length === 0 ? (
         filtrando
           ? <EstadoVacio icono={SearchX} titulo="Ninguna orden coincide">Prueba quitar algún filtro o cambiar lo que buscas.</EstadoVacio>
-          : <EstadoVacio icono={PackageCheck} titulo={filtro === 'PENDIENTE' ? 'No hay equipos por recibir' : filtro === 'RECIBIDO' ? 'Hoy no se ha recibido ningún equipo' : 'No hay recepciones con diferencia'}>{filtro === 'RECIBIDO' ? 'Lo de días anteriores está en Historial.' : 'Aquí aparecen los cambios y retiros de equipo cuando la oficina finaliza la orden.'}</EstadoVacio>
+          : <EstadoVacio icono={PackageCheck} titulo={filtro === 'PENDIENTE' ? 'No hay equipos por recibir' : filtro === 'RECIBIDO' ? 'Hoy no se ha recibido ningún equipo' : filtro === RESULTADO_NO_DEVOLVIO ? 'Ningún cliente se quedó con el equipo' : 'No hay recepciones con diferencia'}>{filtro === 'RECIBIDO' ? 'Lo de días anteriores está en Historial.' : 'Aquí aparecen los cambios y retiros de equipo cuando la oficina finaliza la orden.'}</EstadoVacio>
       ) : (
         <div className={`grid gap-3 items-start ${secciones.length > 1 ? 'xl:grid-cols-2' : ''}`}>
           {secciones.map(([nombre, lista]) => (
@@ -161,7 +174,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
               <div className={CABECERA}>
                 <h2 className="min-w-0 text-base font-black text-foreground break-words">{legible(nombre)}</h2>
                 <p className="ml-auto text-right">
-                  <span className="block text-xs font-bold text-muted-foreground">{filtro === 'PENDIENTE' ? 'Debe entregar' : 'Entregó'}</span>
+                  <span className="block text-xs font-bold text-muted-foreground">{filtro === 'PENDIENTE' ? 'Debe entregar' : filtro === RESULTADO_NO_DEVOLVIO ? 'Sin devolver' : 'Entregó'}</span>
                   <span className="block text-xl font-black tabular-nums text-foreground">{lista.length} {lista.length === 1 ? 'equipo' : 'equipos'}</span>
                 </p>
               </div>
@@ -179,12 +192,19 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
                         <p className="text-xs text-muted-foreground">{queSeEntrega(orden)} · finalizada {cuando}</p>
                         {orden.serialEquipo && <p className="text-xs text-muted-foreground break-words">Instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
                         {pendiente && dias > 0 && <p><Insignia tono="ambar" fuerte>{dias === 1 ? 'Desde ayer' : `Hace ${dias} días`}</Insignia></p>}
-                        {!pendiente && (
+                        {!pendiente && (clienteNoDevolvio(recibo) ? (
+                          <>
+                            <p className="flex items-start gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300">
+                              <Info className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /><span>El cliente no lo devolvió · registró {recibo.por} · {antiguedad(recibo.en, hoy).cuando}</span>
+                            </p>
+                            <p className="text-xs text-card-foreground break-words">Por qué: {recibo.motivo}</p>
+                          </>
+                        ) : (
                           <p className={`flex items-start gap-1.5 text-xs font-bold ${recibo.diferencia ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'}`}>
                             {recibo.diferencia ? <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />}
                             <span>Recibió {recibo.por} · {antiguedad(recibo.en, hoy).cuando}</span>
                           </p>
-                        )}
+                        ))}
                         {!pendiente && recibo.diferencia && <p className="text-xs text-card-foreground break-words">Qué pasó: {recibo.motivo}</p>}
                       </div>
                       {pendiente && !soloLectura && <Boton variante="secundario" tamano="normal" className="justify-self-end w-32 sm:w-full" onClick={() => setAbierta(f)} aria-label={`Recibir el equipo de la orden ${orden.codigo || 'sin código'}`}>Recibir</Boton>}

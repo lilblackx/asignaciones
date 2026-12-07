@@ -1,4 +1,4 @@
-import { tipoPorRecibir } from '../../utils/almacen';
+import { clienteNoDevolvio, razonNoDevolvio, tipoPorRecibir } from '../../utils/almacen';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
@@ -160,7 +160,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           )}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
           {recibo && !recibo.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>}
-          {item.almacen && !item.almacen.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Almacén recibió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''} ({item.almacen.por})</p>}
+          {item.almacen && clienteNoDevolvio(item.almacen) && <p className="text-xs font-bold text-sky-800 dark:text-sky-300 break-words">El cliente no devolvió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''}: {razonNoDevolvio(item.almacen)}</p>}
+          {item.almacen && !item.almacen.diferencia && !clienteNoDevolvio(item.almacen) && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Almacén recibió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''} ({item.almacen.por})</p>}
           <VerFotosOrden orden={item.orden} className="mt-0.5" />
           {item.revision?.motivo && <p className={TEXTO_SUAVE}>Motivo: {item.revision.motivo} · {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision && <p className={TEXTO_SUAVE}>Aprobada por {item.revision.por}</p>}

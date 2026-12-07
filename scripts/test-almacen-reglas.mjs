@@ -54,6 +54,12 @@ await check('Almacén aprueba con diferencia solo si escribe el motivo', async (
   await assertSucceeds(recibo('almacen-uid', 'o2').set(datos('o2', { diferencia: true, motivo: 'No entregó el equipo' })));
   await assertFails(recibo('almacen-uid', 'o3').set({ ...datos('o3'), diferencia: true }));
 });
+await check('Almacén registra que el cliente no lo devolvió; la marca va con motivo, sin diferencia y solo en true', async () => {
+  await assertSucceeds(recibo('almacen-uid', 'o7').set(datos('o7', { resultado: 'NO_DEVOLVIO', razon: 'Se niega a devolverlo' })));
+  await assertFails(recibo('almacen-uid', 'o8').set({ ...datos('o8'), clienteNoDevolvio: true }));
+  await assertFails(recibo('almacen-uid', 'o8').set({ ...datos('o8', { diferencia: true, motivo: 'x' }), clienteNoDevolvio: true }));
+  await assertFails(recibo('almacen-uid', 'o8').set({ ...datos('o8', { resultado: 'NO_DEVOLVIO', razon: 'Se niega a devolverlo' }), clienteNoDevolvio: false }));
+});
 await check('no se puede anotar a nombre de otro, con otro id ni con campos de más (por ejemplo un serial)', async () => {
   await assertFails(recibo('almacen-uid', 'o3').set(datos('o3', {}, 'admin')));
   await assertFails(recibo('almacen-uid', 'o3').set(datos('o4')));
