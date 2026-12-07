@@ -394,8 +394,10 @@ input[type="search"]::-webkit-search-decoration {
   from { opacity: 0; transform: translateY(10px); }
 }
 
-/* Esqueleto de carga: barras grises que laten suave donde va a ir el contenido (ver components/Cargando, variante "lista"). */
-.esqueleto { background-color: var(--secondary); border-radius: 0.5rem; }
+/* Esqueleto de carga: barras grises que laten suave donde va a ir el contenido (ver components/Cargando). En la capa de componentes, para que una utilidad (rounded-full) cambie la forma. */
+@layer components {
+  .esqueleto { background-color: color-mix(in oklab, var(--foreground) 9%, transparent); border-radius: 0.5rem; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .esqueleto { animation: esqueleto 1.4s ease-in-out infinite; }
 }

@@ -66,7 +66,7 @@ export default function ActivacionTecnicosView({ eventos, cargando, error, trunc
       {tecnicos.length === 0 ? (
         <div className="bg-card border border-border rounded-card shadow-sm">
           {cargando
-            ? <Cargando variante="linea" texto="Cargando la actividad..." className="w-full p-8 justify-center" />
+            ? <Cargando variante="linea" texto="Cargando la actividad..." className="w-full p-8 items-center" />
             : <EstadoVacio icono={Activity} titulo="Sin actividad registrada en este periodo">Solo cuenta desde el primer movimiento registrado de cada técnico.</EstadoVacio>}
         </div>
       ) : (
