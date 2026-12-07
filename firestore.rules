@@ -588,7 +588,8 @@ service cloud.firestore {
           && p.actualizadoPor == usuarioFinanzas(appId) && p.actualizadoPor != ''
           && p.actualizadoEn is int;
       }
-      allow read: if rolEntre(appId, ['ADMIN', 'USUARIO', 'PROMOTORA']);
+      // FINANZAS los lee para el pago a promotores (precio por plan y conteo por plan).
+      allow read: if rolEntre(appId, ['ADMIN', 'USUARIO', 'PROMOTORA', 'FINANZAS']);
       allow create, update: if llevaPlanes(appId) && planValido(appId);
       allow delete: if llevaPlanes(appId);
     }
@@ -811,6 +812,13 @@ service cloud.firestore {
       allow create, update: if llevaFinanzas(appId) && docId == 'adicionales'
         && request.resource.data.keys().hasOnly(['items', 'por', 'en'])
         && request.resource.data.items is list && request.resource.data.items.size() <= 30
+        && request.resource.data.por == usuarioFinanzas(appId)
+        && request.resource.data.en is int;
+      // El pago a promotores: por cada plan, lo que se le paga al promotor por una instalación y por una reconexión (en dólares). Un solo documento,
+      // "promotores", aparte de las tarifas de los técnicos. La app arma y limita cada ítem ({ planId, nombre, instalacion?, reconexion? }).
+      allow create, update: if llevaFinanzas(appId) && docId == 'promotores'
+        && request.resource.data.keys().hasOnly(['items', 'por', 'en'])
+        && request.resource.data.items is list && request.resource.data.items.size() <= 50
         && request.resource.data.por == usuarioFinanzas(appId)
         && request.resource.data.en is int;
       allow delete: if false;

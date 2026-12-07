@@ -21,6 +21,8 @@ import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
 import TarjetaInstalacion from './TarjetaInstalacion';
 import ResumenPromotores from './ResumenPromotores';
+import TablaPorPlan from './TablaPorPlan';
+import { instaladasPorPlan, tipoConteoValido } from '../utils/ventasPorPlan';
 import TotalesMes from './TotalesMes';
 import SelectMenu from './SelectMenu';
 import Calendario from './Calendario';
@@ -87,12 +89,15 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
   const [criterioOrden, setCriterioOrden] = useState(ORDEN_POR_DEFECTO);
   const [direccion, setDireccion] = useState(DIRECCION_POR_DEFECTO);
   const [verResumen, setVerResumen] = useState(false);
+  // Ventas: las instaladas del mes por promotor y por plan (instalaciones, reconexiones o ambas; se recuerda en este equipo).
+  const [verPorPlan, setVerPorPlan] = useState(false);
+  const [tipoPorPlan, setTipoPorPlan] = usePreferencia(`tipoPorPlan:${currentUser}`, 'AMBAS', tipoConteoValido);
   const [verFiltros, setVerFiltros] = useState(false);
   const [creandoVenta, setCreandoVenta] = useState(false);
   // El tabulador de planes lo editan el ADMIN y la usuaria de ventas (la que ve todas). Se escucha solo con una de las dos ventanas abierta.
   const puedeEditarPlanes = role === ROLES.ADMIN || (role === ROLES.PROMOTORA && verTodasInstalaciones);
   const [verPlanes, setVerPlanes] = useState(false);
-  const catalogoPlanes = usePlanes(firebaseUser, creandoVenta || verPlanes, currentUser);
+  const catalogoPlanes = usePlanes(firebaseUser, creandoVenta || verPlanes || verPorPlan, currentUser);
   const crearVenta = useCrearVenta(firebaseUser, { username: currentUser, nombre: currentUserName, verTodas: verTodasInstalaciones, promotoraClaves }, setToastMsg);
   const [mes, setMes] = useState(() => mesDe(ahora));
   // Con un día elegido en el calendario, se leen más cerradas (por páginas) hasta cubrir ese día: si no, el día elegido podría parecer vacío
@@ -145,6 +150,10 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
       const cerrada = o.origen === 'historial' || o.estado === 'FINALIZADO' || o.estado === 'CANCELADO';
       return cerrada ? mesDe(fechaOrden(o)) === mes : mes === mesActual;
     })), [todasLasOrdenes, verTodasInstalaciones, busqueda, mes, mesActual]);
+  // Las instaladas del mes elegido arriba (lo finalizado en ese mes), aunque se esté buscando algo.
+  const porPlan = useMemo(() => (verTodasInstalaciones && verPorPlan
+    ? instaladasPorPlan(todasLasOrdenes.filter((o) => mesDe(fechaOrden(o)) === mes), { tipo: tipoPorPlan, planes: catalogoPlanes.planes })
+    : null), [verTodasInstalaciones, verPorPlan, todasLasOrdenes, mes, tipoPorPlan, catalogoPlanes.planes]);
   const cuantasPorCategoria = useMemo(() => todas.reduce((acc, o) => ({ ...acc, [categoriaOrden(o)]: (acc[categoriaOrden(o)] || 0) + 1 }), {}), [todas]);
   // Una promotora sin reconexiones ve solo instalaciones, sin selector; ventas lo tiene siempre (por las LOS).
   const conSelector = verTodasInstalaciones || Boolean(cuantasPorCategoria.RECONEXION);
@@ -291,6 +300,9 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
                   <Boton variante="secundario" tamano="normal" type="button" aria-expanded={verResumen} onClick={() => setVerResumen((v) => !v)}>
                     Resumen por promotor <ChevronDown className={`w-3.5 h-3.5 transition-transform ${verResumen ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </Boton>
+                  <Boton variante="secundario" tamano="normal" type="button" aria-expanded={verPorPlan} onClick={() => setVerPorPlan((v) => !v)}>
+                    Instaladas por plan <ChevronDown className={`w-3.5 h-3.5 transition-transform ${verPorPlan ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </Boton>
                   <BotonExportar
                     onClick={exportar}
                     disabled={visibles.length === 0}
@@ -300,6 +312,15 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
                 </div>
               )}
               <Colapsable>{verTodasInstalaciones && verResumen && <ResumenPromotores filas={filasPromotor} vista={vista} elegida={promotorActivo} onElegir={elegirPromotor} />}</Colapsable>
+              <Colapsable>{porPlan && (
+                <TablaPorPlan
+                  conteo={porPlan}
+                  tipo={tipoPorPlan}
+                  onTipo={setTipoPorPlan}
+                  titulo={`Instaladas por plan · ${nombreMes(mes)}`}
+                  nota={hayMasCerradas ? <p className="text-etiqueta text-muted-foreground">Faltan cerradas por cargar: el conteo es de lo cargado.</p> : null}
+                />
+              )}</Colapsable>
             </div>
           )}</Colapsable>
 

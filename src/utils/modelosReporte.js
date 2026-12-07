@@ -495,3 +495,20 @@ export function documentoPagosDetallados(ctx) {
   );
   return { ...encabezado('Pagos detallados', rango, tecnico, ctx, bloques), pie: '', nombreArchivo: tecnico ? `Pagos detallados ${tecnico}` : 'Pagos detallados' };
 }
+
+// Finanzas: el pago a promotores del periodo. Solo cálculo (no se registra ningún pago): las instaladas de cada promotor por plan y lo que suman
+// con los precios de "Pago a promotores" del Tabulador, en dólares y en bolívares a la tasa BCV elegida.
+export function documentoPagoPromotores(ctx) {
+  const { rango, promotores } = ctx;
+  const { conteo, montos, tasa = null, tipoEtiqueta = 'Ambas' } = promotores;
+  const usd = (v) => `${(Number(v) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  const bs = (v) => (tasa > 0 ? `${(Math.round((Number(v) || 0) * tasa * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs` : '-');
+  const columnas = [{ titulo: 'Promotor' }, ...conteo.columnas.map((c) => ({ titulo: c.nombre, derecha: true })), { titulo: 'Total', derecha: true }, { titulo: 'Monto $', derecha: true }, { titulo: 'Monto Bs', derecha: true }];
+  const filas = conteo.filas.map((f) => [f.nombre, ...conteo.columnas.map((c) => String(f.porPlan[c.clave] || 0)), String(f.total), usd(montos.porFila[f.clave]?.usd), bs(montos.porFila[f.clave]?.usd)]);
+  if (filas.length) filas.push(['Total', ...conteo.columnas.map((c) => String(conteo.totales.porPlan[c.clave] || 0)), String(conteo.totales.total), usd(montos.total), bs(montos.total)]);
+  return encabezado('Pago a promotores', rango, '', ctx, [
+    { tipo: 'cifras', items: [{ etiqueta: 'Instaladas', valor: String(conteo.totales.total) }, { etiqueta: 'Promotores', valor: String(conteo.filas.length) }, { etiqueta: 'Total a pagar', valor: usd(montos.total) }, { etiqueta: 'Sin precio', valor: String(montos.sinPrecio) }] },
+    { tipo: 'tabla', titulo: `Instaladas por plan (${tipoEtiqueta.toLowerCase()})`, columnas, filas, vacio: 'Ninguna instalada en este periodo.' },
+    { tipo: 'texto', texto: `Cuenta las instalaciones y reconexiones finalizadas en el periodo, por el promotor de cada orden. Los montos salen de "Pago a promotores" en el Tabulador${tasa > 0 ? ', y los bolívares, de la tasa BCV elegida' : ''}. Las ventas de un plan sin precio o sin plan se cuentan pero no suman. Es un cálculo: no registra ningún pago.` },
+  ]);
+}

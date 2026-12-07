@@ -1719,6 +1719,22 @@ await check('Ítems de pagos adicionales: Finanzas y ADMIN los guardan en tarifa
   await assertFails(fin(asTecnico(), 'tarifasPago').doc('adicionales').get());
   await assertFails(fin(asFinanzas(), 'tarifasPago').doc('adicionales').delete());
 });
+// El pago a promotores: un solo documento, "promotores", con el precio por plan de una instalación y de una reconexión
+const preciosPromotoresDe = (extra = {}) => ({ items: [{ planId: 'plan-100', nombre: 'Plan 100 megas', instalacion: 5, reconexion: 2.5 }], por: 'fina', en: 1, ...extra });
+await check('Pago a promotores: Finanzas y ADMIN lo guardan en tarifasPago/promotores a su nombre y leen los planes; nadie más', async () => {
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe()));
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ items: [] })));
+  await assertSucceeds(fin(asAdmin(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ por: 'admin' })));
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').get());
+  await assertSucceeds(fin(asFinanzas(), 'planes').get());
+  const intentos = [{ por: 'otro' }, { en: 'hoy' }, { items: 'x' }, { items: Array.from({ length: 51 }, (_, i) => ({ planId: `p${i}`, nombre: `Plan ${i}`, instalacion: 1 })) }, { extra: 1 }];
+  for (const extra of intentos) await assertFails(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe(extra)));
+  await assertFails(fin(asUsuario(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ por: 'usuario' })));
+  await assertFails(fin(asTecnico(), 'tarifasPago').doc('promotores').get());
+  await assertFails(fin(asFinanzas(), 'tarifasPago').doc('promotores').delete());
+  await assertFails(datos(asCreadora()).collection('tarifasPago').doc('promotores').get());
+  await assertFails(fin(asTecnico(), 'planes').get());
+});
 
 // Descuentos con motivo a los técnicos (Finanzas y ADMIN los crean; siempre con motivo; se restan del próximo pago como un adelanto)
 const descuentoDe = (extra = {}) => ({ tecnico: 'GERARDO MOLERO', monto: 15, aplicado: 0, motivo: 'Equipo perdido', por: 'fina', creadoEn: 6, anulado: false, notificado: true, ...extra });

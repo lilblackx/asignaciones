@@ -22,7 +22,12 @@ import { itemsParaRevisar, paraFinanzas, revisar } from '../utils/revisionPagos'
 import { csvDeDocumento } from '../utils/csvReporte';
 import { descargarCsv } from '../utils/exportarOrdenes';
 import { exportarDocumento, nombreDeArchivo } from '../utils/exportarDocumento';
-import { documentoPagosClientes, documentoPagosDetallados, documentoPagosTecnicos, documentoResumenPagos } from '../utils/modelosReporte';
+import { documentoPagoPromotores, documentoPagosClientes, documentoPagosDetallados, documentoPagosTecnicos, documentoResumenPagos } from '../utils/modelosReporte';
+import { usePlanes } from '../hooks/usePlanes';
+import { usePreciosPromotores } from '../hooks/usePreciosPromotores';
+import { PRECIOS_PROMOTORES_VACIOS, TIPOS_CONTEO, finalizadasEnRango, instaladasPorPlan, montosPromotores } from '../utils/ventasPorPlan';
+import TablaPorPlan from './TablaPorPlan';
+import TabuladorPromotores from './finanzas/TabuladorPromotores';
 import Toast from './Toast';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
@@ -52,6 +57,7 @@ const SIN_LEER = { desde: '', hasta: '' };
 
 const SECCIONES = [
   { id: 'PAGOS', nombre: 'Técnicos', corto: 'Técnicos', documento: documentoPagosTecnicos, archivo: 'pago-a-tecnicos' },
+  { id: 'PROMOTORES', nombre: 'Promotores', corto: 'Promotores', documento: documentoPagoPromotores, archivo: 'pago-a-promotores' },
   { id: 'CLIENTES', nombre: 'Pagos de clientes', corto: 'Clientes', documento: documentoPagosClientes, archivo: 'pagos-de-clientes' },
   { id: 'PRECIOS', nombre: 'Tabulador de precios', corto: 'Precios' },
   { id: 'REPORTE', nombre: 'Reporte de pagos', corto: 'Reporte', documento: documentoResumenPagos, archivo: 'resumen-de-pagos' },
@@ -93,7 +99,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // El rango con que se arman las órdenes: con "Por pagar", del día más antiguo de lo aprobado sin pagar a hoy; en los demás periodos, el elegido.
   const rangoItems = useMemo(() => (soloPendientes ? { desde: finanzas.desdePendientes || hoy, hasta: hoy } : rango), [soloPendientes, finanzas.desdePendientes, hoy, rango]);
   // Para armar esas órdenes hacen falta sus cierres: en Técnicos, con cualquier periodo, se cargan los anteriores hasta cubrir su primer día.
-  useCargarHastaCubrir({ activo: seccion === 'PAGOS', reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
+  useCargarHastaCubrir({ activo: seccion === 'PAGOS' || seccion === 'PROMOTORES', reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
   // Lo que pagaron los clientes por instalaciones y cambios de equipo (lo registra el técnico); solo se lee cuando se abre esa sección.
   const avisosOrdenPagada = useAvisosOrdenPagada({ firebaseUser, usuario: currentUser, setToastMsg });
   const pagosClientes = usePagosFinanzas(firebaseUser, seccion === 'CLIENTES' ? rango : SIN_LEER);
@@ -108,6 +114,17 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // Lo que se agrega al texto de los bolívares al pagar: de qué día es la tasa, solo si no es la de hoy.
   const etiquetaTasa = tasaElegida && !tasaElegida.esHoy ? `tasa del ${etiquetaDia(tasaElegida.dia)}` : '';
   const ordenes = useMemo(() => todasLasOrdenes(tickets, reports), [tickets, reports]);
+  // Pago a promotores: los planes y sus precios se leen solo con el Tabulador o la pestaña Promotores abiertos. La pestaña solo calcula (no registra pagos):
+  // las instalaciones y reconexiones finalizadas en el periodo, por promotor y por plan, y lo que suman con los precios.
+  const conPromotores = seccion === 'PROMOTORES' || seccion === 'PRECIOS';
+  const catalogoPlanes = usePlanes(firebaseUser, conPromotores, currentUser);
+  const preciosPromotores = usePreciosPromotores(firebaseUser, conPromotores, currentUser, setToastMsg);
+  const [tipoPromotores, setTipoPromotores] = useState('AMBAS');
+  const conteoPromotores = useMemo(
+    () => (seccion === 'PROMOTORES' ? instaladasPorPlan(finalizadasEnRango(ordenes, rango), { tipo: tipoPromotores, planes: catalogoPlanes.planes }) : null),
+    [seccion, ordenes, rango, tipoPromotores, catalogoPlanes.planes],
+  );
+  const montosDePromotores = useMemo(() => (conteoPromotores ? montosPromotores(conteoPromotores, preciosPromotores.precios || PRECIOS_PROMOTORES_VACIOS) : null), [conteoPromotores, preciosPromotores.precios]);
   const nombresTecnicos = useMemo(() => technicians.map((t) => t.name).filter(Boolean).sort(), [technicians]);
   // El aviso para cargar cierres solo sale si todavía faltan los de las fechas elegidas.
   const historial = { hasMoreReports: faltanCierres(reports, hayMasReportes, rangoItems.desde), isLoadingReports: cargandoReportes, onLoadMoreReports: cargarReportesAnteriores };
@@ -177,7 +194,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
         const ordenesDeLosPagos = await finanzas.leerOrdenesDePagos(vigentes, finanzas.pagadas);
         detalle = detalleDePagos({ pagos: vigentes, ordenesPagadas: ordenesDeLosPagos, nombreDe: (id) => clientePorClave.get(id) || '', adelantos: finanzas.adelantos, ajustes: finanzas.ajustes, descuentos: finanzas.descuentos, adicionales: finanzas.adicionales, tasa });
       }
-      const contexto = { rango, tecnico, ahora: Date.now(), generadoPor: currentUser, pagosClientes: pagosClientes.pagos, cobrosClientes: cobrosClientes.cobros, pagosFinanzas: { filas: filasPagos, pagos: finanzas.pagos, pagadasPorTecnico, tasa, adelantos: adelantosVisibles, descuentos: descuentosVisibles, detalle } };
+      const contexto = { rango, tecnico, ahora: Date.now(), generadoPor: currentUser, pagosClientes: pagosClientes.pagos, cobrosClientes: cobrosClientes.cobros, promotores: { conteo: conteoPromotores, montos: montosDePromotores, tasa, tipoEtiqueta: TIPOS_CONTEO.find((t) => t.id === tipoPromotores)?.etiqueta }, pagosFinanzas: { filas: filasPagos, pagos: finanzas.pagos, pagadasPorTecnico, tasa, adelantos: adelantosVisibles, descuentos: descuentosVisibles, detalle } };
       const documento = (detallado ? documentoPagosDetallados : actual.documento)(contexto);
       if (formato === 'csv') descargarCsv(csvDeDocumento(documento), `${detallado ? nombreDeArchivo(documento, rango) : `${actual.archivo}_${rango.desde}_${rango.hasta}`}.csv`);
       else await exportarDocumento(documento, formato, rango);
@@ -241,6 +258,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   periodo={periodo}
                   onPeriodo={setPeriodo}
                   conPorPagar={seccion === 'PAGOS'}
+                  sinTecnico={seccion === 'PROMOTORES'}
                   personalizado={personalizado}
                   onPersonalizado={setPersonalizado}
                   hoy={hoy}
@@ -297,11 +315,32 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   onAnularAdicional={finanzas.anularAdicional}
                 />
               )}
+              {seccion === 'PROMOTORES' && (
+                !catalogoPlanes.cargado || !preciosPromotores.cargado ? <Cargando /> : (
+                  <TablaPorPlan
+                    conteo={conteoPromotores}
+                    tipo={tipoPromotores}
+                    onTipo={setTipoPromotores}
+                    montos={montosDePromotores}
+                    tasa={tasa}
+                    titulo="Pago a promotores"
+                    nota={(
+                      <>
+                        <p className="text-xs text-muted-foreground">Instalaciones y reconexiones finalizadas en el periodo, por promotor y por plan, con los precios de "Pago a promotores" del Tabulador. Es un cálculo: no registra pagos.</p>
+                        {historial.hasMoreReports && <Aviso nivel="atencion" compact>Faltan cierres anteriores por cargar: el conteo todavía no cubre todo el periodo.</Aviso>}
+                        {montosDePromotores.sinPrecio > 0 && <Aviso nivel="atencion" compact>{montosDePromotores.sinPrecio === 1 ? '1 instalada no suma' : `${montosDePromotores.sinPrecio} instaladas no suman`}: su plan no tiene precio en "Pago a promotores" o no tiene plan.</Aviso>}
+                        {(catalogoPlanes.error || preciosPromotores.error) && <Aviso nivel="error" compact>No se pudieron leer los planes o sus precios. Recarga la página.</Aviso>}
+                      </>
+                    )}
+                  />
+                )
+              )}
               {seccion === 'CLIENTES' && <PagosClientes cobros={cobrosClientes} pagos={pagosClientes} rango={rango} tecnico={tecnico} />}
               {seccion === 'PRECIOS' && (
                 <fieldset disabled={soloLectura} className="min-w-0 grid gap-10 xl:grid-cols-2 xl:gap-8 xl:items-start">
                   <TabuladorPrecios tasa={tasa} tarifas={finanzas.tarifas} tarifasCargadas={finanzas.tarifasCargadas} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarTarifas} />
                   <TabuladorAdicionales tasa={tasa} items={finanzas.itemsPagoAdicional} cargado={finanzas.catalogoCargado} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarItemsAdicionales} />
+                  <TabuladorPromotores planes={catalogoPlanes.planes} planesCargados={catalogoPlanes.cargado} precios={preciosPromotores.precios} ocupado={preciosPromotores.ocupado} onGuardar={preciosPromotores.guardar} />
                 </fieldset>
               )}
               {seccion === 'REPORTE' && <ResumenPagado resumen={pagado} rango={rango} ordenesPagadas={yaPagadas} tarifas={finanzas.tarifas} tasa={tasa} />}
