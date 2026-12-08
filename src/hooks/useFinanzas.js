@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { collection, doc, documentId, limit, orderBy, query, where } from 'firebase/firestore';
 import { onSnapshot, getDocs, getDoc, setDoc, updateDoc, writeBatch } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
-import { armarAnulacionDeOrden, armarPago, avisoDeAdelanto, avisoDeAdicional, avisoDeAnulacion, avisoDeAnulacionDeOrden, avisoDeDescuento, avisoDePago, tarifasCompletas } from '../utils/finanzas';
+import { FECHA_CORTE, armarAnulacionDeOrden, armarPago, avisoDeAdelanto, avisoDeAdicional, avisoDeAnulacion, avisoDeAnulacionDeOrden, avisoDeDescuento, avisoDePago, tarifasCompletas } from '../utils/finanzas';
 import { armarAdicional, itemsAdicionales } from '../utils/adicionales';
 import { pagosIncompletos } from '../utils/detallePagos';
 import { armarAdelanto } from '../utils/adelantos';
@@ -11,6 +11,7 @@ import { diaDe } from '../utils/totalesMes';
 import { sendPush } from '../lib/notify';
 import { esperarConLimite } from '../utils/tiempoLimite';
 import { useVentanaLectura } from './useVentanaLectura';
+import { aprobadasFueraDelPeriodo } from '../utils/revisionPagos';
 import { legible } from '../utils/nombreTecnico';
 
 const datos = (nombre) => collection(db, 'artifacts', appId, 'public', 'data', nombre);
@@ -84,13 +85,14 @@ export function useFinanzas({ firebaseUser, rango, usuario, setToastMsg, soloPen
   const registrosDelPeriodo = useMemo(() => registros.filter((d) => d.fecha >= desde && d.fecha <= hasta), [registros, desde, hasta]);
 
   // "Por pagar": solo las aprobadas sin pagar (pendientePago), de cualquier fecha. Se guardan aparte de lo del periodo para no mezclar un modo con otro al cambiar.
+  // Se leen también con los demás periodos (son pocas) para avisar de las aprobadas de días anteriores que un pago por periodo dejaría fuera.
   const [revisionesPendientes, setRevisionesPendientes] = useState([]);
   const [registrosPendientes, setRegistrosPendientes] = useState([]);
   useEffect(() => {
-    if (!firebaseUser || !soloPendientes) return;
+    if (!firebaseUser) return;
     const alFallar = (que) => (e) => { console.error(`No se pudo leer ${que}:`, e); setError(true); };
     return onSnapshot(query(datos('revisionPagos'), where('pendientePago', '==', true)), (s) => setRevisionesPendientes(aLista(s)), alFallar('lo aprobado por pagar'));
-  }, [firebaseUser, soloPendientes]);
+  }, [firebaseUser]);
   // Las filas de VN y TA de esas aprobadas (su revisión se llama `vnta_<id de la fila>`): se piden por id, de 30 en 30, cuando cambia cuáles son. Las demás filas no hacen falta.
   const idsFilasVnTa = useMemo(() => revisionesPendientes.filter((r) => r.id.startsWith('vnta_')).map((r) => r.id.slice(5)).sort().join(','), [revisionesPendientes]);
   useEffect(() => {
@@ -104,6 +106,8 @@ export function useFinanzas({ firebaseUser, rango, usuario, setToastMsg, soloPen
       .catch((e) => { console.error('No se pudo leer el registro de VN y TA:', e); if (vigente) setError(true); });
     return () => { vigente = false; };
   }, [firebaseUser, soloPendientes, idsFilasVnTa]);
+  // Con un periodo elegido: las aprobadas sin pagar de días anteriores a ese periodo (no entran en sus pagos). Con "Por pagar" no hay ninguna fuera.
+  const fueraDelPeriodo = useMemo(() => (soloPendientes ? [] : aprobadasFueraDelPeriodo(revisionesPendientes, rango, { corte: FECHA_CORTE })), [soloPendientes, revisionesPendientes, rango]);
   const desdePendientes = useMemo(() => (soloPendientes ? revisionesPendientes.map((r) => r.dia).filter(Boolean).sort()[0] || '' : ''), [soloPendientes, revisionesPendientes]);
   const pagadasVisibles = useMemo(() => (soloPendientes ? [] : pagadasDelPeriodo), [soloPendientes, pagadasDelPeriodo]);
   const registrosVisibles = soloPendientes ? registrosPendientes : registrosDelPeriodo;
@@ -336,5 +340,5 @@ export function useFinanzas({ firebaseUser, rango, usuario, setToastMsg, soloPen
     return guardado;
   };
 
-  return { anularOrdenDelPago, leerOrdenesDePagos, tarifas, tarifasCargadas: tarifasGuardadas !== null, pagadas: pagadasVisibles, desdePendientes, registros: registrosVisibles, tiposMudanza, adelantos, ajustes, descuentos, adicionales, itemsPagoAdicional, catalogoCargado: catalogoAdicionales !== null, revisiones, idsPagadas, pagos, error, ocupado, guardarTarifas, pagar, anular, guardarTipoMudanza, registrarAdelanto, anularAdelanto, registrarDescuento, anularDescuento, guardarItemsAdicionales, registrarAdicional, anularAdicional };
+  return { anularOrdenDelPago, leerOrdenesDePagos, tarifas, tarifasCargadas: tarifasGuardadas !== null, pagadas: pagadasVisibles, desdePendientes, fueraDelPeriodo, registros: registrosVisibles, tiposMudanza, adelantos, ajustes, descuentos, adicionales, itemsPagoAdicional, catalogoCargado: catalogoAdicionales !== null, revisiones, idsPagadas, pagos, error, ocupado, guardarTarifas, pagar, anular, guardarTipoMudanza, registrarAdelanto, anularAdelanto, registrarDescuento, anularDescuento, guardarItemsAdicionales, registrarAdicional, anularAdicional };
 }

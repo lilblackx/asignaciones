@@ -5,7 +5,7 @@ import { ensancharRango, rangoDe } from '../src/utils/periodoReporte.js';
 import { planDeLectura } from '../src/utils/ventanaLectura.js';
 import { idsPagadas, marcadorDeInicio, marcadorDeLectura, mensajeDePagadas, pagadasCoinciden } from '../src/utils/pagadasRevision.js';
 import {
-  aprobarPendientes, armarRevision, filtrarPorBusqueda, firmaDeItem, marcasDeRevision, itemsParaRevisar, motivoNoAprobable, motivoSinPago, paraFinanzas, parseMotivoRevision, resumenRevision, revisar, textoEscaladaRevision,
+  aprobadasFueraDelPeriodo, aprobarPendientes, armarRevision, quedaPorPagar, filtrarPorBusqueda, firmaDeItem, marcasDeRevision, itemsParaRevisar, motivoNoAprobable, motivoSinPago, paraFinanzas, parseMotivoRevision, resumenRevision, revisar, textoEscaladaRevision,
 } from '../src/utils/revisionPagos.js';
 
 let failures = 0;
@@ -264,6 +264,22 @@ const loteNov = aprobarPendientes(itemsNov, { por: 'admin', ahora: 6 });
 check('aprobar de golpe deja fuera las que esperan el pago y dice por qué', [loteNov.documentos.map((d) => d.datos.codigo).sort(), loteNov.omitidas.filter((o) => o.sinPago).map((o) => o.item.orden.codigo).sort()], [['AV2', 'AV3', 'IN2', 'IO1'].filter((c) => loteNov.documentos.some((d) => d.datos.codigo === c)).sort(), ['AV1', 'IN1']]);
 const aprobadaSinPago = { ...deNov('IN1'), estadoRevision: 'APROBADA', concepto: 'INSTALACION' };
 check('lo que ya estaba aprobado sigue llegando a Finanzas aunque la orden no traiga el pago (la barrera es solo para aprobar)', paraFinanzas([aprobadaSinPago]).length, 1);
+
+// --- Garantías con descuento y aprobadas fuera del periodo de Finanzas ---
+check('la marca de pendiente de pago: aprobada, sin pago y sin descuento de garantía', [quedaPorPagar('APROBADA', 0, ''), quedaPorPagar('APROBADA', undefined, ''), quedaPorPagar('APROBADA', 5, ''), quedaPorPagar('APROBADA', 0, 'p1'), quedaPorPagar('RETENIDA', 0, '')], [true, true, false, false, false]);
+check('el script de marcas le quita la marca a una garantía con descuento', marcasDeRevision([{ id: 'g', estado: 'APROBADA', pendientePago: true, descuento: 5 }], []).actualizar, [{ id: 'g', datos: { pendientePago: false, pagoId: '' } }]);
+const pendientesFinanzas = [
+  { id: 'a', codigo: 'IN111', estado: 'APROBADA', pendientePago: true, tecnico: 'EDGAR', tecnicoCorregido: '', dia: '2026-11-30' },
+  { id: 'b', codigo: 'VN17', estado: 'APROBADA', pendientePago: true, tecnico: 'JOSE', tecnicoCorregido: '', dia: '2026-11-17' },
+  { id: 'c', codigo: 'AN400', estado: 'APROBADA', pendientePago: true, tecnico: 'EDGAR', tecnicoCorregido: '', dia: '2026-12-02' }, // dentro del periodo
+  { id: 'd', codigo: 'AN146', estado: 'APROBADA', pendientePago: true, tecnico: 'ABRAHAM', tecnicoCorregido: '', dia: '2026-11-11', descuento: 5 }, // garantía con descuento: no es deuda
+  { id: 'e', codigo: 'AN1', estado: 'APROBADA', pendientePago: true, tecnico: 'REINEL', tecnicoCorregido: 'EDGAR', dia: '2026-11-29' }, // corregida a EDGAR
+  { id: 'f', codigo: 'AO1', estado: 'APROBADA', pendientePago: true, tecnico: 'JOSE', tecnicoCorregido: '', dia: '2026-10-20' }, // antes del corte
+];
+const semana = { desde: '2026-12-01', hasta: '2026-12-07' };
+check('aprobadas sin pagar de días anteriores al periodo, de la más vieja a la más nueva, con el técnico corregido y sin garantías con descuento ni lo de antes del corte', aprobadasFueraDelPeriodo(pendientesFinanzas, semana, { corte: '2026-10-26' }).map((r) => [r.codigo, r.tecnico, r.dia]), [['VN17', 'JOSE', '2026-11-17'], ['AN1', 'EDGAR', '2026-11-29'], ['IN111', 'EDGAR', '2026-11-30']]);
+check('solo las del técnico elegido (sin importar mayúsculas)', aprobadasFueraDelPeriodo(pendientesFinanzas, semana, { tecnico: 'edgar' }).map((r) => r.codigo), ['AN1', 'IN111']);
+check('con un periodo que las cubre no hay ninguna fuera', aprobadasFueraDelPeriodo(pendientesFinanzas, { desde: '2026-11-01', hasta: '2026-12-07' }, { corte: '2026-10-26' }), []);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron.');

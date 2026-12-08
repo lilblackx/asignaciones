@@ -929,7 +929,7 @@ service cloud.firestore {
     // puede corregir su técnico o su concepto de pago. Finanzas solo ve las aprobadas. Solo escribe el ADMIN, siempre a su nombre (por); retener y excluir exigen motivo; el
     // administrador puede borrar el documento para volver a empezar (salvo una orden ya pagada). Lo leen ADMIN y FINANZAS.
     // `pendientePago` es true mientras la orden está APROBADA y sin pagar: así Finanzas pide solo lo que falta por pagar, de cualquier fecha, en una consulta. `pagoId` es el pago que la pagó. El ADMIN
-    // los deja coherentes con el estado al revisar (y no puede tocar el pago de una orden ya pagada); al pagar y al anular un pago los cambia Finanzas en el mismo lote que crea o anula el pago.
+    // los deja coherentes con el estado al revisar (una garantía con descuento no queda pendiente: no se paga como orden, se paga su bono) (y no puede tocar el pago de una orden ya pagada); al pagar y al anular un pago los cambia Finanzas en el mismo lote que crea o anula el pago.
     match /artifacts/{appId}/public/data/revisionPagos/{docId} {
       function pagoDeRevision(appId, pagoId) {
         return /databases/$(database)/documents/artifacts/$(appId)/public/data/pagosTecnicos/$(pagoId);
@@ -985,10 +985,10 @@ service cloud.firestore {
       allow get: if infraVeHistorial(appId);
       allow create: if isAdminUser(appId) && revisionValida()
         && request.resource.data.get('pagoId', '') == ''
-        && request.resource.data.pendientePago == (request.resource.data.estado == 'APROBADA');
+        && request.resource.data.pendientePago == (request.resource.data.estado == 'APROBADA' && request.resource.data.get('descuento', 0) == 0);
       allow update: if (isAdminUser(appId) && revisionValida()
           && (resource.data.get('pagoId', '') == ''
-            ? (request.resource.data.get('pagoId', '') == '' && request.resource.data.pendientePago == (request.resource.data.estado == 'APROBADA'))
+            ? (request.resource.data.get('pagoId', '') == '' && request.resource.data.pendientePago == (request.resource.data.estado == 'APROBADA' && request.resource.data.get('descuento', 0) == 0))
             : (request.resource.data.get('pagoId', '') == resource.data.pagoId && request.resource.data.pendientePago == false)))
         || (llevaFinanzas(appId) && marcaDePago(appId));
       allow delete: if isAdminUser(appId) && resource.data.get('pagoId', '') == '';

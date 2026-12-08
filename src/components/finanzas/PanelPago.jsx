@@ -9,6 +9,7 @@ import NumeroPulso from '../NumeroPulso';
 import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import CampoBanco from './CampoBanco';
+import AvisoFueraDelPeriodo from './AvisoFueraDelPeriodo';
 import { CAMPO, CAMPO_FECHA, CHIP, ESTADO, ETIQUETA, SELECTOR, TEXTO_SUAVE } from './estilos';
 import CampoFecha from '../CampoFecha';
 import CampoHora from '../CampoHora';
@@ -21,7 +22,8 @@ import Boton from '../Boton';
 // El segundo paso de pagar: los datos del pago (moneda, forma, banco, referencia, fecha y hora, nota y si se le avisa al técnico). Va en la misma pantalla que el detalle (no es una
 // ventana), con el total pendiente siempre a la vista. Solo "Confirmar pago" guarda. `onConfirmar({ datosPago, notificar, nota })` devuelve true si se guardó.
 // `etiquetaTasa`: de qué día es la tasa cuando no es la de hoy ("tasa del lun 09/11"); se dice junto a los bolívares para que se vea con cuál se paga.
-export default function PanelPago({ fila, rango, etiqueta, tasa, etiquetaTasa = '', ocupado, onConfirmar, onVolver }) {
+// `fueraDelPeriodo`: las órdenes aprobadas de este técnico de días anteriores al periodo, que este pago no incluye (se avisa, con "Ver Por pagar" → `onVerPorPagar`).
+export default function PanelPago({ fila, fueraDelPeriodo = [], onVerPorPagar, rango, etiqueta, tasa, etiquetaTasa = '', ocupado, onConfirmar, onVolver }) {
   const [form, setForm] = useState(() => ({ moneda: tasa > 0 ? MONEDA_BS : MONEDA_USD, forma: '', banco: '', referencia: '', nota: '', ...fechaHoraDeMarca(Date.now()) }));
   const [hoy] = useState(() => fechaHoraDeMarca(Date.now()).fecha);
   const [notificar, setNotificar] = useState(true);
@@ -51,6 +53,8 @@ export default function PanelPago({ fila, rango, etiqueta, tasa, etiquetaTasa = 
         </div>
         <p className={`${TEXTO_SUAVE} mt-1`}>{[etiqueta || etiquetaRango(rango), fila.pendientes.length > 0 && textoOrdenes(fila.pendientes.length), fila.bonosGarantia > 0 && `garantías ${dolares(fila.bonosGarantia)}`, fila.adicionales > 0 && `adicionales ${dolares(fila.adicionales)}`, descuento > 0 && `descuentos ${dolares(descuento)}`].filter(Boolean).join(' · ')}</p>
       </div>
+
+      <AvisoFueraDelPeriodo ordenes={fueraDelPeriodo} tecnico={fila.tecnico} onVerPorPagar={onVerPorPagar} />
 
       <div className="border-y border-input py-4">
         <p className={ETIQUETA}>Total pendiente por pagar</p>

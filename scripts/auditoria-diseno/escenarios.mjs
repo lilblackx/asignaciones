@@ -282,6 +282,11 @@ export default [
     { id: 'adelanto', preparar: (n) => clicTexto(n, 'adelanto'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'adicional', preparar: (n) => clicTexto(n, 'pago adicional'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
   ] },
+  // El aviso de las aprobadas de días anteriores que un pago por periodo deja fuera (con scripts/seed-finanzas-emulator.mjs: con "Hoy", las de los 6 días anteriores quedan fuera), arriba y al pagar.
+  { id: 'finanzas-fuera-del-periodo', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
+    { id: 'hoy', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); return clicTexto(n, 'hoy'); }, espera: 2000 },
+    { id: 'pagar', preparar: async (n) => { await n.clic('gerardo molero'); await n.dormir(1200); return clicTexto(n, 'pagar'); }, limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
+  ] },
   // Los demás roles en su propia vista: la cabecera de cada uno.
   { id: 'almacen', usuario: 'almacen', clave: 'Almacen1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }] },
   { id: 'promotora', usuario: 'promotora', clave: 'Promotora1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'sin-resultados', preparar: async (n) => { await n.escribir('input[type="search"]', 'zzzzzz'); await n.dormir(800); return true; }, espera: 800 }] },

@@ -75,6 +75,7 @@ check('una garantía aprobada con descuento no se paga como orden: solo el descu
 const sinDesc = armarRevision(itemDe('IO2'), 'PENDIENTE', { por: 'admin', ahora: 10, garantia: { sinDescuento: 'Garantía de la empresa' } });
 const aprobadaSin = armarRevision(itemDe('IO2', [sinDesc]), 'APROBAR', { por: 'admin', ahora: 20 });
 check('una garantía sin descuento se aprueba y se paga como orden normal', [aprobadaSin.error, aprobadaSin.ajustes.length, paraFinanzas(revisar(items, { [aprobadaSin.id]: aprobadaSin.datos })).map((i) => i.orden.codigo)], [undefined, 0, ['IO2']]);
+check('una garantía aprobada con descuento no queda pendiente de pago (Finanzas no la busca ni la cuenta en Por pagar); sin descuento sí', [aprobada.datos.pendientePago, aprobadaSin.datos.pendientePago], [false, true]);
 
 // --- Volver atrás borra los ajustes ---
 const aprobadaVigente = itemDe('IO2', [aprobada]);

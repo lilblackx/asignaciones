@@ -140,6 +140,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // Lo que todavía espera la revisión del administrador (no está aprobado, retenido ni excluido).
   // Con "Por pagar" solo se leen las aprobadas sin pagar: no se sabe cuáles de las demás esperan revisión (están sin leer), así que no se cuentan.
   const esperandoRevision = useMemo(() => (soloPendientes ? 0 : revisados.filter((i) => i.estadoRevision === 'PENDIENTE' && !finanzas.idsPagadas.has(i.clave)).length), [soloPendientes, revisados, finanzas.idsPagadas]);
+  // Las aprobadas sin pagar de días anteriores al periodo elegido (del técnico elegido arriba, o de todos): un pago de este periodo no las incluye.
+  const fueraDelPeriodo = useMemo(() => finanzas.fueraDelPeriodo.filter((r) => !tecnico || r.tecnico.toUpperCase() === tecnico.toUpperCase()), [finanzas.fueraDelPeriodo, tecnico]);
   // Las originales que tienen una garantía de otro técnico por revisar (todavía sin aprobar): su descuento puede llegar después de pagarlas.
   const garantiasPendientes = useMemo(() => new Set(revisados.filter((i) => i.garantiaDe?.id && i.estadoRevision !== 'APROBADA' && i.estadoRevision !== 'EXCLUIDA').map((i) => i.garantiaDe.id)), [revisados]);
   const sinTipo = [];
@@ -283,6 +285,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   items={items}
                   sinTipo={sinTipo}
                   esperandoRevision={esperandoRevision}
+                  fueraDelPeriodo={fueraDelPeriodo}
+                  onVerPorPagar={() => setPeriodo('POR_PAGAR')}
                   avisosOrdenPagada={avisosOrdenPagada.avisos}
                   onResolverAviso={avisosOrdenPagada.resolver}
                   onLeerOrdenesDelPago={(pago) => finanzas.leerOrdenesDePagos([pago], finanzas.pagadas)}
