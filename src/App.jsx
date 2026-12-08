@@ -565,6 +565,22 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     setEditingTicket(null);
   }, 'No se pudieron guardar los cambios.');
 
+  // "Asignar" desde la fila de una orden sin técnico: guarda igual que Editar con solo el técnico cambiado (numera la instalación, deja la línea
+  // en el historial y avisa al técnico) y, en una instalación, también consume el turno. Si le falta algo que Editar exige (la ubicación de una
+  // instalación, el teléfono), el aviso dice qué y se abre Editar con el técnico ya elegido para completarlo.
+  const esOrdenDeInstalacion = (orden) => Boolean(orden?.tipoTrabajo?.toUpperCase().includes('INSTAL'));
+  const handleAsignarTecnico = conAviso(async (ticket, tecnico) => {
+    const guardado = await updateTicket({ ...ticket, tecnico }, ticket);
+    if (guardado === false) {
+      const actual = tickets.find((t) => t.id === ticket.id) || ticket;
+      if (!actual.tecnico) { setEdicionBase(actual); setEditingTicket({ ...actual, tecnico }); }
+      return;
+    }
+    if (esOrdenDeInstalacion(ticket)) avanzarTurno(tecnico);
+  }, 'No se pudo asignar el técnico.');
+  const asignarDesdeLista = canEditTickets && !soloLectura && !isTecnico ? handleAsignarTecnico : undefined;
+  const sugerenciaPara = (orden) => (esOrdenDeInstalacion(orden) ? tecnicoSugerido : null);
+
   // Las otras órdenes del mismo cliente (misma cédula), por si pagó varias con un solo pago ("pagó junto con otra orden").
   const otrasOrdenesDelCliente = (orden) => {
     const cedula = String(orden?.cedula || '').replace(/\D/g, '');
@@ -884,6 +900,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
               onIniciarViaje={handleIniciarViaje}
               onLlegue={handleLlegue}
               onCancelarViaje={handleCancelarViaje}
+              onAsignarTecnico={asignarDesdeLista}
+              technicians={technicians}
+              sugerenciaPara={sugerenciaPara}
             />
 
             <TicketsTable
@@ -917,6 +936,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
               onIniciarViaje={handleIniciarViaje}
               onLlegue={handleLlegue}
               onCancelarViaje={handleCancelarViaje}
+              onAsignarTecnico={asignarDesdeLista}
+              technicians={technicians}
+              sugerenciaPara={sugerenciaPara}
             />
           </div>
 

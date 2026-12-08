@@ -287,6 +287,13 @@ export default [
     { id: 'editar', preparar: async (n) => { await n.irAModulo('Usuarios'); await n.dormir(1200); if (!(await n.clicEtiqueta('^permisos de tecnico1$'))) return false; await n.dormir(500); return n.ev(() => { const b = [...document.querySelectorAll('button')].find((e) => /^correo para los pagos/i.test((e.innerText || '').trim())); if (!b) return false; b.click(); return true; }); }, espera: 1200 },
     { id: 'error', preparar: async (n) => { await n.escribir('input[type="email"]', 'jose@gmail'); await n.dormir(300); return n.clicEtiqueta('^guardar correo de tecnico1$'); }, espera: 800 },
   ] },
+  // "Asignar" en las órdenes sin técnico del panel (con scripts/seed-ventas-emulator.mjs: AS201 es una avería sin técnico e IO102 una instalación sin
+  // ubicación, que abre Editar con el técnico elegido). Asigna de verdad: para repetirlo, vuelve a sembrar.
+  { id: 'asignar-tecnico', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'menu', preparar: async (n) => { await n.esc(); await n.dormir(500); return n.clicEtiqueta('^asignar técnico a la orden as201$'); }, limpiar: (n) => n.esc(), espera: 800 },
+    { id: 'asignada', preparar: async (n) => { if (!(await n.clicEtiqueta('^asignar técnico a la orden as201$'))) return false; await n.dormir(600); return n.clic('reinel bravo', { en: '[role="menu"]' }); }, espera: 2000 },
+    { id: 'sin-ubicacion', preparar: async (n) => { if (!(await n.clicEtiqueta('^asignar técnico a la orden io102$'))) return false; await n.dormir(600); return n.clic('gerardo molero', { en: '[role="menu"]' }); }, limpiar: (n) => n.esc(), espera: 2200 },
+  ] },
   // El aviso de las aprobadas de días anteriores que un pago por periodo deja fuera (con scripts/seed-finanzas-emulator.mjs: con "Hoy", las de los 6 días anteriores quedan fuera), arriba y al pagar.
   { id: 'finanzas-fuera-del-periodo', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'hoy', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); return clicTexto(n, 'hoy'); }, espera: 2000 },

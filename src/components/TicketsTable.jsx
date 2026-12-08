@@ -35,6 +35,7 @@ import { fallaVisible } from '../utils/fallaVisible';
 import { oracion } from '../utils/oracion';
 import EstadoVacio from './EstadoVacio';
 import BotonIcono from './BotonIcono';
+import AsignarTecnico from './AsignarTecnico';
 
 const COLUMNAS = 8;
 // Al bajar por la lista quedan a la vista el título de las columnas y el separador del grupo en que vas (PRIORIDAD ALTA, HOY...).
@@ -74,7 +75,11 @@ export default function TicketsTable({
   cerradasEnBusqueda = 0,
   onIniciarViaje,
   onLlegue,
-  onCancelarViaje
+  onCancelarViaje,
+  // "Asignar" en las órdenes pendientes sin técnico (solo la oficina): `technicians`, la lista; `sugerenciaPara(orden)`, el técnico del turno o null.
+  onAsignarTecnico,
+  technicians = [],
+  sugerenciaPara = () => null
 }) {
   // Una orden que el técnico pre-finaliza sube a su lugar deslizándose (solo en PC).
   const cuerpo = useRef(null);
@@ -213,8 +218,10 @@ export default function TicketsTable({
                 </td>
                 <td className="px-2 py-3 text-center align-middle">
                   <div className="flex flex-col items-center justify-center h-full min-h-[2rem] gap-1">
-                    {ticket.tecnico && (
+                    {ticket.tecnico ? (
                       <NombreTecnico corto nombre={ticket.tecnico} getTecnicoColor={getTecnicoColor} />
+                    ) : onAsignarTecnico && ticket.estado === 'PENDIENTE' && !archivada && (
+                      <AsignarTecnico ticket={ticket} technicians={technicians} sugerido={sugerenciaPara(ticket)} onAsignar={onAsignarTecnico} />
                     )}
                     {!isTecnico && <EtiquetaViaje ticket={ticket} ahora={ahora} />}
                   </div>

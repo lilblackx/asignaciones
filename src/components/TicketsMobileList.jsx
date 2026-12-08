@@ -36,6 +36,7 @@ import EstadoVacio from './EstadoVacio';
 import { oracion } from '../utils/oracion';
 import BotonIcono from './BotonIcono';
 import Boton from './Boton';
+import AsignarTecnico from './AsignarTecnico';
 
 export default function TicketsMobileList({
   filteredTickets,
@@ -66,6 +67,10 @@ export default function TicketsMobileList({
   onIniciarViaje,
   onLlegue,
   onCancelarViaje,
+  // "Asignar" en las órdenes pendientes sin técnico (solo la oficina): `technicians`, la lista; `sugerenciaPara(orden)`, el técnico del turno o null.
+  onAsignarTecnico,
+  technicians = [],
+  sugerenciaPara = () => null,
   // La lista es la del celular y se oculta en PC (ahí va la tabla). "Ver como técnico" la muestra en cualquier ancho.
   siempreVisible = false
 }) {
@@ -217,7 +222,9 @@ export default function TicketsMobileList({
               <div className="flex flex-col items-start gap-1">
                 {ticket.tecnico
                   ? <NombreTecnico nombre={ticket.tecnico} getTecnicoColor={getTecnicoColor} className="text-sm" />
-                  : <span className="text-sm font-bold text-muted-foreground">Sin técnico</span>}
+                  : onAsignarTecnico && ticket.estado === 'PENDIENTE' && !archivada
+                    ? <AsignarTecnico grande ticket={ticket} technicians={technicians} sugerido={sugerenciaPara(ticket)} onAsignar={onAsignarTecnico} />
+                    : <span className="text-sm font-bold text-muted-foreground">Sin técnico</span>}
                 <EtiquetaViaje ticket={ticket} ahora={ahora} />
               </div>
               {ticket.creado && (
