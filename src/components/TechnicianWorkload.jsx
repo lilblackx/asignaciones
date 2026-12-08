@@ -57,7 +57,7 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
   const pendientes = counts.reduce((a, t) => a + t.count, 0);
   // En celular, con el desplegable, los estados van dentro de él (una fila con su número y "Ver"); en PC siguen siendo las píldoras de arriba.
   const estadosLista = [
-    { clave: 'SIN_TECNICO', cantidad: sinTecnico, etiqueta: 'Sin técnico', Icono: UserX, tono: 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40', abrir: () => onOpenSinTecnico?.() },
+    { clave: 'SIN_TECNICO', cantidad: sinTecnico, etiqueta: 'Sin técnico', Icono: UserX, tono: 'bg-card text-foreground border-input', abrir: () => onOpenSinTecnico?.() },
     { clave: 'EN_CAMINO', cantidad: viajes.enCamino, etiqueta: 'En camino', Icono: Car, tono: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/40', abrir: () => onOpenViaje?.('EN_CAMINO') },
     { clave: 'EN_SITIO', cantidad: viajes.enSitio, etiqueta: 'En sitio', Icono: MapPin, tono: 'bg-teal-100 text-teal-800 border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/40', abrir: () => onOpenViaje?.('EN_SITIO') },
     { clave: 'EN_INFRAESTRUCTURA', cantidad: enInfra, etiqueta: 'Infraestructura', Icono: HardHat, tono: 'bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40', abrir: () => onOpenViaje?.('EN_INFRAESTRUCTURA') },
@@ -72,10 +72,11 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
           onClick={onOpenSinTecnico}
           aria-label={`${sinTecnico} ${sinTecnico === 1 ? 'orden pendiente sin técnico' : 'órdenes pendientes sin técnico'}. Ver lista`}
           title="Ver órdenes pendientes sin técnico"
-          className={`${PILDORA_ESTADO} bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40 dark:hover:bg-amber-500/25`}
+          className={`${PILDORA_ESTADO} bg-card text-foreground border-input hover:bg-secondary`}
         >
+          <UserX className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
           Sin técnico
-          <span className={CONTADOR_ESTADO}><NumeroPulso valor={sinTecnico} /></span>
+          <span className="rounded-full bg-secondary px-2 py-0.5 text-etiqueta font-black leading-none"><NumeroPulso valor={sinTecnico} /></span>
         </button>
       )}
       {[
