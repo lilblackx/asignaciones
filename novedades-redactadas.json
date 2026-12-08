@@ -33,5 +33,8 @@
   "4962b66": { "modulo": "Revisión de órdenes", "titulo": "Un solo aviso por orden", "detalle": "Lo que le falta a la orden va en un aviso plegado. Al abrirlo se ve cada motivo." },
   "19259c2": { "modulo": "General", "titulo": "Avisos más compactos", "detalle": "El grupo de avisos empieza cerrado y cada aviso ocupa una línea." },
   "56f4e76": { "modulo": "General", "titulo": "Los cierres anteriores se cargan solos", "detalle": "Ya no hace falta tocar «Cargar cierres anteriores» en Finanzas, Revisión, Reportes, Historial y Almacén." },
-  "973b613": { "modulo": "Usuarios", "titulo": "Rol Admin solo lectura", "detalle": "Ve todo lo del administrador, pero no puede cambiar datos, exportar ni copiar. Se crea desde Usuarios." }
+  "973b613": { "modulo": "Usuarios", "titulo": "Rol Admin solo lectura", "detalle": "Ve todo lo del administrador, pero no puede cambiar datos, exportar ni copiar. Se crea desde Usuarios." },
+  "93cc3bf": [],
+  "abdc2dc": { "modulo": "Órdenes", "titulo": "Asignar técnico desde la lista", "detalle": "En las órdenes sin técnico, el botón Asignar elige el técnico sin abrir Editar." },
+  "721774c": { "modulo": "Órdenes", "titulo": "Sin técnico más discreto", "detalle": "La píldora va en gris, como la de los técnicos." }
 }
