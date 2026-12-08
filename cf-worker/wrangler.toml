@@ -42,9 +42,9 @@ TELECOM_APP_ID = "app-telecom"
 TELECOM_API_KEY = "AIzaSyBRp5R1ifn27umc6Usvxjovi5XPDZYTT0A"
 
 # Correo del pago al técnico (src/correoPago.js, por Resend): quién lo envía, con un dominio verificado en Resend. Vacío = envío apagado.
-# Ejemplo: "Network Speed - Pagos <pagos@networkspeedfibra.com>". CORREO_RESPONDER_A (opcional): a dónde llegan las respuestas del técnico.
-CORREO_REMITENTE = ""
-CORREO_RESPONDER_A = ""
+# Ejemplo: "Network Speed - Pagos <notificaciones@networkspeed.com.ve>". CORREO_RESPONDER_A (opcional): a dónde llegan las respuestas del técnico.
+CORREO_REMITENTE = "Network Speed - Pagos <notificaciones@networkspeed.com.ve>"
+CORREO_RESPONDER_A = "notificaciones@networkspeed.com.ve"
 
 # Secretos reales, NO van acá: se cargan con
 #   wrangler secret put RESEND_API_KEY       (llave de Resend para el correo del pago; sin ella el envío está apagado)
