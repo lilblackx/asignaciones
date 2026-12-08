@@ -184,7 +184,8 @@ export function useFinanzas({ firebaseUser, rango, usuario, setToastMsg, soloPen
 
   // Un pago, sus órdenes, las filas de VN y TA que entran y lo que se descuenta de cada adelanto, todo en un solo lote: si alguna orden ya la pagó otra persona
   // mientras tanto, no se guarda nada. `datosPago`: moneda, forma, referencia y fecha y hora del pago (parseDatosPago); `notificar`: avisarle al técnico.
-  const pagar = async (fila, rangoPago, { nota = '', tasa = null, datosPago = null, notificar = false } = {}) => {
+  // `alGuardar({ pago, ordenes })`: se llama con el pago guardado (con su id) y sus órdenes pagadas, para armar el PDF que se le envía por correo.
+  const pagar = async (fila, rangoPago, { nota = '', tasa = null, datosPago = null, notificar = false, alGuardar = null } = {}) => {
     const armado = armarPago(fila, rangoPago, tarifas, { por: usuario, ahora: Date.now(), nota, tasa, datos: datosPago, notificar });
     if (armado.error) { setToastMsg({ type: 'error', text: armado.error }); return false; }
     const guardado = await ejecutar(async () => {
@@ -213,6 +214,7 @@ export function useFinanzas({ firebaseUser, rango, usuario, setToastMsg, soloPen
       await lote.commit();
     }, `Pago registrado: ${legible(fila.tecnico)}.`, 'No se pudo registrar el pago. Alguna orden pudo haberse pagado ya: revisa e intenta de nuevo.');
     if (guardado && notificar) await avisarAlTecnico(fila.tecnico, avisoDePago(armado.pago), 'pagoTecnico');
+    if (guardado && alGuardar) alGuardar({ pago: { id: armado.pagoId, ...armado.pago }, ordenes: armado.ordenes.map(({ id, datos: d }) => ({ id, ...d })) });
     return guardado;
   };
 

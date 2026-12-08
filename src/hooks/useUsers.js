@@ -5,6 +5,7 @@ import { collection, doc } from 'firebase/firestore';
 import { onSnapshot, setDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { db, appId, firebaseConfig, NOTIFY_WORKER_URL } from '../lib/firebase';
 import { usernameToAuthEmail, normalizeUsername } from '../utils/authEmail';
+import { limpiarCorreo } from '../utils/correoTecnico';
 import { parseNombresPromotora } from '../utils/promotora';
 
 const SECONDARY_APP_NAME = 'user-admin-secondary';
@@ -188,6 +189,18 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     setToastMsg({ type: 'success', text: 'Técnico asociado actualizado.' });
   };
 
+  // El correo real del técnico, al que Finanzas le envía el PDF de cada pago (vacío lo quita). Devuelve true si se guardó.
+  const setUserCorreo = async (userId, correo) => {
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { correo: limpiarCorreo(correo) });
+      setToastMsg({ type: 'success', text: limpiarCorreo(correo) ? 'Correo guardado.' : 'Correo quitado.' });
+      return true;
+    } catch {
+      setToastMsg({ type: 'error', text: 'No se pudo guardar el correo.' });
+      return false;
+    }
+  };
+
   const adminResetPassword = async (userId, newPassword) => {
     if (!firebaseUser) return;
     try {
@@ -207,5 +220,5 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     }
   };
 
-  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserTecnicoAsociado, adminResetPassword };
+  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserTecnicoAsociado, setUserCorreo, adminResetPassword };
 }

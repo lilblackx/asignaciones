@@ -20,13 +20,15 @@ import { stripEmojis } from '../../utils/sanitizeInput';
 import Boton from '../Boton';
 
 // El segundo paso de pagar: los datos del pago (moneda, forma, banco, referencia, fecha y hora, nota y si se le avisa al técnico). Va en la misma pantalla que el detalle (no es una
-// ventana), con el total pendiente siempre a la vista. Solo "Confirmar pago" guarda. `onConfirmar({ datosPago, notificar, nota })` devuelve true si se guardó.
+// ventana), con el total pendiente siempre a la vista. Solo "Confirmar pago" guarda. `onConfirmar({ datosPago, notificar, enviarCorreo, nota })` devuelve true si se guardó
+// (`enviarCorreo`: mandarle al técnico el PDF de este pago a su correo).
 // `etiquetaTasa`: de qué día es la tasa cuando no es la de hoy ("tasa del lun 09/11"); se dice junto a los bolívares para que se vea con cuál se paga.
-// `fueraDelPeriodo`: las órdenes aprobadas de este técnico de días anteriores al periodo, que este pago no incluye (se avisa, con "Ver Por pagar" → `onVerPorPagar`).
+// `fueraDelPeriodo`: las órdenes aprobadas de este técnico de días anteriores al periodo, que este pago no incluye (se avisa, con "Ver" → `onVerPorPagar`).
 export default function PanelPago({ fila, fueraDelPeriodo = [], onVerPorPagar, rango, etiqueta, tasa, etiquetaTasa = '', ocupado, onConfirmar, onVolver }) {
   const [form, setForm] = useState(() => ({ moneda: tasa > 0 ? MONEDA_BS : MONEDA_USD, forma: '', banco: '', referencia: '', nota: '', ...fechaHoraDeMarca(Date.now()) }));
   const [hoy] = useState(() => fechaHoraDeMarca(Date.now()).fecha);
   const [notificar, setNotificar] = useState(true);
+  const [enviarCorreo, setEnviarCorreo] = useState(true);
   const [error, setError] = useState(null);
 
   const neto = fila.neto ?? fila.total;
@@ -39,7 +41,7 @@ export default function PanelPago({ fila, fueraDelPeriodo = [], onVerPorPagar, r
     const r = parseDatosPago(form);
     if (r.error) { setError({ texto: r.error, campo: r.campo }); return; }
     if (r.valor.moneda === MONEDA_BS && !(tasa > 0)) { setError({ texto: 'No hay tasa BCV: elige dólares o actualiza la tasa.', campo: 'moneda' }); return; }
-    if (await onConfirmar({ datosPago: r.valor, notificar, nota: form.nota })) onVolver();
+    if (await onConfirmar({ datosPago: r.valor, notificar, enviarCorreo, nota: form.nota })) onVolver();
   };
   const texto = (campo) => (error?.campo === campo ? error.texto : '');
 
@@ -98,7 +100,10 @@ export default function PanelPago({ fila, fueraDelPeriodo = [], onVerPorPagar, r
             <input id="pago-nota" value={form.nota} onChange={(e) => cambiar('nota', stripEmojis(e.target.value))} maxLength={300} autoComplete="off" className={CAMPO} />
           </Campo>
 
-          <Casilla id="pago-notificar" checked={notificar} onChange={(v) => setNotificar(v)}>Notificar al técnico</Casilla>
+          <div className="space-y-3">
+            <Casilla id="pago-notificar" checked={notificar} onChange={(v) => setNotificar(v)}>Notificar al técnico</Casilla>
+            <Casilla id="pago-correo" checked={enviarCorreo} onChange={(v) => setEnviarCorreo(v)} ayuda="Le llega el PDF con el detalle de este pago al correo que el administrador cargó en Usuarios.">Enviar el PDF por correo</Casilla>
+          </div>
         </div>
       </div>
 

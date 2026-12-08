@@ -151,7 +151,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const inactividad = useInactividadTecnicos(firebaseUser, veOficina, currentUser);
   const minutosInactividad = inactividad.cargado && !inactividad.error && inactividad.config.activa ? inactividad.config.minutos : null;
   const { technicians, getTecnicoColor, handleAddTech, handleDeleteTech, toggleTechnicoActivo, vincularTecnicoInventario } = useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, notifications.addNotification, minutosInactividad);
-  const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
+  const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserCorreo, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
   const { tickets, ticketsCargados, cobrosPendientes, mostrarCobro, mostrarCobroInmediato, cerrarCobro, createTicket, verificarCodigoManual, updateTicket, cancelarTicket, asegurarNumero, guardarUbicacion, preFinalizarTicket, cobrosPorRegistrar, registrarPagoDeOrden, registrarPagoPendienteDeOrden, subirDetallesDeLaOrden, consultarCobroRecableado, responderConsultaCobro, aprobarFinalizarTicket, guardarValoresCliente, devolverTicket, finalizarTicket, togglePrioridad, escalarAInfraestructura, resolverInfraestructura, iniciarEnCamino, marcarLlegada, cancelarViaje } = useTickets(firebaseUser, currentUser, setToastMsg, role, tecnicoAsociado, notifications.addNotification, currentUserName);
   // Un aviso de una orden que ya se atendió se quita solo (y el contador baja). Corre también cuando entra un aviso o se cargan los guardados,
   // no solo al cambiar las órdenes; sin cambios no hace nada, así que no hay vuelta.
@@ -1022,6 +1022,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             setUserPuedeCrearVentas={setUserPuedeCrearVentas}
             setUserPuedeVerHistorial={setUserPuedeVerHistorial}
             setUserPuedeAgregarPagos={setUserPuedeAgregarPagos}
+            setUserCorreo={setUserCorreo}
             adminResetPassword={adminResetPassword}
             currentUsername={currentUser}
             technicians={technicians}

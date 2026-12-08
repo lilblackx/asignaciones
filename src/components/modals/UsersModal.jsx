@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Ban, Check, CheckCircle2, KeyRound, Pencil, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, ROLES, etiquetaRol } from '../../constants';
 import { errorNombresPromotora } from '../../utils/promotora';
+import { errorCorreo, MAX_CORREO } from '../../utils/correoTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { getPasswordPolicyError, PASSWORD_POLICY_HINT } from '../../utils/passwordPolicy';
 import { stripEmojis } from '../../utils/sanitizeInput';
@@ -86,7 +87,7 @@ export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConf
   );
 }
 
-export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
+export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserCorreo, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
   const soloLectura = useSoloLectura();
   const [roleEditId, setRoleEditId] = useState(null);
   const [roleDraft, setRoleDraft] = useState('');
@@ -178,6 +179,25 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
   const [resetDraft, setResetDraft] = useState('');
   const [resetError, setResetError] = useState('');
   const [isResetting, setIsResetting] = useState(false);
+  // El correo real del técnico, al que le llega el PDF de cada pago que registra Finanzas.
+  const [correoEditId, setCorreoEditId] = useState(null);
+  const [correoDraft, setCorreoDraft] = useState('');
+  const [correoError, setCorreoError] = useState('');
+
+  const startEditCorreo = (u) => {
+    setCorreoEditId(u.id);
+    setCorreoDraft(u.correo || '');
+    setCorreoError('');
+  };
+
+  const saveCorreo = async (userId) => {
+    const error = errorCorreo(correoDraft);
+    if (error) { setCorreoError(error); return; }
+    setTogglingId(userId);
+    const guardado = await setUserCorreo(userId, correoDraft);
+    setTogglingId(null);
+    if (guardado) setCorreoEditId(null);
+  };
 
   const startResetPassword = (u) => {
     setResettingId(u.id);
@@ -321,7 +341,10 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
       return {
         resumen: u.tecnicoAsociado ? `Técnico: ${u.tecnicoAsociado}` : 'Sin técnico',
         opciones: [],
-        acciones: [{ clave: 'tecnico', etiqueta: 'Técnico asociado', detalle: u.tecnicoAsociado || 'Sin elegir', onClick: () => { setRoleEditId(u.id); setRoleDraft(ROLES.TECNICO); setTechDraft(u.tecnicoAsociado || ''); } }],
+        acciones: [
+          { clave: 'tecnico', etiqueta: 'Técnico asociado', detalle: u.tecnicoAsociado || 'Sin elegir', onClick: () => { setRoleEditId(u.id); setRoleDraft(ROLES.TECNICO); setTechDraft(u.tecnicoAsociado || ''); } },
+          { clave: 'correo', etiqueta: 'Correo para los pagos', detalle: u.correo || 'Sin correo: no le llega el PDF', onClick: () => startEditCorreo(u) },
+        ],
       };
     }
     return { resumen: 'Sin permisos', opciones: [], acciones: [] };
@@ -453,7 +476,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                   </div>
                   </div>
 
-                  {(roleEditId === u.id && (roleDraft === ROLES.PROMOTORA || roleDraft === ROLES.TECNICO)) || resettingId === u.id ? (
+                  {(roleEditId === u.id && (roleDraft === ROLES.PROMOTORA || roleDraft === ROLES.TECNICO)) || resettingId === u.id || correoEditId === u.id ? (
                     <div className="col-span-full space-y-3">
                       {roleEditId === u.id && roleDraft === ROLES.PROMOTORA && (
                     <div className="rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-3 space-y-2.5">
@@ -490,6 +513,29 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                         <Boton variante="secundario" tamano="compacto" type="button" onClick={cancelRoleEdit} aria-label="Cancelar"><X className="w-3.5 h-3.5" /> Cancelar</Boton>
                       </div>
                     </div>
+                  )}
+                  {correoEditId === u.id && (
+                    <Campo id={`correo-${u.id}`} etiqueta="Correo para los pagos" ayuda="Le llega el PDF de cada pago que registra Finanzas. Déjalo vacío para quitarlo." error={correoError || null}>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id={`correo-${u.id}`}
+                          autoFocus
+                          type="email"
+                          inputMode="email"
+                          autoComplete="off"
+                          maxLength={MAX_CORREO}
+                          value={correoDraft}
+                          onChange={(e) => { setCorreoDraft(stripEmojis(e.target.value)); setCorreoError(''); }}
+                          aria-invalid={!!correoError}
+                          aria-describedby={correoError ? `correo-${u.id}-error` : `correo-${u.id}-ayuda`}
+                          onKeyDown={(e) => e.key === 'Enter' && saveCorreo(u.id)}
+                          placeholder="nombre@gmail.com"
+                          className={CAMPO}
+                        />
+                        <BotonIcono icono={Check} etiqueta={`Guardar correo de ${u.username}`} tono="exito" onClick={() => saveCorreo(u.id)} disabled={togglingId === u.id} />
+                        <BotonIcono icono={X} etiqueta="Cancelar" onClick={() => setCorreoEditId(null)} />
+                      </div>
+                    </Campo>
                   )}
                       {resettingId === u.id && (
                       <div className="space-y-1.5">

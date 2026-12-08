@@ -8,6 +8,7 @@ import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
 import { desactivarTecnicosInactivos } from './inactividad.js';
+import { enviarCorreoDePago } from './correoPago.js';
 
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -898,6 +899,9 @@ export default {
     }
     if (pathname === '/inventario/notificar') {
       return reenviarNotificacion(request, env, headers, payload.sub, depsInventario);
+    }
+    if (pathname === '/finanzas/correo-pago') {
+      return enviarCorreoDePago(request, env, headers, payload.sub, depsInventario);
     }
     if (pathname === '/inventario/enviar' || pathname === '/inventario/reintentar' || pathname === '/inventario/reenviar') {
       return manejarInventario(request, env, headers, payload.sub, depsInventario);

@@ -18,6 +18,9 @@ import { rangoDe } from '../utils/periodoReporte';
 import { diaDe } from '../utils/totalesMes';
 import { claveOrden, corteTodaviaNoLlega, textoFechaCorte, pagosDelPeriodo, rangoPagable, rangoPorPagar, ordenesYaPagadas, resumenPagado, resumenPagos, totalesPagados } from '../utils/finanzas';
 import { detalleDePagos } from '../utils/detallePagos';
+import { avisoCorreoDePago } from '../utils/correoTecnico';
+import { legible } from '../utils/nombreTecnico';
+import { enviarPdfDePago } from '../lib/correoPago';
 import { itemsParaRevisar, paraFinanzas, revisar } from '../utils/revisionPagos';
 import { csvDeDocumento } from '../utils/csvReporte';
 import { descargarCsv } from '../utils/exportarOrdenes';
@@ -208,6 +211,23 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     }
   };
 
+  // Con "Enviar el PDF por correo" marcado, al registrar un pago se arma el PDF de los Pagos detallados de ese pago (con las órdenes que ya tiene el pago, sin leer nada)
+  // y el Worker se lo manda al correo del técnico. Va después de guardar: si falla, el pago ya quedó y solo sale el aviso.
+  const enviarPagoPorCorreo = async ({ pago, ordenes }) => {
+    let resultado;
+    try {
+      const detalle = detalleDePagos({ pagos: [pago], ordenesPagadas: ordenes, nombreDe: (id) => clientePorClave.get(id) || '', adelantos: finanzas.adelantos, ajustes: finanzas.ajustes, descuentos: finanzas.descuentos, adicionales: finanzas.adicionales, tasa });
+      const rangoPago = { desde: pago.desde, hasta: pago.hasta };
+      const documento = documentoPagosDetallados({ rango: rangoPago, tecnico: pago.tecnico, ahora: Date.now(), generadoPor: currentUser, pagosFinanzas: { detalle } });
+      const pdf = await exportarDocumento(documento, 'pdf', rangoPago, { descargar: false });
+      resultado = await enviarPdfDePago(firebaseUser, { pagoId: pago.id, pdf, nombreArchivo: `${nombreDeArchivo(documento, rangoPago)}.pdf` });
+    } catch (e) {
+      console.error('No se pudo armar el PDF del pago:', e);
+      resultado = { estado: 'ERROR' };
+    }
+    setToastMsg(avisoCorreoDePago(resultado, legible(pago.tecnico)));
+  };
+
   const accionesBarra = {
     cargando: actualizando,
     onRecargar: () => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } },
@@ -308,7 +328,12 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   etiquetaTasa={etiquetaTasa}
                   ocupado={finanzas.ocupado}
                   historial={historial}
-                  onPagar={(fila, opciones) => finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa })}
+                  onPagar={async (fila, { enviarCorreo = false, ...opciones }) => {
+                    let registrado = null;
+                    const guardado = await finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa, alGuardar: (r) => { registrado = r; } });
+                    if (guardado && enviarCorreo && registrado) enviarPagoPorCorreo(registrado);
+                    return guardado;
+                  }}
                   onAnular={finanzas.anular}
                   tecnicosTodos={nombresTecnicos}
                   onAdelanto={finanzas.registrarAdelanto}

@@ -41,7 +41,13 @@ TELECOM_PROJECT_ID = "almaceninventario"
 TELECOM_APP_ID = "app-telecom"
 TELECOM_API_KEY = "AIzaSyBRp5R1ifn27umc6Usvxjovi5XPDZYTT0A"
 
+# Correo del pago al técnico (src/correoPago.js, por Resend): quién lo envía, con un dominio verificado en Resend. Vacío = envío apagado.
+# Ejemplo: "Network Speed - Pagos <pagos@networkspeedfibra.com>". CORREO_RESPONDER_A (opcional): a dónde llegan las respuestas del técnico.
+CORREO_REMITENTE = ""
+CORREO_RESPONDER_A = ""
+
 # Secretos reales, NO van acá: se cargan con
+#   wrangler secret put RESEND_API_KEY       (llave de Resend para el correo del pago; sin ella el envío está apagado)
 #   wrangler secret put MATERIALES_API_KEY   (llave de GET /api/materiales; sin ella esa API responde 503)
 #   wrangler secret put TELECOM_EMAIL        (usuario con que el Worker entra al inventario del otro sistema)
 #   wrangler secret put TELECOM_PASSWORD

@@ -282,10 +282,17 @@ export default [
     { id: 'adelanto', preparar: (n) => clicTexto(n, 'adelanto'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'adicional', preparar: (n) => clicTexto(n, 'pago adicional'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
   ] },
+  // El correo para los pagos de un técnico (Usuarios > Permisos > Correo para los pagos): el campo abierto y su error.
+  { id: 'usuarios-correo', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'editar', preparar: async (n) => { await n.irAModulo('Usuarios'); await n.dormir(1200); if (!(await n.clicEtiqueta('^permisos de tecnico1$'))) return false; await n.dormir(500); return n.ev(() => { const b = [...document.querySelectorAll('button')].find((e) => /^correo para los pagos/i.test((e.innerText || '').trim())); if (!b) return false; b.click(); return true; }); }, espera: 1200 },
+    { id: 'error', preparar: async (n) => { await n.escribir('input[type="email"]', 'jose@gmail'); await n.dormir(300); return n.clicEtiqueta('^guardar correo de tecnico1$'); }, espera: 800 },
+  ] },
   // El aviso de las aprobadas de días anteriores que un pago por periodo deja fuera (con scripts/seed-finanzas-emulator.mjs: con "Hoy", las de los 6 días anteriores quedan fuera), arriba y al pagar.
   { id: 'finanzas-fuera-del-periodo', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'hoy', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); return clicTexto(n, 'hoy'); }, espera: 2000 },
     { id: 'pagar', preparar: async (n) => { await n.clic('gerardo molero'); await n.dormir(1200); return clicTexto(n, 'pagar'); }, limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
+    // El final del paso 2: "Notificar al técnico" y "Enviar el PDF por correo".
+    { id: 'pagar-correo', preparar: async (n) => { if (!(await clicTexto(n, 'pagar'))) return false; await n.dormir(1200); return n.ev(() => { const c = document.getElementById('pago-correo'); if (!c) return false; c.scrollIntoView({ block: 'center' }); return true; }); }, limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1000 },
   ] },
   // Los demás roles en su propia vista: la cabecera de cada uno.
   { id: 'almacen', usuario: 'almacen', clave: 'Almacen1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }] },
