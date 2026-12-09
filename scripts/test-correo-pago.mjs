@@ -142,7 +142,8 @@ check('errorCorreo: válido', errorCorreo('Jose.Perez@Gmail.com'), '');
 check('errorCorreo: inválidos', [errorCorreo('jose'), errorCorreo('jose@gmail'), errorCorreo('a b@c.com'), errorCorreo(`${'a'.repeat(120)}@x.com`)].map(Boolean), [true, true, true, true]);
 check('limpiarCorreo', limpiarCorreo(' Jose@Gmail.COM '), 'jose@gmail.com');
 check('avisoCorreoDePago: enviado', avisoCorreoDePago({ estado: 'ENVIADO', a: ['j***@gmail.com'] }, 'Jose Perez'), { type: 'success', text: 'PDF del pago enviado por correo a Jose Perez (j***@gmail.com).' });
-check('avisoCorreoDePago: sin correo dice dónde cargarlo', avisoCorreoDePago({ estado: 'SIN_CORREO' }, 'Jose Perez').text.includes('lo carga en Usuarios'), true);
+check('avisoCorreoDePago: sin correo o envío apagado es un aviso discreto (ámbar, 6 s) que manda a WhatsApp', [avisoCorreoDePago({ estado: 'SIN_CORREO' }, 'Jose Perez'), avisoCorreoDePago({ estado: 'DESHABILITADO' }, 'Jose Perez').type], [{ type: 'aviso', duration: 6000, text: 'Pago registrado. Jose Perez no tiene correo cargado: compártele el PDF por WhatsApp.' }, 'aviso']);
+check('avisoCorreoDePago: el límite de envíos sigue en rojo', avisoCorreoDePago({ estado: 'LIMITE' }, 'Jose Perez').type, 'error');
 check('avisoCorreoDePago: error deja claro que el pago quedó', [avisoCorreoDePago({ estado: 'ERROR' }, 'Jose Perez').type, avisoCorreoDePago({ estado: 'ERROR' }, 'Jose Perez').text.includes('El pago quedó registrado')], ['error', true]);
 
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }

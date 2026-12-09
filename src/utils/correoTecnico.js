@@ -15,11 +15,15 @@ export function errorCorreo(texto) {
 }
 
 // El aviso de Finanzas según cómo terminó el envío del PDF de un pago (ver lib/correoPago): { type, text, duration? } para el Toast.
+// Que el técnico no tenga correo cargado (o que el envío no esté activado) no es un error de Finanzas: sale como un aviso discreto (ámbar, sin sacudir la pantalla, 6 segundos). Los fallos de verdad sí van en rojo.
 export function avisoCorreoDePago({ estado, a = [] }, tecnico) {
   if (estado === 'ENVIADO') return { type: 'success', text: `PDF del pago enviado por correo a ${tecnico} (${a.join(', ')}).` };
+  const discreto = {
+    SIN_CORREO: `${tecnico} no tiene correo cargado`,
+    DESHABILITADO: 'El envío por correo todavía no está activado',
+  }[estado];
+  if (discreto) return { type: 'aviso', duration: 6000, text: `Pago registrado. ${discreto}: compártele el PDF por WhatsApp.` };
   const motivo = {
-    SIN_CORREO: `${tecnico} no tiene correo registrado: el administrador lo carga en Usuarios.`,
-    DESHABILITADO: 'El envío del PDF por correo todavía no está activado.',
     LIMITE: 'Este pago ya se envió por correo 3 veces.',
   }[estado] || `No se pudo enviar el PDF del pago por correo a ${tecnico}.`;
   return { type: 'error', duration: 9000, text: `${motivo} El pago quedó registrado; compártele el PDF por WhatsApp.` };
