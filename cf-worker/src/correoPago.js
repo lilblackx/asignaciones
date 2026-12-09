@@ -5,6 +5,7 @@
 // Sin RESEND_API_KEY o sin CORREO_REMITENTE el envío está apagado: responde { estado: 'DESHABILITADO' }.
 
 import { CORREO_VALIDO } from '../../src/utils/correoTecnico.js';
+import { plantillaCorreo } from './plantillaCorreo.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -15,15 +16,14 @@ function json(data, status, headers) {
   return new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
 }
 
-const escaparHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
 // "j***@gmail.com": Finanzas ve a dónde salió sin ver el correo completo.
 export const correoOculto = (correo) => {
   const [local, dominio] = String(correo).split('@');
   return `${local.slice(0, 1)}***@${dominio}`;
 };
 
-const dolares = (valor) => `${(Number(valor) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+// El espacio antes del $ no se parte: así el signo nunca queda solo en otra línea.
+const dolares = (valor) => `${(Number(valor) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
 // Para el asunto: "16$" si el monto es entero y "16,50$" si no.
 const dolaresCortos = (valor) => {
   const monto = Math.round((Number(valor) || 0) * 100) / 100;
@@ -66,9 +66,14 @@ export function textoCorreo(pago, nombre) {
   const neto = pago.neto ?? pago.total;
   const fecha = fechaCaracas(pago.pagadoEn || pago.creadoEn);
   const asunto = `Pago del ${fecha} ${dolaresCortos(neto)}`;
-  const html = `<p>Hola, ${escaparHtml(nombre)}.</p>`
-    + `<p>Te enviamos el detalle del pago que se te registró el ${fecha}, por <strong>${escaparHtml(dolares(neto))}</strong>. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.</p>`;
-  const texto = `Hola, ${nombre}.\n\nTe enviamos el detalle del pago que se te registró el ${fecha}, por ${dolares(neto)}. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.`;
+  const { html, texto } = plantillaCorreo({
+    titulo: asunto,
+    previa: `Tu pago del ${fecha}: ${dolares(neto)}. El detalle va en el PDF adjunto.`,
+    saludo: `Hola, ${nombre}.`,
+    parrafos: ['Te enviamos el detalle del pago que se te registró.'],
+    destacado: { etiqueta: 'Pago registrado', valor: dolares(neto), detalle: fecha },
+    adjunto: 'En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.',
+  });
   return { asunto, html, texto };
 }
 
