@@ -1481,6 +1481,21 @@ service cloud.firestore {
       allow delete: if isAdminUser(appId);
     }
 
+    // Una orden con efectivo por recibir que se cancela sale de Caja (ver marcarCajaDeCancelada en src/lib/caja.js; el id es el de la orden). La anota quien cancela, la oficina (ADMIN y USUARIO), a su nombre y con la
+    // orden ya cancelada; si la orden se reabre, la borra. Las lee CAJA (para no pedir ese efectivo) y ADMIN.
+    match /artifacts/{appId}/public/data/cajaCanceladas/{ticketId} {
+      allow read: if rolEntre(appId, ['ADMIN', 'CAJA']);
+      allow create, update: if rolEntre(appId, ['ADMIN', 'USUARIO'])
+        && request.resource.data.keys().hasOnly(['ticketId', 'codigo', 'tecnico', 'por', 'en'])
+        && request.resource.data.ticketId == ticketId
+        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 40
+        && request.resource.data.tecnico is string && request.resource.data.tecnico.size() <= 100
+        && request.resource.data.por == usuarioFinanzas(appId) && request.resource.data.por != ''
+        && request.resource.data.en is int
+        && get(/databases/$(database)/documents/artifacts/$(appId)/public/data/tickets/$(ticketId)).data.estado == 'CANCELADO';
+      allow delete: if rolEntre(appId, ['ADMIN', 'USUARIO']);
+    }
+
     // El equipo que Almacén recibió por una orden con cambio o retiro de equipo (ver src/utils/almacen.js; el id es el de la orden). Solo se marca recibido; si algo no cuadra o el cliente no lo devolvió (`clienteNoDevolvio`, solo cuando es cierto), con motivo. Lo escriben ALMACEN,
     // INFRAESTRUCTURA con permiso de historial (puedeVerHistorial, el mismo Almacén que ALMACEN) y ADMIN, siempre a su nombre; corregirlo o anularlo es del ADMIN. Lo leen ellos mismos (el ADMIN en Revisión).
     // No se comprueba la orden: puede estar ya archivada en un cierre.

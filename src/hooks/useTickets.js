@@ -37,6 +37,7 @@ import { errorConectoresInstalacion, normalizarConectoresInstalacion } from '../
 import { avisoOrdenReabierta, payloadEnvioInventario } from '../utils/envioInventario';
 import { llamarInventario, marcarEnvioInventario } from '../lib/inventario';
 import { emitirCobro, sincronizarCobroDeOrden } from '../lib/cobrosClientes';
+import { marcarCajaDeCancelada, quitarCajaDeCancelada } from '../lib/caja';
 import { registrarPagoCliente, registrarPagoPendiente } from '../lib/pagosOrdenes';
 import { avisarCambioDeOrden } from '../lib/avisosOrdenPagada';
 import { ErrorDeFotos, subirDetallesDeOrden, subirFotos } from '../lib/fotosOrden';
@@ -1157,6 +1158,11 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     if (role !== 'TECNICO' && (soloDigitos(originalTicket?.cedula) !== soloDigitos(ticketToSave.cedula) || originalTicket?.tipoTrabajo !== ticketToSave.tipoTrabajo)) completarSerial({ ...ticketToSave, id: editingTicket.id });
     // Si estaba cerrada o queda cancelada (también una que se había reabierto), su cobro la sigue.
     if (originalTicket?.estado === 'FINALIZADO' || ticketToSave.estado === ESTADO_CANCELADO) sincronizarCobro(ticketToSave);
+    // Una orden con efectivo por recibir que se cancela sale de Caja; si se reabre, vuelve a pedirse.
+    if (role !== 'TECNICO') {
+      if (ticketToSave.estado === ESTADO_CANCELADO) marcarCajaDeCancelada(ticketToSave, { por: currentUser });
+      else if (originalTicket?.estado === ESTADO_CANCELADO) quitarCajaDeCancelada(ticketToSave);
+    }
     // Si la orden pudo haberse pagado al técnico y ahora se cancela o cambia de tipo, Finanzas lo ve como aviso (exonerar no cuenta).
     if (role !== 'TECNICO') avisarCambioDeOrden(originalTicket, ticketToSave, { por: currentUser });
     return true;
@@ -1820,6 +1826,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     notifyTicketChange(actual, updatedTicket);
     // Siempre: una orden reabierta que ya tenía cobro también lo retira al cancelarse.
     sincronizarCobro(updatedTicket);
+    if (role !== 'TECNICO') marcarCajaDeCancelada(updatedTicket, { por: currentUser });
     if (role !== 'TECNICO') avisarCambioDeOrden(actual, updatedTicket, { por: currentUser });
     setToastMsg({ type: 'success', text: 'Orden cancelada.' });
     return true;
