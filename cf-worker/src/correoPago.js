@@ -24,7 +24,12 @@ export const correoOculto = (correo) => {
 };
 
 const dolares = (valor) => `${(Number(valor) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
-const fechaCaracas = (ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(ms));
+// Para el asunto: "16$" si el monto es entero y "16,50$" si no.
+const dolaresCortos = (valor) => {
+  const monto = Math.round((Number(valor) || 0) * 100) / 100;
+  return `${monto.toLocaleString('es-VE', { minimumFractionDigits: Number.isInteger(monto) ? 0 : 2, maximumFractionDigits: 2 })}$`;
+};
+const fechaCaracas =(ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(ms));
 
 // "pagos-detallados-jose_2026-12-08.pdf" -> igual; cualquier otra cosa queda en letras, números, punto, guion y guion bajo, y termina en .pdf.
 export function nombrePdf(nombre) {
@@ -60,11 +65,10 @@ export function correosDelTecnico(perfiles) {
 export function textoCorreo(pago, nombre) {
   const neto = pago.neto ?? pago.total;
   const fecha = fechaCaracas(pago.pagadoEn || pago.creadoEn);
-  const asunto = `Tu pago del ${fecha}: ${dolares(neto)}`;
+  const asunto = `Pago del ${fecha} ${dolaresCortos(neto)}`;
   const html = `<p>Hola, ${escaparHtml(nombre)}.</p>`
-    + `<p>Te enviamos el detalle del pago que se te registró el ${fecha}, por <strong>${escaparHtml(dolares(neto))}</strong>. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.</p>`
-    + '<p>Si algo no cuadra, avísale a Finanzas.</p>';
-  const texto = `Hola, ${nombre}.\n\nTe enviamos el detalle del pago que se te registró el ${fecha}, por ${dolares(neto)}. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.\n\nSi algo no cuadra, avísale a Finanzas.`;
+    + `<p>Te enviamos el detalle del pago que se te registró el ${fecha}, por <strong>${escaparHtml(dolares(neto))}</strong>. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.</p>`;
+  const texto = `Hola, ${nombre}.\n\nTe enviamos el detalle del pago que se te registró el ${fecha}, por ${dolares(neto)}. En el PDF adjunto están las órdenes pagadas, los descuentos y los pagos adicionales.`;
   return { asunto, html, texto };
 }
 

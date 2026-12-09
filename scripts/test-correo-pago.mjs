@@ -78,7 +78,7 @@ let r = await enviar('fin-uid', cuerpo);
 check('envío: responde ENVIADO con el correo oculto', [r.status, r.json], [200, { estado: 'ENVIADO', a: ['j***@gmail.com'] }]);
 check('envío: un correo a Resend, solo al perfil activo del técnico', correosResend.map((c) => c.cuerpo.to), [['jose@gmail.com']]);
 const c = correosResend[0].cuerpo;
-check('envío: remitente, asunto y saludo', [c.from, c.subject, c.text.startsWith('Hola, José Pérez.')], ['Pagos <pagos@empresa.test>', 'Tu pago del 08/12/2026: 45,50 $', true]);
+check('envío: remitente, asunto y saludo', [c.from, c.subject, c.text.startsWith('Hola, José Pérez.')], ['Pagos <pagos@empresa.test>', 'Pago del 08/12/2026 45,50$', true]);
 check('envío: adjunta el PDF con su nombre', c.attachments, [{ filename: 'pagos-detallados-jose-perez_2026-12-01_2026-12-08.pdf', content: PDF }]);
 check('envío: llave de idempotencia por pago y vez', correosResend[0].headers['Idempotency-Key'], 'pago-pago-1-1');
 const campos = commits[0][0].update.fields;
@@ -135,6 +135,7 @@ check('correoOculto', correoOculto('maria@hotmail.com'), 'm***@hotmail.com');
 check('nombrePdf: limpia y termina en .pdf', [nombrePdf('../../x y.exe'), nombrePdf(''), nombrePdf('a.pdf')], ['x-y.exe.pdf', 'pago.pdf', 'a.pdf']);
 check('bytesDeBase64: rechaza lo que no es base64', [bytesDeBase64('***'), bytesDeBase64(''), bytesDeBase64(123)], [null, null, null]);
 check('textoCorreo: escapa el nombre en el HTML', textoCorreo({ neto: 10, creadoEn: Date.UTC(2026, 0, 2, 16) }, '<b>Ana</b>').html.includes('&lt;b&gt;Ana&lt;/b&gt;'), true);
+check('textoCorreo: el asunto lleva el monto corto (16$ entero, 16,50$ con centavos) y el cuerpo ya no trae la frase de Finanzas', [textoCorreo({ neto: 16, creadoEn: Date.UTC(2026, 11, 9, 16) }, 'Ana').asunto, textoCorreo({ neto: 16.5, creadoEn: Date.UTC(2026, 11, 9, 16) }, 'Ana').asunto, textoCorreo({ neto: 16, creadoEn: Date.UTC(2026, 11, 9, 16) }, 'Ana').texto.includes('Finanzas')], ['Pago del 09/12/2026 16$', 'Pago del 09/12/2026 16,50$', false]);
 
 check('errorCorreo: vacío vale (quita el correo)', errorCorreo('  '), '');
 check('errorCorreo: válido', errorCorreo('Jose.Perez@Gmail.com'), '');
