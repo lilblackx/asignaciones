@@ -126,8 +126,8 @@ const fuente = (ruta) => readFileSync(new URL(`../src/${ruta}`, import.meta.url)
 check('la app guarda la hora del servidor en cada reporte', fuente('hooks/useEstacion.js').includes('reloj: serverTimestamp()'), true);
 
 // --- Quién lo ve ---
-check('solo lfernandez ve las estaciones (sin importar mayúsculas ni espacios)', [veEstaciones('lfernandez'), veEstaciones(' LFernandez '), veEstaciones('admin'), veEstaciones('')], [true, true, false, false]);
-check('las reglas permiten leer a los mismos usuarios que la app', reglas.includes(`function veEstaciones(appId) {\n      return isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in [${USUARIOS_ESTACIONES.map((u) => `'${u}'`).join(', ')}];`), true);
+check('todo ADMIN y lfernandez ven las estaciones (sin importar mayúsculas ni espacios); nadie más', [veEstaciones('lfernandez'), veEstaciones(' LFernandez '), veEstaciones('otro', 'ADMIN'), veEstaciones('otro', 'USUARIO'), veEstaciones('otro', 'ADMIN_LECTURA'), veEstaciones('')], [true, true, true, false, false, false]);
+check('las reglas permiten leer a los mismos usuarios que la app', reglas.includes(`function veEstaciones(appId) {\n      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in [${USUARIOS_ESTACIONES.map((u) => `'${u}'`).join(', ')}]);`), true);
 
 // --- Pantalla ---
 const ahora = 10 * EN_LINEA_MS;

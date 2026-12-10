@@ -302,7 +302,7 @@ service cloud.firestore {
     }
 
     // ADMIN_LECTURA ve lo mismo que el administrador y no escribe nada: ninguna regla de escritura lo incluye. Los permisos de los bloques que coinciden se suman,
-    // así que este solo bloque le abre la lectura. Quedan fuera las colecciones que ni todos los administradores ven (estaciones y el uso de Firestore).
+    // así que este solo bloque le abre la lectura. Quedan fuera las colecciones de diagnóstico (estaciones y el uso de Firestore), solo para los ADMIN.
     match /artifacts/{appId}/public/data/{coleccion}/{docId} {
       allow read: if !(coleccion in ['estaciones', 'estadoFirestore']) && esRol(appId, 'ADMIN_LECTURA');
     }
@@ -728,9 +728,9 @@ service cloud.firestore {
 
     // Registro de estaciones: cada navegador con la app abierta (todos los roles) reporta cada ~10 minutos quién lo usa, desde qué equipo y cuánto
     // lee (src/hooks/useEstacion.js), para saber desde dónde viene un problema. Cada quien escribe solo a su nombre y con campos fijos; solo lo ven
-    // (y lo pueden borrar) estos usuarios. Mantener sincronizado con USUARIOS_ESTACIONES de src/utils/estaciones.js (lo comprueba scripts/test-estaciones.mjs).
+    // (y lo pueden borrar) todo ADMIN y estos usuarios. Mantener sincronizado con src/utils/estaciones.js (lo comprueba scripts/test-estaciones.mjs).
     function veEstaciones(appId) {
-      return isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in ['lfernandez'];
+      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in ['lfernandez']);
     }
 
     match /artifacts/{appId}/public/data/estaciones/{estacionId} {
@@ -762,7 +762,7 @@ service cloud.firestore {
     }
 
     // Uso de Firestore de todo el proyecto (lecturas, escrituras, borrados y rechazos de las reglas por hora y del día de la cuota): lo escribe el
-    // Worker cada 15 minutos con su cuenta de servicio (cf-worker/src/usoFirestore.js). Solo lo leen los mismos usuarios de veEstaciones.
+    // Worker cada 15 minutos con su cuenta de servicio (cf-worker/src/usoFirestore.js). Solo lo leen los mismos que veEstaciones.
     match /artifacts/{appId}/public/data/estadoFirestore/{docId} {
       allow read: if veEstaciones(appId);
       allow write: if false;

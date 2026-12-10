@@ -17,7 +17,7 @@ import EstadoVacio from './EstadoVacio';
 import { etiquetaRol } from '../constants';
 import Insignia from './Insignia';
 
-// Estaciones (solo para los usuarios de USUARIOS_ESTACIONES): todo lo que puede afectar a producción en Firestore. Arriba, el uso del proyecto
+// Estaciones (para todo ADMIN y los usuarios de USUARIOS_ESTACIONES): todo lo que puede afectar a producción en Firestore. Arriba, el uso del proyecto
 // entero (lo calcula el Worker cada 15 minutos con las métricas de Google Cloud: estadoFirestore/actual); abajo, cada navegador con la app abierta,
 // con sus lecturas, escrituras, rechazos, escuchadores y errores (ver utils/estaciones.js y hooks/useEstacion.js). Lee en vivo solo mientras está abierta.
 const SIETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;

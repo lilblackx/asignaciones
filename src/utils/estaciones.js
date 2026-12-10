@@ -2,11 +2,12 @@
 // que puede afectar a producción desde ese navegador: cuánto lee y escribe en Firestore, qué le rechaza el servidor y por qué, cuántos
 // escuchadores tiene abiertos (y si se vuelven a suscribir sin parar), errores de la app y cómo le va a las escrituras automáticas. Así se sabe
 // desde dónde viene un problema si se repite algo como el pico de lecturas del 31/10/2026. Lo guarda hooks/useEstacion en estaciones/{estacionId};
-// solo lo ven los usuarios de USUARIOS_ESTACIONES (lo hacen cumplir las reglas de Firestore: mantener esta lista igual a la de la función
-// veEstaciones de firestore.rules). Funciones puras: las usan la app y scripts/test-estaciones.mjs.
+// lo ven todo usuario con rol ADMIN (no el de solo lectura) y los usuarios de USUARIOS_ESTACIONES (lo hacen cumplir las reglas de Firestore:
+// mantener esta regla igual a la función veEstaciones de firestore.rules). Funciones puras: las usan la app y scripts/test-estaciones.mjs.
 
 export const USUARIOS_ESTACIONES = ['lfernandez'];
-export const veEstaciones = (username) => USUARIOS_ESTACIONES.includes(String(username ?? '').trim().toLowerCase());
+// `rol`: el rol del usuario (ROLES.ADMIN = 'ADMIN'). Sin él solo cuenta la lista.
+export const veEstaciones = (username, rol) => rol === 'ADMIN' || USUARIOS_ESTACIONES.includes(String(username ?? '').trim().toLowerCase());
 
 export const INTERVALO_REPORTE_MS = 10 * 60 * 1000;
 // Entre dos reportes, aunque haya una anomalía nueva: así un problema no se convierte en otro (escribir sin parar).

@@ -1162,15 +1162,15 @@ await check('no se reporta a nombre de otro, con otro id, con campos de más, co
   await assertFails(estacion(asUsuario(), 'estacionfalsa07').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa07', { reloj: 12345 })));
   await assertFails(estacion(asUsuario(), 'estacionfalsa08').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa08', { ventana: { desde: 1, hasta: 2, lecturas: 1, porColeccion: {}, extra: 1 } })));
 });
-await check('solo lfernandez ve (y puede borrar) las estaciones: ni otro ADMIN ni nadie más', async () => {
+await check('todo ADMIN y lfernandez ven (y pueden borrar) las estaciones: ni un USUARIO ni un técnico', async () => {
   await assertSucceeds(estacion(asLfEstaciones(), 'estacionadmin01').get());
   await assertSucceeds(asLfEstaciones().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
-  await assertFails(estacion(asAdmin(), 'estacionadmin01').get());
-  await assertFails(asAdmin().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
+  await assertSucceeds(estacion(asAdmin(), 'estacionadmin01').get());
+  await assertSucceeds(asAdmin().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
   await assertFails(estacion(asUsuario(), 'estacionusuario1').get());
   await assertFails(estacion(asTecnico(), 'estaciontecnico1').get());
-  await assertFails(estacion(asAdmin(), 'estacionusuario1').delete());
-  await assertSucceeds(estacion(asLfEstaciones(), 'estacionusuario1').delete());
+  await assertFails(estacion(asUsuario(), 'estacionusuario1').delete());
+  await assertSucceeds(estacion(asAdmin(), 'estacionusuario1').delete());
 });
 
 // --- Envío al inventario del otro sistema: telecomEnvios (el módulo es de todo ADMIN y de lfernandez) ---

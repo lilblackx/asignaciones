@@ -171,7 +171,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // nombre de cada técnico en el inventario (Técnicos) sigue siendo solo de estos últimos.
   const verInventario = veEnviosInventario(currentUser, role) || soloLectura;
   const vinculaInventario = vinculaTecnicosInventario(currentUser);
-  const verEstaciones = veEstaciones(currentUser);
+  const verEstaciones = veEstaciones(currentUser, role);
   const { envios: enviosInventario, pendientes: enviosPendientes, recientes: enviosRecientes, cargandoRecientes, hayMas: hayMasEnvios, cargarRecientes, cargarMas: cargarMasEnvios, actualizarRecientes, reintentar: reintentarEnvio, reenviar: reenviarEnvio, liberar: liberarEnvio, reenviarAviso: reenviarAvisoEnvio, reintentarTodas: reintentarTodasEnvios, buscar: buscarEnvios, descartar: descartarEnvio } = useEnviosInventario(firebaseUser, verInventario, currentUser, setToastMsg);
   useCompletarPromotoras(firebaseUser, role, tickets);
   const { reports, isProcessing, cerrarDia, hasMoreReports, isLoadingReports, loadMoreReports, refreshReports } = useReports(firebaseUser, verCierres, currentUser, tickets, setToastMsg);
