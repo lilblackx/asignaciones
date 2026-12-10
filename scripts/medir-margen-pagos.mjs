@@ -70,7 +70,7 @@ testEnv.authenticatedContext = (uid, opciones) => __auth(uid, { ...__claimsDe(ui
 
 try {
   const base = fallan(original);
-  if (base.todas.size && !conClaims) throw new Error(`Con las reglas sin relleno ya fallan: ${[...base.todas].join(' / ')}`);
+  if (base.todas.size && !conClaims && !process.argv.includes('--aflojada')) throw new Error(`Con las reglas sin relleno ya fallan: ${[...base.todas].join(' / ')}`);
   if (base.todas.size) console.log(`Fuera de la medición (ya fallan sin relleno): ${base.todas.size}\n${[...base.todas].map((n) => `  - ${n.slice(0, 150)}`).join('\n')}`);
   const resultado = {};
   for (const bloque of BLOQUES) {
