@@ -29,6 +29,7 @@ import { usePlanes } from './hooks/usePlanes';
 import { useAhora } from './hooks/useAhora';
 import { useFilasCambiadas } from './hooks/useFilasCambiadas';
 import { useBloqueosOrden } from './hooks/useBloqueosOrden';
+import { useAvisoRevision } from './hooks/useAvisoRevision';
 import { useReports } from './hooks/useReports';
 import { useFilteredTickets } from './hooks/useFilteredTickets';
 import { useAvisoCierreAutomatico } from './hooks/useAvisoCierreAutomatico';
@@ -392,6 +393,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     firebaseUser, rol: role, usuario: currentUser, nombre: currentUserName || currentUser, ahora,
     ordenId: aprobarTarget?.id || finalizarTarget?.id || resolverInfraTarget?.id || escalarTarget?.id || cancelarTarget?.id || editingTicket?.id || null,
   });
+  // El técnico se entera (push) de que su orden pre-finalizada ya la están revisando.
+  useAvisoRevision({ firebaseUser, rol: role, orden: aprobarTarget, actual: aprobarTarget ? tickets.find((t) => t.id === aprobarTarget.id) || null : null, otrosRevisando: aprobarTarget ? revisando.get(aprobarTarget.id) : null });
 
   // Click en una notificación: lleva a la orden o a la acción que avisa. Si la orden ya no
   // está (o cambió de estado), cae a la vista de la lista más cercana.
@@ -425,6 +428,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
       case 'nuevaAsignacion':
       case 'nuevaVenta':
       case 'prioridad':
+      case 'enRevision':
         if (ticket) mostrarOrden(ticket);
         else handleGoHome();
         break;
