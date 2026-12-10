@@ -37,6 +37,8 @@ import { useEnviosInventario } from './hooks/useEnviosInventario';
 import { veEnviosInventario, vinculaTecnicosInventario } from './utils/accesoInventario';
 import { veEstaciones } from './utils/estaciones';
 import EstacionesView from './components/EstacionesView';
+import AuditoriaView from './components/AuditoriaView';
+import { veAuditoria } from './utils/auditoria';
 import BotonRuta from './components/BotonRuta';
 import { useFunciones } from './hooks/useFunciones';
 import { useCompartirUbicacion } from './hooks/useCompartirUbicacion';
@@ -69,7 +71,7 @@ import { useTema } from './hooks/useTema';
 import Sidebar from './components/Sidebar';
 import PieVersion from './components/PieVersion';
 import PaginaMarco from './components/PaginaMarco';
-import { Archive, BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, Settings, ShieldCheck, Users } from 'lucide-react';
+import { Archive, BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
 import { aplanarArchivados } from './utils/reincidencia';
 import { buscaEnCerradas } from './utils/ordenesCerradas';
 import { construirNapsConocidas } from './utils/napsConocidas';
@@ -124,7 +126,7 @@ const EMPTY_FORM = () => ({
 });
 
 // Qué opción del menú lateral se marca según el módulo abierto (sin módulo, la oficina).
-const ACTIVO_EN_MENU = { CAJA: 'caja', ADMINISTRACION: 'administracion', FINANZAS: 'finanzas', PROMOTORA: 'ventas', ALMACEN: 'almacen', INFRAESTRUCTURA: 'infraestructura', REVISION: 'revision', CIERRE: 'cierre', REPORTES: 'reportes', HISTORIAL: 'historial', TASA: 'tasa', CONFIGURACION: 'configuracion', UBICACION: 'ubicacion', ESTACIONES: 'estaciones', TECNICOS: 'tecnicos', USUARIOS: 'usuarios', INVENTARIO: 'inventario' };
+const ACTIVO_EN_MENU = { CAJA: 'caja', ADMINISTRACION: 'administracion', FINANZAS: 'finanzas', PROMOTORA: 'ventas', ALMACEN: 'almacen', INFRAESTRUCTURA: 'infraestructura', REVISION: 'revision', CIERRE: 'cierre', REPORTES: 'reportes', HISTORIAL: 'historial', TASA: 'tasa', CONFIGURACION: 'configuracion', UBICACION: 'ubicacion', ESTACIONES: 'estaciones', AUDITORIA: 'auditoria', TECNICOS: 'tecnicos', USUARIOS: 'usuarios', INVENTARIO: 'inventario' };
 
 // `auth`: la sesión (useAuth) la resuelve Root, que decide qué pantalla corresponde al rol.
 // `moduloActivo` / `onAbrirModulo(id)`: el administrador abre cada módulo desde el menú lateral y se ve como página dentro del marco, a la derecha del menú (los demás roles los abren como ventana); Root guarda cuál está abierto
@@ -711,7 +713,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
   const encabezadoMarco = { nombre: currentUserName || currentUser, rol: role, isDarkMode, setIsDarkMode, handleLogout, onAbrirMenu: () => setIsSidebarOpen(true) };
   // Los módulos que se desplazan por dentro ponen ellos el pie, al final de su lista.
-  const CON_PIE_DENTRO = ['Configuración', 'Técnicos', 'Usuarios', 'Cierre diario', 'Reportes', 'Historial de órdenes', 'Tasa y pagos', 'Envíos al inventario', 'Estaciones'];
+  const CON_PIE_DENTRO = ['Configuración', 'Técnicos', 'Usuarios', 'Cierre diario', 'Reportes', 'Historial de órdenes', 'Tasa y pagos', 'Envíos al inventario', 'Estaciones', 'Auditoría'];
   const enMarco = (titulo, Icono, hijo, contexto = '') => (isAdmin ? <PaginaMarco titulo={titulo} Icono={Icono} contexto={contexto} encabezado={encabezadoMarco} pieDentro={CON_PIE_DENTRO.includes(titulo)}>{hijo}</PaginaMarco> : hijo);
 
   if (!authReady) {
@@ -750,6 +752,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             onCerrar={() => setIsSidebarOpen(false)}
             veInventario={verInventario}
             veEstaciones={verEstaciones}
+            veAuditoria={veAuditoria(role)}
             veUbicacion={funciones.ubicacionActiva}
             alertasInventario={enviosInventario.length}
             acciones={{ inicio: () => { onAbrirModulo(null); handleGoHome(); }, modulo: onAbrirModulo, ...(role === ROLES.ADMIN ? { novedades: novedades.abrir } : {}) }}
@@ -1327,6 +1330,10 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {verEstaciones && abierta('ESTACIONES', isEstacionesOpen) && enMarco('Estaciones', MonitorSmartphone, (
           <EstacionesView enPagina={isAdmin} onClose={cerrarVentana(setIsEstacionesOpen)} />
+        ))}
+
+        {veAuditoria(role) && moduloActivo === 'AUDITORIA' && enMarco('Auditoría', ScrollText, (
+          <AuditoriaView enPagina onClose={() => onAbrirModulo(null)} />
         ))}
 
 

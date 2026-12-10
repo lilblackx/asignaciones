@@ -32,6 +32,7 @@ export const MODULOS = [
   ['Usuarios', /usuarios?\b|\broles?\b|permisos?\b|sesi[oó]n/i],
   ['Configuración', /configuraci[oó]n/i],
   ['Estaciones', /estaciones?\b/i],
+  ['Auditoría', /auditor[ií]a\b/i],
   ['Técnicos', /t[eé]cnicos?\b/i],
   ['Órdenes', /[oó]rden(es)?\b|cobros?\b|smartolt|plantilla/i],
 ];

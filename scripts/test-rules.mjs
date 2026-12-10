@@ -1175,6 +1175,20 @@ await check('todo ADMIN y lfernandez ven (y pueden borrar) las estaciones: ni un
 
 // --- Envío al inventario del otro sistema: telecomEnvios (el módulo es de todo ADMIN y de lfernandez) ---
 const envios = (db) => datos(db).collection('telecomEnvios');
+// --- Auditoría (functions/): la escriben solo las funciones del servidor; la lee el ADMIN ---
+const auditoriaDe = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('auditoria');
+await check('auditoria: la lee un ADMIN; ni un USUARIO ni un técnico', async () => {
+  await assertSucceeds(auditoriaDe(asAdmin()).get());
+  await assertFails(auditoriaDe(asUsuario()).get());
+  await assertFails(auditoriaDe(asTecnico()).get());
+});
+await check('auditoria: nadie la escribe desde la app, tampoco el ADMIN', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { await auditoriaDe(ctx.firestore()).doc('linea').set({ en: 1 }); });
+  await assertFails(auditoriaDe(asAdmin()).doc('nueva').set({ en: 1 }));
+  await assertFails(auditoriaDe(asAdmin()).doc('linea').update({ en: 2 }));
+  await assertFails(auditoriaDe(asAdmin()).doc('linea').delete());
+});
+
 const asCierra = () => testEnv.authenticatedContext('cierra-uid').firestore();
 const asLf = () => testEnv.authenticatedContext('lfernandez-uid').firestore();
 const asAlmacenInv = () => testEnv.authenticatedContext('almacen-uid').firestore();
@@ -2286,6 +2300,7 @@ await check('Solo lectura: lee todas las colecciones del administrador (listas y
 });
 await check('Solo lectura: no lee las estaciones ni el uso de Firestore; deshabilitado no lee nada', async () => {
   await assertFails(datosDe('lectura-uid').collection('estaciones').get());
+  await assertFails(datosDe('lectura-uid').collection('auditoria').get());
   await assertFails(datosDe('lectura-uid').collection('estadoFirestore').get());
   await assertFails(datosDe('lectura-off-uid').collection('tickets').get());
 });

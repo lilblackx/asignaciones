@@ -304,7 +304,7 @@ service cloud.firestore {
     // ADMIN_LECTURA ve lo mismo que el administrador y no escribe nada: ninguna regla de escritura lo incluye. Los permisos de los bloques que coinciden se suman,
     // así que este solo bloque le abre la lectura. Quedan fuera las colecciones de diagnóstico (estaciones y el uso de Firestore), solo para los ADMIN.
     match /artifacts/{appId}/public/data/{coleccion}/{docId} {
-      allow read: if !(coleccion in ['estaciones', 'estadoFirestore']) && esRol(appId, 'ADMIN_LECTURA');
+      allow read: if !(coleccion in ['estaciones', 'estadoFirestore', 'auditoria']) && esRol(appId, 'ADMIN_LECTURA');
     }
 
     match /artifacts/{appId}/public/data/users/{userId} {
@@ -731,6 +731,12 @@ service cloud.firestore {
     // (y lo pueden borrar) todo ADMIN y estos usuarios. Mantener sincronizado con src/utils/estaciones.js (lo comprueba scripts/test-estaciones.mjs).
     function veEstaciones(appId) {
       return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in ['lfernandez']);
+    }
+
+    // Auditoría (functions/): quién cambió qué en los datos sensibles. La escriben solo las funciones del servidor (que no pasan por estas reglas); desde la
+    // app nadie la crea, cambia ni borra, y la lee solo el ADMIN (no la cuenta de solo lectura).
+    match /artifacts/{appId}/public/data/auditoria/{lineaId} {
+      allow read: if isAdminUser(appId);
     }
 
     match /artifacts/{appId}/public/data/estaciones/{estacionId} {

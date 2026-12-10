@@ -3,6 +3,7 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": [{ "source": "functions", "codebase": "auditoria", "ignore": ["node_modules"] }],
   "storage": {
     "rules": "storage.rules"
   },

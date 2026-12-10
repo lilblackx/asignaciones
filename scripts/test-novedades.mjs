@@ -11,6 +11,7 @@ function check(name, actual, esperado) {
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
 
 check('el título es la primera frase y el detalle lo demás', partirTexto('Serial a recibir. Almacén lo ve. Y algo más'), { titulo: 'Serial a recibir', detalle: 'Almacén lo ve. Y algo más' });
+check('Auditoría es un módulo conocido', moduloDe('El módulo de auditoría ya está disponible'), 'Auditoría');
 check('un punto dentro de un número no corta el título', partirTexto('Tope de 1.000 en la tasa').titulo, 'Tope de 1.000 en la tasa');
 
 check('un commit sin texto redactado ni línea Novedad no tiene novedades (técnico)', novedadesDeCommit('Pruebas: arreglo de reglas. Detalle largo', null), []);

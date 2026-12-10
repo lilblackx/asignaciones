@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Banknote, BarChart, Cable, ChevronsLeft, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, Settings, ShieldCheck, Sparkles, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
+import { Banknote, BarChart, Cable, ChevronsLeft, ClipboardCheck, ClipboardList, Coins, History, Home, Landmark, LocateFixed, LogOut, MonitorSmartphone, Moon, Network, PackageCheck, ScrollText, Settings, ShieldCheck, Sparkles, Sun, TrendingUp, Users, Wallet, X } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, etiquetaRol } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import { iniciales } from '../utils/nombreTecnico';
@@ -22,7 +22,7 @@ const guardarColapsado = (valor) => { try { localStorage.setItem(CLAVE_COLAPSADO
 //   acciones: { inicio, modulo(id) }: `inicio` vuelve a la oficina y `modulo(id)` abre el módulo (CIERRE, REPORTES, HISTORIAL, REVISION, ADMINISTRACION, FINANZAS, TASA, TECNICOS, USUARIOS, ALMACEN, INFRAESTRUCTURA, INVENTARIO, CAJA o PROMOTORA) como página dentro del marco.
 //   nombre, rol, isDarkMode, onCambiarTema, onSalir: el pie del menú (quién está conectado, el tema y cerrar sesión).
 //   activo: el módulo que está a la vista ('oficina', 'revision', 'finanzas', 'almacen' o 'ventas'); los demás son ventanas que se abren encima.
-export default function Sidebar({ acciones, veInventario = false, veEstaciones = false, veUbicacion = false, alertasInventario = 0, abierto = false, activo = 'oficina', nombre = '', rol = '', isDarkMode = true, onCambiarTema, onSalir, onCerrar }) {
+export default function Sidebar({ acciones, veInventario = false, veEstaciones = false, veAuditoria = false, veUbicacion = false, alertasInventario = 0, abierto = false, activo = 'oficina', nombre = '', rol = '', isDarkMode = true, onCambiarTema, onSalir, onCerrar }) {
   const [colapsado, setColapsado] = useState(leerColapsado);
   // El menú del celular se desliza al abrir y al cerrar: se mantiene montado mientras dura la salida.
   const { montado, saliendo } = usePresencia(abierto, 200);
@@ -39,7 +39,7 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
     obs.observe(e);
     if (e.firstElementChild) obs.observe(e.firstElementChild);
     return () => obs.disconnect();
-  }, [colapsado, abierto, veInventario, veEstaciones, veUbicacion]);
+  }, [colapsado, abierto, veInventario, veEstaciones, veUbicacion, veAuditoria]);
 
   const alternar = () => setColapsado((c) => { guardarColapsado(!c); return !c; });
 
@@ -78,6 +78,7 @@ export default function Sidebar({ acciones, veInventario = false, veEstaciones =
       { id: 'ventas', Icono: TrendingUp, nombre: 'Ventas', accion: () => acciones.modulo('PROMOTORA') },
     ] },
     { titulo: 'Sistema', items: [
+      ...(veAuditoria ? [{ id: 'auditoria', Icono: ScrollText, nombre: 'Auditoría', accion: () => acciones.modulo('AUDITORIA') }] : []),
       { id: 'configuracion', Icono: Settings, nombre: 'Configuración', accion: () => acciones.modulo('CONFIGURACION') },
       // Solo el ADMIN (no la cuenta de solo lectura): lo que trajo cada actualización.
       ...(acciones.novedades ? [{ id: 'novedades', Icono: Sparkles, nombre: 'Novedades', accion: acciones.novedades }] : []),

@@ -37,6 +37,7 @@
     "test:resumenalvolver": "node scripts/test-resumen-al-volver.mjs",
     "test:llenarolt": "node scripts/test-llenar-olt.mjs",
     "test:revisionpagos": "node scripts/test-revision-pagos.mjs",
+    "test:auditoria": "node scripts/test-auditoria-funciones.mjs",
     "test:avisoorden": "node scripts/test-aviso-orden.mjs",
     "test:avisoenrevision": "node scripts/test-aviso-en-revision.mjs",
     "auditar:diseno": "node scripts/auditar-diseno.mjs",
