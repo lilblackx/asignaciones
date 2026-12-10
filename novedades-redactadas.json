@@ -36,5 +36,7 @@
   "973b613": { "modulo": "Usuarios", "titulo": "Rol Admin solo lectura", "detalle": "Ve todo lo del administrador, pero no puede cambiar datos, exportar ni copiar. Se crea desde Usuarios." },
   "93cc3bf": [],
   "abdc2dc": { "modulo": "Órdenes", "titulo": "Asignar técnico desde la lista", "detalle": "En las órdenes sin técnico, el botón Asignar elige el técnico sin abrir Editar." },
-  "721774c": { "modulo": "Órdenes", "titulo": "Sin técnico más discreto", "detalle": "La píldora va en gris, como la de los técnicos." }
+  "721774c": { "modulo": "Órdenes", "titulo": "Sin técnico más discreto", "detalle": "La píldora va en gris, como la de los técnicos." },
+  "8315581": { "modulo": "Estaciones", "titulo": "Estaciones para todos los administradores", "detalle": "Ahora todos los administradores pueden ver el módulo." },
+  "6d9fe36": { "modulo": "Órdenes", "titulo": "Aviso al técnico cuando revisan su orden", "detalle": "Cuando la oficina empieza a revisar una orden pre-finalizada, el técnico recibe un aviso en el teléfono." }
 }
