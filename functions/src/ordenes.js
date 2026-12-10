@@ -32,11 +32,19 @@ const cuantas = (reporte) => `${reporte.total ?? ordenesDe(reporte).length} órd
 
 export function describirReporte({ docId, antes, despues }) {
   const linea = (accion, titulo, objeto, cambios = []) => ({ grupo: 'ordenes', accion, titulo, objeto, cambios });
-  if (!antes) return despues ? linea('cierre', 'Cerró el día', cuantas(despues)) : null;
+  const codigos = (reporte) => ordenesDe(reporte).map((t) => nombreDe(t, String(t.id))).join(', ');
+  if (!antes) return despues ? linea('cierre', 'Cerró el día', cuantas(despues), cambiosDe(null, { 'órdenes': codigos(despues) || null })) : null;
   if (!despues) return linea('borrar', 'Borró un reporte de cierre', cuantas(antes));
   const nuevas = new Map(ordenesDe(despues).map((t) => [String(t.id), t]));
-  const cambios = [];
+  // Primero la fecha, el total y lo añadido: con un reporte reciente que la contenga, el borrado de una orden no se anota.
+  const cambios = cambiosDe(solo(antes, ['createdAt', 'total']), solo(despues, ['createdAt', 'total']));
   const tocadas = [];
+  const habia = new Set(ordenesDe(antes).map((t) => String(t.id)));
+  for (const orden of ordenesDe(despues).filter((t) => !habia.has(String(t.id)))) {
+    const nombre = nombreDe(orden, String(orden.id));
+    cambios.push({ campo: nombre, antes: '', despues: 'añadida al reporte' });
+    tocadas.push(nombre);
+  }
   for (const orden of ordenesDe(antes)) {
     const nombre = nombreDe(orden, String(orden.id));
     const nueva = nuevas.get(String(orden.id));

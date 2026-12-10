@@ -70,7 +70,11 @@ check('borrar dice cuál era', [o(base, null).accion, o(base, null).objeto], ['b
 const detalle = Array.from({ length: 400 }, (_, i) => ({ id: String(i), codigo: `IN${i}`, cobroBs: '1' }));
 const r = (antes, despues) => describirReporte({ docId: 'r', antes, despues });
 const cierre = r(null, { total: 400, ticketsDetalle: detalle });
-check('un cierre es una sola línea sin detalle', [cierre.accion, cierre.objeto, cierre.cambios], ['cierre', '400 órdenes', []]);
+check('un cierre es una sola línea', [cierre.accion, cierre.objeto, cierre.cambios.length], ['cierre', '400 órdenes', 1]);
+check('y dice qué órdenes entraron, recortado', [cierre.cambios[0].despues.startsWith('IN0, IN1, IN2'), cierre.cambios[0].despues.length], [true, 300]);
+// Un borrado se calla si la orden está en un reporte reciente: meterla en uno (o rejuvenecerlo) tiene que verse.
+check('añadir una orden a un reporte se registra', r({ ticketsDetalle: detalle }, { ticketsDetalle: [...detalle, { id: 'z', codigo: 'IN999' }] }).cambios, [{ campo: 'IN999', antes: '', despues: 'añadida al reporte' }]);
+check('cambiar la fecha o el total de un reporte se registra', r({ createdAt: 1, total: 400, ticketsDetalle: detalle }, { createdAt: 2, total: 401, ticketsDetalle: detalle }).cambios.map((c) => c.campo), ['createdAt', 'total']);
 check('editar una orden archivada', r({ ticketsDetalle: detalle }, { ticketsDetalle: detalle.map((t, i) => (i ? t : { ...t, cobroBs: '0' })) }).cambios, [{ campo: 'IN0 cobroBs', antes: '1', despues: '0' }]);
 check('quitar una orden archivada', r({ ticketsDetalle: detalle }, { ticketsDetalle: detalle.slice(1) }).cambios[0].despues, 'quitada del reporte');
 check('muchas órdenes cambiadas caben en 30 líneas', r({ ticketsDetalle: detalle }, { ticketsDetalle: [] }).cambios.length, 30);
