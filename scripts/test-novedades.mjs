@@ -1,6 +1,6 @@
 // Pruebas de las Novedades del administrador (src/utils/novedades.js y cómo se conectan). Uso: npm run test:novedades
 import { readFileSync } from 'node:fs';
-import { DIAS_SIN_REFERENCIA, MAX_NOVEDADES, MODULO_GENERAL, MODULOS, agruparPorModulo, armarNovedades, moduloDe, novedadesDeCommit, novedadesPendientes, novedadesRecientes, partirTexto, textoParaCopiar } from '../src/utils/novedades.js';
+import { DIAS_SIN_REFERENCIA, MAX_DESPLIEGUES, MAX_NOVEDADES, MODULO_GENERAL, MODULOS, agruparPorModulo, armarNovedades, deLosUltimosDespliegues, moduloDe, novedadesDeCommit, novedadesPendientes, novedadesRecientes, partirTexto, textoParaCopiar } from '../src/utils/novedades.js';
 
 let failures = 0;
 function check(name, actual, esperado) {
@@ -35,8 +35,18 @@ const commits = Array.from({ length: 50 }, (_, i) => ({ h: `c${i}`, f: new Date(
 check('con el último visto: solo las más nuevas que él, sin las técnicas', novedadesPendientes(commits, 'c5').map((c) => c.h), ['c0', 'c2', 'c4']);
 check('si ya vio la más nueva, nada', novedadesPendientes(commits, 'c0'), []);
 check('si lo nuevo es solo técnico, nada (la ventana no se abre)', novedadesPendientes(commits.slice(1), 'c2'), []);
-check(`primera vez: las de los últimos ${DIAS_SIN_REFERENCIA} días`, novedadesPendientes(commits, '').length, DIAS_SIN_REFERENCIA + 1);
-check(`desde el menú: las últimas, hasta ${MAX_NOVEDADES}`, novedadesRecientes(commits).length, Math.min(MAX_NOVEDADES, 25));
+check(`primera vez: las de los últimos ${DIAS_SIN_REFERENCIA} días, hasta ${MAX_NOVEDADES}`, novedadesPendientes(commits, '').length, Math.min(MAX_NOVEDADES, DIAS_SIN_REFERENCIA + 1));
+check(`desde el menú: las últimas, hasta ${MAX_NOVEDADES}`, novedadesRecientes(commits).length, MAX_NOVEDADES);
+check('como mucho 6 novedades, las más nuevas', [MAX_NOVEDADES, novedadesRecientes(commits).map((n) => n.h)], [6, ['c0', 'c2', 'c4', 'c6', 'c8', 'c10']]);
+
+// Despliegues: `d` marca el commit etiquetado, el último de cada uno. Se muestran el actual y los dos anteriores.
+const conDespliegues = [{ h: 'n1', n: [{ titulo: 'N1' }] }, { h: 'n2', n: [{ titulo: 'N2' }] }, { h: 'e1', d: 1, n: [{ titulo: 'E1' }] }, { h: 'e0', n: [{ titulo: 'E0' }] },
+  { h: 'f1', d: 1, n: [{ titulo: 'F1' }] }, { h: 'g1', d: 1, n: [{ titulo: 'G1' }] }, { h: 'g0', n: [{ titulo: 'G0' }] }, { h: 'h1', d: 1, n: [{ titulo: 'H1' }] }];
+check(`solo los últimos ${MAX_DESPLIEGUES} despliegues: el actual y los dos anteriores`, novedadesRecientes(conDespliegues).map((n) => n.h), ['n1', 'n2', 'e1', 'e0', 'f1']);
+check('con menos etiquetas que despliegues no se corta nada', deLosUltimosDespliegues(conDespliegues.slice(0, 5)).length, 5);
+check('sin etiquetas el único tope son las 6 novedades', deLosUltimosDespliegues(commits).length, commits.length);
+check('lo que llega al dispositivo conserva la marca del despliegue', armarNovedades([{ h: 'a', f: 'x', m: '', d: true }, { h: 'b', f: 'x', m: '' }]), [{ h: 'a', f: 'x', d: 1 }, { h: 'b', f: 'x' }]);
+check('las pendientes también respetan los despliegues', novedadesPendientes(conDespliegues, 'h1').map((n) => n.h), ['n1', 'n2', 'e1', 'e0', 'f1']);
 check('sin commits, nada', [novedadesPendientes([], 'x'), novedadesPendientes(null, ''), novedadesRecientes(null)], [[], [], []]);
 
 check('el módulo, si no está escrito, es el que aparece primero en el título', ['Almacén dentro de Infraestructura', 'Infraestructura usa Almacén', 'Arreglo del tema oscuro'].map(moduloDe), ['Almacén', 'Infraestructura', MODULO_GENERAL]);

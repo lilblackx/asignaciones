@@ -4,7 +4,10 @@
 // usan la compilación, el hook, la ventana y las pruebas.
 
 // Cuántas se muestran como mucho, y de cuántos días atrás cuando el dispositivo no sabe cuál fue la última que vio (primera vez, o la última ya no está en la lista).
-export const MAX_NOVEDADES = 40;
+export const MAX_NOVEDADES = 6;
+// De cuántos despliegues atrás como mucho: el actual y los dos anteriores. Cada despliegue de la app deja una etiqueta de git (despliegue-...) y la compilación marca con `d` el commit
+// etiquetado (el último de su despliegue). Sin etiquetas el único tope son las MAX_NOVEDADES.
+export const MAX_DESPLIEGUES = 3;
 export const DIAS_SIN_REFERENCIA = 7;
 const DIA_MS = 86400000;
 
@@ -69,15 +72,29 @@ export function novedadesDeCommit(mensaje, redactada) {
 // solo los que tienen texto redactado llevan `n`. `redactadas`: { código: novedad o lista }, el código puede ser más corto o más largo que `h`.
 export function armarNovedades(commits, redactadas = {}) {
   const claves = Object.keys(redactadas || {});
-  return (Array.isArray(commits) ? commits : []).filter((c) => c && c.h).map(({ h, f, m }) => {
+  return (Array.isArray(commits) ? commits : []).filter((c) => c && c.h).map((c) => {
+    const { h, f, m } = c;
     const clave = claves.find((k) => k && (h.startsWith(k) || k.startsWith(h)));
     const n = novedadesDeCommit(m, clave ? redactadas[clave] : null);
-    return n.length ? { h, f, n } : { h, f };
+    return { h, f, ...(n.length ? { n } : {}), ...(c.d ? { d: 1 } : {}) };
   });
 }
 
-// Los commits -> una novedad por renglón: { h, f, modulo, titulo, detalle }, hasta MAX_NOVEDADES.
-const aplanar = (lista) => lista.flatMap((c) => (Array.isArray(c.n) ? c.n.map((n) => ({ h: c.h, f: c.f, ...n })) : [])).slice(0, MAX_NOVEDADES);
+// Los commits (del más nuevo al más viejo) de los últimos MAX_DESPLIEGUES despliegues: se corta antes del commit etiquetado que cierra el despliegue siguiente a esos.
+export function deLosUltimosDespliegues(lista) {
+  const cortados = [];
+  let vistos = 0;
+  for (const c of lista) {
+    if (c.d) {
+      if (vistos >= MAX_DESPLIEGUES - 1) break;
+      vistos += 1;
+    }
+    cortados.push(c);
+  }
+  return cortados;
+}
+// Los commits -> una novedad por renglón: { h, f, modulo, titulo, detalle }, de los últimos despliegues y hasta MAX_NOVEDADES.
+const aplanar = (lista) => deLosUltimosDespliegues(lista).flatMap((c) => (Array.isArray(c.n) ? c.n.map((n) => ({ h: c.h, f: c.f, ...n })) : [])).slice(0, MAX_NOVEDADES);
 const soloValidos = (commits) => (Array.isArray(commits) ? commits.filter((c) => c && c.h) : []);
 
 // Las que este dispositivo no ha visto. `commits` del más nuevo al más viejo; `ultimoVisto`: el código del más nuevo que ya vio. Si lo encuentra, las de

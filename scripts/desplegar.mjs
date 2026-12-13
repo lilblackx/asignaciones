@@ -9,6 +9,7 @@
 //   --con-consulta   no quita del Worker la ruta de la consulta del cliente (por defecto se quita al desplegar y se restaura, mientras no se pida subirla)
 //   --sin-pruebas    salta lint y pruebas (la compilación se hace siempre que se despliega la app)
 //   --sin-limpio     deja pasar con cambios sin commit (por defecto se rechaza: lo que se publica debe estar en un commit)
+// Al publicar la app deja una etiqueta de git `despliegue-AAAA-MM-DD-commit` (local; súbela con `git push --tags` si quieres): Novedades solo muestra los últimos tres despliegues.
 // Antes de desplegar de verdad: rama main, árbol limpio, lint, pruebas sin emulador y compilación. Se detiene en el primer fallo. Al final deja los datos para la vuelta atrás.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -218,6 +219,9 @@ async function principal() {
       resultado.app = await versionPublicada();
       linea(`   /version.json ahora: ${resultado.app}`);
       if (resultado.app === publicada) console.error('   ATENCIÓN: la versión publicada no cambió.');
+      // La etiqueta marca dónde termina este despliegue: la ventana de Novedades solo muestra los últimos tres (ver src/utils/novedades.js). No se sube sola.
+      const etiqueta = `despliegue-${new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })}-${git('rev-parse', '--short', 'HEAD')}`;
+      try { git('tag', etiqueta); resultado.etiqueta = etiqueta; } catch { linea(`   No pude crear la etiqueta ${etiqueta} (¿ya existe?): sin ella Novedades no corta aquí.`); }
     }
   }
 

@@ -29,8 +29,10 @@ const versionJson = () => ({
 const COMMITS_EN_NOVEDADES = 60
 const leerNovedades = () => {
   try {
-    const salida = execSync(`git log -${COMMITS_EN_NOVEDADES} --no-merges --format=%h%x1f%cI%x1f%B%x1e`, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20 * 1024 * 1024 }).toString('utf8')
-    const commits = salida.split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => { const [h, f, m] = r.split('\x1f'); return { h, f, m: (m || '').trim() } })
+    const salida = execSync(`git log -${COMMITS_EN_NOVEDADES} --no-merges --format=%h%x1f%cI%x1f%H%x1f%B%x1e`, { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 20 * 1024 * 1024 }).toString('utf8')
+    // Los commits que cerraron un despliegue de la app llevan una etiqueta `despliegue-...` (la pone `npm run desplegar`): la ventana se limita a los últimos despliegues.
+    const etiquetados = new Set(execSync('git show-ref --tags -d', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('\n').map((l) => l.trim().split(' ')).filter(([, ref]) => ref?.startsWith('refs/tags/despliegue-')).map(([sha]) => sha))
+    const commits = salida.split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => { const [h, f, completo, m] = r.split('\x1f'); return { h, f, d: etiquetados.has(completo), m: (m || '').trim() } })
     let redactadas = {}
     try { redactadas = JSON.parse(readFileSync(new URL('./novedades-redactadas.json', import.meta.url), 'utf8')) } catch (e) { console.warn('novedades-redactadas.json:', e.message) }
     return JSON.stringify({ build, commits: armarNovedades(commits, redactadas) })
