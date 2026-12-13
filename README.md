@@ -119,6 +119,8 @@ Por defecto la app apunta al proyecto real. Para usar los emuladores:
 
 `npm run desplegar` muestra el plan sin tocar nada: qué cambió desde la versión publicada (su commit va en `/version.json`), qué partes se desplegarían y qué saldría en Novedades. Con el visto bueno de esos textos, `npm run desplegar -- --ejecutar` hace todo en el orden índices, reglas, funciones, Worker, Worker de Tomodat y app, tras comprobar rama `main`, árbol limpio, lint, pruebas sin emulador y compilación, y se detiene en el primer fallo. Se pueden nombrar las partes (`npm run desplegar -- app worker --ejecutar`). El Worker se despliega sin la ruta de la consulta del cliente (la quita y la restaura sola; `--con-consulta` la sube). Al final imprime los datos para la nota del despliegue y la vuelta atrás. Las pruebas de las reglas necesitan el emulador y no las corre: `npm run test:rules` antes. Prueba del script: `npm run test:desplegar`.
 
+`npm run novedades` lista los commits desde la versión publicada según tengan o no texto para Novedades (los que tocan pantallas sin texto salen aparte) y, con `--aplicar`, agrega a `novedades-redactadas.json` un esqueleto con `REDACTAR` para cada uno. Mientras quede un `REDACTAR`, `npm run desplegar -- --ejecutar` no despliega. Prueba: `npm run test:novedadesborrador`.
+
 ### App (Firebase Hosting)
 
 ```bash

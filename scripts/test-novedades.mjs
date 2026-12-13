@@ -9,6 +9,7 @@ function check(name, actual, esperado) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `\n      esperado: ${JSON.stringify(esperado)}\n      obtenido: ${JSON.stringify(actual)}`}`);
 }
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
+check('novedades-redactadas.json no tiene entradas por redactar (REDACTAR)', leer('../novedades-redactadas.json').includes('REDACTAR'), false);
 
 check('el título es la primera frase y el detalle lo demás', partirTexto('Serial a recibir. Almacén lo ve. Y algo más'), { titulo: 'Serial a recibir', detalle: 'Almacén lo ve. Y algo más' });
 check('Auditoría es un módulo conocido', moduloDe('El módulo de auditoría ya está disponible'), 'Auditoría');

@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { motivoDeBloqueo, ramaActual } from './bloquear-rama.mjs';
 import { armarNovedades } from '../src/utils/novedades.js';
+import { MARCA_PENDIENTE, asuntoDe, clasificarCommits, commitsDesde, hayMarcasPendientes, leerRedactadas } from './novedades-borrador.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const URL_VERSION = 'https://seguimientons-f2026.web.app/version.json';
@@ -120,6 +121,15 @@ function mostrarNovedades(commit) {
   titulo('Saldría en Novedades (confirma estos textos antes de desplegar la app)');
   if (!con.length) linea('   Nada: ningún commit lleva texto para Novedades.');
   for (const c of con) for (const n of c.n) linea(`   [${n.modulo}] ${n.titulo}${n.detalle ? `: ${n.detalle}` : ''}   (${c.h})`);
+  // Lo que toca pantallas y no tiene texto: probablemente falta una novedad (npm run novedades lo detalla y arma el esqueleto).
+  const sinTexto = clasificarCommits(commitsDesde(commit), leerRedactadas());
+  if (sinTexto.probable.length) {
+    titulo('Probablemente visibles y SIN texto (¿falta una novedad? npm run novedades)');
+    sinTexto.probable.forEach((c) => linea(`   ${c.h}  ${asuntoDe(c.mensaje)}`));
+  }
+  if (hayMarcasPendientes(readFileSync(join(RAIZ, 'novedades-redactadas.json'), 'utf8'))) {
+    titulo(`OJO: novedades-redactadas.json todavía tiene "${MARCA_PENDIENTE}" por redactar; no se puede desplegar así.`);
+  }
   return lista;
 }
 
@@ -182,6 +192,7 @@ async function principal() {
     return;
   }
 
+  if (hayMarcasPendientes(readFileSync(join(RAIZ, 'novedades-redactadas.json'), 'utf8'))) throw new Error(`novedades-redactadas.json todavía tiene "${MARCA_PENDIENTE}": redacta esas novedades (o pon [] si no lo son) antes de desplegar.`);
   if (!opciones.sinPruebas) {
     correr('Lint', 'npm', ['run', 'lint']);
     correr('Pruebas (sin emulador)', 'node', ['scripts/correr-pruebas.mjs', '--sin-emulador']);
