@@ -47,6 +47,7 @@ import { cobroEsperadoDe, debePedirPagoCobro, debePedirPagoInstalacion, faltaElP
 import { ADMINISTRACION_ACTIVA } from '../constants';
 import { esDropExistente, llevaCable, nombreDatosCable, ETIQUETA_TIPO_VISITA, avisaCobroAlPreFinalizar, datosConectores, datosSerialEquipo, datosVlanVisita, errorCantidadesConector, errorNapPuertoVisita, errorTipoEquipoNuevo, errorTipoVisita, errorVlanVisita, esCambioEquipo, esConfigVlan, llevaConectores, parseSerialEquipo, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado } from '../utils/tipoVisita';
 import { lineaTecnico } from '../utils/historial';
+import { DETALLE_AUTOMATICO, OPERADOR_AUTOMATICO } from '../utils/asignacionAutomatica';
 import { buscarClienteSmartOlt } from '../lib/smartolt';
 import { MIN_DIGITOS_CEDULA, guardaSerialSmartOlt, serialUnico, soloDigitos } from '../utils/clienteSmartolt';
 import { oltUnica } from '../utils/olt';
@@ -965,7 +966,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   // el formulario abierto para no perder lo que se escribió).
   // `base`: la orden como estaba al abrir Editar. Solo se guarda lo que cambió
   // respecto a ella; sin `base` se compara con la versión más reciente.
-  // `automatica`: la asignación que hace sola la app con el turno semanal (ver hooks/useAsignacionAutomatica): queda en el historial como "Asignación automática" y el aviso en pantalla lo dice.
+  // `automatica`: la asignación que hace sola la app con el turno semanal (ver hooks/useAsignacionAutomatica): en el historial queda a nombre de "Sistema (asignación automática)" y con la línea "Asignado automáticamente por el turno semanal", para que una auditoría no la confunda con una asignación de la oficina (la sesión que la hizo queda en asignacionesAutomaticas/{id}).
   const updateTicket = async (editingTicket, base = null, { automatica = false } = {}) => {
     if (!firebaseUser || !editingTicket) return false;
 
@@ -1107,8 +1108,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         if (cambios.length > 0) {
           const nuevaEdicion = {
             fecha: new Date().toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }),
-            operador: automatica ? 'Asignación automática' : (currentUser || 'OPERADOR'),
-            detalle: cambios.join(' | ')
+            operador: automatica ? OPERADOR_AUTOMATICO : (currentUser || 'OPERADOR'),
+            detalle: (automatica ? [DETALLE_AUTOMATICO, ...cambios] : cambios).join(' | ')
           };
           ticketToSave.historialEdiciones = [...(originalTicket.historialEdiciones || []), nuevaEdicion];
         }

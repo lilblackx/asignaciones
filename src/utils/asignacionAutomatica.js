@@ -10,6 +10,10 @@ import { tieneTelefono } from './telefono.js';
 
 export const ESPERA_ANTES_DE_ASIGNAR_MS = 60 * 1000;
 
+// Cómo queda anotada en el historial de la orden (historialEdiciones): a nombre del sistema y diciéndolo en el detalle, para que una auditoría no la confunda con una asignación de la oficina.
+export const OPERADOR_AUTOMATICO = 'Sistema (asignación automática)';
+export const DETALLE_AUTOMATICO = 'Asignado automáticamente por el turno semanal';
+
 export const esInstalacionDeTurno = (orden) => String(orden?.tipoTrabajo || '').toUpperCase().includes('INSTAL');
 
 export function leerAsignacionAutomatica(datos) {

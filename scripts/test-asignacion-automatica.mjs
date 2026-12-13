@@ -2,7 +2,7 @@
 // No necesita el emulador (las reglas las prueba test-rules.mjs). Uso: `npm run test:asignacionauto`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ESPERA_ANTES_DE_ASIGNAR_MS, cambioDeAsignacionAutomatica, leerAsignacionAutomatica, motivoSinAsignar, ordenesPorAsignar } from '../src/utils/asignacionAutomatica.js';
+import { DETALLE_AUTOMATICO, ESPERA_ANTES_DE_ASIGNAR_MS, OPERADOR_AUTOMATICO, cambioDeAsignacionAutomatica, leerAsignacionAutomatica, motivoSinAsignar, ordenesPorAsignar } from '../src/utils/asignacionAutomatica.js';
 
 let fallos = 0;
 function check(nombre, fn) {
@@ -69,6 +69,14 @@ check('las reglas: el reclamo solo se crea (no se actualiza), con campos fijos y
   assert.ok(bloque.includes('allow read, delete: if isAdminUser(appId);'));
   assert.ok(bloque.includes("hasOnly(['tecnico', 'por', 'en'])"));
   assert.ok(bloque.includes('allow update: if false;'));
+});
+
+check('en el historial de la orden queda a nombre del sistema y diciendo que fue automática', () => {
+  assert.equal(OPERADOR_AUTOMATICO, 'Sistema (asignación automática)');
+  assert.equal(DETALLE_AUTOMATICO, 'Asignado automáticamente por el turno semanal');
+  const hook = leer('src/hooks/useTickets.js');
+  assert.ok(hook.includes("operador: automatica ? OPERADOR_AUTOMATICO : (currentUser || 'OPERADOR'),"));
+  assert.ok(hook.includes('(automatica ? [DETALLE_AUTOMATICO, ...cambios] : cambios).join'));
 });
 
 if (fallos) { console.log(`\n${fallos} prueba(s) con fallo.`); process.exit(1); }
