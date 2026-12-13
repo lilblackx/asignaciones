@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { explicarFalloPush } from '../src/utils/fallosPush.js';
 import {
-  DESCONEXION_LARGA_MS, EN_LINEA_MS, UMBRALES, USUARIOS_ESTACIONES, alertasDe, anomaliaDe, armarReporte, avisosDePantalla, crearMedidor, describirEquipo, desfaseReloj, enLinea, haceCuanto,
+  DESCONEXION_LARGA_MS, EN_LINEA_MS, UMBRALES, USUARIOS_ESTACIONES, USUARIOS_SIN_ESTACIONES, alertasDe, anomaliaDe, armarReporte, avisosDePantalla, crearMedidor, describirEquipo, desfaseReloj, enLinea, haceCuanto,
   ordenarEstaciones, principales, veEstaciones,
 } from '../src/utils/estaciones.js';
 
@@ -127,7 +127,8 @@ check('la app guarda la hora del servidor en cada reporte', fuente('hooks/useEst
 
 // --- Quién lo ve ---
 check('todo ADMIN y lfernandez ven las estaciones (sin importar mayúsculas ni espacios); nadie más', [veEstaciones('lfernandez'), veEstaciones(' LFernandez '), veEstaciones('otro', 'ADMIN'), veEstaciones('otro', 'USUARIO'), veEstaciones('otro', 'ADMIN_LECTURA'), veEstaciones('')], [true, true, true, false, false, false]);
-check('las reglas permiten leer a los mismos usuarios que la app', reglas.includes(`function veEstaciones(appId) {\n      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in [${USUARIOS_ESTACIONES.map((u) => `'${u}'`).join(', ')}]);`), true);
+check('los administradores eurdaneta y jcastellano no ven las estaciones (ni con otras mayúsculas); los demás ADMIN sí', [veEstaciones('eurdaneta', 'ADMIN'), veEstaciones(' JCastellano ', 'ADMIN'), veEstaciones('jcastellano'), veEstaciones('otro', 'ADMIN'), USUARIOS_SIN_ESTACIONES], [false, false, false, true, ['eurdaneta', 'jcastellano']]);
+check('las reglas permiten leer a los mismos usuarios que la app', reglas.includes(`function veEstaciones(appId) {\n      return (isAdminUser(appId) && !(get(profilePath(appId)).data.get('username', '') in [${USUARIOS_SIN_ESTACIONES.map((u) => `'${u}'`).join(', ')}]))\n        || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in [${USUARIOS_ESTACIONES.map((u) => `'${u}'`).join(', ')}]);`), true);
 
 // --- Pantalla ---
 const ahora = 10 * EN_LINEA_MS;

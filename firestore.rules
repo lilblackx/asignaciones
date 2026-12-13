@@ -728,9 +728,10 @@ service cloud.firestore {
 
     // Registro de estaciones: cada navegador con la app abierta (todos los roles) reporta cada ~10 minutos quién lo usa, desde qué equipo y cuánto
     // lee (src/hooks/useEstacion.js), para saber desde dónde viene un problema. Cada quien escribe solo a su nombre y con campos fijos; solo lo ven
-    // (y lo pueden borrar) todo ADMIN y estos usuarios. Mantener sincronizado con src/utils/estaciones.js (lo comprueba scripts/test-estaciones.mjs).
+    // (y lo pueden borrar) todo ADMIN salvo eurdaneta y jcastellano, y estos usuarios. Mantener sincronizado con src/utils/estaciones.js (lo comprueba scripts/test-estaciones.mjs).
     function veEstaciones(appId) {
-      return isAdminUser(appId) || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in ['lfernandez']);
+      return (isAdminUser(appId) && !(get(profilePath(appId)).data.get('username', '') in ['eurdaneta', 'jcastellano']))
+        || (isActiveUser(appId) && get(profilePath(appId)).data.get('username', '') in ['lfernandez']);
     }
 
     // Auditoría (functions/): quién cambió qué en los datos sensibles. La escriben solo las funciones del servidor (que no pasan por estas reglas); desde la
