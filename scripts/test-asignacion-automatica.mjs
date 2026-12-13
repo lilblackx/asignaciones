@@ -2,7 +2,7 @@
 // No necesita el emulador (las reglas las prueba test-rules.mjs). Uso: `npm run test:asignacionauto`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DETALLE_AUTOMATICO, ESPERA_ANTES_DE_ASIGNAR_MS, OPERADOR_AUTOMATICO, cambioDeAsignacionAutomatica, leerAsignacionAutomatica, motivoSinAsignar, ordenesPorAsignar } from '../src/utils/asignacionAutomatica.js';
+import { DETALLE_AUTOMATICO, ESPERA_ANTES_DE_ASIGNAR_MS, OPERADOR_AUTOMATICO, cambioDeAsignacionAutomatica, leerAsignacionAutomatica, motivoSinAsignar, ordenesPorAsignar, yaTuvoTecnico } from '../src/utils/asignacionAutomatica.js';
 
 let fallos = 0;
 function check(nombre, fn) {
@@ -77,6 +77,20 @@ check('en el historial de la orden queda a nombre del sistema y diciendo que fue
   const hook = leer('src/hooks/useTickets.js');
   assert.ok(hook.includes("operador: automatica ? OPERADOR_AUTOMATICO : (currentUser || 'OPERADOR'),"));
   assert.ok(hook.includes('(automatica ? [DETALLE_AUTOMATICO, ...cambios] : cambios).join'));
+});
+
+check('no pisa una venta del técnico ni una orden que ya tuvo técnico y la oficina dejó sin él', () => {
+  const h = (detalle) => [{ fecha: 'x', operador: 'adm', detalle }];
+  const tickets = [
+    orden('nunca', { historialEdiciones: [] }),
+    orden('ventaTecnicoQuitada', { ventaTecnico: 'EDGAR', historialEdiciones: h('Técnico: Sin asignar → EDGAR') }),
+    orden('asignadaYQuitada', { historialEdiciones: h('Obs. modificada | Técnico: ABRAHAM → Sin asignar') }),
+    orden('conHoras', { asignadoEn: DESDE + 5 }),
+    orden('primera', { primerAsignadoEn: DESDE + 5 }),
+    orden('soloEditada', { historialEdiciones: h('Obs. modificada | Prog: 2026-12-20') }),
+  ];
+  assert.deepEqual(ids(ordenesPorAsignar(tickets, { desde: DESDE, ahora: AHORA }).listas), ['nunca', 'soloEditada']);
+  assert.deepEqual([yaTuvoTecnico(orden('x')), yaTuvoTecnico({ historialEdiciones: h('Técnico: GERARDO') }), yaTuvoTecnico({ historialEdiciones: h('Técnico: Sin asignar → Sin asignar') })], [false, true, false]);
 });
 
 if (fallos) { console.log(`\n${fallos} prueba(s) con fallo.`); process.exit(1); }
