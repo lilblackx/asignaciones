@@ -201,14 +201,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                       : <> No hay técnicos activos en el orden.</>}
                   </p>
                   {onCambiarAsignacionAutomatica && !soloLectura && (
-                    <div className="flex items-start gap-3 rounded-campo border border-border bg-sunken p-3">
-                      <div className="flex-1 min-w-0">
-                        <p id="asignacion-automatica-titulo" className="text-xs font-bold text-foreground">Asignar automáticamente</p>
-                        <p id="asignacion-automatica-detalle" className={`${TEXTO_SUAVE} mt-0.5`}>
-                          Las instalaciones y ventas nuevas sin técnico se asignan solas, en este orden, al minuto de crearlas (si tienen teléfono y ubicación). Solo las que lleguen después de encenderlo, y solo con la app abierta de un administrador.
-                        </p>
-                      </div>
-                      <Interruptor id="asignacion-automatica" activo={asignacionAutomatica.activa} onCambiar={onCambiarAsignacionAutomatica} ariaLabel="Asignar automáticamente las instalaciones por el turno" ariaDescribedBy="asignacion-automatica-detalle" />
+                    <div className="flex items-center justify-between gap-3 rounded-campo border border-border bg-sunken p-3">
+                      <p id="asignacion-automatica-titulo" className="text-xs font-bold text-foreground">Asignar automáticamente</p>
+                      <Interruptor id="asignacion-automatica" activo={asignacionAutomatica.activa} onCambiar={onCambiarAsignacionAutomatica} ariaLabel="Asignar automáticamente las instalaciones por el turno" />
                     </div>
                   )}
                   <ol className="space-y-1.5">
