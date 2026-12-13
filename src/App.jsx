@@ -17,6 +17,7 @@ import EnviosInventarioModal, { AvisoInventario } from './components/AlertaInven
 import { crearConAviso } from './utils/errores';
 import { usePushToken } from './hooks/usePushToken';
 import { useToast } from './hooks/useToast';
+import { useAsignacionAutomatica } from './hooks/useAsignacionAutomatica';
 import { useNovedades } from './hooks/useNovedades';
 import { useNotifications } from './hooks/useNotifications';
 import { useAvisosPagos } from './hooks/useAvisosPagos';
@@ -180,7 +181,16 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const { reports, isProcessing, cerrarDia, hasMoreReports, isLoadingReports, loadMoreReports, refreshReports } = useReports(firebaseUser, verCierres, currentUser, tickets, setToastMsg);
   const { config: tasaConfig, loading: tasaLoading, actualizarAutomatica, actualizarManual } = useTasaBcv(firebaseUser);
   const { formasPago, guardarFormasPago } = useFormasPago(firebaseUser);
-  const { orden: ordenTurno, tecnicoSugerido, guardarOrden, avanzarTurno } = useTurnoInstalaciones(firebaseUser, technicians, setToastMsg);
+  const { orden: ordenTurno, turnoActualIndex, tecnicoSugerido, guardarOrden, avanzarTurno, asignacionAutomatica, cambiarAsignacionAutomatica } = useTurnoInstalaciones(firebaseUser, technicians, setToastMsg);
+  // Con el interruptor del panel del turno encendido, la sesión de un ADMIN asigna sola las instalaciones nuevas al técnico del turno (ver hooks/useAsignacionAutomatica).
+  useAsignacionAutomatica({
+    firebaseUser, habilitada: role === ROLES.ADMIN, activa: asignacionAutomatica.activa, desde: asignacionAutomatica.desde, tickets, tecnicoSugerido, turnoActualIndex, usuario: currentUser,
+    asignar: async (orden, tecnico) => {
+      if (await updateTicket({ ...orden, tecnico }, orden, { automatica: true }) === false) throw new Error('No se pudo guardar la asignación automática.');
+      avanzarTurno(tecnico);
+    },
+    avisar: (text) => setToastMsg({ type: 'aviso', duration: 9000, text }),
+  });
 
   const copyToClipboard = async (mensaje, textoExito = 'Plantilla copiada, lista para WhatsApp.', tipoExito = 'success', textoError = 'No se pudo copiar la plantilla.') => {
     if (soloLectura) return false;
@@ -1023,6 +1033,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             ordenTurno={ordenTurno}
             tecnicoSugerido={tecnicoSugerido}
             onGuardarOrden={guardarOrdenSeguro}
+            asignacionAutomatica={asignacionAutomatica}
+            onCambiarAsignacionAutomatica={role === ROLES.ADMIN ? (valor) => cambiarAsignacionAutomatica(valor, currentUser) : undefined}
             onVerComo={isAdmin ? setVerComo : undefined}
             enPagina={isAdmin}
             onClose={cerrarVentana(setIsAddTechModalOpen)}

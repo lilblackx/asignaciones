@@ -48,6 +48,8 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await base.collection('users').doc('almacen-uid').set({ role: 'ALMACEN', disabled: false });
   await base.collection('users').doc('cierra-uid').set({ role: 'USUARIO', disabled: false, puedeCerrar: true });
   await base.collection('users').doc('lfernandez-uid').set({ role: 'ADMIN', disabled: false, username: 'lfernandez' });
+  await base.collection('users').doc('eurdaneta-uid').set({ role: 'ADMIN', disabled: false, username: 'eurdaneta' });
+  await base.collection('users').doc('jcastellano-uid').set({ role: 'ADMIN', disabled: false, username: 'jcastellano' });
   await base.collection('telecomEnvios').doc('alerta-1').set({ ticketId: 'alerta-1', estado: 'SERIAL_NO_ENCONTRADO', codigo: 'IS10', serial: 'HWTC1A2B3C4D', intentos: 1 });
   await base.collection('telecomEnvios').doc('alerta-3').set({ ticketId: 'alerta-3', estado: 'EQUIPO_NO_ASIGNADO', codigo: 'IS13', serial: 'HWTC1A2B3C4D', intentos: 1 });
   await base.collection('telecomEnvios').doc('alerta-2').set({ ticketId: 'alerta-2', estado: 'ERROR', codigo: 'IS11', intentos: 4 });
@@ -1161,6 +1163,39 @@ await check('no se reporta a nombre de otro, con otro id, con campos de más, co
   await assertFails(estacion(asUsuario(), 'estacionfalsa06').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa06', { equipo: { sistema: 'X', otra: 1 } })));
   await assertFails(estacion(asUsuario(), 'estacionfalsa07').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa07', { reloj: 12345 })));
   await assertFails(estacion(asUsuario(), 'estacionfalsa08').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa08', { ventana: { desde: 1, hasta: 2, lecturas: 1, porColeccion: {}, extra: 1 } })));
+});
+// --- Asignación automática: el reclamo de cada orden (asignacionesAutomaticas/{id}) solo se crea, y solo lo hace un ADMIN ---
+const reclamo = (db, id) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('asignacionesAutomaticas').doc(id);
+await check('asignación automática: el ADMIN reclama una orden una sola vez; nadie más, y no se puede cambiar', async () => {
+  const datos = { tecnico: 'ABRAHAM', por: 'lfernandez', en: Date.now() };
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').set(datos));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-1').set({ ...datos, tecnico: 'EDGAR' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-1').update({ tecnico: 'EDGAR' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, extra: 1 }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, tecnico: '' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, en: 'ahora' }));
+  await assertFails(reclamo(asUsuario(), 'ord-auto-3').set(datos));
+  await assertFails(reclamo(asTecnico(), 'ord-auto-3').set(datos));
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').get());
+  await assertFails(reclamo(asUsuario(), 'ord-auto-1').get());
+  await assertFails(reclamo(asUsuario(), 'ord-auto-1').delete());
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').delete());
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').set(datos));
+});
+await check('asignación automática: el interruptor lo cambia el ADMIN; el USUARIO solo mueve el puntero del turno', async () => {
+  const turno = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('config').doc('turnoInstalaciones');
+  await assertSucceeds(turno(asAdmin()).set({ asignacionAutomatica: true, asignacionAutomaticaDesde: 1 }, { merge: true }));
+  await assertFails(turno(asUsuario()).set({ asignacionAutomatica: false }, { merge: true }));
+  await assertSucceeds(turno(asUsuario()).set({ turnoActualIndex: 2 }, { merge: true }));
+});
+await check('los administradores eurdaneta y jcastellano no ven ni borran las estaciones ni el uso de Firestore', async () => {
+  for (const uid of ['eurdaneta-uid', 'jcastellano-uid']) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    await assertFails(estacion(db, 'estacionadmin01').get());
+    await assertFails(db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
+    await assertFails(estacion(db, 'estacionadmin01').delete());
+    await assertFails(db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estadoFirestore').doc('actual').get());
+  }
 });
 await check('todo ADMIN y lfernandez ven (y pueden borrar) las estaciones: ni un USUARIO ni un técnico', async () => {
   await assertSucceeds(estacion(asLfEstaciones(), 'estacionadmin01').get());

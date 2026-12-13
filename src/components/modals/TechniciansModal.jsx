@@ -28,7 +28,7 @@ function mergeOrden(ordenGuardado, technicians) {
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/s+/g, ' ').trim().toUpperCase();
 
-export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, onClose, enPagina = false, onVerComo }) {
+export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, asignacionAutomatica = { activa: false }, onCambiarAsignacionAutomatica, onClose, enPagina = false, onVerComo }) {
   const soloLectura = useSoloLectura();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -200,6 +200,17 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                       ? <> Turno actual: <strong className="text-foreground">{legible(tecnicoSugerido)}</strong>.</>
                       : <> No hay técnicos activos en el orden.</>}
                   </p>
+                  {onCambiarAsignacionAutomatica && !soloLectura && (
+                    <div className="flex items-start gap-3 rounded-campo border border-border bg-sunken p-3">
+                      <div className="flex-1 min-w-0">
+                        <p id="asignacion-automatica-titulo" className="text-xs font-bold text-foreground">Asignar automáticamente</p>
+                        <p id="asignacion-automatica-detalle" className={`${TEXTO_SUAVE} mt-0.5`}>
+                          Las instalaciones y ventas nuevas sin técnico se asignan solas, en este orden, al minuto de crearlas (si tienen teléfono y ubicación). Solo las que lleguen después de encenderlo, y solo con la app abierta de un administrador.
+                        </p>
+                      </div>
+                      <Interruptor id="asignacion-automatica" activo={asignacionAutomatica.activa} onCambiar={onCambiarAsignacionAutomatica} ariaLabel="Asignar automáticamente las instalaciones por el turno" ariaDescribedBy="asignacion-automatica-detalle" />
+                    </div>
+                  )}
                   <ol className="space-y-1.5">
                     {ordenLocal.map((nombre, i) => {
                       const tech = technicians.find(t => t.name === nombre);

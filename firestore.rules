@@ -1706,5 +1706,18 @@ service cloud.firestore {
       allow write: if isAdminUser(appId)
         || (isUsuarioRole(appId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['turnoActualIndex']));
     }
+
+    // Asignación automática de instalaciones (el interruptor está en config/turnoInstalaciones, campo asignacionAutomatica, que solo escribe el ADMIN). Cada sesión de ADMIN que ve una
+    // instalación sin técnico "reclama" su id aquí antes de asignarla: el documento solo se puede crear (no actualizar), así que si dos sesiones la ven a la vez, solo una gana.
+    // Se borra si la asignación falló, para poder reintentar. Una orden se asigna sola una sola vez.
+    match /artifacts/{appId}/public/data/asignacionesAutomaticas/{ticketId} {
+      allow read, delete: if isAdminUser(appId);
+      allow create: if isAdminUser(appId)
+        && request.resource.data.keys().hasOnly(['tecnico', 'por', 'en'])
+        && request.resource.data.tecnico is string && request.resource.data.tecnico.size() > 0 && request.resource.data.tecnico.size() <= 80
+        && request.resource.data.por is string && request.resource.data.por.size() <= 80
+        && request.resource.data.en is number;
+      allow update: if false;
+    }
   }
 }

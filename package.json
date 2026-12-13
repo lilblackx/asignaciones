@@ -89,6 +89,7 @@
     "test:inactividad": "node --conditions=workerd scripts/test-inactividad-tecnicos.mjs",
     "test:conciliarworker": "node --conditions=workerd scripts/test-conciliar-cobros-worker.mjs",
     "test:desplegar": "node scripts/test-desplegar.mjs",
+    "test:asignacionauto": "node scripts/test-asignacion-automatica.mjs",
     "test:novedadesborrador": "node scripts/test-novedades-borrador.mjs",
     "novedades": "node scripts/novedades-borrador.mjs",
     "desplegar": "node scripts/desplegar.mjs",

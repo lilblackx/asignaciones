@@ -965,7 +965,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   // el formulario abierto para no perder lo que se escribió).
   // `base`: la orden como estaba al abrir Editar. Solo se guarda lo que cambió
   // respecto a ella; sin `base` se compara con la versión más reciente.
-  const updateTicket = async (editingTicket, base = null) => {
+  // `automatica`: la asignación que hace sola la app con el turno semanal (ver hooks/useAsignacionAutomatica): queda en el historial como "Asignación automática" y el aviso en pantalla lo dice.
+  const updateTicket = async (editingTicket, base = null, { automatica = false } = {}) => {
     if (!firebaseUser || !editingTicket) return false;
 
     if (role === 'TECNICO' && editingTicket.estado === 'FINALIZADO') {
@@ -1106,7 +1107,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         if (cambios.length > 0) {
           const nuevaEdicion = {
             fecha: new Date().toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }),
-            operador: currentUser || 'OPERADOR',
+            operador: automatica ? 'Asignación automática' : (currentUser || 'OPERADOR'),
             detalle: cambios.join(' | ')
           };
           ticketToSave.historialEdiciones = [...(originalTicket.historialEdiciones || []), nuevaEdicion];
@@ -1151,7 +1152,9 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     }
 
     const avisoInventario = avisoOrdenReabierta(originalTicket, ticketToSave);
-    setToastMsg({ type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
+    setToastMsg(automatica
+      ? { type: 'success', text: `${ticketToSave.codigo || 'La orden'} se asignó sola a ${ticketToSave.tecnico} por el turno semanal.` }
+      : { type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
     notifyTicketChange(originalTicket, ticketToSave);
     // Otra cédula (o pasó de instalación a otro trabajo): el serial del equipo se vuelve a pedir, si la orden sigue pendiente.
     // Solo con ese cambio: una orden cuyo cliente no está en SmartOLT no consulta en cada edición.

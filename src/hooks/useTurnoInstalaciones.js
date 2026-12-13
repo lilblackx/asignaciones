@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import { onSnapshot, setDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
+import { cambioDeAsignacionAutomatica, leerAsignacionAutomatica } from '../utils/asignacionAutomatica';
 
 const TURNO_REF = () => doc(db, 'artifacts', appId, 'public', 'data', 'config', 'turnoInstalaciones');
 
@@ -10,6 +11,8 @@ const TURNO_REF = () => doc(db, 'artifacts', appId, 'public', 'data', 'config', 
 export function useTurnoInstalaciones(firebaseUser, technicians, setToastMsg) {
   const [orden, setOrden] = useState([]);
   const [turnoActualIndex, setTurnoActualIndex] = useState(0);
+  // La asignación automática (interruptor del panel del turno): apagada mientras no llega el documento o si no dice lo contrario.
+  const [asignacionAutomatica, setAsignacionAutomatica] = useState(() => leerAsignacionAutomatica(null));
 
   useEffect(() => {
     if (!firebaseUser) return;
@@ -17,6 +20,7 @@ export function useTurnoInstalaciones(firebaseUser, technicians, setToastMsg) {
       const data = snap.data();
       setOrden(data?.orden || []);
       setTurnoActualIndex(data?.turnoActualIndex || 0);
+      setAsignacionAutomatica(leerAsignacionAutomatica(data));
     }, (err) => {
       console.error('No se pudo cargar el turno de instalaciones:', err);
     });
@@ -27,12 +31,13 @@ export function useTurnoInstalaciones(firebaseUser, technicians, setToastMsg) {
   // a los inactivos). Antes el puntero se quedaba con quien tenía el turno y, al reordenar, la
   // primera instalación de la semana se le asignaba a alguien del final de la lista.
   const guardarOrden = useCallback(async (nuevoOrden, usuario) => {
+    // Con merge, para no borrar el interruptor de la asignación automática que vive en el mismo documento.
     await setDoc(TURNO_REF(), {
       orden: nuevoOrden,
       turnoActualIndex: 0,
       actualizadoPor: usuario || null,
       actualizadoEn: Date.now()
-    });
+    }, { merge: true });
     setToastMsg({ type: 'success', text: 'Orden de turno guardado.' });
   }, [setToastMsg]);
 
@@ -50,6 +55,19 @@ export function useTurnoInstalaciones(firebaseUser, technicians, setToastMsg) {
     }
   }, [orden]);
 
+  // Solo el ADMIN (las reglas lo rechazan para los demás). Al encender, solo se asignan las instalaciones que lleguen después.
+  const cambiarAsignacionAutomatica = useCallback(async (valor, usuario) => {
+    try {
+      await setDoc(TURNO_REF(), cambioDeAsignacionAutomatica(valor, usuario), { merge: true });
+      setToastMsg({ type: 'success', text: valor ? 'Asignación automática encendida: las instalaciones nuevas se asignan solas por el turno.' : 'Asignación automática apagada.' });
+      return true;
+    } catch (err) {
+      console.error('No se pudo cambiar la asignación automática:', err);
+      setToastMsg({ type: 'error', text: 'No se pudo cambiar la asignación automática.' });
+      return false;
+    }
+  }, [setToastMsg]);
+
   // Recorre `orden` desde turnoActualIndex, saltando a cualquiera marcado
   // inactivo, hasta encontrar el primero disponible. null si nadie califica.
   const tecnicoSugerido = (() => {
@@ -62,5 +80,5 @@ export function useTurnoInstalaciones(firebaseUser, technicians, setToastMsg) {
     return null;
   })();
 
-  return { orden, turnoActualIndex, tecnicoSugerido, guardarOrden, avanzarTurno };
+  return { orden, turnoActualIndex, tecnicoSugerido, guardarOrden, avanzarTurno, asignacionAutomatica, cambiarAsignacionAutomatica };
 }
