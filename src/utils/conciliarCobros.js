@@ -37,6 +37,18 @@ export function cobroQueFalta(orden, { por, ahora }) {
   return armarCobro(orden, { por, ahora });
 }
 
+// Qué escribir para un arreglo, con el cobro, la orden y el pago tal como están ahora: { crear: cobro } (FALTA), { cambios } (PAGO y ORDEN) o null si ya no hay nada que hacer (otra persona lo corrigió).
+// La usan la app (dentro de una transacción) y el Worker (con una condición sobre la versión leída del cobro).
+export function escrituraDelArreglo({ tipo }, { cobro = null, orden = null, pago = null }, { por, ahora }) {
+  if (tipo === 'FALTA') {
+    const nuevo = cobro ? null : cobroQueFalta(orden, { por, ahora });
+    return nuevo ? { crear: nuevo } : null;
+  }
+  if (!cobro) return null;
+  const cambios = tipo === 'PAGO' ? cambiosPorPago(cobro, pago, { por, ahora }) : cambiosPorOrden(cobro, orden, { por, ahora });
+  return cambios ? { cambios } : null;
+}
+
 // Todo lo que hay que corregir con lo que se tiene a la vista. `ordenes`: { id: orden cerrada }; `pagos`: { id: pago guardado }; `sinCobro`: ids de órdenes de las que se comprobó que no tienen cobro.
 // Devuelve [{ id, tipo, codigo, marca }]: `marca` identifica ese arreglo sobre esa versión del cobro, para no intentarlo dos veces seguidas.
 export function porConciliar({ cobros = [], ordenes = {}, pagos = {}, sinCobro = [] }, { por = '', ahora = 0 } = {}) {

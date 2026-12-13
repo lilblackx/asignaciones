@@ -8,6 +8,7 @@ import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
 import { desactivarTecnicosInactivos } from './inactividad.js';
+import { conciliarCobros } from './conciliarCobros.js';
 import { enviarCorreoDePago } from './correoPago.js';
 
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -732,6 +733,9 @@ async function avisarTecnico(env, accessToken, name, title, body, extra) {
 // Lo que los técnicos inactivos (inactividad.js) toman de este archivo.
 const depsInactividad = { getGoogleAccessToken, leerConfig, runQuery, commitFirestore, docsBase, rutaDatos, avisarTecnico };
 
+// Lo que la conciliación de cobros (conciliarCobros.js) toma de este archivo.
+const depsConciliacion = { getGoogleAccessToken, leerConfig, runQuery, commitFirestore, docsBase, rutaDatos };
+
 // Lo que el envío al inventario (inventario.js) toma de este archivo; va aparte para no importarse en círculo.
 export const depsInventario = { getGoogleAccessToken, commitFirestore, docsBase, rutaDatos, runQuery, getUserDoc, avisarInventario };
 
@@ -953,12 +957,13 @@ export default {
     }
   },
 
-  // Cron (ver wrangler.toml): revisa si toca el cierre automático, la tasa del día y los técnicos sin usar la app.
+  // Cron (ver wrangler.toml): revisa si toca el cierre automático, la tasa del día, los técnicos sin usar la app y los cobros desfasados.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cierreAutomatico(env).catch((err) => console.error('Cron de cierre automático:', err)));
     ctx.waitUntil(reintentarPendientes(env, depsInventario, event.scheduledTime).catch((err) => console.error('Cron de envíos al inventario:', err)));
     ctx.waitUntil(actualizarTasaBcv(env).catch((err) => console.error('Cron de tasa BCV:', err)));
     ctx.waitUntil(actualizarUsoFirestore(env, depsInventario, event.scheduledTime).catch((err) => console.error('Cron de uso de Firestore:', err)));
     ctx.waitUntil(desactivarTecnicosInactivos(env, depsInactividad, event.scheduledTime).catch((err) => console.error('Cron de técnicos inactivos:', err)));
+    ctx.waitUntil(conciliarCobros(env, depsConciliacion, event.scheduledTime).catch((err) => console.error('Cron de conciliación de cobros:', err)));
   },
 };
