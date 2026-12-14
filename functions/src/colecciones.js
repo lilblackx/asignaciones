@@ -1,5 +1,5 @@
 // Qué se registra en cada colección vigilada. Órdenes y reportes van aparte (ordenes.js).
-import { cambiosDe } from './campos.js';
+import { cambiosDe, resumir } from './campos.js';
 
 const IGNORAR = ['actualizadoEn', 'actualizadoPor', 'historial'];
 
@@ -26,7 +26,7 @@ export const COLECCIONES = {
   users: { grupo: 'usuarios', nombre: 'usuario', ignorar: ['fcmTokens', 'autorCambio', 'permisos'] },
   technicians: { grupo: 'usuarios', nombre: 'técnico', ignorar: ['activoUpdatedAt', 'activoUpdatedBy', 'activoUpdatedByRole'] },
   config: {
-    grupo: 'configuracion', nombre: 'configuración', automaticos: ['tasasDolar', 'caja'],
+    grupo: 'configuracion', nombre: 'configuración', automaticos: ['caja'],
     // Anotaciones del turno, del cierre y de la tasa rechazada: no son una configuración que alguien cambie.
     ignorar: ['turnoActualIndex', 'cierreManualFecha', 'ultimaEjecucion', 'ultimaEjecucionEn', 'ultimoResultado', 'errorNotificado', 'rechazoAvisado'],
   },
@@ -35,7 +35,27 @@ export const COLECCIONES = {
 const VERBOS = { crear: 'Creó', editar: 'Editó', borrar: 'Borró', anular: 'Anuló' };
 const CAMPOS_OBJETO = ['codigo', 'username', 'name', 'nombre', 'tecnico'];
 
+// config/tasasDolar lo guarda la app sola: solo se registra lo que una persona carga o quita a mano (los días marcados en `manuales`). Un día que sale de la ventana de 7 días no cuenta.
+function tasaAMano(antes, despues) {
+  const hasta = despues?.actualizadoEn;
+  // El primer día que la app conserva al guardar (hora de Caracas, UTC-4).
+  const desde = hasta ? new Date(hasta - 4 * 3600000 - 6 * 86400000).toISOString().slice(0, 10) : '';
+  const marcados = [...new Set([...Object.keys(antes?.manuales || {}), ...Object.keys(despues?.manuales || {})])].sort();
+  const cambios = [];
+  let cargadas = 0;
+  for (const dia of marcados) {
+    const previa = antes?.manuales?.[dia] ? antes.dias?.[dia] : undefined;
+    const nueva = despues?.manuales?.[dia] ? despues.dias?.[dia] : undefined;
+    if (previa === nueva || (nueva === undefined && dia < desde)) continue;
+    if (nueva !== undefined) cargadas += 1;
+    cambios.push({ campo: `tasa del ${dia.slice(8, 10)}/${dia.slice(5, 7)}`, antes: resumir(antes?.dias?.[dia]), despues: nueva === undefined ? 'volvió a la automática' : resumir(nueva) });
+  }
+  if (!cambios.length) return null;
+  return { grupo: 'configuracion', accion: 'editar', titulo: cargadas ? 'Cargó la tasa BCV a mano' : 'Quitó la tasa BCV a mano', objeto: 'tasa BCV', cambios };
+}
+
 export function describir({ coleccion, docId, antes, despues }) {
+  if (coleccion === 'config' && docId === 'tasasDolar') return tasaAMano(antes, despues);
   const regla = Object.hasOwn(COLECCIONES, coleccion) ? COLECCIONES[coleccion] : null;
   if (!regla || regla.automaticos?.includes(docId)) return null;
   if (!antes && (!despues || regla.sinCrear)) return null;

@@ -108,6 +108,13 @@ check('el saldo que mueve un pago se dice como saldo, no como edición', d('adel
 check('editar el monto de un adelanto sigue siendo editar', d('adelantosTecnicos', { monto: 5, aplicado: 0 }, { monto: 9, aplicado: 0 }).titulo, 'Editó adelanto');
 check('al crear un usuario el Worker deja createdBy', quienFue({ perfil: null, despues: { createdBy: 'ana' } }).nombre, 'ana');
 check('las tasas de 7 días y la marca de Caja las guarda la app sola', [describir({ coleccion: 'config', docId: 'tasasDolar', antes: { dias: {} }, despues: { dias: { a: 1 } } }), describir({ coleccion: 'config', docId: 'caja', antes: { desde: 1 }, despues: { desde: 2, por: 'ana' } })], [null, null]);
+const tasas = (antes, despues) => describir({ coleccion: 'config', docId: 'tasasDolar', antes, despues });
+const EN = Date.parse('2026-12-14T17:00:00-04:00');
+const auto = { dias: { '2026-12-11': 939.32 }, actualizadoEn: EN };
+const mano = { dias: { '2026-12-11': 939.32, '2026-12-14': 945.1 }, manuales: { '2026-12-14': true }, actualizadoEn: EN };
+check('cargar la tasa a mano se registra', tasas(auto, mano), { grupo: 'configuracion', accion: 'editar', titulo: 'Cargó la tasa BCV a mano', objeto: 'tasa BCV', cambios: [{ campo: 'tasa del 14/12', antes: '', despues: '945.1' }] });
+check('cambiarla y quitarla también', [tasas(mano, { ...mano, dias: { ...mano.dias, '2026-12-14': 950 } }).cambios[0], tasas(mano, auto).titulo, tasas(mano, auto).cambios[0].despues], [{ campo: 'tasa del 14/12', antes: '945.1', despues: '950' }, 'Quitó la tasa BCV a mano', 'volvió a la automática']);
+check('un guardado automático con una tasa a mano dentro, o el día que sale de los 7, no se registra', [tasas(mano, { ...mano, dias: { ...mano.dias, '2026-12-10': 930 } }), tasas(mano, { dias: { '2026-12-21': 960 }, actualizadoEn: Date.parse('2026-12-21T10:00:00-04:00') })], [null, null]);
 check('las marcas del cierre y de la tasa rechazada no son cambios', describir({ coleccion: 'config', docId: 'cierreAutomatico', antes: { activo: true }, despues: { activo: true, cierreManualFecha: 'x', ultimaEjecucion: 'x', ultimaEjecucionEn: 1, ultimoResultado: 'ok', errorNotificado: 'x', rechazoAvisado: 'x' } }), null);
 check('apagar el cierre automático sí', describir({ coleccion: 'config', docId: 'cierreAutomatico', antes: { activo: true }, despues: { activo: false } }).accion, 'editar');
 const sinCobro = { codigo: 'IN1', estado: 'PRE-FINALIZADO' };
