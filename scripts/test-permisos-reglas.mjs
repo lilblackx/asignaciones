@@ -38,7 +38,7 @@ for (const role of ROLES) {
       const i = perfiles.length;
       const marcadas = Object.fromEntries(NOMBRES_CASILLAS.map((c, n) => [c, Boolean(bits & (1 << n))]));
       // El usuario con permisos propios es uno solo (el nombre se compara exacto en las reglas).
-      perfiles.push({ uid: `p${i}`, role, username: especial ? 'lfernandez' : `u${i}`, disabled: false, tecnicoAsociado: 'PROPIO', promotoraClaves: ['propia'], ...marcadas });
+      perfiles.push({ uid: `p${i}`, role, username: especial ? 'lfernandez' : bits === 0 && role === 'ADMIN' ? 'eurdaneta' : `u${i}`, disabled: false, tecnicoAsociado: 'PROPIO', promotoraClaves: ['propia'], ...marcadas });
     }
   }
 }
@@ -95,6 +95,11 @@ const SEMILLA = {
   'historialInstalaciones/h-ajena': { promotoraClave: 'ajena' },
   'estadisticasMensuales/2026-11': {},
   'estaciones/e1': { usuario: 'otro' },
+  'asignacionesAutomaticas/as1': { tecnico: 'OTRO', por: 'o', en: 1 },
+  'asignacionesAutomaticas/borrable': {},
+  'auditoria/au1': {},
+  'cajaCanceladas/cc1': {},
+  'tickets/cancelada': { codigo: 'X1', tecnico: 'OTRO', tipoTrabajo: 'MUDANZA', estado: 'CANCELADO', historialEdiciones: [] },
   'estadoFirestore/actual': {},
   'telecomEnvios/t1': { estado: 'ENVIADA' },
   'tarifasPago/actual': {},
@@ -457,6 +462,15 @@ const testigos = [
   borra('cajaRecibos/borrable', ['caja.anular']),
   borra('recibosAlmacen/borrable', ['almacen.anular']),
   borra('solicitudesUbicacion/OTRO', ['ubicacion.ver']),
+  // --- Lo agregado después: asignación automática, auditoría, Caja de canceladas y pagos adicionales de Infraestructura ---
+  lectura('asignacionesAutomaticas/as1', ['ordenes.asignarAutomatico']),
+  crea('reclama la asignación automática de una orden', 'asignacionesAutomaticas', ['ordenes.asignarAutomatico'], (p) => ({ tecnico: 'T', por: p.username, en: AHORA })),
+  borra('asignacionesAutomaticas/borrable', ['ordenes.asignarAutomatico']),
+  soloLectura('auditoria/au1', ['auditoria.ver']),
+  lectura('cajaCanceladas/cc1', ['caja.recibir']),
+  { nombre: 'marca para Caja una orden cancelada', esperado: alguno('ordenes.editar'), limpiaDe: () => borrar('cajaCanceladas', 'cancelada'),
+    op: (ctx, p) => doc(ctx, 'cajaCanceladas/cancelada').set({ ticketId: 'cancelada', codigo: 'X1', tecnico: 'OTRO', por: p.username, en: AHORA }) },
+  crea('agrega un pago adicional de Infraestructura', 'pagosAdicionales', ['infra.agregarPagos', 'finanzas.gestionar'], (p) => ({ ...adicional(p), concepto: 'infraestructura', nombre: 'Infraestructura', nota: 'm' })),
   ...testigosDeEscrituras(),
 ];
 

@@ -32,7 +32,7 @@ const rolAntes = (role, tecnicoAsociado, promotoraNombres, verTodas) => ({
   puedeCerrar: false,
   verTodasInstalaciones: role === 'PROMOTORA' && verTodas === true,
   ...(role !== 'PROMOTORA' && { puedeCrearVentas: false }),
-  ...(role !== 'INFRAESTRUCTURA' && { puedeVerHistorial: false }),
+  ...(role !== 'INFRAESTRUCTURA' && { puedeVerHistorial: false, puedeAgregarPagos: false }),
 });
 
 const roles = ROLES_ASIGNABLES;
@@ -77,7 +77,13 @@ const constantes = leer('../src/constants.js');
 const rolesApp = [...constantes.match(/export const ROLES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]);
 const rolesWorker = [...leer('../cf-worker/src/index.js').match(/const ROLES_VALIDOS = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 check('la lista de roles es la misma en la app, el Worker y el módulo compartido', [rolesApp, rolesWorker], [roles, roles]);
-check('las acciones de la app y del Worker son las mismas', ACCIONES_USUARIO, ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial']);
+check('las acciones de la app y del Worker son las mismas', ACCIONES_USUARIO, ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo']);
+check('pagos adicionales: se dan solo a Infraestructura y quitar siempre se puede', [
+  cambiosDeUsuario('puedeAgregarPagos', { valor: true }, { role: 'INFRAESTRUCTURA' }).campos, !!cambiosDeUsuario('puedeAgregarPagos', { valor: true }, { role: 'ADMIN' }).error, cambiosDeUsuario('puedeAgregarPagos', { valor: false }, { role: 'ADMIN' }).campos,
+], [{ puedeAgregarPagos: true }, true, { puedeAgregarPagos: false }]);
+check('correo: se guarda limpio, vacío lo quita y uno mal escrito no pasa', [
+  cambiosDeUsuario('correo', { correo: ' Ana@Gmail.com ' }, { role: 'TECNICO' }).campos, cambiosDeUsuario('correo', { correo: '' }, { role: 'TECNICO' }).campos, !!cambiosDeUsuario('correo', { correo: 'ana@' }, { role: 'TECNICO' }).error,
+], [{ correo: 'ana@gmail.com' }, { correo: '' }, true]);
 
 // La app ya no escribe el perfil de otro por su cuenta: todo cambio pasa por aplicarCambio (el Worker en producción) salvo el vínculo de técnico, que ninguna pantalla usa.
 const hook = leer('../src/hooks/useUsers.js');
@@ -196,7 +202,7 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: '
 check('cambiar el rol responde 200 y hace un solo commit con el perfil y su anotación', [r.status, commits.length, commits[0]?.length], [200, 1, 2]);
 const [perfilEsc, notaEsc] = commits[0] || [];
 check('solo se escriben los campos del cambio, con la versión leída como condición', [perfilEsc?.updateMask.fieldPaths, perfilEsc?.currentDocument, perfilEsc?.update.name], [
-  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'permisos'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
+  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'permisos'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
 ]);
 check('los valores escritos son los del cambio', [campo(perfilEsc, 'role'), campo(perfilEsc, 'puedeCerrar'), campo(perfilEsc, 'tecnicoAsociado')], [{ stringValue: 'ALMACEN' }, { booleanValue: false }, { nullValue: null }]);
 const nota = notaEsc ? auditoria(notaEsc) : {};

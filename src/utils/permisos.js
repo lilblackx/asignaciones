@@ -7,7 +7,7 @@
 //
 // Se comprueba contra las reglas reales con `npm run test:permisosreglas` (emulador) y contra la app con `npm run test:permisos`.
 import { USUARIOS_INVENTARIO } from './accesoInventario.js';
-import { USUARIOS_ESTACIONES } from './estaciones.js';
+import { veEstaciones } from './estaciones.js';
 
 const permiso = (area, descripcion) => ({ area, descripcion });
 
@@ -16,6 +16,8 @@ export const PERMISOS = {
   'config.editar': permiso('Sistema', 'Cambiar la configuración, la tasa y las formas de pago.'),
   'datos.leerTodo': permiso('Sistema', 'Ver lo mismo que el administrador sin poder cambiar nada.'),
   'estaciones.ver': permiso('Sistema', 'Ver las estaciones abiertas y el uso de Firestore.'),
+  'auditoria.ver': permiso('Sistema', 'Ver quién cambió qué.'),
+  'novedades.ver': permiso('Sistema', 'Ver las novedades de cada versión.'),
 
   'tecnicos.ver': permiso('Técnicos', 'Ver la lista de técnicos.'),
   'tecnicos.gestionar': permiso('Técnicos', 'Crear, cambiar y borrar técnicos y ver su actividad.'),
@@ -26,6 +28,7 @@ export const PERMISOS = {
   'ordenes.verTodas': permiso('Órdenes', 'Ver todas las órdenes.'),
   'ordenes.crear': permiso('Órdenes', 'Crear órdenes.'),
   'ordenes.editar': permiso('Órdenes', 'Editar y asignar órdenes, numerarlas y avisar cambios.'),
+  'ordenes.asignarAutomatico': permiso('Órdenes', 'Asignar automáticamente las instalaciones nuevas según el turno.'),
   'cierres.ver': permiso('Cierres', 'Ver los cierres y reportes guardados.'),
   'cierres.ejecutar': permiso('Cierres', 'Cerrar el día, borrar órdenes y cierres, y guardar historial y estadísticas.'),
 
@@ -41,6 +44,7 @@ export const PERMISOS = {
 
   'infra.operar': permiso('Infraestructura', 'Ver las instalaciones finalizadas y marcarlas como anotadas.'),
   'infra.historial': permiso('Infraestructura', 'Abrir el detalle del historial: pagos, cobros, revisión y fotos de una orden.'),
+  'infra.agregarPagos': permiso('Infraestructura', 'Agregar pagos adicionales de Infraestructura a un técnico.'),
 
   'inventario.enviar': permiso('Inventario', 'Enviar al inventario las órdenes que aprueba.'),
   'inventario.gestionar': permiso('Inventario', 'Ver y corregir los envíos al inventario y recibir sus alertas.'),
@@ -62,6 +66,7 @@ export const PERMISOS = {
   'fotos.ver': permiso('Órdenes', 'Ver las fotos de las órdenes.'),
 
   'finanzas.gestionar': permiso('Finanzas', 'Pagar a técnicos, tarifas, adelantos, descuentos y tasas.'),
+  'finanzas.correoPago': permiso('Finanzas', 'Enviar por correo al técnico el PDF de un pago que registró.'),
   'revision.aprobar': permiso('Revisión', 'Aprobar, retener, excluir y corregir órdenes antes de pagarlas.'),
 
   'clientes.consultar': permiso('Integraciones', 'Consultar clientes en SmartOLT.'),
@@ -78,6 +83,7 @@ export const PLANTILLAS = {
     'caja.recibir', 'caja.anular', 'almacen.recibir', 'almacen.anular', 'cobros.ver', 'cobros.registrar', 'cobros.administrar',
     'pagosCliente.ver', 'pagosCliente.registrarPorTecnico', 'pagosCliente.consultarReferencia', 'comprobantes.ver', 'fotos.ver',
     'finanzas.gestionar', 'revision.aprobar', 'clientes.consultar', 'avisos.oficina',
+    'auditoria.ver', 'novedades.ver', 'ordenes.asignarAutomatico',
   ],
   ADMIN_LECTURA: ['datos.leerTodo', 'comprobantes.ver', 'fotos.ver'],
   USUARIO: [
@@ -88,7 +94,7 @@ export const PLANTILLAS = {
   TECNICO: [],
   ALMACEN: ['tecnicos.ver', 'ordenes.verTodas', 'cierres.ver', 'almacen.recibir'],
   PROMOTORA: ['ventas.ver', 'planes.ver'],
-  FINANZAS: ['tecnicos.ver', 'ordenes.verTodas', 'cierres.ver', 'registro.ver', 'cobros.ver', 'comprobantes.ver', 'fotos.ver', 'finanzas.gestionar'],
+  FINANZAS: ['tecnicos.ver', 'ordenes.verTodas', 'cierres.ver', 'registro.ver', 'cobros.ver', 'comprobantes.ver', 'fotos.ver', 'finanzas.gestionar', 'finanzas.correoPago', 'planes.ver'],
   INFRAESTRUCTURA: ['infra.operar'],
   ADMINISTRACION: [
     'tecnicos.ver', 'ordenes.verTodas', 'cierres.ver', 'cobros.ver', 'cobros.administrar', 'cobros.completarPago', 'pagosCliente.ver',
@@ -103,13 +109,14 @@ export const CASILLAS = {
   puedeCerrar: { roles: null, salvo: ['ADMIN_LECTURA'], permisos: ['cierres.ver', 'cierres.ejecutar', 'tecnicos.bitacora', 'cobros.ver', 'cobros.registrar', 'inventario.enviar'] },
   verTodasInstalaciones: { roles: ['PROMOTORA'], salvo: [], permisos: ['ventas.verTodas', 'planes.editar'] },
   puedeCrearVentas: { roles: ['PROMOTORA'], salvo: [], permisos: ['ventas.crear', 'tecnicos.ver'] },
-  puedeVerHistorial: { roles: ['INFRAESTRUCTURA'], salvo: [], permisos: ['infra.historial', 'ordenes.verTodas', 'cierres.ver', 'tecnicos.ver'] },
+  puedeVerHistorial: { roles: ['INFRAESTRUCTURA'], salvo: [], permisos: ['infra.historial', 'ordenes.verTodas', 'cierres.ver', 'tecnicos.ver', 'almacen.recibir'] },
+  puedeAgregarPagos: { roles: ['INFRAESTRUCTURA'], salvo: [], permisos: ['infra.agregarPagos', 'tecnicos.ver'] },
 };
 
 // Lo que hoy está escrito a mano para un usuario concreto. Al migrar los perfiles pasa a ser un permiso extra guardado en esa cuenta.
-function permisosPorUsuario(username) {
+function permisosPorUsuario({ username, role }) {
   const extra = [];
-  if (USUARIOS_ESTACIONES.includes(username)) extra.push('estaciones.ver');
+  if (veEstaciones(username, role)) extra.push('estaciones.ver');
   if (USUARIOS_INVENTARIO.includes(username)) extra.push('inventario.gestionar', 'inventario.vincular');
   return extra;
 }
@@ -123,7 +130,7 @@ export function permisosDe(perfil) {
   for (const [clave, casilla] of Object.entries(CASILLAS)) {
     if (casillaCuenta({ ...casilla, clave }, perfil)) casilla.permisos.forEach((p) => lista.add(p));
   }
-  permisosPorUsuario(perfil.username).forEach((p) => lista.add(p));
+  permisosPorUsuario(perfil).forEach((p) => lista.add(p));
   return [...lista].sort();
 }
 

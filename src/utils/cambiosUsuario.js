@@ -2,10 +2,11 @@
 // vías hagan exactamente lo mismo y una sola prueba cubra a ambas. No toca nada: recibe el perfil actual y devuelve los campos nuevos, o el motivo por el que no se puede.
 import { parseNombresPromotora } from './promotora.js';
 import { permisosDe } from './permisos.js';
+import { errorCorreo, limpiarCorreo } from './correoTecnico.js';
 
 // Mantener igual que ROLES de src/constants.js y ROLES_VALIDOS del Worker (lo comprueba `npm run test:usuariosworker`).
 export const ROLES_ASIGNABLES = ['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA', 'ADMIN_LECTURA'];
-export const ACCIONES_USUARIO = ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial'];
+export const ACCIONES_USUARIO = ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo'];
 
 const error = (texto) => ({ error: texto });
 
@@ -32,9 +33,9 @@ export function cambiosDeUsuario(accion, datos, perfil) {
         // «Realizar cierres» es del rol Usuario: al cambiar de rol se quita siempre.
         puedeCerrar: false,
         verTodasInstalaciones: verTodas,
-        // Dejar de ser PROMOTORA quita crear ventas; dejar de ser INFRAESTRUCTURA quita el historial. Siéndolo, no se tocan aquí (van en su casilla).
+        // Dejar de ser PROMOTORA quita crear ventas; dejar de ser INFRAESTRUCTURA quita el historial y los pagos adicionales. Siéndolo, no se tocan aquí (van en su casilla).
         ...(role !== 'PROMOTORA' && { puedeCrearVentas: false }),
-        ...(role !== 'INFRAESTRUCTURA' && { puedeVerHistorial: false }),
+        ...(role !== 'INFRAESTRUCTURA' && { puedeVerHistorial: false, puedeAgregarPagos: false }),
       },
     };
   }
@@ -50,8 +51,14 @@ export function cambiosDeUsuario(accion, datos, perfil) {
     return { campos: { nombre } };
   }
 
+  // El correo real del técnico (ver utils/correoTecnico); vacío lo quita.
+  if (accion === 'correo') {
+    const motivo = errorCorreo(d.correo);
+    return motivo ? error(motivo) : { campos: { correo: limpiarCorreo(d.correo) } };
+  }
+
   // Las casillas: quitar siempre se puede (también a una cuenta que ya no es de ese rol); dar solo a quien tiene el rol al que pertenecen.
-  const CASILLAS = { puedeCerrar: 'USUARIO', puedeCrearVentas: 'PROMOTORA', puedeVerHistorial: 'INFRAESTRUCTURA' };
+  const CASILLAS = { puedeCerrar: 'USUARIO', puedeCrearVentas: 'PROMOTORA', puedeVerHistorial: 'INFRAESTRUCTURA', puedeAgregarPagos: 'INFRAESTRUCTURA' };
   if (accion in CASILLAS) {
     if (typeof d.valor !== 'boolean') return error('Falta indicar si se da o se quita el permiso.');
     if (d.valor && perfil.role !== CASILLAS[accion]) return error('Ese permiso no corresponde al rol de la cuenta.');

@@ -48,7 +48,7 @@ check('App sigue decidiendo quién edita órdenes igual', app.includes('const ca
 check('"edita órdenes" de la app = ordenes.editar y ordenes.crear', [difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'ordenes.editar'), difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'ordenes.crear')], [[], []]);
 check('envíos al inventario de la app = inventario.gestionar', difieren((p) => veEnviosInventario(p.username, p.role), 'inventario.gestionar'), []);
 check('nombre del técnico en el inventario = inventario.vincular', difieren((p) => vinculaTecnicosInventario(p.username), 'inventario.vincular'), []);
-check('estaciones de la app = estaciones.ver', difieren((p) => veEstaciones(p.username), 'estaciones.ver'), []);
+check('estaciones de la app = estaciones.ver', difieren((p) => veEstaciones(p.username, p.role), 'estaciones.ver'), []);
 const promotora = leer('../src/components/PromotoraApp.jsx');
 check('Ventas sigue decidiendo quién edita planes igual', promotora.includes('const puedeEditarPlanes = role === ROLES.ADMIN || (role === ROLES.PROMOTORA && verTodasInstalaciones);'), true);
 check('"edita planes" de la app = planes.editar', difieren((p) => p.role === 'ADMIN' || (p.role === 'PROMOTORA' && p.verTodasInstalaciones), 'planes.editar'), []);
@@ -60,12 +60,12 @@ const PATRON_ROL = /ROLES\.[A-Z_]+|role (===|!==|==|!=) '|rol (===|!==) '|\.role
 const SIN_INVENTARIO = ['utils/permisos.js', 'constants.js'];
 const EN_LA_APP = {
   'components/modals/UsersModal.jsx': 50, // el rol de la cuenta que se edita o se crea (qué casillas y datos pide), no una decisión de quien la usa
-  'hooks/useTickets.js': 31, // ADMIN/USUARIO (oficina) frente a TECNICO (tipo de cuenta): avisos, qué campos se validan y de dónde viene la orden
+  'hooks/useTickets.js': 33, // ADMIN/USUARIO (oficina) frente a TECNICO (tipo de cuenta): avisos, qué campos se validan y de dónde viene la orden
   'utils/cambiosUsuario.js': 12, // el rol nuevo de la cuenta que se cambia
-  'hooks/useUsers.js': 8,
-  'hooks/useAuth.js': 7,
+  'hooks/useUsers.js': 9,
+  'hooks/useAuth.js': 8,
   'Root.jsx': 6,
-  'App.jsx': 4,
+  'App.jsx': 9, // incluye novedades y asignación automática (solo ADMIN)
   'utils/accesoInventario.js': 2,
   'hooks/useTechnicians.js': 2,
   'components/HeaderMovil.jsx': 2,
@@ -76,6 +76,9 @@ const EN_LA_APP = {
   'hooks/useBloqueosOrden.js': 1,
   'components/PromotoraApp.jsx': 1,
   'components/CajaApp.jsx': 1,
+  'utils/estaciones.js': 2,
+  'utils/auditoria.js': 1,
+  'utils/avisoEnRevision.js': 1,
 };
 const archivosDeLaApp = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).map((f) => String(f).replace(/\\/g, '/')).filter((f) => /\.(js|jsx)$/.test(f) && !SIN_INVENTARIO.includes(f));
 const encontradas = {};
@@ -96,6 +99,15 @@ check('"ve todas las instalaciones", "crea ventas" y "ve el historial" de la app
   difieren((p) => p.role === 'PROMOTORA' && p.puedeCrearVentas === true, 'ventas.crear'),
   difieren((p) => p.role === 'INFRAESTRUCTURA' && p.puedeVerHistorial === true, 'infra.historial'),
 ], [[], [], []]);
+
+check('useAuth sigue dando los pagos adicionales de Infraestructura igual', auth.includes("puedeAgregarPagos: profile?.role === 'INFRAESTRUCTURA' && profile?.puedeAgregarPagos === true,"), true);
+check('"agrega pagos adicionales" de la app = infra.agregarPagos', difieren((p) => p.role === 'INFRAESTRUCTURA' && p.puedeAgregarPagos === true, 'infra.agregarPagos'), []);
+check('auditoría, novedades y asignación automática siguen siendo solo del ADMIN', [
+  leer('../src/utils/auditoria.js').includes("export const veAuditoria = (rol) => rol === 'ADMIN';"),
+  app.includes('useNovedades({ uid, activo: role === ROLES.ADMIN })'),
+  app.includes('habilitada: role === ROLES.ADMIN, activa: asignacionAutomatica.activa'),
+], [true, true, true]);
+check('solo ADMIN = auditoria.ver, novedades.ver y ordenes.asignarAutomatico', ['auditoria.ver', 'novedades.ver', 'ordenes.asignarAutomatico'].map((id) => difieren((p) => p.role === 'ADMIN', id)), [[], [], []]);
 
 // El administrador y el Admin solo lectura (App, HeaderMovil y Root): "ve la oficina como administrador" y "solo lectura".
 check('App, HeaderMovil y Root siguen decidiendo igual quién es administrador y quién solo lee', [
