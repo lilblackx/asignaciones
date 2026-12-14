@@ -2,6 +2,7 @@ import { Component } from 'react';
 import { AlertTriangle, ClipboardCopy, RefreshCw } from 'lucide-react';
 import { medidor } from '../lib/medidorFirestore.js';
 import PieVersion from './PieVersion';
+import Boton from './Boton';
 
 // Atrapa los errores al pintar la app. Sin esto, un fallo en cualquier componente deja la pantalla en blanco y quien está en campo
 // no tiene cómo salir salvo cerrar la app. No atrapa errores de eventos ni de código asíncrono: esos siguen yendo a la consola.
@@ -82,12 +83,12 @@ export default class ErrorBoundary extends Component {
               La pantalla no se pudo mostrar. Recarga la app para seguir; lo que ya estaba guardado no se pierde.
             </p>
             <div className="flex flex-col gap-2">
-              <button type="button" onClick={this.recargar} className="inline-flex items-center justify-center gap-2 rounded-boton bg-primary hover:bg-primary-hover px-4 py-2.5 text-sm font-bold text-white transition-colors shadow-boton">
+              <Boton variante="principal" tamano="grande" onClick={this.recargar}>
                 <RefreshCw className="w-4 h-4" aria-hidden="true" /> Recargar
-              </button>
-              <button type="button" onClick={this.copiar} className="inline-flex items-center justify-center gap-2 rounded-campo border border-input px-4 py-2.5 text-sm font-bold text-foreground hover:bg-secondary transition-colors">
+              </Boton>
+              <Boton variante="secundario" tamano="grande" onClick={this.copiar}>
                 <ClipboardCopy className="w-4 h-4" aria-hidden="true" /> {copiado === true ? 'Detalle copiado' : 'Copiar detalle del error'}
-              </button>
+              </Boton>
             </div>
             <p className="text-xs text-muted-foreground">Si se repite, envía el detalle por WhatsApp a quien administra la app.</p>
             {copiado === 'manual' && (

@@ -2,11 +2,10 @@ import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useConciliacionCobros } from '../hooks/useConciliacionCobros';
 import { TEXTO_ARREGLO } from '../utils/conciliarCobros';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Ban, Landmark, Search, SearchX } from 'lucide-react';
+import { AlertTriangle, Ban, Landmark, SearchX } from 'lucide-react';
 import { ROLES, etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
 import BotonFiltros from './BotonFiltros';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Aviso from './Aviso';
 import Boton from './Boton';
 import Chip from './Chip';
@@ -23,8 +22,7 @@ import CobroModal from './modals/CobroModal';
 import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import PagoDelCliente from './PagoDelCliente';
 import { pagoClienteDe } from '../utils/pagoEnOrden';
-import { BUSCADOR } from './estilos';
-import { SELECTOR } from './finanzas/estilos';
+import { SELECTOR, colorInsignia } from './finanzas/estilos';
 import { useAhora } from '../hooks/useAhora';
 import { useNotifications } from '../hooks/useNotifications';
 import { useTema } from '../hooks/useTema';
@@ -43,8 +41,10 @@ import { formatoMontoBs, textoMonto } from '../utils/cobro';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { oracion } from '../utils/oracion';
+import Buscador from './Buscador';
+import Insignia from './Insignia';
 
-const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
+const CLASE_ESTADO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
 const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const monto = (m, moneda) => textoMonto(formatoMontoBs(Number(m) || 0), moneda);
@@ -164,7 +164,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
   );
   // El técnico todavía no registró el pago del cliente: el cobro se ve, pero no se puede marcar como cargado hasta que lo registre (ver faltaElPagoDelTecnico).
   const sinPago = (c) => faltaElPagoDelTecnico(c) && (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-etiqueta leading-tight font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200"><Ban className="w-3 h-3 shrink-0" aria-hidden="true" />Técnico sin registrar el pago</span>
+    <Insignia tono="ambar" icono={Ban} className="whitespace-nowrap leading-tight">Técnico sin registrar el pago</Insignia>
   );
   const esperaPago = (c) => c.estado === ESTADO_COBRO.PENDIENTE && faltaElPagoDelTecnico(c);
   const accionTexto = (c) => (soloLectura ? 'Ver' : tieneCambioDeMonto(c) ? 'Corregir' : esperaPago(c) ? 'Ver' : c.estado === ESTADO_COBRO.PENDIENTE ? 'Cargar' : 'Ver');
@@ -214,11 +214,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
               </div>
 
               <div className="flex gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} className={BUSCADOR} />
-                  <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-                </div>
+                <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente o cédula" className="flex-1 min-w-0" />
                 <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={filtrosActivos} />
                 <BotonExportar
                   grande
@@ -241,7 +237,7 @@ export default function AdministracionApp({ auth, onAbrirMenu }) {
                   </FilaDeslizable>
                   {periodo === PERIODO_RANGO && <RangoFechas desde={rango.desde} hasta={rango.hasta} onDesde={(v) => setRango((r) => ({ ...r, desde: v }))} onHasta={(v) => setRango((r) => ({ ...r, hasta: v }))} maximo={fechaISO(ahora)} />}
                   <div className="grid grid-cols-2 gap-2">
-                    <SelectMenu ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: t }))]} />
+                    <SelectMenu ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))]} />
                     <SelectMenu ariaLabel="Tipo de orden" className={SELECTOR} value={tipo} onChange={setTipo} items={TIPOS} />
                   </div>
                 </div>

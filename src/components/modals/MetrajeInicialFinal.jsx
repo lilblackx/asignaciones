@@ -1,20 +1,15 @@
 import { MAX_LARGO_MARCA, totalMetraje } from '../../utils/metraje';
 import { claseCampo } from '../estilos';
+import Campo from '../Campo';
 
-const claseEtiqueta = 'text-xs font-bold text-card-foreground ml-1';
-const claseEtiquetaCompacta = 'text-etiqueta font-bold text-muted-foreground ml-1';
 
 // Metraje inicial y final del cable (las marcas de la bobina al empezar y al terminar): el técnico escribe las dos y la app calcula el
 // total de metros (ver utils/metraje). Se usa en la instalación, el recableado y la edición de la oficina.
 // `compacto`: tamaño de los formularios de la oficina; sin él, el del técnico.
 export default function MetrajeInicialFinal({ idInicial, idFinal, inicial, final, onInicial, onFinal, errorInicial, errorFinal, deshabilitado = false, compacto = false, totalGuardado = null }) {
   const total = deshabilitado ? null : totalMetraje(inicial, final);
-  const etiqueta = compacto ? claseEtiquetaCompacta : claseEtiqueta;
   const campo = (id, valor, onChange, error, nombre) => (
-    <div className="space-y-1 min-w-0 flex-1">
-      <label htmlFor={id} className={etiqueta}>
-        {compacto ? nombre : (nombre === 'METRAJE INICIAL' ? 'Inicial' : 'Final')}
-      </label>
+    <Campo id={id} etiqueta={compacto ? nombre : (nombre === 'METRAJE INICIAL' ? 'Inicial' : 'Final')} error={error} className="min-w-0 flex-1">
       <input
         id={id}
         type="text"
@@ -29,8 +24,7 @@ export default function MetrajeInicialFinal({ idInicial, idFinal, inicial, final
         aria-describedby={error ? `${id}-error` : undefined}
         className={`min-w-0 ${claseCampo(compacto ? 'compacto' : 'grande', error ? 'error' : 'normal')} disabled:opacity-50 disabled:cursor-not-allowed`}
       />
-      {error && <p id={`${id}-error`} role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{error}</p>}
-    </div>
+    </Campo>
   );
 
   return (

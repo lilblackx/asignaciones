@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import Modal from '../Modal';
+import BotonIcono from '../BotonIcono';
 
 // La ventana de los formularios de Finanzas (pagar, adelanto) con el mismo formato que las tarjetas: esquinas secas, cabecera negra con el nombre y un estado en
 // sólido a la derecha, cuerpo con etiquetas pequeñas y un pie con la acción, siempre abajo. `estado`: { texto, clase }; `pie`: los botones (alineados a la derecha).
@@ -10,7 +11,7 @@ export default function VentanaFinanzas({ titulo, estado, onClose, pie, children
         <div className="encabezado-d bg-black px-4 py-3 flex items-center gap-3 shrink-0">
           <h2 className="text-base font-bold text-white leading-tight truncate min-w-0">{titulo}</h2>
           {estado && <span key={estado.texto} className={`ml-auto shrink-0 text-xs font-bold rounded-campo px-2.5 py-1 leading-none animate-fade-in ${estado.clase}`}>{estado.texto}</span>}
-          <button type="button" onClick={onClose} aria-label="Cerrar" className={`${estado ? '' : 'ml-auto '}shrink-0 inline-flex items-center justify-center p-2 rounded-campo text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors`}><X className="w-5 h-5" /></button>
+          <BotonIcono icono={X} etiqueta="Cerrar" tono="oscuro" className={estado ? '' : 'ml-auto'} onClick={onClose} />
         </div>
         <div className="p-4 space-y-4 overflow-y-auto flex-1 text-sm">{children}</div>
         <div className="border-t border-input px-4 py-3 flex flex-wrap items-center justify-end gap-2 shrink-0">{pie}</div>

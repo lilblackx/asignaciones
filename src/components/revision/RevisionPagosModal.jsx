@@ -3,7 +3,7 @@ import { useRecibosDeCaja } from '../../hooks/useCaja';
 import { ALMACEN_RECIBE_EQUIPOS, CAJA_ACTIVA } from '../../constants';
 import { useRecibosAlmacen } from '../../hooks/useRecibosAlmacen';
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardCheck, RefreshCw, Search } from 'lucide-react';
+import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import SelectMenu from '../SelectMenu';
@@ -14,9 +14,7 @@ import DetalleOrdenModal from '../modals/DetalleOrdenModal';
 import FilaRevision from './FilaRevision';
 import RegistrarPagoOficinaModal from './RegistrarPagoOficinaModal';
 import ResumenCifras from '../finanzas/ResumenCifras';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
-import { BUSCADOR } from '../estilos';
-import { BOTON, CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
+import { CHIP, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../finanzas/estilos';
 import { DIAS_POR_PAGAR, corteTodaviaNoLlega, textoFechaCorte, SIN_TECNICO, agruparOrdenes, claveOrden, dolares, ordenesPagables, rangoDeLectura, rangoPagable, rangoPorRevisar } from '../../utils/finanzas';
 import { ESTADOS_REVISION, ETIQUETA_REVISION, aprobarPendientes, armarRevision, filtrarPorBusqueda, garantiasPorResolver, itemsParaRevisar, motivoSinAlmacen, motivoSinCaja, motivoSinPago, resumenRevision, revisar } from '../../utils/revisionPagos';
 import { faltaElPago } from '../../utils/pagoCliente';
@@ -33,6 +31,10 @@ import Boton from '../Boton';
 import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
 import { legible } from '../../utils/nombreTecnico';
+import Buscador from '../Buscador';
+import CampoFiltros from '../CampoFiltros';
+import { SELECTOR_BARRA } from '../estilos';
+import { useEsCelular } from '../../hooks/useEsCelular';
 
 // `enPagina`: el mismo contenido como página dentro del marco del administrador (sin ventana ni barra negra propia: el título y el menú los pone la pantalla que la contiene).
 // Revisión de órdenes (solo ADMIN): la barrera entre las órdenes y Finanzas. Aquí un administrador revisa lo que se va a pagar y solo lo que aprueba llega a Finanzas. Lo ya pagado no
@@ -59,6 +61,7 @@ function textoOmitidas(omitidas, verbo) {
 
 export default function RevisionPagosModal({ technicians, tickets, reports, hasMoreReports, isLoadingReports, onLoadMoreReports, onActualizar, usuario, firebaseUser, formasPago = null, setToastMsg, onClose, enPagina = false }) {
   const soloLectura = useSoloLectura();
+  const celular = useEsCelular();
   // Abre en "Pendientes": las órdenes de los últimos 35 días (con tope en el corte), para que ninguna quede sin revisar por no haber elegido fechas.
   const [periodo, setPeriodo] = useState('POR_REVISAR');
   const [hoy] = useState(() => diaDe(Date.now()));
@@ -206,6 +209,18 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
     }
   };
 
+  const periodos = [['POR_REVISAR', 'Pendientes'], ...PERIODOS];
+  const filtros = {
+    periodos,
+    periodo,
+    onPeriodo: setPeriodo,
+    rango: { desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true },
+    selector: <SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: legible(t) }))]} />,
+  };
+  const actualizar = onActualizar && (
+    <Boton variante="secundario" tamano="normal" className="max-sm:px-0 max-sm:w-11 max-sm:shrink-0" type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar"><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></Boton>
+  );
+
   const marco = (hijos) => (enPagina ? <>{hijos}</> : <Modal onClose={onClose} completa>{hijos}</Modal>);
 
   return marco(
@@ -216,22 +231,12 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
         <div className={enPagina ? 'flex-1 min-w-0 bg-fondo px-4 sm:px-6 py-4 space-y-4 text-sm max-w-[1400px] mx-auto w-full' : `flex-1 min-w-0 overflow-y-auto bg-fondo px-4 sm:px-6 py-4 space-y-4 text-sm ${CENTRADO_AMPLIO}`}>
           <p className={`${TEXTO_SUAVE} max-sm:hidden`}>Aquí se revisa lo que va a llegar a Finanzas: solo lo que apruebes se podrá pagar. Lo ya pagado no aparece.{corteTodaviaNoLlega() ? ` Comienza a contar a partir del ${textoFechaCorte()}.` : ''}</p>
 
-          <BarraFiltros
-            periodos={[['POR_REVISAR', 'Pendientes'], ...PERIODOS]}
-            periodo={periodo}
-            onPeriodo={setPeriodo}
-            rango={{ desde: personalizado.desde, hasta: personalizado.hasta, onDesde: (v) => setPersonalizado({ ...personalizado, desde: v }), onHasta: (v) => setPersonalizado({ ...personalizado, hasta: v }), maximo: hoy, grande: true }}
-            selector={<SelectMenu id="revision-tecnico" ariaLabel="Técnico" className={SELECTOR} value={tecnico} onChange={setTecnico} items={[{ value: '', label: 'Todos los técnicos' }, ...nombresTecnicos.map((t) => ({ value: t, label: t }))]} />}
-            acciones={onActualizar && (
-              <button type="button" onClick={onActualizar} disabled={isLoadingReports} aria-label="Actualizar" className={`${BOTON} max-sm:px-0 max-sm:w-11 max-sm:shrink-0`}><RefreshCw className={`w-4 h-4 ${isLoadingReports ? 'animate-spin' : ''}`} aria-hidden="true" /> <span className="max-sm:hidden">Actualizar</span></button>
-            )}
-          />
+          {/* En celular periodo y técnico van tras un solo campo, igual al buscador; Actualizar pasa junto al título de la lista. */}
+          {celular
+            ? <CampoFiltros className={`${SELECTOR_BARRA} w-full`} resumen={`${periodos.find(([id]) => id === periodo)?.[1] ?? ''} · ${tecnico ? legible(tecnico) : 'Todos'}`}><BarraFiltros {...filtros} /></CampoFiltros>
+            : <BarraFiltros {...filtros} acciones={actualizar} />}
 
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input type="search" aria-label="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} autoComplete="off" className={BUSCADOR} />
-            <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-          </div>
+          <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por código, cliente, cédula o técnico" placeholder="Código, cliente, cédula o técnico" autoComplete="off" />
 
           {periodo === 'POR_REVISAR' && (
             <p role="status" className={`${TEXTO_SUAVE} max-sm:hidden rounded-campo border border-input bg-muted px-4 py-3`}>
@@ -242,7 +247,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           <ResumenCifras
             items={ESTADOS_REVISION.map((e) => ({ clave: e, etiqueta: e === 'PENDIENTE' ? 'Pendientes' : `${ETIQUETA_REVISION[e]}s`, valor: resumen[e].cantidad, detalle: dolares(resumen[e].total) }))}
             elegida={filtroEstado}
-            variante="tarjetas"
+            variante={celular ? 'botones' : 'tarjetas'}
             onElegir={(e) => setFiltroEstado((actual) => (actual === e ? 'TODAS' : e))}
           />
 
@@ -302,13 +307,16 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
           </AvisosAgrupados>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className={TEXTO_SUAVE}>Pulsa una cifra para ver esas órdenes; vuelve a pulsarla para verlas todas.</p>
+            <p className={`${TEXTO_SUAVE} max-sm:hidden`}>Pulsa una cifra para ver esas órdenes; vuelve a pulsarla para verlas todas.</p>
             {!soloLectura && resumen.PENDIENTE.cantidad > 0 && (
               <Boton variante="principal" tamano="normal" type="button" onClick={() => prepararAprobacion(delTecnico, buscando ? 'las pendientes de la búsqueda' : 'todas las pendientes')} disabled={datos.ocupado}>{buscando ? 'Aprobar las pendientes de la búsqueda' : 'Aprobar todas las pendientes'} ({resumen.PENDIENTE.cantidad})</Boton>
             )}
           </div>
 
-          <h2 className={TITULO_SECCION}>{filtroEstado === 'TODAS' ? 'Todas las órdenes' : filtroEstado === 'PENDIENTE' ? 'Pendientes de revisión' : `${ETIQUETA_REVISION[filtroEstado]}s`} · {etiquetaRango(rango)}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={TITULO_SECCION}>{filtroEstado === 'TODAS' ? 'Todas las órdenes' : filtroEstado === 'PENDIENTE' ? 'Pendientes de revisión' : `${ETIQUETA_REVISION[filtroEstado]}s`} · {etiquetaRango(rango)}</h2>
+            {celular && actualizar}
+          </div>
           {caja.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Caja: las órdenes en efectivo aparecen como pendientes. Recarga la página.</p>}
           {almacen.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudo leer lo que recibió Almacén: los cambios y retiros de equipo aparecen como pendientes. Recarga la página.</p>}
           {datos.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">No se pudieron leer algunos datos de la revisión. Recarga la página.</p>}
@@ -329,7 +337,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
                     <span className={`${CHIP} bg-card border border-border dark:bg-secondary text-foreground`}>{lista.length} {lista.length === 1 ? 'orden' : 'órdenes'} · {dolares(lista.reduce((s, i) => s + precio(i), 0))}</span>
                   </div>
                   {!soloLectura && pendientes.length > 0 && nombre !== SIN_TECNICO && (
-                    <button type="button" onClick={() => prepararAprobacion(lista, `las pendientes de ${nombre}`)} disabled={datos.ocupado} className={BOTON}>Aprobar las {pendientes.length} pendientes</button>
+                    <Boton variante="secundario" tamano="normal" type="button" onClick={() => prepararAprobacion(lista, `las pendientes de ${nombre}`)} disabled={datos.ocupado}>Aprobar las {pendientes.length} pendientes</Boton>
                   )}
                 </div>
                 {agruparOrdenes(lista.map((i) => (i.concepto ? i : { ...i, concepto: 'AVERIA' })), { masNuevasPrimero: true }).map((g) => (

@@ -2,26 +2,28 @@ import { Radio } from 'lucide-react';
 import BotonCopiar, { BotonCopiarDato } from '../BotonCopiar';
 import { useCopiado } from '../../hooks/useCopiado';
 import { calidadValor, textoDbm, textoValorConCalidad, textoValoresCliente } from '../../utils/valoresCliente';
-import { TARJETA_SECCION, TITULO_TARJETA } from '../estilos';
+import Dato from '../Dato';
+import Seccion from '../Seccion';
 
 function Fila({ id, etiqueta, valor, copiado, onCopiar }) {
   const calidad = calidadValor(valor);
   return (
-    <div className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-b-0">
-      <div className="min-w-0">
-        <div className="text-etiqueta font-bold text-muted-foreground">{etiqueta}</div>
-        <div className="text-sm font-black text-foreground font-mono break-words">
-          {textoDbm(valor)}
-          {calidad && <span className={`ml-2 font-sans text-xs ${calidad.clase}`}>{calidad.texto}</span>}
-        </div>
-      </div>
-      <BotonCopiarDato
-        copiado={copiado === id}
-        onClick={() => onCopiar(id, textoValorConCalidad(valor), `${etiqueta} copiado.`)}
-        etiqueta={`Copiar ${etiqueta}`}
-        titulo={`Copiar ${etiqueta}`}
-      />
-    </div>
+    <Dato
+      fila
+      mono
+      etiqueta={etiqueta}
+      accion={(
+        <BotonCopiarDato
+          copiado={copiado === id}
+          onClick={() => onCopiar(id, textoValorConCalidad(valor), `${etiqueta} copiado.`)}
+          etiqueta={`Copiar ${etiqueta}`}
+          titulo={`Copiar ${etiqueta}`}
+        />
+      )}
+    >
+      {textoDbm(valor)}
+      {calidad && <span className={`ml-2 font-sans text-xs ${calidad.clase}`}>{calidad.texto}</span>}
+    </Dato>
   );
 }
 
@@ -31,11 +33,11 @@ function Fila({ id, etiqueta, valor, copiado, onCopiar }) {
 export default function ValoresClienteTarjeta({ valores, onCopy }) {
   const { copiado, copiar } = useCopiado(onCopy);
   return (
-    <section aria-label="Valores del cliente" className={TARJETA_SECCION}>
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <h3 className={TITULO_TARJETA}>
-          <Radio className="w-4 h-4 shrink-0" aria-hidden="true" /> Valores del cliente
-        </h3>
+    <Seccion
+      variante="tarjeta"
+      icono={Radio}
+      titulo="Valores del cliente"
+      acciones={(
         <BotonCopiar
           copiado={copiado === 'todo'}
           onClick={() => copiar('todo', textoValoresCliente(valores), 'Valores del cliente copiados.')}
@@ -46,10 +48,11 @@ export default function ValoresClienteTarjeta({ valores, onCopy }) {
         >
           Copiar todo
         </BotonCopiar>
-      </div>
+      )}
+    >
       <Fila id="olt" etiqueta="OLT Rx · Potencia (1310 nm)" valor={valores.olt1310Dbm} copiado={copiado} onCopiar={copiar} />
       <Fila id="onu" etiqueta="ONU Rx · Señal (1490 nm)" valor={valores.onu1490Dbm} copiado={copiado} onCopiar={copiar} />
       <p className="mt-2 text-etiqueta text-muted-foreground">Medidos por la oficina al revisar la orden.</p>
-    </section>
+    </Seccion>
   );
 }

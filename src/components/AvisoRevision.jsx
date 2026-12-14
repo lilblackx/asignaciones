@@ -1,5 +1,6 @@
 import { Eye } from 'lucide-react';
 import Aviso from './Aviso';
+import Insignia from './Insignia';
 
 const unir = (nombres) => (nombres.length <= 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`);
 
@@ -18,9 +19,9 @@ export default function AvisoRevision({ nombres = [], compact = false, encabezad
   }
   if (compact) {
     return (
-      <span className={`inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-etiqueta font-bold bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-300 ${className}`} title={`${unir(nombres)} ${nombres.length === 1 ? 'tiene' : 'tienen'} abierta esta orden`}>
+      <Insignia tono="violeta" className={`self-start ${className}`} title={`${unir(nombres)} ${nombres.length === 1 ? 'tiene' : 'tienen'} abierta esta orden`}>
         <Eye className="w-3 h-3 shrink-0" aria-hidden="true" /> {unir(nombres)} revisando
-      </span>
+      </Insignia>
     );
   }
   return (

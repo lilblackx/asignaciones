@@ -7,6 +7,10 @@ import { MAX_LARGO_POSTE, MAX_LARGO_PUERTOS_DISPONIBLES, MAX_LARGO_SERIAL, MAX_P
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { evaluarSerialCaja } from '../../utils/serialOlt';
 import { claseCampo } from '../estilos';
+import Casilla from '../Casilla';
+import Campo from '../Campo';
+import BotonIcono from '../BotonIcono';
+import Boton from '../Boton';
 
 const claseInput = (error, correcto = false) => claseCampo('grande', error ? 'error' : correcto ? 'ok' : 'normal');
 const claseEtiqueta = 'text-xs font-bold text-card-foreground ml-1';
@@ -31,10 +35,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
       <>
       <p className="text-etiqueta text-muted-foreground ml-1">Estos datos se escriben en la plantilla de la orden, que luego puedes copiar completa.</p>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-serial" className={claseEtiqueta}>
-          Serial <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-serial" etiqueta="Serial" requisito="obligatorio">
         <div className="flex items-stretch gap-2">
         <input
           id="pf-serial"
@@ -58,12 +59,9 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           : serialVerde
           ? <p id="pf-serial-error" role="status" className="text-etiqueta text-emerald-700 dark:text-emerald-400 font-bold ml-1">{evaluacionSerial.mensaje}</p>
           : <p className="text-etiqueta text-muted-foreground ml-1">Escríbelo o escanea el código de barras de la caja: el que dice <b>PON S/N</b> o <b>GPON SN</b>.</p>}
-      </div>
+      </Campo>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-vlan" className={claseEtiqueta}>
-          VLAN <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-vlan" etiqueta="VLAN" requisito="obligatorio" error={errores.vlan}>
         <input
           id="pf-vlan"
           type="text"
@@ -77,8 +75,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           aria-describedby={errores.vlan ? 'pf-vlan-error' : undefined}
           className={claseInput(errores.vlan)}
         />
-        {errores.vlan && <p id="pf-vlan-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.vlan}</p>}
-      </div>
+      </Campo>
 
       <NapPuertoCampos nap={nap} onNap={onNap} napError={errores.nap} puerto={puerto} onPuerto={onPuerto} puertoError={errores.puerto} />
       </>
@@ -102,13 +99,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
           deshabilitado={metrajeExistente}
         />
         {onMetrajeExistente && (
-          <label htmlFor="pf-metraje-existente" className="flex items-start gap-2.5 min-h-11 py-1.5 cursor-pointer">
-            <input id="pf-metraje-existente" type="checkbox" checked={metrajeExistente} onChange={(e) => onMetrajeExistente(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-red-600" />
-            <span className="text-xs text-card-foreground">
-              <span className="font-bold">Metraje existente</span>
-              <span className="block text-etiqueta text-muted-foreground">Marca esto si el cliente ya tenía el drop y lo usaste tal cual: no se descuenta cable.</span>
-            </span>
-          </label>
+          <Casilla id="pf-metraje-existente" compacto checked={metrajeExistente} onChange={onMetrajeExistente} ayuda="Marca esto si el cliente ya tenía el drop y lo usaste tal cual: no se descuenta cable.">Metraje existente</Casilla>
         )}
       </div>
 
@@ -131,32 +122,17 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
               className={`flex-1 min-w-0 ${claseInput(i === 0 && errores.posteadura)}`}
             />
             {postes.length > 1 && (
-              <button
-                type="button"
-                onClick={() => onPostes(postes.filter((_, j) => j !== i))}
-                aria-label={`Quitar poste ${i + 1}`}
-                className="shrink-0 p-2 rounded-campo bg-secondary text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <BotonIcono icono={X} etiqueta={`Quitar poste ${i + 1}`} tono="relleno" onClick={() => onPostes(postes.filter((_, j) => j !== i))} />
             )}
           </div>
         ))}
-        <button
-          type="button"
-          onClick={() => onPostes([...postes, ''])}
-          disabled={postes.length >= MAX_POSTES}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-campo border border-dashed border-input text-xs font-bold text-muted-foreground hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-400 transition-colors disabled:opacity-50"
-        >
+        <Boton variante="punteado" tamano="compacto" className="text-muted-foreground" type="button" onClick={() => onPostes([...postes, ''])} disabled={postes.length >= MAX_POSTES}>
           <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Agregar otro poste
-        </button>
+        </Boton>
         {errores.posteadura && <p id="pf-postes-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.posteadura}</p>}
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="pf-puertos-disponibles" className={claseEtiqueta}>
-          Puertos disponibles <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-        </label>
+      <Campo id="pf-puertos-disponibles" etiqueta="Puertos disponibles" requisito="obligatorio">
         <input
           id="pf-puertos-disponibles"
           type="text"
@@ -172,7 +148,7 @@ export default function DatosInstalacion({ parte = 'todo', serial, onSerial, vla
         {errores.puertosDisponibles
           ? <p id="pf-puertos-disponibles-error" role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{errores.puertosDisponibles}</p>
           : <p className="text-etiqueta text-muted-foreground ml-1">Los que quedan libres en la NAP (si no queda ninguno, escribe 0).</p>}
-      </div>
+      </Campo>
       </>
       )}
     </div>

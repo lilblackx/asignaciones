@@ -1,20 +1,22 @@
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRef, useState } from 'react';
-import { HandCoins, MinusCircle, PlusCircle } from 'lucide-react';
+import { ChevronDown, HandCoins, MinusCircle, Plus, PlusCircle } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
 import AvisoHistorial from '../modals/reports/AvisoHistorial';
 import ConfirmModal from '../modals/ConfirmModal';
 import Colapsable from '../Colapsable';
 import SelectMenu from '../SelectMenu';
 import Boton from '../Boton';
+import Menu, { ItemMenu } from '../Menu';
 import ListaTecnicos from './ListaTecnicos';
 import DetalleTecnico from './DetalleTecnico';
 import PanelPago from './PanelPago';
+import AvisoFueraDelPeriodo from './AvisoFueraDelPeriodo';
 import PanelAdelanto from './PanelAdelanto';
 import PanelDescuento from './PanelDescuento';
 import PanelAdicional from './PanelAdicional';
 import DetalleOrdenFinanzas from './DetalleOrdenFinanzas';
-import { BOTON_FILA, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION, ETIQUETA_CAMPO } from './estilos';
+import { SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { SIN_TECNICO, adelantosDelPeriodo, cifrasPagos, dolares, grupoDePago, pagosDelPeriodo, sumaPagado, textoOrdenes } from '../../utils/finanzas';
 import { textoDelAviso } from '../../utils/avisoOrdenPagada';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
@@ -24,12 +26,14 @@ import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
 import { useEsPantallaGrande } from '../../hooks/useEsPantallaGrande';
 import Aviso, { AvisosAgrupados } from '../Aviso';
 import EstadoVacio from '../EstadoVacio';
+import Campo from '../Campo';
+import { legible } from '../../utils/nombreTecnico';
 
 // La pantalla de pago a técnicos: arriba las cifras y los avisos, y debajo la lista de técnicos a la izquierda y todo lo del técnico elegido a la derecha (en el celular, la lista y,
 // al elegir uno, su pantalla con un botón para volver). "Pagar", "Adelanto" y "Descuento" abren su formulario en esa misma pantalla, no en una ventana.
-// `adelantos` y `descuentos`: los adelantos y los descuentos con motivo; `onPagar(fila, { datosPago, notificar, nota })`, `onAdelanto(tecnico, entrada, { notificar })`, `onDescuento(tecnico, entrada, { notificar })`,
+// `adelantos` y `descuentos`: los adelantos y los descuentos con motivo; `onPagar(fila, { datosPago, notificar, enviarCorreo, nota })`, `onAdelanto(tecnico, entrada, { notificar })`, `onDescuento(tecnico, entrada, { notificar })`,
 // `onAnularAdelanto(adelanto)` y `onAnularDescuento(descuento)` devuelven true si se guardó.
-export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, avisosOrdenPagada = [], onResolverAviso, onLeerOrdenesDelPago, onAnularOrdenDelPago, sinTipo = [], onTipoMudanza, tarifas, pagos, adelantos = [], descuentos = [], adicionales = [], itemsAdicionales = [], ajustes = [], ajustesTodos = ajustes, garantiasPendientes = new Set(), pagadasPorTecnico, rango, etiquetaPeriodo, tasa, etiquetaTasa = '', ocupado, historial, onPagar, onAnular, onAdelanto, onAnularAdelanto, onDescuento, onAnularDescuento, onAdicional, onAnularAdicional, tecnicosTodos = [] }) {
+export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, fueraDelPeriodo = [], onVerPorPagar, avisosOrdenPagada = [], onResolverAviso, onLeerOrdenesDelPago, onAnularOrdenDelPago, sinTipo = [], onTipoMudanza, tarifas, pagos, adelantos = [], descuentos = [], adicionales = [], itemsAdicionales = [], ajustes = [], ajustesTodos = ajustes, garantiasPendientes = new Set(), pagadasPorTecnico, rango, etiquetaPeriodo, tasa, etiquetaTasa = '', ocupado, historial, onPagar, onAnular, onAdelanto, onAnularAdelanto, onDescuento, onAnularDescuento, onAdicional, onAnularAdicional, tecnicosTodos = [] }) {
   const soloLectura = useSoloLectura();
   const grande = useEsPantallaGrande();
   const [elegido, setElegido] = useState(null);
@@ -75,7 +79,10 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
 
   return (
     <div className="space-y-5">
-      {!enDetalleMovil && <ResumenCifras items={cifrasPagos(tecnicos, sumaPagado(Object.values(pagadasPorTecnico)), tasa)} />}
+      {!enDetalleMovil && <ResumenCifras variante="destacada" items={cifrasPagos(tecnicos, sumaPagado(Object.values(pagadasPorTecnico)), tasa)} />}
+
+      {/* Fuera del grupo de avisos (que empieza cerrado): es plata que se queda sin pagar si nadie la ve. */}
+      {!enDetalleMovil && <AvisoFueraDelPeriodo ordenes={fueraDelPeriodo} onVerPorPagar={onVerPorPagar} />}
 
       {!enDetalleMovil && (
         <AvisosAgrupados total={[avisosOrdenPagada, ordenesSinTecnico, sinTipo].filter((a) => a.length > 0).length + (esperandoRevision > 0 ? 1 : 0)}>
@@ -85,7 +92,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
               {avisosOrdenPagada.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/60 dark:bg-black/20 px-3 py-2">
                   <span className="min-w-0 flex-1 basis-60">{textoDelAviso(a)} <span className="opacity-75">Cambió el {fechaHoraLegible(a.en)} ({a.por}).</span></span>
-                  {!soloLectura && <button type="button" onClick={() => onResolverAviso?.(a)} className={BOTON_FILA}>Ya lo revisé</button>}
+                  {!soloLectura && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onResolverAviso?.(a)}>Ya lo revisé</Boton>}
                 </li>
               ))}
             </ul>
@@ -122,7 +129,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
                     <span className="min-w-0 basis-full sm:basis-auto"><span className="font-bold">{item.orden.codigo || 'S/C'}</span> · {item.orden.nombre} · {diaLegible(item.dia).slice(0, 5)} · {item.tecnico === SIN_TECNICO ? 'sin técnico' : item.tecnico}</span>
                     <span className={soloLectura ? 'hidden' : 'inline-flex gap-2'}>
                       {['INTERNA', 'EXTERNA'].map((tipo) => (
-                        <button key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`} className={BOTON_FILA}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</button>
+                        <Boton variante="secundario" tamano="compacto" key={tipo} type="button" disabled={ocupado} onClick={() => onTipoMudanza(item.clave, tipo)} aria-label={`Mudanza ${tipo.toLowerCase()}: ${item.orden.codigo || 'sin código'}`}>{tipo === 'INTERNA' ? 'Interna' : 'Externa'}</Boton>
                       ))}
                     </span>
                   </li>
@@ -138,11 +145,21 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={TITULO_SECCION}>Técnicos · {etiquetaPeriodo || etiquetaRango(rango)}</h2>
           {!soloLectura && !general && (
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="secundario" tamano="normal" icono={MinusCircle} onClick={() => abrirGeneral('descuento')} disabled={ocupado}>Nuevo descuento</Boton>
-              <Boton variante="secundario" tamano="normal" icono={HandCoins} onClick={() => abrirGeneral('adelanto')} disabled={ocupado}>Nuevo adelanto</Boton>
-              <Boton variante="secundario" tamano="normal" icono={PlusCircle} onClick={() => abrirGeneral('adicional')} disabled={ocupado}>Nuevo pago adicional</Boton>
-            </div>
+            <Menu
+              etiqueta="Nuevo movimiento a un técnico"
+              ancho={200}
+              alto={140}
+              className="p-1.5"
+              boton={({ ref, abierto, alternar }) => (
+                <Boton ref={ref} variante="principal" icono={Plus} onClick={alternar} disabled={ocupado} aria-haspopup="menu" aria-expanded={abierto}>
+                  Nuevo <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                </Boton>
+              )}
+            >
+              <ItemMenu icono={MinusCircle} grande onClick={() => abrirGeneral('descuento')}>Descuento</ItemMenu>
+              <ItemMenu icono={HandCoins} grande onClick={() => abrirGeneral('adelanto')}>Adelanto</ItemMenu>
+              <ItemMenu icono={PlusCircle} grande onClick={() => abrirGeneral('adicional')}>Pago adicional</ItemMenu>
+            </Menu>
           )}
         </div>
       )}
@@ -153,12 +170,11 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
             <h3 className={TITULO_SECCION}>{general === 'descuento' ? 'Nuevo descuento' : general === 'adicional' ? 'Nuevo pago adicional' : 'Nuevo adelanto'}</h3>
             <p className={TEXTO_SUAVE}>{general === 'adicional' ? 'Elige a quién. No hace falta que tenga órdenes por pagar: se suma a su próximo pago.' : 'Elige a quién. No hace falta que tenga órdenes por pagar: queda por descontar de su próximo pago.'}</p>
           </div>
-          <div>
-            <label htmlFor="general-tecnico" className={ETIQUETA_CAMPO}>Técnico</label>
+          <Campo id="general-tecnico" etiqueta="Técnico">
             <div className="mt-1">
-              <SelectMenu id="general-tecnico" ariaLabel={general === 'descuento' ? 'Técnico del descuento' : general === 'adicional' ? 'Técnico del pago adicional' : 'Técnico del adelanto'} className={SELECTOR} value={tecnicoGeneral} onChange={setTecnicoGeneral} items={[{ value: '', label: 'Elige el técnico' }, ...tecnicosTodos.map((t) => ({ value: t, label: t }))]} />
+              <SelectMenu id="general-tecnico" ariaLabel={general === 'descuento' ? 'Técnico del descuento' : general === 'adicional' ? 'Técnico del pago adicional' : 'Técnico del adelanto'} className={SELECTOR} value={tecnicoGeneral} onChange={setTecnicoGeneral} items={[{ value: '', label: 'Elige el técnico' }, ...tecnicosTodos.map((t) => ({ value: t, label: legible(t) }))]} />
             </div>
-          </div>
+          </Campo>
           {!tecnicoGeneral ? (
             <Boton variante="secundario" tamano="normal" onClick={cerrarGeneral}>Cancelar</Boton>
           ) : general === 'descuento' ? (
@@ -181,7 +197,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
           {actual && (
             <div ref={zonaDetalle} className={`min-w-0 scroll-mt-4 ${TARJETA} p-4 sm:p-5`} key={`${actual.tecnico}-${modo}`}>
               {modo === 'pagar' ? (
-                <PanelPago fila={actual} rango={rango} etiqueta={etiquetaPeriodo} tasa={tasa} etiquetaTasa={etiquetaTasa} ocupado={ocupado} onConfirmar={(opciones) => onPagar(actual, opciones)} onVolver={() => setModo('detalle')} />
+                <PanelPago fila={actual} fueraDelPeriodo={fueraDelPeriodo.filter((r) => r.tecnico.toUpperCase() === String(actual.tecnico).toUpperCase())} onVerPorPagar={onVerPorPagar} rango={rango} etiqueta={etiquetaPeriodo} tasa={tasa} etiquetaTasa={etiquetaTasa} ocupado={ocupado} onConfirmar={(opciones) => onPagar(actual, opciones)} onVolver={() => setModo('detalle')} />
               ) : modo === 'adelanto' ? (
                 <PanelAdelanto tecnico={actual.tecnico} porDescontar={actual.adelantos} tasa={tasa} ocupado={ocupado} onGuardar={(entrada, opciones) => onAdelanto(actual.tecnico, entrada, opciones)} onVolver={() => setModo('detalle')} />
               ) : modo === 'descuento' ? (

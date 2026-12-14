@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Search, X } from 'lucide-react';
-import { claseCampo } from './estilos';
+import { X } from 'lucide-react';
+import Buscador from './Buscador';
 import { legible } from '../utils/nombreTecnico';
 
 // Elige una orden buscándola: un campo de texto y debajo los resultados (`buscar(texto)` devuelve las órdenes que coinciden). Elegida una, se muestra resumida con un botón para cambiarla.
@@ -23,10 +23,7 @@ export default function BuscadorOrden({ id, etiqueta, valor, onElegir, buscar, d
 
   return (
     <div className={className}>
-      <div className="relative">
-        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <input id={id} type="search" aria-label={etiqueta} value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" placeholder="Buscar orden..." className={claseCampo('normal').replace('px-3', 'pl-9 pr-3')} />
-      </div>
+      <Buscador variante="campo" id={id} etiqueta={etiqueta} valor={texto} onCambiar={setTexto} autoComplete="off" placeholder="Buscar orden..." />
       {resultados.length > 0 ? (
         <ul role="listbox" aria-label="Resultados" className="mt-1 max-h-56 overflow-y-auto rounded-card border border-border bg-card divide-y divide-border shadow-card">
           {resultados.map((o) => (

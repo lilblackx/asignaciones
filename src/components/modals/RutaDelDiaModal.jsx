@@ -8,6 +8,7 @@ import BotonCerrar from '../BotonCerrar';
 import Cargando from '../Cargando';
 import EstadoVacio from '../EstadoVacio';
 import { oracion } from '../../utils/oracion';
+import BotonIcono from '../BotonIcono';
 
 // La Ruta del día del técnico (ver utils/rutaDelDia.js): sus paradas en el orden sugerido (primero la prioridad alta, luego de la más cercana a la
 // más lejana desde donde está), con flechas para cambiarlo y el botón que abre el recorrido en Google Maps. Al abrirse pide la ubicación una sola vez;
@@ -20,7 +21,6 @@ const TIPO = {
   'MUDANZA': 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300',
 };
 // Las flechas van discretas, sin borde, al lado de cada parada (44 px para el dedo).
-const BOTON_FLECHA = 'shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-campo text-foreground hover:bg-secondary disabled:opacity-30 disabled:hover:bg-transparent transition-colors';
 
 export default function RutaDelDiaModal({ paradas, sinPunto, onClose }) {
   // undefined: buscando la ubicación; null: no se pudo saber; { lat, lng }: la del técnico.
@@ -84,8 +84,8 @@ export default function RutaDelDiaModal({ paradas, sinPunto, onClose }) {
                       </div>
                       {orden.length > 1 && (
                         <div className="shrink-0 flex flex-col -my-2 -mr-2">
-                          <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} aria-label={`Subir ${p.codigo}`} className={BOTON_FLECHA}><ArrowUp className="w-4 h-4" aria-hidden="true" /></button>
-                          <button type="button" onClick={() => mover(i, 1)} disabled={i === orden.length - 1} aria-label={`Bajar ${p.codigo}`} className={BOTON_FLECHA}><ArrowDown className="w-4 h-4" aria-hidden="true" /></button>
+                          <BotonIcono icono={ArrowUp} etiqueta={`Subir ${p.codigo}`} tamano="grande" onClick={() => mover(i, -1)} disabled={i === 0} />
+                          <BotonIcono icono={ArrowDown} etiqueta={`Bajar ${p.codigo}`} tamano="grande" onClick={() => mover(i, 1)} disabled={i === orden.length - 1} />
                         </div>
                       )}
                     </div>

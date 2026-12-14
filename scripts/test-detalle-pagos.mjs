@@ -178,10 +178,18 @@ const vacio = documentoPagosDetallados(contexto({ pagosFinanzas: { pagos: [], ta
 check('sin pagos en el periodo el documento lo dice y no falla (tampoco el CSV)', [vacio.bloques.find((b) => b.noCsv)?.vacio, csvDeDocumento(vacio).includes('Cuenta de cada pago')], ['Ningún pago registrado en este periodo.', true]);
 check('el nombre del archivo del Resumen no cambió', nombreDeArchivo(resumen, rango), 'resumen-de-pagos_2026-11-01_2026-11-09');
 
+// --- El PDF que se envía por correo al registrar un pago (FinanzasApp, enviarPagoPorCorreo): solo ese pago, con las órdenes que trae el propio pago y su periodo como rango ---
+const recienPagado = { pago: pagos[0], ordenes: ordenesPagadas.filter((o) => o.pagoId === 'p1').map(({ id, ...d }) => ({ id, ...d })) };
+const rangoDelPago = { desde: recienPagado.pago.desde, hasta: recienPagado.pago.hasta };
+const deUnPago = documentoPagosDetallados({ rango: rangoDelPago, tecnico: 'JOSE', ahora, generadoPor: 'finanzas', pagosFinanzas: { detalle: detalleDePagos({ pagos: [recienPagado.pago], ordenesPagadas: recienPagado.ordenes, nombreDe, adelantos, ajustes, descuentos, adicionales, tasa: 880 }) } });
+const tablasDeUnPago = deUnPago.bloques.filter((b) => b.tipo === 'tabla' && b.noCsv);
+check('correo: el PDF de un pago trae solo ese pago con sus 3 órdenes y sus movimientos', [tablasDeUnPago.length, tablasDeUnPago[1].filas.length, tablasDeUnPago[2].filas.length], [3, 3, 3]);
+check('correo: el archivo lleva el técnico y el periodo del pago', nombreDeArchivo(deUnPago, rangoDelPago), 'pagos-detallados-jose_2026-10-26_2026-11-09');
+
 // --- Los archivos (PDF y Word) se arman sin fallar ---
 const { generarPdf } = await import('../src/utils/exportarPdf.js');
 const { generarDocx } = await import('../src/utils/exportarDocx.js');
-for (const [nombre, documento] of [['Resumen de pagos', resumen], ['Pagos detallados de todos', todos], ['Pagos detallados de un técnico', deJose], ['Pagos detallados vacío', vacio]]) {
+for (const [nombre, documento] of [['Resumen de pagos', resumen], ['Pagos detallados de todos', todos], ['Pagos detallados de un técnico', deJose], ['Pagos detallados vacío', vacio], ['PDF de un pago (correo)', deUnPago]]) {
   const pdf = await generarPdf(documento);
   const cabecera = Buffer.from(await pdf.slice(0, 5).arrayBuffer()).toString('latin1');
   check(`${nombre}: el PDF se arma`, [cabecera, pdf.size > 3000], ['%PDF-', true]);

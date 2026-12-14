@@ -8,8 +8,8 @@ import SelectMenu from '../SelectMenu';
 import Spinner from '../Spinner';
 import PagoDelCliente from '../PagoDelCliente';
 import CorregirPagoModal from './CorregirPagoModal';
-import TelefonoAccion from '../TelefonoAccion';
-import { CAMPO_FORMULARIO, ETIQUETA, claseSelector } from '../estilos';
+import TelefonoAccion, { PASTILLA_TELEFONO } from '../TelefonoAccion';
+import { CAMPO_FORMULARIO, claseSelector, colorInsignia } from '../estilos';
 import { formatCedula } from '../../utils/ticketDisplay';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
 import { ESTADO_COBRO, ETIQUETA_ESTADO_COBRO, MENSAJE_SIN_PAGO_DEL_TECNICO, diasEsperando, faltaElPagoDelTecnico, textoDeCobro, textoParaCopiar } from '../../utils/cobrosClientes';
@@ -19,28 +19,33 @@ import BotonCerrar from '../BotonCerrar';
 import { oracion } from '../../utils/oracion';
 import { legible } from '../../utils/nombreTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
+import Campo from '../Campo';
+import Dato from '../Dato';
 
-const CLASE_ESTADO = { PENDIENTE: 'bg-amber-400 text-black', CARGADO: 'bg-emerald-700 text-white' };
+const CLASE_ESTADO = { PENDIENTE: colorInsignia('ambar', true), CARGADO: colorInsignia('verde', true) };
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const textoDeMonto = (m) => (m ? textoMonto(formatoMontoBs(Number(m.monto)), m.moneda) : 'sin cobro');
 
 // Un dato del cobro con su botón de copiar (`copiable`) y, si hace falta, otros botones al lado (`children`).
-function Dato({ clave, etiqueta, valor, copiable = true, copiado, onCopiar, children }) {
+function DatoCobro({ clave, etiqueta, valor, copiable = true, copiado, onCopiar, children }) {
   const sinCopiar = useSoloLectura();
   if (!valor) return null;
   return (
-    <div className="min-w-0">
-      <p className={ETIQUETA}>{etiqueta}</p>
-      <div className="flex flex-wrap items-center gap-2 mt-0.5">
-        <span className="text-sm font-bold text-foreground break-words">{valor}</span>
+    <Dato
+      etiqueta={etiqueta}
+      accion={(
+        <>
         {copiable && !sinCopiar && (
-          <button type="button" onClick={() => onCopiar(clave, String(valor))} aria-label={`Copiar ${etiqueta.toLowerCase()}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors">
+          <Boton tamano="pastilla" variante="discreto" onClick={() => onCopiar(clave, String(valor))} aria-label={`Copiar ${etiqueta.toLowerCase()}`}>
             {copiado === clave ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === clave ? 'Copiado' : 'Copiar'}
-          </button>
+          </Boton>
         )}
         {children}
-      </div>
-    </div>
+        </>
+      )}
+    >
+      {valor}
+    </Dato>
   );
 }
 
@@ -114,22 +119,22 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
           )}
 
           <div className="grid grid-cols-2 gap-3">
-            <Dato copiado={copiado} onCopiar={copiar} clave="orden" etiqueta="Orden" valor={cobro.codigo || 'S/C'} />
-            <Dato copiado={copiado} onCopiar={copiar} clave="monto" etiqueta="Monto a cobrar" valor={Number(cobro.monto) > 0 ? textoDeCobro(cobro) : ''} />
-            {cobro.costoNota && <div className="col-span-2"><Dato copiado={copiado} onCopiar={copiar} clave="costoNota" etiqueta="Nota del monto" valor={cobro.costoNota} /></div>}
-            <div className="col-span-2"><Dato copiado={copiado} onCopiar={copiar} clave="cliente" etiqueta="Cliente" valor={cobro.nombre} /></div>
-            <Dato copiado={copiado} onCopiar={copiar} clave="cedula" etiqueta="Cédula" valor={cobro.cedula ? formatCedula(cobro.cedula) : ''} />
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="orden" etiqueta="Orden" valor={cobro.codigo || 'S/C'} />
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="monto" etiqueta="Monto a cobrar" valor={Number(cobro.monto) > 0 ? textoDeCobro(cobro) : ''} />
+            {cobro.costoNota && <div className="col-span-2"><DatoCobro copiado={copiado} onCopiar={copiar} clave="costoNota" etiqueta="Nota del monto" valor={cobro.costoNota} /></div>}
+            <div className="col-span-2"><DatoCobro copiado={copiado} onCopiar={copiar} clave="cliente" etiqueta="Cliente" valor={cobro.nombre} /></div>
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="cedula" etiqueta="Cédula" valor={cobro.cedula ? formatCedula(cobro.cedula) : ''} />
             <div className="col-span-2">
-              <Dato copiado={copiado} onCopiar={copiar} clave="telefono" etiqueta="Teléfono del cliente" valor={cobro.telefono} copiable={false}>
-                <TelefonoAccion telefono={cobro.telefono} tipo="llamar" nombre={cobro.nombre} className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors" />
-                <button type="button" onClick={() => copiar('telefono', cobro.telefono)} className="max-lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors">{copiado === 'telefono' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === 'telefono' ? 'Copiado' : 'Copiar'}</button>
-                <TelefonoAccion telefono={cobro.telefono} tipo="chat" nombre={cobro.nombre} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 text-xs font-bold hover:bg-green-200 dark:hover:bg-green-900/50 transition-colors" />
-              </Dato>
+              <DatoCobro copiado={copiado} onCopiar={copiar} clave="telefono" etiqueta="Teléfono del cliente" valor={cobro.telefono} copiable={false}>
+                <TelefonoAccion telefono={cobro.telefono} tipo="llamar" nombre={cobro.nombre} className={`lg:hidden ${PASTILLA_TELEFONO}`} />
+                <Boton variante="suave" tamano="pastilla" className="max-lg:hidden" onClick={() => copiar('telefono', cobro.telefono)}>{copiado === 'telefono' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {copiado === 'telefono' ? 'Copiado' : 'Copiar'}</Boton>
+                <TelefonoAccion telefono={cobro.telefono} tipo="chat" nombre={cobro.nombre} />
+              </DatoCobro>
             </div>
-            <Dato copiado={copiado} onCopiar={copiar} clave="trabajo" etiqueta="Trabajo" valor={[oracion(cobro.tipoTrabajo), cobro.falla].filter(Boolean).join(' · ')} copiable={false} />
-            <Dato copiado={copiado} onCopiar={copiar} clave="tecnico" etiqueta="Técnico" valor={legible(cobro.tecnico || '')} copiable={false} />
-            <Dato copiado={copiado} onCopiar={copiar} clave="emitido" etiqueta="Emitido" valor={`${fechaHora(cobro.creadoEn)}${pendiente ? ` · ${diasEsperando(cobro)} d esperando` : ''}`} copiable={false} />
-            {!pendiente && <Dato copiado={copiado} onCopiar={copiar} clave="cargado" etiqueta="Cargado en el portal" valor={`${cobro.cargadoPor} · ${fechaHora(cobro.cargadoEn)}`} copiable={false} />}
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="trabajo" etiqueta="Trabajo" valor={[oracion(cobro.tipoTrabajo), cobro.falla].filter(Boolean).join(' · ')} copiable={false} />
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="tecnico" etiqueta="Técnico" valor={legible(cobro.tecnico || '')} copiable={false} />
+            <DatoCobro copiado={copiado} onCopiar={copiar} clave="emitido" etiqueta="Emitido" valor={`${fechaHora(cobro.creadoEn)}${pendiente ? ` · ${diasEsperando(cobro)} d esperando` : ''}`} copiable={false} />
+            {!pendiente && <DatoCobro copiado={copiado} onCopiar={copiar} clave="cargado" etiqueta="Cargado en el portal" valor={`${cobro.cargadoPor} · ${fechaHora(cobro.cargadoEn)}`} copiable={false} />}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -149,11 +154,12 @@ export default function CobroModal({ cobro, onTrabajar = null, onVerPlantilla = 
           {pideMonto && (
             <div className="space-y-2 rounded-campo border border-border p-3">
               <p className="text-xs text-muted-foreground">Esta instalación no trae monto: escribe el que subes al portal.</p>
-              <label htmlFor="cobro-monto" className={`${ETIQUETA} block`}>Monto</label>
+              <Campo id="cobro-monto" etiqueta="Monto">
               <div className="grid grid-cols-[1fr_auto] gap-2 items-center">
                 <input id="cobro-monto" value={monto} onChange={(e) => { setMonto(montoCalculadora(e.target.value)); setError(null); }} inputMode="numeric" autoComplete="off" placeholder="0,00" aria-invalid={error?.campo === 'monto'} className={`${CAMPO_FORMULARIO} text-right font-black tabular-nums`} />
                 <SelectMenu ariaLabel="Moneda del monto" className={claseSelector('grande')} value={moneda} onChange={(v) => { setMoneda(v); setError(null); }} items={[{ value: 'USD', label: 'Dólares ($)' }, { value: 'BS', label: 'Bolívares (Bs)' }]} />
               </div>
+              </Campo>
               <p className="text-xs text-muted-foreground">Solo los números: los dos últimos son los decimales (4500 se ve 45,00).</p>
             </div>
           )}

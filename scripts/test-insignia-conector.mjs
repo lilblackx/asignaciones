@@ -22,6 +22,8 @@ for (const archivo of archivos) {
   if (PROPIO.test(archivo)) continue;
   readFileSync(archivo, 'utf8').split('\n').forEach((linea, i) => {
     if (/\bESTILO_COLOR\b|\bPUNTO\s*=\s*\{/.test(linea)) falla(archivo, i + 1, 'define colores de conector propios');
+    // La tabla de tonos de las insignias (estilos.js) nombra los colores, no pinta ningún conector.
+    if (/^\s*\w+: \{ suave:/.test(linea)) return;
     if (/bg-emerald-700 text-white|bg-blue-600 text-white/.test(linea) && /VERDE|AZUL|verde|azul/.test(linea)) falla(archivo, i + 1, 'pinta un conector sin InsigniaConector');
   });
 }

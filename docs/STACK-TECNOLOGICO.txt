@@ -57,6 +57,8 @@ Roles de la app: ADMIN, USUARIO, TECNICO, ALMACEN y PROMOTORA (se muestra como
     - Envia las notificaciones push (FCM).
     - Hace el cierre automatico del dia (cron cada 5 minutos).
     - Actualiza la tasa BCV del euro una vez al dia.
+    - Corrige cada hora los cobros de Administracion que quedaron distintos de
+      su orden o de su pago (conciliacion de cobros).
     - Crea usuarios y cambia claves (solo para administradores).
     - Sirve la API de Materiales para otras aplicaciones.
     - Envia al inventario del almacen (otro sistema, Firebase propio) lo que

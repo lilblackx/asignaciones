@@ -9,11 +9,12 @@
 //   - Mudanza externa        -> igual que el recableado, con el motivo "Mudanza externa - Orden #1234".
 //   - Visita de conector     -> averia: solo el material, con el motivo "Visita de conector externo - Orden #1234".
 //   - Recableado + cambio de equipo y Conector interno + cambio de equipo -> averia con serial: el material de la avería y, además, el equipo nuevo pasa a "Instalado".
-//   - Reconexión + cambio de equipo -> cambio_equipo (el equipo nuevo pasa a "Instalado"; la reconexión no gasta material).
+//   - Reconexión + cambio de equipo -> cambio_equipo (el equipo nuevo pasa a "Instalado"; la reconexión no gasta material), con el motivo "Reconexión - Orden #1234"
+//                               para que en el almacén se sepa que el equipo es de una reconexión (igual en un cambio de equipo de una orden RECONEXIÓN).
 // El serial se envía como lo ve la OLT (ver utils/serialOlt): el de la caja de TP-Link (GOPN...) se convierte; lo guardado en la orden no cambia.
 // Cualquier otra orden (drop atenuado, averías sin material...) no envía nada.
 import { conectoresPorColor, esCambioEquipoFinalizado, esInstalacionFinalizada, esRecableadoFinalizado, esVisitaConectorFinalizada } from './consumoMateriales.js';
-import { esCambioEquipo, etiquetaTipoVisita } from './tipoVisita.js';
+import { ETIQUETA_RECONEXION, esCambioEquipo, esEquipoDeReconexion, etiquetaTipoVisita } from './tipoVisita.js';
 import { serialParaOlt } from './serialOlt.js';
 
 export const ACCION_INSTALACION = 'instalacion_nueva';
@@ -60,7 +61,10 @@ export function avisoOrdenReabierta(antes, despues) {
   return 'Esta orden puede estar ya enviada al inventario del almacén: al aprobarla de nuevo, lo que haya cambiado (serial o material) se corrige allá solo.';
 }
 
-const soloLetrasYNumeros = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+// ¿Este envío es el equipo de una reconexión? Sale del motivo que guarda el envío.
+export const esEnvioDeReconexion = (e) => e?.accion === ACCION_CAMBIO_EQUIPO && String(e?.motivo || '').startsWith(ETIQUETA_RECONEXION);
+
+const soloLetrasYNumeros =(t) => String(t ?? '').replace(/\s+/g, ' ').trim();
 
 // El serial del equipo nuevo de una avería combinada con cambio de equipo (recableado o conector interno); vacío en las demás averías.
 const serialDelCambio = (t) => (esCambioEquipo(t.tipoVisita) ? serialParaOlt(soloLetrasYNumeros(t.serialEquipo)) : '');
@@ -80,7 +84,8 @@ export function payloadEnvioInventario(t) {
   const material = { apc: verde, upc: azul };
 
   if (esCambioEquipoFinalizado(t)) {
-    return { ...base, accion: ACCION_CAMBIO_EQUIPO, serial: serialParaOlt(soloLetrasYNumeros(t.serialEquipo)), apc: 0, upc: 0, dropMetros: 0, motivo: '' };
+    // El equipo de una reconexión lleva la marca en el motivo (su auditoría lo muestra y la pantalla de envíos también).
+    return { ...base, accion: ACCION_CAMBIO_EQUIPO, serial: serialParaOlt(soloLetrasYNumeros(t.serialEquipo)), apc: 0, upc: 0, dropMetros: 0, motivo: esEquipoDeReconexion(t) ? `${ETIQUETA_RECONEXION} - ${orden}` : '' };
   }
   if (esInstalacionFinalizada(t)) {
     return { ...base, accion: ACCION_INSTALACION, serial: serialParaOlt(soloLetrasYNumeros(t.instalacion?.serial)), ...material, dropMetros: Number(t.instalacion?.metraje) || 0, motivo: '' };

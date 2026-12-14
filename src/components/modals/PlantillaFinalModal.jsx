@@ -40,9 +40,9 @@ export default function PlantillaFinalModal({ orden, texto, cargando = false, on
             onClick={() => copiar('plantilla', texto, 'Plantilla copiada.')}
             etiqueta="Copiar plantilla"
             disabled={cargando || !texto}
-            className="inline-flex items-center justify-center gap-2 h-10 max-lg:h-12 px-4 text-sm font-bold rounded-campo shadow-boton disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 h-10 max-lg:h-12 px-4 text-sm font-bold rounded-campo disabled:opacity-50"
             iconoClase="w-4 h-4"
-            tono="bg-primary hover:bg-primary-hover text-white"
+            tono="bg-primary hover:bg-primary-hover text-white shadow-boton"
             tonoCopiado="bg-emerald-700 text-white"
           >
             {copiado === 'plantilla' ? 'Copiada' : 'Copiar plantilla'}

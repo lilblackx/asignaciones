@@ -2,9 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { usePresencia } from '../hooks/usePresencia';
-import { claseSelector } from './estilos';
+import { claseSelector, SELECTOR_ABIERTO } from './estilos';
 
-const DEFAULT_CLASS = `${claseSelector('normal')} aria-expanded:border-red-600`;
+const DEFAULT_CLASS = `${claseSelector('normal')} ${SELECTOR_ABIERTO}`;
 const PANEL_MAX_HEIGHT = 288;
 const PANEL_MAX_WIDTH = 320;
 const VIEWPORT_MARGIN = 8;
@@ -48,14 +48,16 @@ export default function SelectMenu({
     const up = below < 200 && above > below;
     // Se abre hacia el lado con más espacio: hacia la derecha desde el borde
     // izquierdo del botón, o hacia la izquierda desde su borde derecho.
-    const espacioDerecha = window.innerWidth - rect.left - VIEWPORT_MARGIN;
+    // Sin la barra de desplazamiento: `right` se mide desde ahí.
+    const vista = document.documentElement.clientWidth;
+    const espacioDerecha = vista - rect.left - VIEWPORT_MARGIN;
     const espacioIzquierda = rect.right - VIEWPORT_MARGIN;
     const alignRight = espacioDerecha < PANEL_MAX_WIDTH && espacioIzquierda > espacioDerecha;
     // El tope del panel nunca es menor que el propio campo: un campo ancho no abre una lista más angosta que él.
-    const maxWidth = Math.min(Math.max(PANEL_MAX_WIDTH, rect.width), window.innerWidth - VIEWPORT_MARGIN * 2);
+    const maxWidth = Math.min(Math.max(PANEL_MAX_WIDTH, rect.width), vista - VIEWPORT_MARGIN * 2);
     setPos({
       ...(alignRight
-        ? { right: Math.max(VIEWPORT_MARGIN, window.innerWidth - rect.right), maxWidth: Math.min(maxWidth, espacioIzquierda) }
+        ? { right: Math.max(VIEWPORT_MARGIN, vista - rect.right), maxWidth: Math.min(maxWidth, espacioIzquierda) }
         : { left: Math.max(VIEWPORT_MARGIN, rect.left), maxWidth: Math.min(maxWidth, espacioDerecha) }),
       minWidth: Math.min(rect.width, maxWidth),
       maxHeight: Math.min(PANEL_MAX_HEIGHT, up ? above : below),

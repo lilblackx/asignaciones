@@ -25,6 +25,7 @@ export default function CausasAveriaView({ ordenes, rango, tecnico, historial })
       <TablaReporte titulo="Detalle por falla" {...tablas.porFalla} vacio="Ninguna avería reportada en este periodo." />
       <TablaReporte
         titulo="Evolución mensual de las fallas más frecuentes"
+        columnaFija={0}
         nota="Averías reportadas cada mes (todo el historial cargado, sin importar el periodo elegido)."
         {...tablas.evolucion}
         vacio="Sin averías en el historial cargado."

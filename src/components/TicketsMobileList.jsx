@@ -34,6 +34,9 @@ import { buildSmartOltUrl } from '../utils/smartolt';
 import { fallaVisible } from '../utils/fallaVisible';
 import EstadoVacio from './EstadoVacio';
 import { oracion } from '../utils/oracion';
+import BotonIcono from './BotonIcono';
+import Boton from './Boton';
+import AsignarTecnico from './AsignarTecnico';
 
 export default function TicketsMobileList({
   filteredTickets,
@@ -64,6 +67,10 @@ export default function TicketsMobileList({
   onIniciarViaje,
   onLlegue,
   onCancelarViaje,
+  // "Asignar" en las órdenes pendientes sin técnico (solo la oficina): `technicians`, la lista; `sugerenciaPara(orden)`, el técnico del turno o null.
+  onAsignarTecnico,
+  technicians = [],
+  sugerenciaPara = () => null,
   // La lista es la del celular y se oculta en PC (ahí va la tabla). "Ver como técnico" la muestra en cualquier ancho.
   siempreVisible = false
 }) {
@@ -165,15 +172,7 @@ export default function TicketsMobileList({
               {/* Instalación sin ubicación: un ícono (como en la tabla de PC) en vez de una etiqueta con texto. El círculo mide 32 px y el área táctil, 44. */}
               {instalacionSinUbicacion(ticket) && (
                 canEditTickets ? (
-                  <button
-                    type="button"
-                    onClick={() => onPegarUbicacion(ticket)}
-                    title="Sin ubicación: copia el enlace y toca para guardarlo"
-                    aria-label="Sin ubicación: pegar el enlace de ubicación"
-                    className="relative shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 hover:bg-amber-200 dark:hover:bg-amber-900/50 transition-colors after:absolute after:-inset-1.5"
-                  >
-                    <MapPinOff className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  <BotonIcono icono={MapPinOff} tono="ambar" tamano="mini" redondo etiqueta="Sin ubicación: pegar el enlace de ubicación" titulo="Sin ubicación: copia el enlace y toca para guardarlo" onClick={() => onPegarUbicacion(ticket)} />
                 ) : (
                   <span role="img" title="Sin ubicación todavía" aria-label="Sin ubicación todavía" className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300">
                     <MapPinOff className="w-4 h-4" aria-hidden="true" />
@@ -186,17 +185,17 @@ export default function TicketsMobileList({
               // aria-label completo para no gastar dos filas de alto por tarjeta.
               <div className="flex gap-2">
                 {enlaceUbicacion && (
-                  <a href={enlaceUbicacion} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-campo bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 text-xs font-bold hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors">
+                  <a href={enlaceUbicacion} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-boton bg-sky-100 dark:bg-sky-900/30 text-sky-800 dark:text-sky-300 text-xs font-bold hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors">
                     <Navigation className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">Llegar</span>
                   </a>
                 )}
                 {enlaceNap && (
-                  <a href={enlaceNap} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la NAP de la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar a la NAP" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-campo bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-300 text-xs font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors">
+                  <a href={enlaceNap} target="_blank" rel="noopener noreferrer" aria-label={`Cómo llegar a la NAP de la orden ${ticket.codigo || ticket.id}`} title="Cómo llegar a la NAP" className="flex-1 min-w-0 flex items-center justify-center gap-1 py-2.5 rounded-boton bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-300 text-xs font-bold hover:bg-violet-200 dark:hover:bg-violet-900/50 transition-colors">
                     <Network className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">NAP</span>
                   </a>
                 )}
-                <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-campo bg-secondary text-secondary-foreground text-xs font-bold hover:bg-accent transition-colors" />
-                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-campo bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 text-xs font-bold hover:bg-green-200 dark:hover:bg-green-900/50 transition-colors" />
+                <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
+                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
               </div>
             )}
             {/* El tipo de trabajo y la falla van en la cabecera de la tarjeta. */}
@@ -223,7 +222,9 @@ export default function TicketsMobileList({
               <div className="flex flex-col items-start gap-1">
                 {ticket.tecnico
                   ? <NombreTecnico nombre={ticket.tecnico} getTecnicoColor={getTecnicoColor} className="text-sm" />
-                  : <span className="text-sm font-bold text-muted-foreground">Sin técnico</span>}
+                  : onAsignarTecnico && ticket.estado === 'PENDIENTE' && !archivada
+                    ? <AsignarTecnico grande ticket={ticket} technicians={technicians} sugerido={sugerenciaPara(ticket)} onAsignar={onAsignarTecnico} />
+                    : <span className="text-sm font-bold text-muted-foreground">Sin técnico</span>}
                 <EtiquetaViaje ticket={ticket} ahora={ahora} />
               </div>
               {ticket.creado && (
@@ -245,25 +246,25 @@ export default function TicketsMobileList({
               <div className="py-3 text-center text-xs text-muted-foreground font-medium bg-muted border-t border-border">Archivada por el cierre del día · solo consulta</div>
             ) : isTecnico ? (
               <div className="flex gap-2 px-5 py-4 border-t border-border">
-                <button onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} aria-label={sinPlantilla ? 'Copiar plantilla de WhatsApp: no disponible, falta la plantilla de la promotora' : 'Copiar plantilla de WhatsApp'} title={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla de WhatsApp'} className="flex-1 max-[374px]:flex-auto min-w-0 py-3 px-1 min-h-11 rounded-boton bg-secondary flex items-center justify-center gap-1 text-green-800 dark:text-green-500 font-bold hover:bg-green-50 dark:hover:bg-green-900/20 text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent">
-                  <ClipboardCopy className="w-4 h-4" /> {sinPlantilla ? 'Sin plantilla' : 'Plantilla'}
-                </button>
+                <Boton variante="verde" tamano="bloque" className="flex-1 max-[374px]:flex-auto min-w-0 px-1 font-bold" onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} aria-label={sinPlantilla ? 'Copiar plantilla de WhatsApp: no disponible, falta la plantilla de la promotora' : 'Copiar plantilla de WhatsApp'} title={sinPlantilla ? TEXTO_SIN_PLANTILLA : 'Copiar plantilla de WhatsApp'}>
+                  <ClipboardCopy className="w-4 h-4" aria-hidden="true" /> {sinPlantilla ? 'Sin plantilla' : 'Plantilla'}
+                </Boton>
                 {ticket.estado === 'PENDIENTE' ? (
-                  <button onClick={() => onPreFinalizar(ticket)} className="flex-1 max-[374px]:flex-auto min-w-0 py-3 px-1 min-h-11 rounded-boton flex items-center justify-center gap-1.5 text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/15 hover:bg-amber-200 dark:hover:bg-amber-500/25 font-bold text-sm transition-colors">
-                    <CheckCircle2 className="w-4 h-4" /> {conBorrador?.has(String(ticket.id)) ? 'Continuar borrador' : 'Pre-finalizar'}
-                  </button>
+                  <Boton variante="ambar" tamano="bloque" className="flex-1 max-[374px]:flex-auto min-w-0 px-1" onClick={() => onPreFinalizar(ticket)}>
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {conBorrador?.has(String(ticket.id)) ? 'Continuar borrador' : 'Pre-finalizar'}
+                  </Boton>
                 ) : onRegistrarPago && pendienteDelTecnico(ticket) ? (
-                  <button onClick={() => onRegistrarPago(ticket.id)} className="flex-1 max-[374px]:flex-auto min-w-0 py-3 px-1 min-h-11 rounded-boton flex items-center justify-center gap-1.5 text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-500/15 hover:bg-emerald-200 dark:hover:bg-emerald-500/25 font-bold text-sm transition-colors">
+                  <Boton variante="verde" tamano="bloque" className="flex-1 max-[374px]:flex-auto min-w-0 px-1" onClick={() => onRegistrarPago(ticket.id)}>
                     {pendienteDelTecnico(ticket) === PENDIENTE_PAGO ? <><Banknote className="w-4 h-4" aria-hidden="true" /> Registrar el pago</> : <><Camera className="w-4 h-4" aria-hidden="true" /> Subir detalles</>}
-                  </button>
+                  </Boton>
                 ) : ticket.estado === 'PRE-FINALIZADO' || ticket.estado === 'PRE-FINALIZADA' ? (
                   <div className="flex-1 max-[374px]:flex-auto min-w-0 py-3 px-1 min-h-11 rounded-boton bg-secondary flex items-center justify-center gap-1.5 text-amber-800 dark:text-amber-400 font-bold text-sm">
                     <Clock className="w-4 h-4" /> En espera
                   </div>
                 ) : onCorregirFotos && puedeCorregirDetalles(ticket) ? (
-                  <button onClick={() => onCorregirFotos(ticket)} className="flex-1 max-[374px]:flex-auto min-w-0 py-3 px-1 min-h-11 rounded-boton bg-secondary flex items-center justify-center gap-1.5 text-foreground font-bold text-sm hover:bg-secondary transition-colors">
+                  <Boton variante="suave" tamano="bloque" className="flex-1 max-[374px]:flex-auto min-w-0 px-1" onClick={() => onCorregirFotos(ticket)}>
                     <Camera className="w-4 h-4" aria-hidden="true" /> Corregir fotos
-                  </button>
+                  </Boton>
                 ) : null}
                 {/* Escalar a infraestructura desde el técnico: desactivado por ahora (solo la oficina escala). Para reactivarlo, quitar este
                     comentario, pasar onEscalar también al técnico en App.jsx y volver a permitir la clave 'infraestructura' en las reglas.
@@ -280,18 +281,18 @@ export default function TicketsMobileList({
                   <>
                     {/* Una acción principal (la que sigue en la orden), una secundaria y el menú con el resto: la tarjeta pasa de cuatro botones iguales a una jerarquía clara. */}
                     {ticket.estado === 'PENDIENTE' && !enInfraestructura(ticket) && (
-                      <button onClick={() => onFinalizar(ticket)} className="flex-1 min-w-0 min-h-11 rounded-boton bg-emerald-700 hover:bg-emerald-800 text-white shadow-boton-verde font-black text-sm flex items-center justify-center gap-1.5 transition-colors">
-                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Finalizar
-                      </button>
+                      <Boton variante="exito" tamano="bloque" className="flex-1 min-w-0 font-black" onClick={() => onFinalizar(ticket)}>
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" /> Finalizar
+                      </Boton>
                     )}
                     {(ticket.estado === 'PRE-FINALIZADO' || ticket.estado === 'PRE-FINALIZADA') && (
-                      <button onClick={() => onAprobarFinalizar(ticket)} className="flex-1 min-w-0 min-h-11 rounded-boton bg-blue-700 hover:bg-blue-800 text-white shadow-boton-azul font-black text-sm flex items-center justify-center gap-1.5 transition-colors">
-                        <CheckCheck className="w-4 h-4" aria-hidden="true" /> Aprobar
-                      </button>
+                      <Boton variante="azulFuerte" tamano="bloque" className="flex-1 min-w-0 font-black" onClick={() => onAprobarFinalizar(ticket)}>
+                        <CheckCheck className="w-4 h-4 shrink-0" aria-hidden="true" /> Aprobar
+                      </Boton>
                     )}
-                    <button onClick={() => onEdit(ticket)} className="flex-1 min-w-0 min-h-11 rounded-boton bg-secondary text-card-foreground hover:bg-accent font-bold text-sm flex items-center justify-center gap-1.5 transition-colors">
-                      <Edit className="w-4 h-4" aria-hidden="true" /> Editar
-                    </button>
+                    <Boton variante="suave" tamano="bloque" className="flex-1 min-w-0" onClick={() => onEdit(ticket)}>
+                      <Edit className="w-4 h-4 shrink-0" aria-hidden="true" /> Editar
+                    </Boton>
                     <RowMenu
                       grande
                       label={`Más acciones de la orden ${ticket.codigo || ticket.id}`}
@@ -304,9 +305,9 @@ export default function TicketsMobileList({
                   </>
                 ) : (
                   <>
-                    <button onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} title={sinPlantilla ? TEXTO_SIN_PLANTILLA : undefined} className="min-h-11 px-4 rounded-boton bg-secondary text-card-foreground hover:bg-accent font-bold text-sm flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    <Boton variante="suave" tamano="bloque" className="px-4" onClick={() => onCopyWhatsApp(ticket)} disabled={sinPlantilla} title={sinPlantilla ? TEXTO_SIN_PLANTILLA : undefined}>
                       <ClipboardCopy className="w-4 h-4" aria-hidden="true" /> Plantilla
-                    </button>
+                    </Boton>
                     <div className="flex-1 py-3 text-center text-xs text-muted-foreground font-medium">Solo visualización</div>
                   </>
                 )}

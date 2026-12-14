@@ -10,6 +10,7 @@ import EncabezadoModulo from '../../EncabezadoModulo';
 import PagoDelCliente from '../../PagoDelCliente';
 import { oracion } from '../../../utils/oracion';
 import { legible } from '../../../utils/nombreTecnico';
+import Boton from '../../Boton';
 
 // Los cierres nuevos traen en un solo reporte las órdenes finalizadas y las canceladas; cada una se marca con su estado.
 function EstadoOrden({ ticket }) {
@@ -36,7 +37,7 @@ export default function ReportDetailsView({ report, getTecnicoColor, onBack, onC
 
       <div className={`p-6 overflow-y-auto flex-1 bg-fondo ${CENTRADO_AMPLIO}`}>
         <ContenidoConPie activo={enPagina}>
-        <button onClick={onBack} className="lg:hidden mb-4 text-xs font-bold bg-card border border-input hover:bg-secondary text-foreground px-3 py-1.5 rounded-boton transition-colors">← Volver al historial</button>
+        <Boton tamano="compacto" className="lg:hidden mb-4" type="button" onClick={onBack}>← Volver al historial</Boton>
         <div className="bg-card p-5 rounded-card border border-border shadow-sm mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h3 className="font-black text-foreground text-lg">Resumen de Jornada</h3>

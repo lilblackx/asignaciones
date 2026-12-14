@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Car, MapPin, Undo2, X } from 'lucide-react';
 import { ESTADO_EN_SITIO, estadoViaje, puedeIniciarViaje, tiempoTranscurrido } from '../utils/enCamino';
+import Insignia from './Insignia';
 
 // Etiqueta que ve la oficina bajo el técnico: "EN CAMINO · hace 12 min" o "EN SITIO · hace 5 min".
 export function EtiquetaViaje({ ticket, ahora, className = '' }) {
@@ -9,8 +10,10 @@ export function EtiquetaViaje({ ticket, ahora, className = '' }) {
   const enSitio = estado === ESTADO_EN_SITIO;
   const desde = enSitio ? ticket.enCamino.llegoEn : ticket.enCamino.desde;
   return (
-    <span
-      className={`inline-flex flex-wrap items-center justify-center gap-x-1 text-etiqueta font-black px-1.5 py-0.5 rounded text-white leading-tight text-center ${enSitio ? 'bg-teal-700' : 'bg-sky-700'} ${className}`}
+    <Insignia
+      tono={enSitio ? 'teal' : 'cielo'}
+      fuerte
+      className={`flex-wrap justify-center gap-x-1 leading-tight text-center ${className}`}
       title={`${ticket.tecnico} ${enSitio ? 'llegó al sitio' : 'va en camino'} (${tiempoTranscurrido(desde, ahora)})`}
     >
       {/* Si no cabe en una línea, se parte entre la etiqueta y la hora, nunca en medio de una de las dos. */}
@@ -19,7 +22,7 @@ export function EtiquetaViaje({ ticket, ahora, className = '' }) {
         {enSitio ? 'En sitio' : 'En camino'}
       </span>
       <span className="whitespace-nowrap font-bold opacity-90">{tiempoTranscurrido(desde, ahora)}</span>
-    </span>
+    </Insignia>
   );
 }
 

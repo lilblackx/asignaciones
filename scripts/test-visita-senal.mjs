@@ -4,8 +4,9 @@ import { masReciente, porAutorizacion, textoEquipo } from '../src/utils/onuRecie
 import { readFileSync } from 'node:fs';
 import { devolucionPendiente, reporteTecnicoInicial } from '../src/utils/devolucion.js';
 import { separarNapPuerto, unirNapPuerto } from '../src/utils/napPuerto.js';
-import { calidadSenal, puedeCapturarPotencia, valorSenal } from '../src/utils/senalOnu.js';
-import { ErrorSmartOlt, buscarOnus, completarSenal, completarSenales, estadoParaApp, mapearOnu, mapearSenal, puertoDeOdb } from '../cf-worker-tomodat/src/index.js';
+import { calidadSenal, valorSenal } from '../src/utils/senalOnu.js';
+import { ErrorSmartOlt, buscarOnus, completarSenal, completarSenales, estadoParaApp, mapearOnu, mapearSenal, puertoDeOdb, resumirVecinos, senalDeCliente } from '../cf-worker-tomodat/src/index.js';
+import { compararConNap } from '../src/utils/compararNap.js';
 import { camposDeOnu, napDeOnu } from '../src/utils/clienteSmartolt.js';
 import { extraerCodigoNap } from '../src/utils/codigoNap.js';
 
@@ -50,11 +51,9 @@ check('valor de señal con unidad y 3 decimales', valorSenal('-24.134 dBm'), '-2
 check('valor de señal con coma', valorSenal('-19,5'), '-19.5');
 check('señal vacía o sin número', [valorSenal(null), valorSenal('N/A')], [null, null]);
 
-// La consulta a SmartOLT nunca pisa lo que alguien escribió en la potencia.
-check('campo vacío (o solo espacios): SmartOLT puede escribir', [puedeCapturarPotencia('', ''), puedeCapturarPotencia('  ', ''), puedeCapturarPotencia(null, '')], [true, true, true]);
-check('algo escrito a mano: SmartOLT no lo pisa', [puedeCapturarPotencia('-20.1', ''), puedeCapturarPotencia('-20.1', '-19.4')], [false, false]);
-check('lo que dejó la consulta anterior sin tocar se puede actualizar', puedeCapturarPotencia('-19.4', '-19.4'), true);
-check('si el técnico corrigió lo capturado, ya no se pisa', puedeCapturarPotencia('-19.5', '-19.4'), false);
+// El campo de potencia lo escribe el técnico: "Ver valores" ya no lo llena (solo guarda con la orden la señal de 1490 nm).
+const prefinalizar = readFileSync(new URL('../src/components/modals/PreFinalizarModal.jsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+check('Ver valores no escribe el campo de potencia', prefinalizar.includes("const capturarSenal = (_v1310, v1490) => setPotencia1490(v1490 ?? '');"), true);
 check('calidad en español', [calidadSenal('Very good'), calidadSenal('Warning'), calidadSenal('Critical')], ['Muy buena', 'Advertencia', 'Crítica']);
 
 // Worker con SmartOLT simulado: pide los campos de señal y filtra por cédula exacta.
@@ -224,7 +223,7 @@ check('tras un fallo lento tampoco se sigue, y no se dice que es por el límite'
 
 // --- La app avisa antes de usar un valor que no es en vivo ---
 const pantalla = readFileSync(new URL('../src/components/modals/SenalSmartOlt.jsx', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-check('con valores no vivos no se capturan solos: aviso y botón para usarlos', [/if \(onu\.noEnVivo\?\.length\) \{\s*setEstado\(\{ tipo: 'noEnVivo', onu \}\);\s*return;/.test(pantalla), pantalla.includes('No es la señal en vivo'), pantalla.includes('Usar estos valores de todos modos')], [true, true, true]);
+check('con valores no vivos no se usan solos: aviso y botón para usarlos', [/if \(onu\.noEnVivo\?\.length\) \{\s*setEstado\(\{ tipo: 'noEnVivo', onu \}\);\s*return;/.test(pantalla), pantalla.includes('No es la señal en vivo'), pantalla.includes('Usar estos valores de todos modos')], [true, true, true]);
 check('el límite de consultas se explica y la lista de equipos marca lo guardado', [pantalla.includes('llegó a su límite de consultas'), pantalla.includes(' (guardado)')], [true, true]);
 
 // --- Cuál es el equipo nuevo cuando el cliente tiene varios con los mismos datos ---
@@ -257,6 +256,45 @@ await estadoDe(522);
 console.error = errorOriginal;
 check('de un fallo se anota la consulta, el código y la duración', [anotado.length, /"consulta":"buscar-cliente","codigo":522,"ms":\d+/.test(anotado[0] || '')], [1, true]);
 check('sin la cédula, la dirección consultada ni la llave', anotado.some((l) => /12345678|12\.345\.678|get_all_onus|X-Token/.test(l) || (env.SMARTOLT_API_KEY && l.includes(env.SMARTOLT_API_KEY))), false);
+
+// --- Comparación con los vecinos de la NAP ---
+const vecino = (id, s1310, s1490, extra = {}) => ({ unique_external_id: id, status: 'Online', signal_1310: s1310, signal_1490: s1490, odb_name: 'O10H37', olt_name: 'OLT1', ...extra });
+const mismaNap = { nap: 'o10h37', olt: 'OLT1', propias: new Set(['YO']) };
+const TRES = [vecino('A', '-23', '-20'), vecino('B', '-24', '-21'), vecino('C', '-28', '-23')];
+check('la mediana de los vecinos en línea', resumirVecinos(TRES, mismaNap), { senal1310: -24, senal1490: -21 });
+check('no cuentan el propio cliente, los de fuera de línea, otra NAP ni otra OLT',
+  resumirVecinos([...TRES, vecino('YO', '-40', '-40'), vecino('D', '-40', '-40', { status: 'LOS' }), vecino('E', '-40', '-40', { odb_name: 'OTRA' }), vecino('F', '-40', '-40', { olt_name: 'OLT2' })], mismaNap), { senal1310: -24, senal1490: -21 });
+check('con menos de 3 vecinos con valor no se compara esa señal', [resumirVecinos(TRES.slice(0, 2), mismaNap), resumirVecinos([...TRES.slice(0, 2), vecino('C', '-28', '-')], mismaNap)], [null, { senal1310: -24, senal1490: null }]);
+
+const NAP_OK = { senal1310: -26.42, senal1490: -22.94 };
+const comparar = (senal1310, senal1490, extra = {}) => compararConNap({ senal1310, senal1490, resumenNap: NAP_OK, ...extra });
+check('3 dB o más por debajo en cualquiera de las dos: se puede mejorar', [comparar('-29.75', '-26.58').texto, comparar('-24', '-25.94').tipo, comparar('-29.42', '-22').tipo],
+  ['Se puede mejorar', 'mejorable', 'mejorable']);
+check('parecido a los vecinos', comparar('-28.54', '-23.19').texto, 'Igual que los demás de la NAP');
+check('3 dB o más por encima en alguna (y ninguna por debajo): mejor que los vecinos', [comparar('-23.15', '-22.68').texto, comparar('-24', '-19.94').tipo, comparar('-23.43', '-22').tipo, comparar('-23', '-26.58').tipo],
+  ['Está mejor que los vecinos', 'mejor', 'igual', 'mejorable']);
+check('el cliente y la mediana en regular: la NAP completa llega baja', compararConNap({ senal1310: '-29.5', senal1490: '-22', resumenNap: { senal1310: -29, senal1490: -22 } }).texto, 'La NAP completa llega baja');
+check('un valor que no es en vivo no se compara', [comparar('-29.75', '-23', { noEnVivo: ['senal1310'] }).tipo, comparar('-29.75', '-26.58', { noEnVivo: ['senal1310', 'senal1490'] })], ['igual', null]);
+check('sin resumen de la NAP o sin señal no hay mensaje', [compararConNap({ senal1310: '-20' }), comparar(null, '-')], [null, null]);
+
+const consultas = [];
+let falloNap = false;
+globalThis.fetch = async (url) => {
+  const u = new URL(url);
+  consultas.push(u);
+  if (u.pathname.includes('/get_onu_signal/')) return new Response(JSON.stringify({ status: true, onu_signal_1310: '-29.75 dBm', onu_signal_1490: '-26.58 dBm' }), { status: 200 });
+  if (u.searchParams.has('odb')) return falloNap ? new Response('', { status: 429 }) : new Response(JSON.stringify({ status: true, onus: TRES }), { status: 200 });
+  const yo = { unique_external_id: 'YO', name: 'JUAN CI 12.345.678', status: 'Online', odb_name: 'O10H37', olt_name: 'OLT1' };
+  return new Response(JSON.stringify({ status: true, onus: [yo, { ...yo, unique_external_id: 'YO2' }] }), { status: 200 });
+};
+let cliente = await senalDeCliente(env, '12345678', { intervalo: 0, pausa: 0 });
+check('la consulta trae el resumen de la NAP junto a la señal en vivo', [cliente[0].senal1490, cliente[0].resumenNap], ['-26.58', { senal1310: -24, senal1490: -21 }]);
+check('dos equipos en la misma NAP: una sola consulta de vecinos', consultas.filter((u) => u.searchParams.has('odb')).length, 1);
+check('no se piden datos que identifiquen a los vecinos', consultas.find((u) => u.searchParams.has('odb')).searchParams.get('fields'), 'unique_external_id,status,signal_1310,signal_1490,odb_name,olt_name');
+check('el nombre de la NAP y de la OLT no salen del Worker', ['nap' in cliente[0], 'olt' in cliente[0]], [false, false]);
+falloNap = true;
+cliente = await senalDeCliente(env, '12345678', { intervalo: 0, pausa: 0 });
+check('si falla la consulta de la NAP, la señal llega igual y sin comparación', [cliente[0].senal1490, 'resumenNap' in cliente[0]], ['-26.58', false]);
 
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron.');

@@ -1,8 +1,9 @@
 /* El scrollbar de toda la app, en un solo sitio: una línea fina color arena (el gris cálido del fondo), sin pista ni flechas, que engorda al pasar el cursor y se marca más al arrastrarla.
+   En reposo no se ve: aparece mientras se desliza (lib/scrollbarEnReposo.js marca con data-desplazando lo que se mueve) y al pasar el cursor sobre ella. Su espacio queda reservado, así que nada salta.
    Se aplica solo a todo lo que se desplaza (página, listas, ventanas y menús): ningún componente tiene que pedirlo. Los colores se cambian en las variables de aquí abajo.
    Es el scrollbar del navegador con otro aspecto: la rueda, el dedo, el teclado y los lectores de pantalla siguen igual. En el celular el sistema puede dibujar el suyo, que aparece solo al deslizar. */
 :root {
-  /* En reposo se distingue del fondo y de las tarjetas con al menos 3:1. */
+  /* A la vista se distingue del fondo y de las tarjetas con al menos 3:1. */
   --scroll-thumb: #8f8174;
   --scroll-thumb-hover: #6b5d51;
   --scroll-thumb-active: #4a3f36;
@@ -37,9 +38,13 @@ html:has(#root > .dark) {
 ::-webkit-scrollbar-button {
   display: none;
 }
+/* Lo que se está deslizando enciende su barra con una variable que heredan sus descendientes (así que las listas de adentro también la muestran mientras se desliza la página): Chrome no repinta el scrollbar si el cambio toca solo al elemento que lo lleva. */
+[data-desplazando] {
+  --scroll-a-la-vista: var(--scroll-thumb);
+}
 /* La zona que se agarra mide los 12 px; lo que se ve son 4 px, porque el borde es transparente. */
 ::-webkit-scrollbar-thumb {
-  background-color: var(--scroll-thumb);
+  background-color: var(--scroll-a-la-vista, transparent);
   background-clip: content-box;
   border: 4px solid transparent;
   border-radius: 9999px;
@@ -58,11 +63,15 @@ html:has(#root > .dark) {
 /* Firefox: solo admite el color (la forma es la suya). Se deja el ancho normal, para que se pueda agarrar sin dificultad. */
 @supports not selector(::-webkit-scrollbar) {
   * {
+    scrollbar-color: transparent transparent;
+  }
+  [data-desplazando],
+  *:hover {
     scrollbar-color: var(--scroll-thumb) transparent;
   }
 }
 
-/* Quien pide más contraste en su sistema lo ve en negro (o blanco, en oscuro) y siempre grueso. */
+/* Quien pide más contraste en su sistema lo ve en negro (o blanco, en oscuro), siempre grueso y siempre a la vista. */
 @media (prefers-contrast: more) {
   :root {
     --scroll-thumb: #000000;
@@ -76,7 +85,13 @@ html:has(#root > .dark) {
     --scroll-thumb-active: #ffffff;
   }
   ::-webkit-scrollbar-thumb {
+    background-color: var(--scroll-thumb);
     border-width: 2px;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: var(--scroll-thumb) transparent;
+    }
   }
 }
 @media (forced-colors: active) {

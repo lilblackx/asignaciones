@@ -6,6 +6,7 @@
 //   { tipo: 'tabla', titulo?, nota?, columnas: [{ titulo, derecha? }], filas: [[texto, ...]], vacio? }
 //   { tipo: 'grafico', variante: 'columnas' | 'barras', titulo, subtitulo?, series: [{ nombre, color }], categorias: [{ etiqueta, valores, textos? }] }
 // Los textos son planos (sin JSX), así el mismo modelo sirve para el PDF y el Word.
+import { legible } from './nombreTecnico.js';
 import { lineasPeriodo } from './csvReporte.js';
 import { diaLegible } from './periodoReporte.js';
 import { estadisticasOperativas } from './estadisticasOperativas.js';
@@ -64,7 +65,7 @@ export function cifrasProductividad(filas) {
     { etiqueta: 'Órdenes finalizadas', valor: finalizadas, detalle: `${filas.filter((f) => f.finalizadas > 0).length} técnicos` },
     { etiqueta: 'Tiempo activo total', valor: formatoDuracion(activoMs), detalle: 'según el registro de activación' },
     { etiqueta: 'Finalizadas por hora activa', valor: activoMs >= 1800000 ? decimal(finalizadas / (activoMs / HORA_MS)) : '-', detalle: 'promedio de todos' },
-    { etiqueta: 'Mejor ritmo', valor: mejor ? mejor.tecnico : '-', detalle: mejor ? `${decimal(mejor.porHora)} por hora activa` : 'Sin datos suficientes' },
+    { etiqueta: 'Mejor ritmo', valor: mejor ? legible(mejor.tecnico) : '-', detalle: mejor ? `${decimal(mejor.porHora)} por hora activa` : 'Sin datos suficientes' },
   ];
 }
 
@@ -82,7 +83,7 @@ export function cifrasActivacion(a) {
   return [
     { etiqueta: 'Tiempo activo total', valor: formatoDuracion(a.total), detalle: `${a.tecnicos.length} ${a.tecnicos.length === 1 ? 'técnico' : 'técnicos'}` },
     { etiqueta: 'Promedio por técnico y día', valor: a.diasConTecnico ? formatoDuracion(a.total / a.diasConTecnico) : '-', detalle: `${a.diasConTecnico} ${a.diasConTecnico === 1 ? 'jornada' : 'jornadas'}` },
-    { etiqueta: 'Más activo', valor: lider ? lider.nombre : '-', detalle: lider ? formatoDuracion(lider.total) : 'Sin actividad' },
+    { etiqueta: 'Más activo', valor: lider ? legible(lider.nombre) : '-', detalle: lider ? formatoDuracion(lider.total) : 'Sin actividad' },
     { etiqueta: 'Movimientos', valor: a.movimientos.length, detalle: 'activar y desactivar' },
   ];
 }
@@ -493,4 +494,21 @@ export function documentoPagosDetallados(ctx) {
     { tipo: 'texto', texto: `Este recibo de pago es el detalle de la factura fiscal emitida por la cuadrilla a ${EMPRESA_FACTURA} producto de la relación comercial, a la tasa del Banco Central de Venezuela vigente para el día de pago.`, negritas: [EMPRESA_FACTURA] },
   );
   return { ...encabezado('Pagos detallados', rango, tecnico, ctx, bloques), pie: '', nombreArchivo: tecnico ? `Pagos detallados ${tecnico}` : 'Pagos detallados' };
+}
+
+// Finanzas: el pago a promotores del periodo. Solo cálculo (no se registra ningún pago): las instaladas de cada promotor por plan y lo que suman
+// con los precios de "Pago a promotores" del Tabulador, en dólares y en bolívares a la tasa BCV elegida.
+export function documentoPagoPromotores(ctx) {
+  const { rango, promotores } = ctx;
+  const { conteo, montos, tasa = null, tipoEtiqueta = 'Ambas' } = promotores;
+  const usd = (v) => `${(Number(v) || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $`;
+  const bs = (v) => (tasa > 0 ? `${(Math.round((Number(v) || 0) * tasa * 100) / 100).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bs` : '-');
+  const columnas = [{ titulo: 'Promotor' }, ...conteo.columnas.map((c) => ({ titulo: c.nombre, derecha: true })), { titulo: 'Total', derecha: true }, { titulo: 'Monto $', derecha: true }, { titulo: 'Monto Bs', derecha: true }];
+  const filas = conteo.filas.map((f) => [f.nombre, ...conteo.columnas.map((c) => String(f.porPlan[c.clave] || 0)), String(f.total), usd(montos.porFila[f.clave]?.usd), bs(montos.porFila[f.clave]?.usd)]);
+  if (filas.length) filas.push(['Total', ...conteo.columnas.map((c) => String(conteo.totales.porPlan[c.clave] || 0)), String(conteo.totales.total), usd(montos.total), bs(montos.total)]);
+  return encabezado('Pago a promotores', rango, '', ctx, [
+    { tipo: 'cifras', items: [{ etiqueta: 'Instaladas', valor: String(conteo.totales.total) }, { etiqueta: 'Promotores', valor: String(conteo.filas.length) }, { etiqueta: 'Total a pagar', valor: usd(montos.total) }, { etiqueta: 'Sin precio', valor: String(montos.sinPrecio) }] },
+    { tipo: 'tabla', titulo: `Instaladas por plan (${tipoEtiqueta.toLowerCase()})`, columnas, filas, vacio: 'Ninguna instalada en este periodo.' },
+    { tipo: 'texto', texto: `Cuenta las instalaciones y reconexiones finalizadas en el periodo, por el promotor de cada orden. Los montos salen de "Pago a promotores" en el Tabulador${tasa > 0 ? ', y los bolívares, de la tasa BCV elegida' : ''}. Las ventas de un plan sin precio o sin plan se cuentan pero no suman. Es un cálculo: no registra ningún pago.` },
+  ]);
 }

@@ -4,6 +4,7 @@ import Spinner from './Spinner';
 import SelectorFotos from './SelectorFotos';
 import { textoFotosConError, useFotosElegidas } from '../hooks/useFotosElegidas';
 import { MAX_FOTOS, MIN_FOTOS } from '../utils/detallesOrden';
+import Boton from './Boton';
 
 // Los "Detalles de la orden": el técnico agrega 7 fotos de su trabajo (exactamente 7) y las sube. Puede tomarlas en el momento con la cámara ("Tomar foto", una por toque) o elegirlas de la galería o de otra app ("Galería",
 // varias a la vez). Cada foto se reduce apenas se elige (así se ve enseguida si el teléfono no la puede abrir, y se sube liviana); `onSubir` solo las sube.
@@ -54,15 +55,10 @@ export default function DetallesOrdenCampo({ onSubir, iniciales = [], textoGuard
 
       {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 text-center">{error}</p>}
 
-      <button
-        type="button"
-        onClick={subir}
-        disabled={subiendo || preparando || !huboCambios}
-        className="w-full inline-flex items-center justify-center gap-2 h-12 rounded-boton bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-black text-sm transition-colors"
-      >
+      <Boton variante="exito" tamano="grande" className="w-full h-12 font-black" type="button" onClick={subir} disabled={subiendo || preparando || !huboCambios}>
         {subiendo || preparando ? <Spinner /> : <CheckCircle2 className="w-5 h-5" aria-hidden="true" />}
         {subiendo ? (aSubir > 0 ? `Subiendo ${progreso} de ${aSubir}...` : 'Guardando...') : preparando ? 'Preparando las fotos...' : textoGuardar}
-      </button>
+      </Boton>
     </div>
   );
 }

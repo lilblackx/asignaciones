@@ -2,6 +2,7 @@ import { ChevronDown, Undo2 } from 'lucide-react';
 import Aviso from './Aviso';
 import { devolucionPendiente } from '../utils/devolucion';
 import { calidadValor, textoDbm, valoresGuardados } from '../utils/valoresCliente';
+import Insignia from './Insignia';
 
 // Aviso para el técnico: el admin devolvió la orden con un motivo y todavía no
 // la vuelve a pre-finalizar. No renderiza nada si la orden no tiene devolución vigente.
@@ -24,17 +25,19 @@ const nombreDe = (usuario) => String(usuario).charAt(0).toUpperCase() + String(u
 export function MarcaDevolucion({ ticket, abierto, onAlternar, id }) {
   if (!devolucionPendiente(ticket)) return null;
   return (
-    <button
+    <Insignia
+      como="button"
+      tono="rojo"
       type="button"
       onClick={onAlternar}
       aria-expanded={abierto}
       aria-controls={id}
       title={abierto ? 'Ocultar el motivo de la devolución' : 'Ver el motivo de la devolución'}
-      className="mt-1 inline-flex items-center gap-1 self-start rounded-md border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-2 py-0.5 text-xs font-bold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+      className="mt-1 self-start transition-colors hover:opacity-80"
     >
       <Undo2 className="w-3 h-3" aria-hidden="true" /> Devuelta
       <ChevronDown className={`w-3 h-3 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
-    </button>
+    </Insignia>
   );
 }
 

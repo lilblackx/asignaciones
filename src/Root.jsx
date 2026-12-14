@@ -3,6 +3,9 @@ import { ROLES } from './constants';
 import { useAuth } from './hooks/useAuth';
 import { useControlRemoto } from './hooks/useControlRemoto';
 import { useEstacion } from './hooks/useEstacion';
+import { useSaludo } from './hooks/useSaludo';
+import SaludoDeEntrada from './components/SaludoDeEntrada';
+import { useTema } from './hooks/useTema';
 import App from './App.jsx';
 import { PuedeVerComprobantes } from './utils/contextoComprobantes';
 import { SoloLectura } from './utils/contextoSoloLectura';
@@ -30,6 +33,9 @@ export default function Root() {
   // Aquí y no dentro de cada pantalla: así llega a todos los roles.
   useControlRemoto(auth.firebaseUser);
   useEstacion(auth);
+  // El saludo según la hora, una vez por entrada (ver hooks/useSaludo); también aquí para que llegue a todos los roles.
+  const saludo = useSaludo(auth);
+  const [oscuro] = useTema(auth.currentUser);
   const [modulo, setModulo] = useState(null);
   const Pantalla = PANTALLAS[auth.role];
   const verComprobantes = ROLES_QUE_VEN_COMPROBANTES.includes(auth.role);
@@ -39,6 +45,7 @@ export default function Root() {
         <Suspense fallback={<div className="min-h-dvh bg-zinc-950" />}>
           <Pantalla auth={auth} />
         </Suspense>
+        <SaludoDeEntrada saludo={saludo} oscuro={oscuro} />
       </PuedeVerComprobantes.Provider>
     );
   }
@@ -58,6 +65,7 @@ export default function Root() {
     <PuedeVerComprobantes.Provider value={verComprobantes}>
       <SoloLectura.Provider value={soloLectura}>
         <App auth={auth} moduloActivo={esAdmin ? modulo : null} onAbrirModulo={setModulo} renderModulo={renderModulo} />
+        <SaludoDeEntrada saludo={saludo} oscuro={oscuro} />
       </SoloLectura.Provider>
     </PuedeVerComprobantes.Provider>
   );

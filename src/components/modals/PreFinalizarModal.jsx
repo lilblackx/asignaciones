@@ -1,7 +1,7 @@
 import TipoRetiradoCampo from './TipoRetiradoCampo';
 import { datosTipoRetirado, errorTipoRetirado, pideTipoRetirado } from '../../utils/almacen';
 import { observacionParaTecnico } from '../../utils/observacion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, MapPin, Plug, Tag, Wrench } from 'lucide-react';
 import Modal from '../Modal';
 import AsistentePasos, { BotonesPasos } from '../AsistentePasos';
@@ -19,7 +19,6 @@ import { devolucionPendiente, reporteTecnicoInicial } from '../../utils/devoluci
 import ConfirmPreFinalizarModal from './ConfirmPreFinalizarModal';
 import { datosParaConfirmar } from '../../utils/confirmarPreFinalizar';
 import { evaluarPotencia, parsePotencia } from '../../utils/potencia';
-import { puedeCapturarPotencia } from '../../utils/senalOnu';
 import { TEXTO_DROP_EXISTENTE, TIPO_MUDANZA_EXTERNA, esDropExistente, llevaCable, TIPOS_VISITA_OBLIGATORIO, errorTipoVisita, pideNapPuertoVisita, TIPO_RECABLEADO, cantidadesConector, esCambioEquipo, esRecableado, avisaCobroAlPreFinalizar, colorConectorExterno, colorConectorInterno, datosConectores, errorTipoEquipoNuevo, esVisitaConector, etiquetaTipoVisita, parseCantidadesConector, parseSerialEquipo, pideSerialEquipo, esConfigVlan, parseVlanVisita, napPuertoOpcional, parseNapPuertoOpcional } from '../../utils/tipoVisita';
 import { conceptoCobro, llevaCobro } from '../../utils/cobro';
 import { consultaCobroDe } from '../../utils/consultaCobro';
@@ -38,12 +37,14 @@ import Spinner from '../Spinner';
 import { claseArea, claseCampo } from '../estilos';
 import { guardarBorrador, leerBorrador, olvidarBorrador, versionDeOrden } from '../../utils/borradorPrefinalizar';
 import Aviso from '../Aviso';
+import Casilla from '../Casilla';
 import BotonCerrar from '../BotonCerrar';
 import SelectorFotos from '../SelectorFotos';
 import ValidacionNapCampos from './ValidacionNapCampos';
 import { textoFotosConError, useFotosElegidas } from '../../hooks/useFotosElegidas';
 import { MAX_FOTOS_NAP, MIN_FOTOS_NAP, datosNapDe, errorFotosNap, esValidacionNap, fotosNapDe, parseValidacionNap } from '../../utils/validacionNap';
 import { oracion } from '../../utils/oracion';
+import Campo from '../Campo';
 
 const marcaTexto = (v) => (v == null ? '' : String(v));
 
@@ -130,12 +131,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const [napError, setNapError] = useState('');
   const [puertoError, setPuertoError] = useState('');
   const [observacion, setObservacion] = useState(ini.observacion);
-  const [potencia, setPotenciaCampo] = useState(ini.potencia);
-  // La consulta a SmartOLT es asíncrona: lo que hay en el campo y lo último que ella escribió se
-  // leen de aquí, no del estado de cuando se tocó el botón (el técnico pudo escribir mientras tanto).
-  const potenciaEscrita = useRef(ini.potencia);
-  const potenciaDeSmartOlt = useRef('');
-  const setPotencia = (valor) => { potenciaEscrita.current = valor; setPotenciaCampo(valor); };
+  const [potencia, setPotencia] = useState(ini.potencia);
   const [potencia1490, setPotencia1490] = useState(ini.potencia1490);
   const [metrosInicial, setMetrosInicial] = useState(ini.metrosInicial);
   const [metrosFinal, setMetrosFinal] = useState(ini.metrosFinal);
@@ -207,17 +203,8 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const potenciaParseada = parsePotencia(potencia);
   const potenciaEval = potenciaParseada.valor !== undefined ? evaluarPotencia(potenciaParseada.valor) : null;
 
-  // SmartOLT solo rellena la potencia si nadie escribió nada: nunca pisa lo escrito. Devuelve si la escribió
-  // (o true si no había señal de 1310 nm que escribir: el campo queda como estaba).
-  const capturarSenal = (v1310, v1490) => {
-    const escribir = v1310 !== null && puedeCapturarPotencia(potenciaEscrita.current, potenciaDeSmartOlt.current);
-    if (escribir) {
-      setPotencia(v1310);
-      potenciaDeSmartOlt.current = v1310;
-    }
-    setPotencia1490(v1490 ?? '');
-    return v1310 === null ? true : escribir;
-  };
+  // El campo de potencia lo escribe el técnico: de "Ver valores" solo se guarda con la orden la señal de 1490 nm.
+  const capturarSenal = (_v1310, v1490) => setPotencia1490(v1490 ?? '');
 
   // Lo que se revisa del formulario, sin tocar el estado: lo leído de cada campo y los problemas que hay, en el orden de los pasos y, dentro de cada paso, en el del formulario. Cada problema dice en qué paso se arregla
   // y en qué campo (`id`) va el cursor. NAP y puerto están en el paso del equipo (instalación) o en el de los datos (visita).
@@ -405,10 +392,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
   const bloqueTipoVisita = (
     <>
           {!esInstalacion && !esValidacion && (
-          <div className="space-y-1">
-            <label htmlFor="pf-tipo-visita" className="text-xs font-bold text-card-foreground ml-1">
-              Tipo de visita <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-            </label>
+          <Campo id="pf-tipo-visita" etiqueta="Tipo de visita" requisito="obligatorio" error={tipoVisitaError}>
             <SelectMenu
               id="pf-tipo-visita"
               ariaLabel="Tipo de visita"
@@ -437,8 +421,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               }}
               items={TIPOS_VISITA_OBLIGATORIO}
             />
-            {tipoVisitaError && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{tipoVisitaError}</p>}
-          </div>
+          </Campo>
           )}
     </>
   );
@@ -480,13 +463,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
                   deshabilitado={conDropExistente}
                 />
                 {tipoVisita === TIPO_MUDANZA_EXTERNA && (
-                  <label htmlFor="pf-drop-existente" className="flex items-start gap-2.5 min-h-11 py-1.5 cursor-pointer">
-                    <input id="pf-drop-existente" type="checkbox" checked={dropExiste} onChange={(e) => { setDropExiste(e.target.checked); if (e.target.checked) { setMetrosInicial(''); setMetrosFinal(''); setMetrosError({}); } }} className="mt-0.5 w-5 h-5 shrink-0 accent-red-600" />
-                    <span className="text-xs text-card-foreground">
-                      <span className="font-bold">{TEXTO_DROP_EXISTENTE}</span>
-                      <span className="block text-etiqueta text-muted-foreground">Marca esto si usaste el drop que ya estaba: no se descuenta cable.</span>
-                    </span>
-                  </label>
+                  <Casilla id="pf-drop-existente" compacto checked={dropExiste} onChange={(v) => { setDropExiste(v); if (v) { setMetrosInicial(''); setMetrosFinal(''); setMetrosError({}); } }} ayuda="Marca esto si usaste el drop que ya estaba: no se descuenta cable.">{TEXTO_DROP_EXISTENTE}</Casilla>
                 )}
               </div>
               {onConsultarCobro && esRecableado(tipoVisita) && <ConsultaCobroRecableado ticket={ticket} metros={metros} onConsultar={(valor) => onConsultarCobro(ticket, valor)} />}
@@ -611,10 +588,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     </>
   );
   const bloquePotencia = (
-          <div className="space-y-1">
-            <label htmlFor="pf-potencia" className="text-xs font-bold text-card-foreground ml-1">
-              Potencia óptica (dBm) <span className="font-normal text-muted-foreground">(opcional)</span>
-            </label>
+          <Campo id="pf-potencia" etiqueta="Potencia óptica (dBm)" requisito="opcional">
             <input
               id="pf-potencia"
               type="text"
@@ -631,7 +605,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               {potenciaParseada.error || (potenciaEval ? potenciaEval.texto : 'Potencia recibida en la ONU. Si omites el signo se toma como negativa.')}
             </p>
             {ticket.cedula && <SenalSmartOlt ticketId={ticket.id} onCapturar={capturarSenal} />}
-          </div>
+          </Campo>
   );
   const bloqueReporteAnterior = (
     <>
@@ -644,10 +618,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
     </>
   );
   const bloqueObservacion = (
-          <div className="space-y-1">
-            <label htmlFor="pf-obs"className="text-xs font-bold text-card-foreground ml-1">
-              Observación / detalles del trabajo <span className="font-normal text-red-700 dark:text-red-400">(obligatorio)</span>
-            </label>
+          <Campo id="pf-obs" etiqueta="Observación / detalles del trabajo" requisito="obligatorio">
             <textarea
               id="pf-obs"
               required
@@ -660,7 +631,7 @@ function FormularioPreFinalizar({ ticket, usuario, borrador, onDescartarBorrador
               className={`${claseArea('grande', obsError ? 'error' : 'normal')} resize-none`}
             />
             {obsError && <p role="alert" className="text-etiqueta text-red-700 dark:text-red-400 font-bold ml-1">{obsError}</p>}
-          </div>
+          </Campo>
   );
   const bloqueAvisoPre = (
           <Aviso nivel="atencion" icono={AlertCircle} compact>Esta orden quedará en estado <strong>pre-finalizada</strong> para que el administrador u operador revise y realice la finalización definitiva.</Aviso>

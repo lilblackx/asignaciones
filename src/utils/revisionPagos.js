@@ -4,7 +4,7 @@
 //   sinDetalles: el motivo por el que se aprobó la orden sin los detalles (fotos) que el técnico no subió; solo existe en una aprobación de ese tipo.
 //   Garantía de otro técnico (ver garantia.js y ajustes.js): una orden con `garantiaDe` no se puede aprobar hasta decidir. `descuento` son los dólares que se descuentan de la orden original (`descuentoDe`:
 //   { id, codigo, tecnico }) y se le pagan al técnico de la garantía; `garantiaSinDescuento` es el motivo de no descontar nada. Con descuento la garantía no se paga como orden.
-//   pendientePago: true mientras la orden está APROBADA y sin pagar; es lo que lee Finanzas para ver "todo lo que falta por pagar" sin importar la fecha (una consulta por esta marca, en vez de leer los
+//   pendientePago: true mientras la orden está APROBADA y sin pagar (una garantía con descuento no, porque no se paga como orden: se paga su bono, ver ajustes.js); es lo que lee Finanzas para ver "todo lo que falta por pagar" sin importar la fecha (una consulta por esta marca, en vez de leer los
 //   pagos de un periodo). pagoId: el pago que la pagó (sin ese campo, o vacío, no se ha pagado). Los pone la app al aprobar y al pagar o anular un pago (el pago los cambia en su mismo lote); las reglas
 //   de Firestore exigen que sean coherentes con el estado. Una orden ya pagada conserva su pagoId aunque se vuelva a guardar la revisión.
 //   estado: 'PENDIENTE' (solo con una corrección guardada), 'APROBADA' (pasa a Finanzas), 'RETENIDA' (no pasa por ahora, con motivo) o 'EXCLUIDA' (no se paga, con motivo).
@@ -227,7 +227,7 @@ export function armarRevision(item, accion, { por, ahora, motivo = '', correccio
       ...(descuento > 0 && { descuentoDe }),
       ...(sinDescuento && { garantiaSinDescuento: sinDescuento }),
       ...(textoSinDetalles && { sinDetalles: textoSinDetalles }),
-      pendientePago: estado === 'APROBADA' && !pagoId,
+      pendientePago: quedaPorPagar(estado, descuento, pagoId),
       ...(pagoId && { pagoId }),
       por,
       en: ahora,
@@ -278,6 +278,21 @@ export const borrarAlDeshacer = (item) => ({
 // Las garantías de otro técnico que todavía esperan la decisión del administrador (descontar de la original o no descontar). Las retenidas o excluidas no cuentan.
 export const garantiasPorResolver = (revisados) => revisados.filter((i) => i.garantiaDe?.id && !i.garantiaResuelta && (i.estadoRevision === 'PENDIENTE' || i.estadoRevision === 'APROBADA'));
 
+// Si la revisión lleva la marca pendientePago: aprobada, sin pagar y no es una garantía con descuento (esa no se paga como orden; lo que se le paga al técnico es el bono). Las reglas de Firestore exigen lo mismo.
+export const quedaPorPagar = (estado, descuento, pagoId) => estado === 'APROBADA' && !(Number(descuento) > 0) && !pagoId;
+
+// Las aprobadas sin pagar (revisiones con pendientePago) de días anteriores al periodo elegido en Finanzas: un pago por periodo no las incluye y, si nadie las mira en "Por pagar", se quedan sin pagar.
+// Devuelve [{ clave, codigo, tecnico, dia }] de la más vieja a la más nueva; `tecnico` (opcional) deja solo las de ese técnico. Lo de antes de la fecha de corte no cuenta (no se paga).
+export function aprobadasFueraDelPeriodo(revisiones, rango, { tecnico = '', corte = '' } = {}) {
+  const de = (r) => String(r.tecnicoCorregido || r.tecnico || '').trim();
+  const elegido = String(tecnico || '').trim().toUpperCase();
+  return revisiones
+    .filter((r) => quedaPorPagar(r.estado, r.descuento, r.pagoId) && r.dia && r.dia < rango.desde && (!corte || r.dia >= corte))
+    .filter((r) => !elegido || de(r).toUpperCase() === elegido)
+    .map((r) => ({ clave: r.id, codigo: r.codigo || '', tecnico: de(r), dia: r.dia }))
+    .sort((a, b) => a.dia.localeCompare(b.dia) || a.codigo.localeCompare(b.codigo));
+}
+
 // Para poner la marca de pago (pendientePago y pagoId) a las revisiones que ya existían (scripts/marcar-pendientes-de-pago.mjs). `revisiones`: [{ id, ...documento }]; `ordenesPagadas`: [{ id, pagoId }] (solo hay
 // documento de una orden pagada mientras su pago está vigente: al anular el pago se borran). Devuelve lo que hay que escribir ({ id, datos: { pendientePago, pagoId } }, solo las que no están ya bien),
 // cuántas quedan pendientes de pago y pagadas, y las órdenes pagadas que no tienen revisión (se avisan, no se tocan).
@@ -288,7 +303,7 @@ export function marcasDeRevision(revisiones, ordenesPagadas) {
   let pagadas = 0;
   for (const r of revisiones) {
     const pagoId = pagoDe.get(r.id) || '';
-    const pendientePago = r.estado === 'APROBADA' && !pagoId;
+    const pendientePago = quedaPorPagar(r.estado, r.descuento, pagoId);
     if (pendientePago) pendientes++;
     if (pagoId) pagadas++;
     const bien = r.pendientePago === pendientePago && String(r.pagoId || '') === pagoId;

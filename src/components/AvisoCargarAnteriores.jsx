@@ -15,11 +15,13 @@ const TEXTOS = {
   reporte: 'Solo se cuentan los cierres ya cargados (los más recientes). Aún hay cierres más antiguos sin cargar.',
 };
 
+import Boton from './Boton';
+
 export function BotonCargarAnteriores({ cargando, onCargar }) {
   return (
-    <button type="button" onClick={onCargar} disabled={cargando} className="shrink-0 px-5 py-2.5 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed shadow-card">
+    <Boton tamano="bloque" className="shrink-0 px-5" onClick={onCargar} disabled={cargando}>
       {cargando ? 'Cargando...' : 'Cargar cierres anteriores'}
-    </button>
+    </Boton>
   );
 }
 

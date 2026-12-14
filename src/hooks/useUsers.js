@@ -5,6 +5,7 @@ import { collection, doc } from 'firebase/firestore';
 import { onSnapshot, setDoc, updateDoc } from '../lib/medidorFirestore.js';
 import { db, appId, firebaseConfig, NOTIFY_WORKER_URL } from '../lib/firebase';
 import { usernameToAuthEmail, normalizeUsername } from '../utils/authEmail';
+import { limpiarCorreo } from '../utils/correoTecnico';
 import { parseNombresPromotora } from '../utils/promotora';
 import { cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../utils/cambiosUsuario';
 import { permisosDe } from '../utils/permisos';
@@ -49,7 +50,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     return () => unsub();
   }, [firebaseUser, role]);
 
-  const createUser = async ({ usuario, clave, role, nombre, puedeCerrar, tecnicoAsociado, promotoraNombres, verTodasInstalaciones, puedeCrearVentas, puedeVerHistorial }, createdBy) => {
+  const createUser = async ({ usuario, clave, role, nombre, puedeCerrar, tecnicoAsociado, promotoraNombres, verTodasInstalaciones, puedeCrearVentas, puedeVerHistorial, puedeAgregarPagos }, createdBy) => {
     const username = normalizeUsername(usuario);
     const nombreCompleto = (nombre || '').trim();
     if (!username || !clave || !nombreCompleto) return;
@@ -69,6 +70,7 @@ export function useUsers(firebaseUser, setToastMsg, role) {
       verTodasInstalaciones: role === 'PROMOTORA' && verTodasInstalaciones === true,
       puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true,
       puedeVerHistorial: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true,
+      puedeAgregarPagos: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true,
     };
 
     // Producción: el alta la hace el Worker (cuenta + perfil), porque el registro
@@ -193,9 +195,23 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     }
   };
 
+  // Solo INFRAESTRUCTURA: puede registrar pagos adicionales (monto y motivo) a un técnico; Finanzas los suma a su próximo pago.
+  const setUserPuedeAgregarPagos = async (userId, puedeAgregarPagos) => {
+    if (await aplicarCambio('puedeAgregarPagos', userId, { valor: puedeAgregarPagos }, 'No se pudo cambiar el permiso.')) {
+      setToastMsg({ type: 'success', text: puedeAgregarPagos ? 'Ahora puede agregar pagos adicionales a técnicos.' : 'Ya no puede agregar pagos adicionales a técnicos.' });
+    }
+  };
+
   const setUserTecnicoAsociado = async (userId, tecnicoAsociado) => {
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { tecnicoAsociado: (tecnicoAsociado || '').trim() });
     setToastMsg({ type: 'success', text: 'Técnico asociado actualizado.' });
+  };
+
+  // El correo real del técnico, al que Finanzas le envía el PDF de cada pago (vacío lo quita). Devuelve true si se guardó.
+  const setUserCorreo = async (userId, correo) => {
+    if (!(await aplicarCambio('correo', userId, { correo }, 'No se pudo guardar el correo.'))) return false;
+    setToastMsg({ type: 'success', text: limpiarCorreo(correo) ? 'Correo guardado.' : 'Correo quitado.' });
+    return true;
   };
 
   const adminResetPassword = async (userId, newPassword) => {
@@ -217,5 +233,5 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     }
   };
 
-  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserTecnicoAsociado, adminResetPassword };
+  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserTecnicoAsociado, setUserCorreo, adminResetPassword };
 }

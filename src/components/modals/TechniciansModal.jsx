@@ -12,7 +12,9 @@ import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import SelectMenu from '../SelectMenu';
 import ContenidoConPie from '../ContenidoConPie';
 import EstadoVacio from '../EstadoVacio';
-import { CAMPO_FORMULARIO, ETIQUETA_CAMPO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
+import { CAMPO_FORMULARIO, SELECTOR, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from '../estilos';
+import Campo from '../Campo';
+import Insignia from '../Insignia';
 
 // Arranca del orden guardado (filtrando técnicos que ya no existen) y agrega
 // al final cualquiera que todavía no esté en la lista (técnico nuevo, o la
@@ -26,7 +28,7 @@ function mergeOrden(ordenGuardado, technicians) {
 
 const normalizar = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/s+/g, ' ').trim().toUpperCase();
 
-export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, onClose, enPagina = false, onVerComo }) {
+export default function TechniciansModal({ technicians, newTech, setNewTech, handleAddTech, handleDeleteTech, onToggleActivo, verInventario = false, onCargarTecnicosInventario, onVincularInventario, ordenTurno = [], tecnicoSugerido = null, onGuardarOrden, asignacionAutomatica = { activa: false }, onCambiarAsignacionAutomatica, onClose, enPagina = false, onVerComo }) {
   const soloLectura = useSoloLectura();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -175,9 +177,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                             onChange={(v) => vincular(t, v)}
                             items={itemsInventario(opciones, elegido, noEstaEnLista, cargandoInv)}
                           />
-                          <span className={`inline-block text-etiqueta font-black px-1.5 py-0.5 rounded ${elegido && !noEstaEnLista && !inactivoAlla ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'}`}>
+                          <Insignia tono={elegido && !noEstaEnLista && !inactivoAlla ? 'verde' : 'ambar'}>
                             {!elegido ? 'Sin elegir' : noEstaEnLista ? 'No está en el inventario' : inactivoAlla ? 'Inactivo en el inventario' : 'Elegido'}
-                          </span>
+                          </Insignia>
                         </div>
                       )}
                     </li>
@@ -198,6 +200,12 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                       ? <> Turno actual: <strong className="text-foreground">{legible(tecnicoSugerido)}</strong>.</>
                       : <> No hay técnicos activos en el orden.</>}
                   </p>
+                  {onCambiarAsignacionAutomatica && !soloLectura && (
+                    <div className="flex items-center justify-between gap-3 rounded-campo border border-border bg-sunken p-3">
+                      <p id="asignacion-automatica-titulo" className="text-xs font-bold text-foreground">Asignar automáticamente</p>
+                      <Interruptor id="asignacion-automatica" activo={asignacionAutomatica.activa} onCambiar={onCambiarAsignacionAutomatica} ariaLabel="Asignar automáticamente las instalaciones por el turno" />
+                    </div>
+                  )}
                   <ol className="space-y-1.5">
                     {ordenLocal.map((nombre, i) => {
                       const tech = technicians.find(t => t.name === nombre);
@@ -221,10 +229,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
               {/* Nuevo técnico */}
               {!soloLectura && <form onSubmit={onSubmit} className={`${TARJETA} p-4 space-y-4`}>
                 <h3 className={TITULO_SECCION}>Nuevo técnico</h3>
-                <div className="space-y-1">
-                  <label htmlFor="tech-name" className={ETIQUETA_CAMPO}>Nombre</label>
+                <Campo id="tech-name" etiqueta="Nombre">
                   <input id="tech-name" required type="text" maxLength="60" value={newTech.name} onChange={(e) => setNewTech({ ...newTech, name: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej. LUIS FERNÁNDEZ" />
-                </div>
+                </Campo>
                 <div className="flex items-center gap-3">
                   <span className={`px-2.5 py-1.5 rounded-campo text-xs font-bold ${colorActual}`}>{newTech.name.trim() || 'ETIQUETA'}</span>
                   <span className={`${TEXTO_SUAVE} flex-1`}>{newTech.color ? 'Color elegido' : 'Color automático'}</span>

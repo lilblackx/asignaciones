@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
 import Colapsable from '../Colapsable';
 import DetalleOrdenFinanzas from './DetalleOrdenFinanzas';
-import { BOTON, CHIP, ESTADO, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { CHIP, ESTADO, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { legible } from '../../utils/nombreTecnico';
 import { agruparOrdenes, bolivares, cifrasResumenPagado, dolares, frasePagado, grupoDePago, textoGrupos, textoOrdenes } from '../../utils/finanzas';
 import { diaDe } from '../../utils/totalesMes';
@@ -11,6 +11,8 @@ import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
 import InsigniaJM from '../InsigniaJM';
 import PagoDelCliente from '../PagoDelCliente';
 import EstadoVacio from '../EstadoVacio';
+import Insignia from '../Insignia';
+import Boton from '../Boton';
 
 // El reporte de Finanzas: lo que se pagó en el periodo, por técnico (cuánto y por cuántas órdenes), en filas grandes y sin cajas. "Ver órdenes" muestra las órdenes ya pagadas del
 // técnico agrupadas como en los reportes, con la marca Pagada. `ordenesPagadas`: las órdenes ya pagadas del periodo (ordenesYaPagadas).
@@ -50,9 +52,9 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
 
                 {ordenes.length > 0 && (
                   <>
-                    <button type="button" onClick={() => setAbierto(expandido ? null : f.tecnico)} aria-expanded={expandido} className={BOTON}>
+                    <Boton variante="secundario" tamano="normal" type="button" onClick={() => setAbierto(expandido ? null : f.tecnico)} aria-expanded={expandido}>
                       {expandido ? <ChevronUp className="w-5 h-5" aria-hidden="true" /> : <ChevronDown className="w-5 h-5" aria-hidden="true" />} {expandido ? 'Ocultar las órdenes' : `Ver las ${ordenes.length} órdenes`}
-                    </button>
+                    </Boton>
                     <Colapsable>{expandido && (
                       <div className="space-y-5 pt-2">
                         {agruparOrdenes(ordenes).map((g) => (
@@ -76,7 +78,7 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
                                     <PagoDelCliente orden={item.orden} paraFinanzas className="mt-0.5" />
                                   </span>
                                   <span className="flex items-center gap-3">
-                                    <span className={`${CHIP} bg-emerald-700 text-white gap-1`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" />Pagada</span>
+                                    <Insignia tono="verde" fuerte><CheckCircle2 className="w-4 h-4" aria-hidden="true" />Pagada</Insignia>
                                     <span className="text-sm font-bold tabular-nums text-foreground">{dolares(item.monto)}</span>
                                   </span>
                                 </li>

@@ -4,6 +4,8 @@ import { calidadValor } from '../../utils/valoresCliente';
 import { parsePotencia } from '../../utils/potencia';
 import { claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import Campo from '../Campo';
+import Boton from '../Boton';
 
 const NOTA_SMARTOLT = 'Los valores quedaron en los campos de abajo. Es la última medición de SmartOLT; puedes corregirlos y luego guardarlos.';
 
@@ -11,10 +13,7 @@ function CampoValor({ id, etiqueta, valor, onChange, error, placeholder, obligat
   const parseado = parsePotencia(valor);
   const calidad = parseado.valor !== undefined ? calidadValor(parseado.valor) : null;
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-xs font-bold text-card-foreground ml-1">
-        {etiqueta} <span className={`font-normal ${obligatorio ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{obligatorio ? '(obligatorio)' : '(opcional)'}</span>
-      </label>
+    <Campo id={id} etiqueta={<>{etiqueta} <span className={`font-normal ${obligatorio ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>{obligatorio ? '(obligatorio)' : '(opcional)'}</span></>}>
       <input
         id={id}
         type="text"
@@ -30,7 +29,7 @@ function CampoValor({ id, etiqueta, valor, onChange, error, placeholder, obligat
       <p id={`${id}-nota`} role={error ? 'alert' : undefined} className={`text-etiqueta font-bold ml-1 ${error ? 'text-red-700 dark:text-red-400' : calidad ? calidad.clase : 'text-muted-foreground font-normal'}`}>
         {error || (calidad ? calidad.texto : 'En dBm. Sin signo se toma como negativo.')}
       </p>
-    </div>
+    </Campo>
   );
 }
 
@@ -73,16 +72,10 @@ export default function ValoresClienteAdmin({ ticket, obligatorio = true, tecnic
         </p>
       )}
 
-      <button
-        id="vc-guardar"
-        type="button"
-        onClick={onGuardar}
-        disabled={guardando}
-        className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-campo text-xs font-black shadow-sm transition-colors disabled:opacity-60 ${guardados && !sucio ? 'bg-card dark:bg-background border border-input text-foreground' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}`}
-      >
+      <Boton variante={guardados && !sucio ? 'secundario' : 'exito'} tamano="grande" className="w-full sm:w-auto rounded-boton! text-xs font-black" id="vc-guardar" type="button" onClick={onGuardar} disabled={guardando}>
         {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Save className="w-3.5 h-3.5" aria-hidden="true" />}
         {guardando ? 'Guardando...' : guardados && !sucio ? 'Guardar valores de nuevo' : 'Guardar valores'}
-      </button>
+      </Boton>
     </section>
   );
 }

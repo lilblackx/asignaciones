@@ -11,7 +11,6 @@ import PieVersion from './PieVersion';
 import Boton from './Boton';
 import AccionesEncabezado from './AccionesEncabezado';
 import ModuloAlmacen from './almacen/ModuloAlmacen';
-import { BOTON_ENCABEZADO } from './estilos';
 import Cargando from './Cargando';
 
 // Pantalla del ALMACÉN: el módulo de Almacén tal como lo ve el admin, a pantalla completa. Solo escribe las recepciones de equipos (ver utils/almacen); las órdenes no las toca.
@@ -31,9 +30,9 @@ export default function AlmacenApp({ auth }) {
 
   // En el encabezado de la pantalla (PC), el mismo botón que usan los demás módulos.
   const botonActualizarEncabezado = (
-    <button type="button" onClick={actualizar} disabled={actualizando} className={BOTON_ENCABEZADO}>
-      <RefreshCw className={`w-4 h-4 ${actualizando ? 'animate-spin' : ''}`} aria-hidden="true" /> {actualizando ? 'Actualizando...' : 'Actualizar'}
-    </button>
+    <Boton variante="encabezado" icono={RefreshCw} girando={actualizando} onClick={actualizar} disabled={actualizando}>
+      {actualizando ? 'Actualizando...' : 'Actualizar'}
+    </Boton>
   );
 
   return (

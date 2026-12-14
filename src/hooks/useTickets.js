@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, query, where } from 'firebase/firestore';
 import { onSnapshot, setDoc, updateDoc, runTransaction } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
-import { generarCodigoBase, generarCorrelativoConCatchUp as generarCorrelativoConCatchUpBase, guardarConNumeracion as guardarConNumeracionBase, sincronizarCorrelativoManual, detectarSaltoManual, esCodigoSinNumero } from '../utils/correlativo';
+import { generarCodigoBase, generarCorrelativoConCatchUp as generarCorrelativoConCatchUpBase, guardarConNumeracion as guardarConNumeracionBase, numerarYGuardar, sincronizarCorrelativoManual, detectarSaltoManual, esCodigoSinNumero } from '../utils/correlativo';
 import { playAprobadoSound, playDevueltaSound, playNuevaAsignacionSound, playPreFinalizadoSound, playPrioridadSound, playTecnicoStatusSound, silenciarSonidos } from '../utils/notificationSound';
 import { crearResumenAlVolver, debeResumir } from '../utils/resumenAlVolver';
 import { esPrioritaria, mapaPrioridad, prioridadNueva, textoAvisoPrioridad } from '../utils/prioridad';
@@ -12,10 +12,10 @@ import { sendPush } from '../lib/notify';
 import { ESTADO_EN_SITIO, deshacerLlegada, estaEnCamino, estadoViaje, iniciarViaje, mapaViaje, puedeIniciarViaje, registrarLlegada, textoAvisoEnCamino, textoAvisoLlegada, viajeEnCursoDe, viajesNuevos } from '../utils/enCamino';
 import { parsePotencia } from '../utils/potencia';
 import { MENSAJE_TELEFONO_OBLIGATORIO, tieneTelefono } from '../utils/telefono';
-import { MENSAJE_PROMOTOR_OBLIGATORIO, claveNombre, nombrePromotora } from '../utils/promotora';
+import { claveNombre, esTrabajoInstalacion, llevaPromotorYPlan, nombrePromotora } from '../utils/promotora';
 import { direccionCliente, nombrePersona } from '../utils/datosCliente';
 import { generarMensajeWhatsAppInstalacion, promotoraDeOrden } from '../utils/whatsapp';
-import { esVentaPorNumerar, TEXTO_AVISO_NUEVA_VENTA } from '../utils/ventaPromotora';
+import { esReconexionPorNumerar, esVentaPorNumerar, textoAvisoVenta } from '../utils/ventaPromotora';
 import { MENSAJE_UBICACION_OBLIGATORIA, normalizarCoordenadasNap, normalizarUbicacion, ubicacionObligatoria } from '../utils/ubicacion';
 import { codigoManualDeOrdenNueva, errorGarantia, esTipoGarantia } from '../utils/garantia';
 import { cambiosDeTicket } from '../utils/cambiosTicket';
@@ -37,6 +37,7 @@ import { errorConectoresInstalacion, normalizarConectoresInstalacion } from '../
 import { avisoOrdenReabierta, payloadEnvioInventario } from '../utils/envioInventario';
 import { llamarInventario, marcarEnvioInventario } from '../lib/inventario';
 import { emitirCobro, sincronizarCobroDeOrden } from '../lib/cobrosClientes';
+import { marcarCajaDeCancelada, quitarCajaDeCancelada } from '../lib/caja';
 import { registrarPagoCliente, registrarPagoPendiente } from '../lib/pagosOrdenes';
 import { avisarCambioDeOrden } from '../lib/avisosOrdenPagada';
 import { ErrorDeFotos, subirDetallesDeOrden, subirFotos } from '../lib/fotosOrden';
@@ -46,8 +47,9 @@ import { cobroEsperadoDe, debePedirPagoCobro, debePedirPagoInstalacion, faltaElP
 import { ADMINISTRACION_ACTIVA } from '../constants';
 import { esDropExistente, llevaCable, nombreDatosCable, ETIQUETA_TIPO_VISITA, avisaCobroAlPreFinalizar, datosConectores, datosSerialEquipo, datosVlanVisita, errorCantidadesConector, errorNapPuertoVisita, errorTipoEquipoNuevo, errorTipoVisita, errorVlanVisita, esCambioEquipo, esConfigVlan, llevaConectores, parseSerialEquipo, pideSerialEquipo, partesRecableado, textoConectorVisita, tieneDatosRecableado } from '../utils/tipoVisita';
 import { lineaTecnico } from '../utils/historial';
+import { DETALLE_AUTOMATICO, OPERADOR_AUTOMATICO } from '../utils/asignacionAutomatica';
 import { buscarClienteSmartOlt } from '../lib/smartolt';
-import { MIN_DIGITOS_CEDULA, soloDigitos } from '../utils/clienteSmartolt';
+import { MIN_DIGITOS_CEDULA, guardaSerialSmartOlt, serialUnico, soloDigitos } from '../utils/clienteSmartolt';
 import { oltUnica } from '../utils/olt';
 import { ejecutarAutomatica } from '../lib/escrituraAutomatica';
 import { legible } from '../utils/nombreTecnico';
@@ -316,6 +318,27 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       .catch((error) => console.warn('No se pudo guardar la OLT del cliente:', error));
   };
 
+  // El serial del equipo del cliente (lo que Almacén espera recibir si se cambia o se retira) se guarda al crear la orden con la búsqueda del formulario. Si no llegó
+  // (SmartOLT no respondió a tiempo o no se esperó), se pide una vez en segundo plano, solo mientras la orden siga PENDIENTE: después del cambio SmartOLT ya tiene el equipo
+  // nuevo. Solo escribe con una única ONU para esa cédula y si la orden sigue sin serial y con la misma cédula.
+  const completarSerial = (ticket) => {
+    const digitos = soloDigitos(ticket?.cedula);
+    if (!firebaseUser || !ticket?.id || ticket.serialSmartOlt || ticket.estado !== 'PENDIENTE' || !guardaSerialSmartOlt(ticket.tipoTrabajo) || digitos.length < MIN_DIGITOS_CEDULA) return;
+    buscarClienteSmartOlt(digitos)
+      .then(async (onus) => {
+        const serial = serialUnico(onus);
+        if (!serial) return;
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'tickets', ticket.id);
+        await runTransaction(db, async (tx) => {
+          const actual = await tx.get(ref);
+          const datos = actual.exists() ? actual.data() : null;
+          if (!datos || datos.serialSmartOlt || datos.estado !== 'PENDIENTE' || soloDigitos(datos.cedula) !== digitos) return;
+          tx.update(ref, { serialSmartOlt: serial });
+        });
+      })
+      .catch((error) => console.warn('No se pudo guardar el serial del equipo del cliente:', error));
+  };
+
   // Mismo criterio que el listener de abajo (nueva asignación / pre-finalizado /
   // aprobado), pero disparado por quien escribe el cambio, no por quien lo lee —
   // así el push llega aunque el destinatario tenga la app cerrada.
@@ -540,7 +563,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
           );
           if (ventasNuevas.length > 0) {
             const t = ventasNuevas[0];
-            const texto = ventasNuevas.length === 1 ? TEXTO_AVISO_NUEVA_VENTA : `${ventasNuevas.length} nuevas ventas`;
+            const texto = ventasNuevas.length === 1 ? textoAvisoVenta(t) : `${ventasNuevas.length} nuevas ventas`;
             setToastMsg({ type: 'nuevaVenta', text: texto, duration: 7000 });
             onNotify?.({ type: 'nuevaVenta', text: texto, ...(ventasNuevas.length === 1 ? { ticketId: t.id } : { ticketIds: ventasNuevas.map(v => v.id) }) });
             playNuevaAsignacionSound();
@@ -745,6 +768,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   // de la oficina. La primera sesión de ADMIN/USUARIO que la ve la numera (en una transacción: si otra la numeró antes, se
   // reutiliza ese código) y le avisa al técnico, como al asignarla desde Nueva Asignación. No consume el turno: es venta suya.
   const numerarVentaRef = useRef(null);
+  const numerarReconexionRef = useRef(null);
   useEffect(() => {
     numerarVentaRef.current = async (t) => {
       const fecha = t.createdAt ? new Date(t.createdAt) : new Date();
@@ -766,13 +790,28 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       }, t);
       if (!reutilizada) notifyTicketChange(null, guardada);
     };
+    // La reconexión que cargó una promotora llega sin número ("AS") y casi siempre sin técnico: se numera igual, como cualquier reconexión que crea la oficina.
+    numerarReconexionRef.current = async (t) => {
+      const fecha = t.createdAt ? new Date(t.createdAt) : new Date();
+      await numerarYGuardar(db, appId, tickets, t.id, t.tipoTrabajo, fecha, (codigo, yaNumerada) => (yaNumerada ? { ...t, codigo } : {
+        ...t,
+        codigo,
+        historialEdiciones: [...(t.historialEdiciones || []), {
+          fecha: new Date().toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }),
+          operador: currentUserRef.current || 'OPERADOR',
+          detalle: `Cód: ${codigo} | Reconexión cargada por ${t.creadoNombre || t.creado || 'la promotora'}`,
+        }],
+      }), t);
+      // La promotora no busca en SmartOLT: el serial del equipo del cliente lo pide la oficina al numerarla.
+      completarSerial(t);
+    };
   });
   // Escritura automática: si falla, se reintenta pocas veces y con espera, no en cada cambio de la lista (ver escrituraAutomatica.js).
   useEffect(() => {
     if (!firebaseUser || !ticketsCargados || (role !== 'ADMIN' && role !== 'USUARIO')) return;
     for (const t of tickets) {
-      if (!esVentaPorNumerar(t)) continue;
-      ejecutarAutomatica(`numerarVenta:${t.id}`, () => numerarVentaRef.current(t));
+      if (esReconexionPorNumerar(t)) ejecutarAutomatica(`numerarReconexion:${t.id}`, () => numerarReconexionRef.current(t));
+      else if (esVentaPorNumerar(t)) ejecutarAutomatica(`numerarVenta:${t.id}`, () => numerarVentaRef.current(t));
     }
   }, [firebaseUser, ticketsCargados, role, tickets]);
 
@@ -811,19 +850,15 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       setToastMsg({ type: 'error', text: MENSAJE_TELEFONO_OBLIGATORIO });
       return false;
     }
-    // Toda instalación lleva su promotor (si no, ninguna promotora la vería): el formulario lo exige y aquí se vuelve a comprobar.
-    if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL') && !claveNombre(formData.promotora)) {
-      setToastMsg({ type: 'error', text: MENSAJE_PROMOTOR_OBLIGATORIO });
-      return false;
-    }
     // Toda instalación lleva la ubicación del cliente: el formulario lo exige y aquí se vuelve a comprobar (la de la NAP no).
     if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL') && !normalizarUbicacion(formData.ubicacion).valor) {
       setToastMsg({ type: 'error', text: MENSAJE_UBICACION_OBLIGATORIA });
       return false;
     }
-    // Toda instalación nueva lleva su plan y el monto que se le cobra al cliente (el que le llega a Administración).
-    if (formData.tipoTrabajo?.toUpperCase().includes('INSTAL')) {
-      const errorPlanOMonto = !planValido(extra?.plan) ? MENSAJE_PLAN_OBLIGATORIO : parseCostoInstalacion(formData.costo, formData.costoMoneda).error;
+    // Toda instalación o reconexión nueva lleva su plan (con él se cuentan por promotor y por plan); la instalación, además, el monto que se le cobra al cliente
+    // (el que le llega a Administración). El promotor es opcional en la oficina: sin él la orden cuenta como "Sin promotor".
+    if (llevaPromotorYPlan(formData.tipoTrabajo)) {
+      const errorPlanOMonto = !planValido(extra?.plan) ? MENSAJE_PLAN_OBLIGATORIO : esTrabajoInstalacion(formData.tipoTrabajo) ? parseCostoInstalacion(formData.costo, formData.costoMoneda).error : '';
       if (errorPlanOMonto) {
         setToastMsg({ type: 'error', text: errorPlanOMonto });
         return false;
@@ -862,15 +897,19 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     // `cobroSel` es el formulario del cobro acordado: se guarda ya convertido (cobroAcordado), no tal cual. `planId` es lo elegido en el formulario: la orden guarda la foto del plan. El monto y su nota (`costo`, `costoMoneda`, `costoNota`) solo se guardan, ya convertidos, en una instalación.
     // eslint-disable-next-line no-unused-vars
     const { ventaTecnico, garantiaDe, cobroSel, planId, costo, costoMoneda, costoNota, ...datosOrden } = formData;
-    // La promotora de una instalación (sale de la plantilla): se guarda con una clave para que cada promotora vea las suyas.
-    const datosPromotora = esInstalacion ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
+    // La promotora de una instalación o una reconexión (sale de la plantilla): se guarda con una clave para que cada promotora vea las suyas. El plan va en las dos; el monto, solo en la instalación.
+    const conPromotor = llevaPromotorYPlan(formData.tipoTrabajo);
+    const datosPromotora = conPromotor ? { promotora: nombrePromotora(formData.promotora), promotoraClave: claveNombre(formData.promotora) } : {};
     const nota = limpiarNotaCosto(costoNota);
-    const datosPlan = esInstalacion && plan ? { ...fotoDePlan(plan), ...parseCostoInstalacion(costo, costoMoneda).valor, ...(nota ? { costoNota: nota } : {}) } : {};
+    const datosPlan = !conPromotor || !plan ? {} : esInstalacion ? { ...fotoDePlan(plan), ...parseCostoInstalacion(costo, costoMoneda).valor, ...(nota ? { costoNota: nota } : {}) } : fotoDePlan(plan);
     // En una validación de NAP no se guarda lo que haya quedado escrito en campos del cliente que ya no se ven (se cambió el tipo de trabajo a mitad del formulario).
     const sinCliente = esValidacionNap(formData.tipoTrabajo) ? { cedula: '', telefono: '', plantillaOriginal: '' } : null;
+    // El serial del equipo del cliente (de la búsqueda en SmartOLT del formulario) solo en las órdenes que lo guardan; la instalación no lo lleva.
+    const serialSmartOlt = guardaSerialSmartOlt(formData.tipoTrabajo) ? String(formData.serialSmartOlt || '').trim() : '';
     const armarTicket = (codigo) => ({
       ...datosOrden,
       ...sinCliente,
+      serialSmartOlt,
       nombre: sinCliente ? NOMBRE_VALIDACION_NAP : nombrePersona(formData.nombre),
       direccion: direccionCliente(formData.direccion),
       ...datosPromotora,
@@ -919,6 +958,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     setToastMsg({ type: 'success', text: 'Orden creada exitosamente.' });
     const creada = { id: newId, ...newTicket };
     notifyTicketChange(null, creada);
+    completarSerial(creada);
     return creada;
   };
 
@@ -926,7 +966,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
   // el formulario abierto para no perder lo que se escribió).
   // `base`: la orden como estaba al abrir Editar. Solo se guarda lo que cambió
   // respecto a ella; sin `base` se compara con la versión más reciente.
-  const updateTicket = async (editingTicket, base = null) => {
+  // `automatica`: la asignación que hace sola la app con el turno semanal (ver hooks/useAsignacionAutomatica): en el historial queda a nombre de "Sistema (asignación automática)" y con la línea "Asignado automáticamente por el turno semanal", para que una auditoría no la confunda con una asignación de la oficina (la sesión que la hizo queda en asignacionesAutomaticas/{id}).
+  const updateTicket = async (editingTicket, base = null, { automatica = false } = {}) => {
     if (!firebaseUser || !editingTicket) return false;
 
     if (role === 'TECNICO' && editingTicket.estado === 'FINALIZADO') {
@@ -942,12 +983,6 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     // Toda orden lleva el teléfono del cliente. Los técnicos no lo editan, así que no se les exige.
     if (role !== 'TECNICO' && !esValidacionNap(editingTicket.tipoTrabajo) && !tieneTelefono(editingTicket.telefono)) {
       setToastMsg({ type: 'error', text: MENSAJE_TELEFONO_OBLIGATORIO });
-      return false;
-    }
-
-    // Lo mismo al editar una instalación (la oficina): también las viejas sin promotor deben completarse.
-    if (role !== 'TECNICO' && esInstalacion(editingTicket.tipoTrabajo) && !promotoraDeOrden(editingTicket)) {
-      setToastMsg({ type: 'error', text: MENSAJE_PROMOTOR_OBLIGATORIO });
       return false;
     }
 
@@ -1020,6 +1055,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       const ticketToSave = { ...editingTicket, nombre: nombrePersona(editingTicket.nombre), direccion: direccionCliente(editingTicket.direccion), codigo, potenciaDbm: potencia.valor ?? null, ubicacion: ubicacion.valor || '', napCoordenadas: napCoordenadas.valor || '' };
       // Otra cédula es otro cliente: la OLT guardada ya no vale (se vuelve a llenar al buscarlo o al aprobar o finalizar la orden).
       if (originalTicket?.olt && soloDigitos(originalTicket.cedula) !== soloDigitos(editingTicket.cedula)) ticketToSave.olt = '';
+      // Lo mismo con el serial del equipo del cliente (se vuelve a pedir después de guardar, mientras la orden siga pendiente).
+      if (originalTicket?.serialSmartOlt && soloDigitos(originalTicket.cedula) !== soloDigitos(editingTicket.cedula)) ticketToSave.serialSmartOlt = '';
       // Sin el check de garantía (o sin original elegida) la orden no lleva ese campo.
       if (!ticketToSave.garantiaDe?.id) delete ticketToSave.garantiaDe;
       // Fecha en que se finalizó (la usa el módulo de materiales para filtrar por período).
@@ -1030,8 +1067,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       const cancelacion = camposCancelacion(originalTicket, ticketToSave, { por: currentUser });
       if (ticketToSave.estado !== ESTADO_CANCELADO && !('motivoCancelacion' in cancelacion)) delete ticketToSave.motivoCancelacion;
       Object.assign(ticketToSave, cancelacion);
-      // Promotora de la instalación: la escrita o, si se vacía, la que dice la plantilla.
-      if (role !== 'TECNICO' && esInstalacion(editingTicket.tipoTrabajo)) {
+      // Promotora de la instalación o la reconexión: la escrita o, si se vacía, la que dice la plantilla.
+      if (role !== 'TECNICO' && llevaPromotorYPlan(editingTicket.tipoTrabajo)) {
         ticketToSave.promotora = promotoraDeOrden(editingTicket);
         ticketToSave.promotoraClave = claveNombre(ticketToSave.promotora);
       }
@@ -1056,7 +1093,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         if (role !== 'TECNICO' && !mismoCobroAcordado(originalTicket.cobroAcordado, ticketToSave.cobroAcordado)) cambios.push(`Cobro acordado: ${textoCobroAcordado(cobroAcordadoDe(ticketToSave)) || 'Ninguno'}`);
         if ((originalTicket.observacionTecnico || '') !== (editingTicket.observacionTecnico || '')) cambios.push('Obs. del técnico modificada');
         if (!String(originalTicket.plantillaOriginal || '').trim() && String(editingTicket.plantillaOriginal || '').trim()) cambios.push('Plantilla de la promotora pegada');
-        if (esInstalacion(editingTicket.tipoTrabajo) && promotoraDeOrden(originalTicket) !== ticketToSave.promotora) cambios.push(`Promotor: ${ticketToSave.promotora || 'Vacío'}`);
+        if (llevaPromotorYPlan(editingTicket.tipoTrabajo) && promotoraDeOrden(originalTicket) !== ticketToSave.promotora) cambios.push(`Promotor: ${ticketToSave.promotora || 'Vacío'}`);
         if (originalTicket.nap !== editingTicket.nap) cambios.push(`NAP: ${editingTicket.nap || 'Vacío'}`);
         if ((originalTicket.planNombre || '') !== (ticketToSave.planNombre || '')) cambios.push(`Plan: ${ticketToSave.planNombre || 'Sin plan'}`);
         if ((originalTicket.costoInstalacion || 0) !== (ticketToSave.costoInstalacion || 0) || (originalTicket.costoMoneda || '') !== (ticketToSave.costoMoneda || '')) cambios.push(`Monto de la instalación: ${textoMonto(formatoMontoBs(ticketToSave.costoInstalacion), ticketToSave.costoMoneda)}`);
@@ -1071,8 +1108,8 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
         if (cambios.length > 0) {
           const nuevaEdicion = {
             fecha: new Date().toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }),
-            operador: currentUser || 'OPERADOR',
-            detalle: cambios.join(' | ')
+            operador: automatica ? OPERADOR_AUTOMATICO : (currentUser || 'OPERADOR'),
+            detalle: (automatica ? [DETALLE_AUTOMATICO, ...cambios] : cambios).join(' | ')
           };
           ticketToSave.historialEdiciones = [...(originalTicket.historialEdiciones || []), nuevaEdicion];
         }
@@ -1116,10 +1153,20 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     }
 
     const avisoInventario = avisoOrdenReabierta(originalTicket, ticketToSave);
-    setToastMsg({ type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
+    setToastMsg(automatica
+      ? { type: 'success', text: `${ticketToSave.codigo || 'La orden'} se asignó sola a ${ticketToSave.tecnico} por el turno semanal.` }
+      : { type: 'success', text: avisoInventario ? `Orden actualizada correctamente. ${avisoInventario}` : 'Orden actualizada correctamente.', ...(avisoInventario ? { duration: 10000 } : {}) });
     notifyTicketChange(originalTicket, ticketToSave);
+    // Otra cédula (o pasó de instalación a otro trabajo): el serial del equipo se vuelve a pedir, si la orden sigue pendiente.
+    // Solo con ese cambio: una orden cuyo cliente no está en SmartOLT no consulta en cada edición.
+    if (role !== 'TECNICO' && (soloDigitos(originalTicket?.cedula) !== soloDigitos(ticketToSave.cedula) || originalTicket?.tipoTrabajo !== ticketToSave.tipoTrabajo)) completarSerial({ ...ticketToSave, id: editingTicket.id });
     // Si estaba cerrada o queda cancelada (también una que se había reabierto), su cobro la sigue.
     if (originalTicket?.estado === 'FINALIZADO' || ticketToSave.estado === ESTADO_CANCELADO) sincronizarCobro(ticketToSave);
+    // Una orden con efectivo por recibir que se cancela sale de Caja; si se reabre, vuelve a pedirse.
+    if (role !== 'TECNICO') {
+      if (ticketToSave.estado === ESTADO_CANCELADO) marcarCajaDeCancelada(ticketToSave, { por: currentUser });
+      else if (originalTicket?.estado === ESTADO_CANCELADO) quitarCajaDeCancelada(ticketToSave);
+    }
     // Si la orden pudo haberse pagado al técnico y ahora se cancela o cambia de tipo, Finanzas lo ve como aviso (exonerar no cuenta).
     if (role !== 'TECNICO') avisarCambioDeOrden(originalTicket, ticketToSave, { por: currentUser });
     return true;
@@ -1783,6 +1830,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     notifyTicketChange(actual, updatedTicket);
     // Siempre: una orden reabierta que ya tenía cobro también lo retira al cancelarse.
     sincronizarCobro(updatedTicket);
+    if (role !== 'TECNICO') marcarCajaDeCancelada(updatedTicket, { por: currentUser });
     if (role !== 'TECNICO') avisarCambioDeOrden(actual, updatedTicket, { por: currentUser });
     setToastMsg({ type: 'success', text: 'Orden cancelada.' });
     return true;

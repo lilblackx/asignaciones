@@ -18,15 +18,24 @@ import { rangoDe } from '../utils/periodoReporte';
 import { diaDe } from '../utils/totalesMes';
 import { claveOrden, corteTodaviaNoLlega, textoFechaCorte, pagosDelPeriodo, rangoPagable, rangoPorPagar, ordenesYaPagadas, resumenPagado, resumenPagos, totalesPagados } from '../utils/finanzas';
 import { detalleDePagos } from '../utils/detallePagos';
+import { avisoCorreoDePago } from '../utils/correoTecnico';
+import { legible } from '../utils/nombreTecnico';
+import { enviarPdfDePago } from '../lib/correoPago';
 import { itemsParaRevisar, paraFinanzas, revisar } from '../utils/revisionPagos';
 import { csvDeDocumento } from '../utils/csvReporte';
 import { descargarCsv } from '../utils/exportarOrdenes';
 import { exportarDocumento, nombreDeArchivo } from '../utils/exportarDocumento';
-import { documentoPagosClientes, documentoPagosDetallados, documentoPagosTecnicos, documentoResumenPagos } from '../utils/modelosReporte';
+import { documentoPagoPromotores, documentoPagosClientes, documentoPagosDetallados, documentoPagosTecnicos, documentoResumenPagos } from '../utils/modelosReporte';
+import { usePlanes } from '../hooks/usePlanes';
+import { usePreciosPromotores } from '../hooks/usePreciosPromotores';
+import { PRECIOS_PROMOTORES_VACIOS, TIPOS_CONTEO, finalizadasEnRango, instaladasPorPlan, montosPromotores } from '../utils/ventasPorPlan';
+import TablaPorPlan from './TablaPorPlan';
+import TabuladorPromotores from './finanzas/TabuladorPromotores';
 import Toast from './Toast';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
-import BarraFinanzas from './finanzas/BarraFinanzas';
+import BarraFinanzas, { AccionesFinanzas } from './finanzas/BarraFinanzas';
+import { useEsCelular } from '../hooks/useEsCelular';
 import AccionesEncabezado from './AccionesEncabezado';
 import MenuExportar from './modals/reports/MenuExportar';
 import TasaBcv from './finanzas/TasaBcv';
@@ -38,8 +47,9 @@ import PagosClientes from './finanzas/PagosClientes';
 import TabuladorPrecios from './finanzas/TabuladorPrecios';
 import TabuladorAdicionales from './finanzas/TabuladorAdicionales';
 import Aviso from './Aviso';
-import { BOTON_ENCABEZADO } from './estilos';
+import Pestanas from './Pestanas';
 import Cargando from './Cargando';
+import Boton from './Boton';
 
 // "3:45 p. m." (hora de Caracas) de cuando se leyeron las órdenes por última vez.
 const horaLegible = (ms) => new Intl.DateTimeFormat('es-VE', { timeZone: 'America/Caracas', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
@@ -50,6 +60,7 @@ const SIN_LEER = { desde: '', hasta: '' };
 
 const SECCIONES = [
   { id: 'PAGOS', nombre: 'Técnicos', corto: 'Técnicos', documento: documentoPagosTecnicos, archivo: 'pago-a-tecnicos' },
+  { id: 'PROMOTORES', nombre: 'Promotores', corto: 'Promotores', documento: documentoPagoPromotores, archivo: 'pago-a-promotores' },
   { id: 'CLIENTES', nombre: 'Pagos de clientes', corto: 'Clientes', documento: documentoPagosClientes, archivo: 'pagos-de-clientes' },
   { id: 'PRECIOS', nombre: 'Tabulador de precios', corto: 'Precios' },
   { id: 'REPORTE', nombre: 'Reporte de pagos', corto: 'Reporte', documento: documentoResumenPagos, archivo: 'resumen-de-pagos' },
@@ -72,6 +83,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   const { tickets, technicians, reports, cargado, error, actualizadoEn, actualizando, actualizar, hayMasReportes, cargandoReportes, cargarReportesAnteriores } = useDatosAlmacen(firebaseUser);
 
   const [nivelLetra, setNivelLetra] = useTamanoLetra();
+  const celular = useEsCelular();
   const [seccion, setSeccion] = useState('PAGOS');
   // Abre en "Por pagar" (solo en Técnicos): todo lo aprobado y sin pagar, de cualquier fecha, sin tener que elegir fechas.
   const [periodo, setPeriodo] = useState('POR_PAGAR');
@@ -90,7 +102,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // El rango con que se arman las órdenes: con "Por pagar", del día más antiguo de lo aprobado sin pagar a hoy; en los demás periodos, el elegido.
   const rangoItems = useMemo(() => (soloPendientes ? { desde: finanzas.desdePendientes || hoy, hasta: hoy } : rango), [soloPendientes, finanzas.desdePendientes, hoy, rango]);
   // Para armar esas órdenes hacen falta sus cierres: en Técnicos, con cualquier periodo, se cargan los anteriores hasta cubrir su primer día.
-  useCargarHastaCubrir({ activo: seccion === 'PAGOS', reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
+  useCargarHastaCubrir({ activo: seccion === 'PAGOS' || seccion === 'PROMOTORES', reportes: reports, hayMas: hayMasReportes, cargando: cargandoReportes, onCargarMas: cargarReportesAnteriores, desdeDia: rangoItems.desde });
   // Lo que pagaron los clientes por instalaciones y cambios de equipo (lo registra el técnico); solo se lee cuando se abre esa sección.
   const avisosOrdenPagada = useAvisosOrdenPagada({ firebaseUser, usuario: currentUser, setToastMsg });
   const pagosClientes = usePagosFinanzas(firebaseUser, seccion === 'CLIENTES' ? rango : SIN_LEER);
@@ -105,6 +117,17 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // Lo que se agrega al texto de los bolívares al pagar: de qué día es la tasa, solo si no es la de hoy.
   const etiquetaTasa = tasaElegida && !tasaElegida.esHoy ? `tasa del ${etiquetaDia(tasaElegida.dia)}` : '';
   const ordenes = useMemo(() => todasLasOrdenes(tickets, reports), [tickets, reports]);
+  // Pago a promotores: los planes y sus precios se leen solo con el Tabulador o la pestaña Promotores abiertos. La pestaña solo calcula (no registra pagos):
+  // las instalaciones y reconexiones finalizadas en el periodo, por promotor y por plan, y lo que suman con los precios.
+  const conPromotores = seccion === 'PROMOTORES' || seccion === 'PRECIOS';
+  const catalogoPlanes = usePlanes(firebaseUser, conPromotores, currentUser);
+  const preciosPromotores = usePreciosPromotores(firebaseUser, conPromotores, currentUser, setToastMsg);
+  const [tipoPromotores, setTipoPromotores] = useState('AMBAS');
+  const conteoPromotores = useMemo(
+    () => (seccion === 'PROMOTORES' ? instaladasPorPlan(finalizadasEnRango(ordenes, rango), { tipo: tipoPromotores, planes: catalogoPlanes.planes }) : null),
+    [seccion, ordenes, rango, tipoPromotores, catalogoPlanes.planes],
+  );
+  const montosDePromotores = useMemo(() => (conteoPromotores ? montosPromotores(conteoPromotores, preciosPromotores.precios || PRECIOS_PROMOTORES_VACIOS) : null), [conteoPromotores, preciosPromotores.precios]);
   const nombresTecnicos = useMemo(() => technicians.map((t) => t.name).filter(Boolean).sort(), [technicians]);
   // El aviso para cargar cierres solo sale si todavía faltan los de las fechas elegidas.
   const historial = { hasMoreReports: faltanCierres(reports, hayMasReportes, rangoItems.desde), isLoadingReports: cargandoReportes, onLoadMoreReports: cargarReportesAnteriores };
@@ -120,6 +143,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // Lo que todavía espera la revisión del administrador (no está aprobado, retenido ni excluido).
   // Con "Por pagar" solo se leen las aprobadas sin pagar: no se sabe cuáles de las demás esperan revisión (están sin leer), así que no se cuentan.
   const esperandoRevision = useMemo(() => (soloPendientes ? 0 : revisados.filter((i) => i.estadoRevision === 'PENDIENTE' && !finanzas.idsPagadas.has(i.clave)).length), [soloPendientes, revisados, finanzas.idsPagadas]);
+  // Las aprobadas sin pagar de días anteriores al periodo elegido (del técnico elegido arriba, o de todos): un pago de este periodo no las incluye.
+  const fueraDelPeriodo = useMemo(() => finanzas.fueraDelPeriodo.filter((r) => !tecnico || r.tecnico.toUpperCase() === tecnico.toUpperCase()), [finanzas.fueraDelPeriodo, tecnico]);
   // Las originales que tienen una garantía de otro técnico por revisar (todavía sin aprobar): su descuento puede llegar después de pagarlas.
   const garantiasPendientes = useMemo(() => new Set(revisados.filter((i) => i.garantiaDe?.id && i.estadoRevision !== 'APROBADA' && i.estadoRevision !== 'EXCLUIDA').map((i) => i.garantiaDe.id)), [revisados]);
   const sinTipo = [];
@@ -174,7 +199,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
         const ordenesDeLosPagos = await finanzas.leerOrdenesDePagos(vigentes, finanzas.pagadas);
         detalle = detalleDePagos({ pagos: vigentes, ordenesPagadas: ordenesDeLosPagos, nombreDe: (id) => clientePorClave.get(id) || '', adelantos: finanzas.adelantos, ajustes: finanzas.ajustes, descuentos: finanzas.descuentos, adicionales: finanzas.adicionales, tasa });
       }
-      const contexto = { rango, tecnico, ahora: Date.now(), generadoPor: currentUser, pagosClientes: pagosClientes.pagos, cobrosClientes: cobrosClientes.cobros, pagosFinanzas: { filas: filasPagos, pagos: finanzas.pagos, pagadasPorTecnico, tasa, adelantos: adelantosVisibles, descuentos: descuentosVisibles, detalle } };
+      const contexto = { rango, tecnico, ahora: Date.now(), generadoPor: currentUser, pagosClientes: pagosClientes.pagos, cobrosClientes: cobrosClientes.cobros, promotores: { conteo: conteoPromotores, montos: montosDePromotores, tasa, tipoEtiqueta: TIPOS_CONTEO.find((t) => t.id === tipoPromotores)?.etiqueta }, pagosFinanzas: { filas: filasPagos, pagos: finanzas.pagos, pagadasPorTecnico, tasa, adelantos: adelantosVisibles, descuentos: descuentosVisibles, detalle } };
       const documento = (detallado ? documentoPagosDetallados : actual.documento)(contexto);
       if (formato === 'csv') descargarCsv(csvDeDocumento(documento), `${detallado ? nombreDeArchivo(documento, rango) : `${actual.archivo}_${rango.desde}_${rango.hasta}`}.csv`);
       else await exportarDocumento(documento, formato, rango);
@@ -184,6 +209,32 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     } finally {
       setExportando(null);
     }
+  };
+
+  // Con "Enviar el PDF por correo" marcado, al registrar un pago se arma el PDF de los Pagos detallados de ese pago (con las órdenes que ya tiene el pago, sin leer nada)
+  // y el Worker se lo manda al correo del técnico. Va después de guardar: si falla, el pago ya quedó y solo sale el aviso.
+  const enviarPagoPorCorreo = async ({ pago, ordenes }) => {
+    let resultado;
+    try {
+      const detalle = detalleDePagos({ pagos: [pago], ordenesPagadas: ordenes, nombreDe: (id) => clientePorClave.get(id) || '', adelantos: finanzas.adelantos, ajustes: finanzas.ajustes, descuentos: finanzas.descuentos, adicionales: finanzas.adicionales, tasa });
+      const rangoPago = { desde: pago.desde, hasta: pago.hasta };
+      const documento = documentoPagosDetallados({ rango: rangoPago, tecnico: pago.tecnico, ahora: Date.now(), generadoPor: currentUser, pagosFinanzas: { detalle } });
+      const pdf = await exportarDocumento(documento, 'pdf', rangoPago, { descargar: false });
+      resultado = await enviarPdfDePago(firebaseUser, { pagoId: pago.id, pdf, nombreArchivo: `${nombreDeArchivo(documento, rangoPago)}.pdf` });
+    } catch (e) {
+      console.error('No se pudo armar el PDF del pago:', e);
+      resultado = { estado: 'ERROR' };
+    }
+    setToastMsg(avisoCorreoDePago(resultado, legible(pago.tecnico)));
+  };
+
+  const accionesBarra = {
+    cargando: actualizando,
+    onRecargar: () => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } },
+    formatosExportar: ['pdf', 'docx', 'csv'],
+    gruposExportar: seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined,
+    onExportar: exportar,
+    exportando,
   };
 
   return (
@@ -196,14 +247,9 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
           <AccionesEncabezado
             encabezado={(
               <>
-                <button
-                  type="button"
-                  onClick={actualizarTodo}
-                  disabled={actualizando}
-                  className={BOTON_ENCABEZADO}
-                >
+                <Boton variante="encabezado" type="button" onClick={actualizarTodo} disabled={actualizando}>
                   <RefreshCw className={`w-4 h-4 ${actualizando ? 'animate-spin' : ''}`} aria-hidden="true" /> {actualizando ? 'Actualizando...' : 'Actualizar'}
-                </button>
+                </Boton>
                 <MenuExportar formatos={['pdf', 'docx', 'csv']} grupos={seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined} onElegir={exportar} ocupado={exportando} extra="h-9! px-3! text-xs! border-transparent! shadow-card!" />
               </>
             )}
@@ -211,28 +257,12 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
         )}
 
         <main className="p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3 text-sm">
-          <div className="flex items-end justify-between gap-4 border-b border-border">
-            <div role="tablist" aria-label="Secciones de Finanzas" className="flex w-full lg:w-auto">
-              {SECCIONES.map(({ id, nombre, corto }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={seccion === id}
-                  onClick={() => elegirSeccion(id)}
-                  className={`flex-1 lg:flex-none min-w-0 h-11 px-1 sm:px-5 text-sm font-bold border-b-2 -mb-px transition-colors ${seccion === id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-input'}`}
-                >
-                  <span className="sm:hidden">{corto}</span><span className="hidden sm:inline">{nombre}</span>
-                </button>
-              ))}
-            </div>
-            <div className="hidden lg:block pb-1.5"><TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} /></div>
-          </div>
+          <Pestanas ariaLabel="Secciones de Finanzas" opciones={SECCIONES.map(({ id, nombre, corto }) => ({ id, etiqueta: nombre, corto }))} valor={seccion} onCambiar={elegirSeccion} derecha={<div className="hidden lg:block pb-1.5"><TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} /></div>} />
 
-          {/* En celular: la última actualización y el tamaño de letra comparten una fila (en PC la hora va en el encabezado y el tamaño junto a las pestañas). */}
+          {/* En pantallas angostas: la última actualización y, en celular, Actualizar y Exportar (en PC van en el encabezado). */}
           <div className="flex items-center justify-between gap-3 lg:hidden">
             <span role="status" className="text-xs text-muted-foreground">{cargado ? (error ? 'No se pudo actualizar.' : `Última actualización: ${horaLegible(actualizadoEn)}`) : ''}</span>
-            <TamanoLetra nivel={nivelLetra} onNivel={setNivelLetra} />
+            {celular && cargado && seccion !== 'PRECIOS' && <AccionesFinanzas {...accionesBarra} />}
           </div>
 
           {/* La tasa va dentro de la barra de filtros; el Tabulador no tiene barra, así que la muestra sola. */}
@@ -250,18 +280,14 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   periodo={periodo}
                   onPeriodo={setPeriodo}
                   conPorPagar={seccion === 'PAGOS'}
+                  sinTecnico={seccion === 'PROMOTORES'}
                   personalizado={personalizado}
                   onPersonalizado={setPersonalizado}
                   hoy={hoy}
                   tecnico={tecnico}
                   onTecnico={setTecnico}
                   tecnicos={nombresTecnicos}
-                  cargando={actualizando}
-                  onRecargar={() => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } }}
-                  formatosExportar={['pdf', 'docx', 'csv']}
-                  gruposExportar={seccion === 'REPORTE' ? GRUPOS_REPORTE : undefined}
-                  onExportar={exportar}
-                  exportando={exportando}
+                  {...accionesBarra}
                 />
               )}
               {errorExportar && <Aviso nivel="error">{errorExportar}</Aviso>}
@@ -279,6 +305,8 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   items={items}
                   sinTipo={sinTipo}
                   esperandoRevision={esperandoRevision}
+                  fueraDelPeriodo={fueraDelPeriodo}
+                  onVerPorPagar={() => setPeriodo('POR_PAGAR')}
                   avisosOrdenPagada={avisosOrdenPagada.avisos}
                   onResolverAviso={avisosOrdenPagada.resolver}
                   onLeerOrdenesDelPago={(pago) => finanzas.leerOrdenesDePagos([pago], finanzas.pagadas)}
@@ -300,7 +328,12 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   etiquetaTasa={etiquetaTasa}
                   ocupado={finanzas.ocupado}
                   historial={historial}
-                  onPagar={(fila, opciones) => finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa })}
+                  onPagar={async (fila, { enviarCorreo = false, ...opciones }) => {
+                    let registrado = null;
+                    const guardado = await finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa, alGuardar: (r) => { registrado = r; } });
+                    if (guardado && enviarCorreo && registrado) enviarPagoPorCorreo(registrado);
+                    return guardado;
+                  }}
                   onAnular={finanzas.anular}
                   tecnicosTodos={nombresTecnicos}
                   onAdelanto={finanzas.registrarAdelanto}
@@ -311,11 +344,32 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   onAnularAdicional={finanzas.anularAdicional}
                 />
               )}
+              {seccion === 'PROMOTORES' && (
+                !catalogoPlanes.cargado || !preciosPromotores.cargado ? <Cargando /> : (
+                  <TablaPorPlan
+                    conteo={conteoPromotores}
+                    tipo={tipoPromotores}
+                    onTipo={setTipoPromotores}
+                    montos={montosDePromotores}
+                    tasa={tasa}
+                    titulo="Pago a promotores"
+                    nota={(
+                      <>
+                        <p className="text-xs text-muted-foreground">Instalaciones y reconexiones finalizadas en el periodo, por promotor y por plan, con los precios de "Pago a promotores" del Tabulador. Es un cálculo: no registra pagos.</p>
+                        {historial.hasMoreReports && <Aviso nivel="atencion" compact>Faltan cierres anteriores por cargar: el conteo todavía no cubre todo el periodo.</Aviso>}
+                        {montosDePromotores.sinPrecio > 0 && <Aviso nivel="atencion" compact>{montosDePromotores.sinPrecio === 1 ? '1 instalada no suma' : `${montosDePromotores.sinPrecio} instaladas no suman`}: su plan no tiene precio en "Pago a promotores" o no tiene plan.</Aviso>}
+                        {(catalogoPlanes.error || preciosPromotores.error) && <Aviso nivel="error" compact>No se pudieron leer los planes o sus precios. Recarga la página.</Aviso>}
+                      </>
+                    )}
+                  />
+                )
+              )}
               {seccion === 'CLIENTES' && <PagosClientes cobros={cobrosClientes} pagos={pagosClientes} rango={rango} tecnico={tecnico} />}
               {seccion === 'PRECIOS' && (
                 <fieldset disabled={soloLectura} className="min-w-0 grid gap-10 xl:grid-cols-2 xl:gap-8 xl:items-start">
                   <TabuladorPrecios tasa={tasa} tarifas={finanzas.tarifas} tarifasCargadas={finanzas.tarifasCargadas} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarTarifas} />
                   <TabuladorAdicionales tasa={tasa} items={finanzas.itemsPagoAdicional} cargado={finanzas.catalogoCargado} ocupado={finanzas.ocupado} onGuardar={finanzas.guardarItemsAdicionales} />
+                  <TabuladorPromotores planes={catalogoPlanes.planes} planesCargados={catalogoPlanes.cargado} precios={preciosPromotores.precios} ocupado={preciosPromotores.ocupado} onGuardar={preciosPromotores.guardar} />
                 </fieldset>
               )}
               {seccion === 'REPORTE' && <ResumenPagado resumen={pagado} rango={rango} ordenesPagadas={yaPagadas} tarifas={finanzas.tarifas} tasa={tasa} />}

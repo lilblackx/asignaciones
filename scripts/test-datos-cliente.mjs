@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { direccionCliente, nombrePersona } from '../src/utils/datosCliente.js';
 import { parseInstalacionTemplate } from '../src/utils/whatsapp.js';
-import { camposDeOnu, camposParaRellenar } from '../src/utils/clienteSmartolt.js';
+import { camposDeOnu, camposParaRellenar, guardaSerialSmartOlt, serialUnico } from '../src/utils/clienteSmartolt.js';
 
 let failures = 0;
 const leer = (ruta) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
@@ -56,8 +56,22 @@ check('SmartOLT: el nombre se limpia como antes (sin cédula ni códigos) y sale
 check('SmartOLT: no pisa lo que ya escribió quien crea la orden', camposParaRellenar(onu, '12345678', { nombre: 'Ya Escrito', direccion: '' }).campos.nombre, undefined);
 check('SmartOLT: el valor que se aplica al formulario es el mismo que el normalizado (así "volver a buscar" no lo toma por editado)', camposParaRellenar(onu, '12345678', {}).campos.nombre, nombrePersona(campos.nombre));
 
+// --- Serial del equipo del cliente (lo que Almacén espera recibir) ---
+check('SmartOLT: el serial del equipo pasa al formulario tal como lo da SmartOLT', camposDeOnu({ ...onu, serial: 'HWTC10184360' }, '12345678').serialSmartOlt, 'HWTC10184360');
+check('SmartOLT: sin serial, el campo no se toca', 'serialSmartOlt' in camposDeOnu(onu, '12345678'), false);
+check('serialUnico: con una ONU, su serial; con varias o ninguna, nada (no se adivina)', [
+  serialUnico([{ serial: 'TPLGBDAA8DE0' }]), serialUnico([{ serial: 'A' }, { serial: 'B' }]), serialUnico([]), serialUnico(null),
+], ['TPLGBDAA8DE0', '', '', '']);
+check('guardan el serial todas las órdenes menos la instalación y la validación de NAP', ['AVERÍA', 'CAMBIO DE EQUIPO', 'RETIRO EQUIPO', 'RECONEXIÓN', 'LOW SIGNAL', 'INSTALACIÓN', 'VALIDACION NAP', ''].map(guardaSerialSmartOlt), [true, true, true, true, true, false, false, false]);
+
 // --- Al guardar ---
 const tickets = leer('../src/hooks/useTickets.js');
+check('al crear la orden se guarda el serial solo si el tipo lo lleva, y si no llegó se pide en segundo plano mientras esté pendiente', [
+  /const serialSmartOlt = guardaSerialSmartOlt\(formData\.tipoTrabajo\) \?/.test(tickets),
+  /notifyTicketChange\(null, creada\);\s*completarSerial\(creada\);/.test(tickets),
+  /datos\.estado !== 'PENDIENTE'/.test(tickets),
+], [true, true, true]);
+check('al cambiar la cédula se borra el serial guardado', /ticketToSave\.serialSmartOlt = '';/.test(tickets), true);
 check('al crear una orden se guarda el nombre y la dirección normalizados', /nombre: sinCliente \? NOMBRE_VALIDACION_NAP : nombrePersona\(formData\.nombre\),\s*direccion: direccionCliente\(formData\.direccion\)/.test(tickets), true);
 check('al editar una orden también', /nombre: nombrePersona\(editingTicket\.nombre\), direccion: direccionCliente\(editingTicket\.direccion\)/.test(tickets), true);
 check('el resumen del historial del cierre automático (Worker) los normaliza', /nombre: \{ stringValue: nombrePersona\(f\.nombre\?\.stringValue\) \}/.test(leer('../cf-worker/src/index.js')) && /direccion: \{ stringValue: direccionCliente\(f\.direccion\?\.stringValue\) \}/.test(leer('../cf-worker/src/index.js')), true);

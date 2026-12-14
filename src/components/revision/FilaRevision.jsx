@@ -1,4 +1,4 @@
-import { tipoPorRecibir } from '../../utils/almacen';
+import { clienteNoDevolvio, razonNoDevolvio, tipoPorRecibir } from '../../utils/almacen';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { efectivoDe, esperadoDelRecibo, recepcionVigente, recibidoDelRecibo, textoEfectivo } from '../../utils/caja';
 import { useState } from 'react';
@@ -7,7 +7,7 @@ import BuscadorOrden from '../BuscadorOrden';
 import AvisoCargarAnteriores from '../AvisoCargarAnteriores';
 import SelectMenu from '../SelectMenu';
 import Colapsable from '../Colapsable';
-import { BOTON, CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, ETIQUETA_CAMPO } from '../finanzas/estilos';
+import { CAMPO, CHIP, ETIQUETA, SELECTOR, TEXTO_SUAVE, colorInsignia } from '../finanzas/estilos';
 import RowMenu from '../RowMenu';
 import { CONCEPTOS_PAGO, aBs, bolivares, dolares } from '../../utils/finanzas';
 import VerFotosOrden from '../VerFotosOrden';
@@ -24,21 +24,20 @@ import InsigniaJM from '../InsigniaJM';
 import PagoDelCliente from '../PagoDelCliente';
 import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
 
 // Una orden en la revisión de pagos: lo que se paga por ella, su estado y las acciones del administrador (aprobar, retener, excluir, corregir o volver a pendiente). Retener y excluir
 // piden un motivo y corregir deja elegir otro técnico y otro concepto: esos formularios se despliegan debajo de la fila. Una garantía de otro técnico (o cualquier orden, si la oficina olvidó marcarla) se
 // resuelve en su propio formulario: se elige la orden original de la que se descuenta y el monto, o se deja sin descuento con un motivo. Una garantía sin resolver no se puede aprobar.
 // `onAccion(item, accion, { motivo, correccion })` devuelve true si se guardó; `onDeshacer(item)`; `onVerOrden(item)`.
 const CHIP_ESTADO = {
-  PENDIENTE: 'bg-amber-400 text-black',
-  APROBADA: 'bg-emerald-700 text-white',
-  RETENIDA: 'bg-sky-700 text-white',
-  EXCLUIDA: 'bg-red-600 text-white',
+  PENDIENTE: colorInsignia('ambar', true),
+  APROBADA: colorInsignia('verde', true),
+  RETENIDA: colorInsignia('cielo', true),
+  EXCLUIDA: colorInsignia('rojo', true),
 };
 
 // `ordenesBusqueda`: las órdenes entre las que se busca la original; `precioOrigen(id)`: lo que cobra esa original (null si no se sabe); `tecnicoDe(orden)`: su técnico efectivo en la revisión.
-// El botón de la acción principal de una fila: 36 px en PC y 44 en celular.
-const BOTON_PRINCIPAL_FILA = 'inline-flex items-center justify-center gap-1.5 min-h-9 max-lg:min-h-11 px-4 rounded-boton text-sm font-bold disabled:cursor-not-allowed disabled:opacity-70 transition-colors';
 
 export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, onAccion, onDeshacer, onVerOrden, onRegistrarPago = null, ordenesBusqueda = [], precioOrigen = () => null, tecnicoDe = (o) => o.tecnico, cierres = null }) {
   const soloLectura = useSoloLectura();
@@ -116,7 +115,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const esGarantiaDeOtro = Boolean(item.garantiaDe);
   const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre || '';
   const conceptos = [{ value: '', label: item.conceptoOriginal ? `Sin cambio (${nombreConcepto(item.conceptoOriginal)})` : 'Elige el concepto' }, ...CONCEPTOS_PAGO.map((c) => ({ value: c.id, label: c.nombre }))];
-  const nombresTecnicos = [{ value: '', label: `Sin cambio (${item.tecnicoOriginal})` }, ...tecnicos.map((t) => ({ value: t, label: t }))];
+  const nombresTecnicos = [{ value: '', label: `Sin cambio (${legible(item.tecnicoOriginal || '')})` }, ...tecnicos.map((t) => ({ value: t, label: legible(t) }))];
 
   // La garantía de otro técnico sin resolver es una decisión que bloquea la orden: va a la vista. El resto de las acciones, en el menú.
   const garantiaPendiente = esGarantiaDeOtro && !item.garantiaResuelta && (estado === 'PENDIENTE' || estado === 'APROBADA');
@@ -133,7 +132,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-64">
           <p className="text-sm text-foreground break-words">
-            <button type="button" onClick={() => onVerOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="font-bold underline decoration-2 underline-offset-2 hover:text-red-600 dark:hover:text-red-400">{item.orden.codigo || 'S/C'}</button>
+            {/* El código no se agranda a 44 px en celular (partía el nombre en otra línea): lo que crece es el área que responde al dedo. */}
+            <button type="button" data-sin-minimo onClick={() => onVerOrden(item)} aria-label={`Ver el detalle de la orden ${item.orden.codigo || 'sin código'}`} className="relative max-lg:after:absolute max-lg:after:-inset-3 font-bold underline decoration-2 underline-offset-2 hover:text-red-600 dark:hover:text-red-400">{item.orden.codigo || 'S/C'}</button>
             {item.orden.nombre ? ` · ${item.orden.nombre}` : ''}
             <InsigniaJM orden={item.orden} className="ml-2" />
             {item.escalada && <span title={textoEscaladaRevision(item)} className={`${CHIP} ml-2 align-middle bg-orange-700 text-white`}>Infraestructura</span>}
@@ -160,7 +160,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           )}
           <PagoDelCliente orden={item.orden} className="mt-0.5" />
           {recibo && !recibo.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Caja recibió {textoEfectivo(recibidoDelRecibo(recibo))} en efectivo ({recibo.por})</p>}
-          {item.almacen && !item.almacen.diferencia && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Almacén recibió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''} ({item.almacen.por})</p>}
+          {item.almacen && clienteNoDevolvio(item.almacen) && <p className="text-xs font-bold text-sky-800 dark:text-sky-300 break-words">El cliente no devolvió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''}: {razonNoDevolvio(item.almacen)}</p>}
+          {item.almacen && !item.almacen.diferencia && !clienteNoDevolvio(item.almacen) && <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">Almacén recibió el equipo{item.almacen.tipoEquipo ? ` ${item.almacen.tipoEquipo}` : ''} ({item.almacen.por})</p>}
           <VerFotosOrden orden={item.orden} className="mt-0.5" />
           {item.revision?.motivo && <p className={TEXTO_SUAVE}>Motivo: {item.revision.motivo} · {item.revision.por}</p>}
           {estado === 'APROBADA' && item.revision && <p className={TEXTO_SUAVE}>Aprobada por {item.revision.por}</p>}
@@ -178,16 +179,16 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       {/* A la vista, siempre en este orden: Aprobar (aunque esté apagado), lo que destraba la orden y el menú "⋯" con el resto. */}
       {!soloLectura && <div className="flex flex-wrap items-center gap-2">
         {(estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
-          <button type="button" onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined} className={`${BOTON_PRINCIPAL_FILA} bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-zinc-300 dark:disabled:bg-zinc-800 disabled:text-zinc-500`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar</button>
+          <Boton variante="exito" icono={CheckCircle2} onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined}>Aprobar</Boton>
         )}
-        {sinPago && onRegistrarPago && <button type="button" onClick={() => onRegistrarPago(item)} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}>Registrar el pago</button>}
+        {sinPago && onRegistrarPago && <Boton variante="ambarFuerte" onClick={() => onRegistrarPago(item)} disabled={ocupado}>Registrar el pago</Boton>}
         {sinDetalles && !sinPago && !sinCaja && !sinAlmacen && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
-          <button type="button" onClick={() => abrir('SIN_DETALLES')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Aprobar sin detalles</button>
+          <Boton variante="ambarFuerte" icono={CheckCircle2} onClick={() => abrir('SIN_DETALLES')} disabled={ocupado}>Aprobar sin detalles</Boton>
         )}
         {garantiaPendiente && (
-          <button type="button" onClick={() => abrir('GARANTIA')} disabled={ocupado} className={`${BOTON_PRINCIPAL_FILA} bg-amber-500 hover:bg-amber-400 text-black`}><ShieldAlert className="w-4 h-4" aria-hidden="true" /> Resolver garantía</button>
+          <Boton variante="ambarFuerte" icono={ShieldAlert} onClick={() => abrir('GARANTIA')} disabled={ocupado}>Resolver garantía</Boton>
         )}
-        {itemsMenu.length > 0 && <RowMenu grande label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
+        {itemsMenu.length > 0 && <RowMenu grande tamano="normal" label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
       </div>}
       {/* El aviso de la garantía sin resolver ya está arriba, con la orden original, y el del pago y el de las fotos también (junto a la orden): no se repiten. Aquí solo va lo que no se dijo arriba (sin concepto, sin técnico). */}
       {bloqueo && !(esGarantiaDeOtro && !item.garantiaResuelta) && <p className="text-xs text-amber-800 dark:text-amber-300">{bloqueo}</p>}
@@ -195,14 +196,12 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
 
       <Colapsable>{(abierto === 'RETENER' || abierto === 'EXCLUIR' || abierto === 'SIN_DETALLES') && (
         <div className="mt-1 rounded-campo border border-input p-3 space-y-3">
-          <div>
-            <label htmlFor={`motivo-${item.clave}`} className={ETIQUETA_CAMPO}>{abierto === 'RETENER' ? 'Por qué se retiene (no pasa a Finanzas por ahora)' : abierto === 'EXCLUIR' ? 'Por qué se excluye (no se paga)' : 'Por qué se aprueba sin los detalles de la orden (obligatorio)'}</label>
-            <input id={`motivo-${item.clave}`} value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={`${CAMPO} mt-1`} />
-            {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 mt-1">{error}</p>}
-          </div>
+          <Campo id={`motivo-${item.clave}`} etiqueta={abierto === 'RETENER' ? 'Por qué se retiene (no pasa a Finanzas por ahora)' : abierto === 'EXCLUIR' ? 'Por qué se excluye (no se paga)' : 'Por qué se aprueba sin los detalles de la orden (obligatorio)'} error={error}>
+            <input id={`motivo-${item.clave}`} value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={CAMPO} />
+          </Campo>
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={() => confirmar(abierto)} disabled={ocupado}>{abierto === 'RETENER' ? 'Retener' : abierto === 'EXCLUIR' ? 'Excluir' : 'Aprobar sin detalles'}</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>
@@ -223,7 +222,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
           {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={() => confirmar('CORREGIR')} disabled={ocupado}>Guardar corrección</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>
@@ -259,25 +258,23 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
                 <AvisoCargarAnteriores variante="busqueda" hayMas={cierres?.hayMas} cargando={cierres?.cargando} onCargar={cierres?.onCargar} />
                 {garantia.origen?.id && <p className={`${TEXTO_SUAVE} mt-1`}>{topeOrigen > 0 ? `Esa orden cobra ${dolares(topeOrigen)}: el descuento no puede pasar de ahí.` : 'No se pudo calcular lo que cobra esa orden: revisa bien el monto.'} Si ya se le pagó, el monto se descuenta de su próximo pago.</p>}
               </div>
-              <div className="max-w-xs">
-                <label htmlFor={`monto-${item.clave}`} className={ETIQUETA_CAMPO}>Monto a descontar (en dólares)</label>
-                <div className="relative mt-1">
+              <Campo id={`monto-${item.clave}`} etiqueta="Monto a descontar (en dólares)" className="max-w-xs">
+                <div className="relative">
                   <input id={`monto-${item.clave}`} value={garantia.monto} onChange={(e) => { setGarantia((g) => ({ ...g, monto: montoCalculadora(e.target.value) })); setError(''); }} inputMode="numeric" autoComplete="off" placeholder="0,00" className={`${CAMPO} pr-9 text-right tabular-nums`} />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-muted-foreground pointer-events-none" aria-hidden="true">$</span>
                 </div>
-              </div>
+              </Campo>
             </div>
           )}
           {garantia.modo === 'SIN' && (
-            <div>
-              <label htmlFor={`sin-${item.clave}`} className={ETIQUETA_CAMPO}>Por qué no se descuenta nada</label>
+            <Campo id={`sin-${item.clave}`} etiqueta="Por qué no se descuenta nada">
               <input id={`sin-${item.clave}`} value={garantia.sinDescuento} onChange={(e) => { setGarantia((g) => ({ ...g, sinDescuento: stripEmojis(e.target.value) })); setError(''); }} maxLength={MAX_MOTIVO_REVISION} autoComplete="off" className={`${CAMPO} mt-1`} />
-            </div>
+            </Campo>
           )}
           {error && <p role="alert" className="text-sm font-bold text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Boton variante="principal" tamano="normal" type="button" onClick={guardarGarantia} disabled={ocupado}>Guardar decisión</Boton>
-            <button type="button" onClick={cerrar} className={BOTON}>Cancelar</button>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={cerrar}>Cancelar</Boton>
           </div>
         </div>
       )}</Colapsable>

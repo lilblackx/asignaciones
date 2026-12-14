@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ArrowLeft, ChevronDown, HandCoins, CheckCircle2, ListChecks, MinusCircle, PlusCircle } from 'lucide-react';
 import Colapsable from '../Colapsable';
 import { legible } from '../../utils/nombreTecnico';
-import { BOTON, BOTON_FILA, BOTON_GRANDE, CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { CHIP, ESTADO, ETIQUETA, TEXTO_SUAVE, colorInsignia } from './estilos';
 import { aBs, agruparOrdenes, bolivares, conceptosSinTarifa, desglosePorConcepto, dolares, estadoDeAdelanto, estadoDeFila, fechaHoraLegiblePago, grupoDePago, textoDatosPago, textoGrupos, textoOrdenes, tienePorPagar } from '../../utils/finanzas';
 import { saldoAdelanto, sePuedeAnularAdelanto } from '../../utils/adelantos';
 import { estaProgramado, sePuedeAnularDescuento, textoCuota, textoDesde } from '../../utils/descuentos';
@@ -16,16 +16,18 @@ import EstadoVacio from '../EstadoVacio';
 import PagoDelCliente from '../PagoDelCliente';
 import OrdenesDelPago from './OrdenesDelPago';
 import { diaLegible, etiquetaRango } from '../../utils/periodoReporte';
+import Seccion from '../Seccion';
+import Boton from '../Boton';
 
 // Todo lo de un técnico en una sola pantalla, sin cajas: cuánto se le debe (en grande), lo que se paga por concepto con cantidad, precio y subtotal en $ y Bs, los adelantos,
 // las órdenes en los grupos de los reportes, y sus pagos, adelantos y descuentos del periodo. "Pagar", "Adelanto" y "Descuento" abren su formulario en esta misma pantalla.
 const montoBs = (usd, tasa) => (tasa > 0 ? bolivares(aBs(usd, tasa)) : null);
 
 // Un monto en dólares con sus bolívares debajo.
-function Monto({ usd, tasa, grande = false, className = '' }) {
+function Monto({ usd, tasa, className = '' }) {
   return (
     <span className={`text-right shrink-0 ${className}`}>
-      <span className={`block font-bold tabular-nums whitespace-nowrap text-foreground ${grande ? 'text-base' : 'text-sm'}`}>{dolares(usd)}</span>
+      <span className="block text-sm font-bold tabular-nums whitespace-nowrap text-foreground">{dolares(usd)}</span>
       {tasa > 0 && <span className="block text-xs font-bold tabular-nums whitespace-nowrap text-muted-foreground">{montoBs(usd, tasa)}</span>}
     </span>
   );
@@ -36,7 +38,7 @@ function FilaDescuento({ d, hoy, tasa, ocupado, onAnular }) {
   const soloLectura = useSoloLectura();
   const programado = estaProgramado(d, hoy);
   const estadoTexto = d.anulado ? 'Anulado' : programado ? 'Programado' : saldoAdelanto(d) > 0 ? 'Por descontar' : 'Descontado';
-  const estadoClase = d.anulado ? ESTADO.ANULADO.clase : programado ? ESTADO.PROGRAMADO.clase : saldoAdelanto(d) > 0 ? ESTADO.CON_ADELANTO.clase : 'bg-emerald-700 text-white';
+  const estadoClase = d.anulado ? ESTADO.ANULADO.clase : programado ? ESTADO.PROGRAMADO.clase : saldoAdelanto(d) > 0 ? ESTADO.CON_ADELANTO.clase : colorInsignia('verde', true);
   return (
     <li className={`py-3 flex flex-wrap items-center justify-between gap-3 ${d.anulado ? 'opacity-70' : ''}`}>
       <span className="min-w-0">
@@ -46,19 +48,9 @@ function FilaDescuento({ d, hoy, tasa, ocupado, onAnular }) {
       </span>
       <span className="flex items-center gap-4">
         <Monto usd={d.monto} tasa={tasa} className={d.anulado ? 'line-through' : ''} />
-        {!soloLectura && sePuedeAnularDescuento(d) && <button type="button" onClick={() => onAnular(d)} disabled={ocupado} className={BOTON_FILA}>Anular</button>}
+        {!soloLectura && sePuedeAnularDescuento(d) && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onAnular(d)} disabled={ocupado}>Anular</Boton>}
       </span>
     </li>
-  );
-}
-
-function Seccion({ titulo, nota, children }) {
-  return (
-    <section className="pt-4 border-t border-input">
-      <h3 className={TITULO_SECCION}>{titulo}</h3>
-      {nota && <p className={`${TEXTO_SUAVE} mt-0.5`}>{nota}</p>}
-      <div className="mt-3">{children}</div>
-    </section>
   );
 }
 
@@ -99,7 +91,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
   return (
     <div className="space-y-4 animate-fade-in">
       <div>
-        {onVolver && <button type="button" onClick={onVolver} className={`${BOTON} mb-3 lg:hidden`}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> Técnicos</button>}
+        {onVolver && <Boton variante="secundario" tamano="normal" className="mb-3 lg:hidden" type="button" onClick={onVolver}><ArrowLeft className="w-5 h-5" aria-hidden="true" /> Técnicos</Boton>}
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-bold text-foreground break-words">{legible(fila.tecnico)}</h2>
           <span className={`${CHIP} ${estado.clase}`}>{estado.texto}</span>
@@ -126,24 +118,24 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {!soloLectura && tienePorPagar(fila) && (
-            <button type="button" onClick={onPagar} disabled={ocupado || (pendientes > 0 && fila.total <= 0) || sinTarifa.length > 0} className={`${BOTON_GRANDE} bg-primary hover:bg-primary-hover text-white`}>
+            <Boton variante="principal" tamano="grande" type="button" onClick={onPagar} disabled={ocupado || (pendientes > 0 && fila.total <= 0) || sinTarifa.length > 0}>
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> Pagar
-            </button>
+            </Boton>
           )}
-          {!soloLectura && <button type="button" onClick={onAdelanto} disabled={ocupado} className={`${BOTON_GRANDE} border border-input bg-card text-foreground hover:bg-secondary`}>
+          {!soloLectura && <Boton variante="secundario" tamano="grande" type="button" onClick={onAdelanto} disabled={ocupado}>
             <HandCoins className="w-5 h-5" aria-hidden="true" /> Adelanto
-          </button>}
-          {!soloLectura && <button type="button" onClick={onDescuento} disabled={ocupado} className={`${BOTON_GRANDE} border border-input bg-card text-foreground hover:bg-secondary`}>
+          </Boton>}
+          {!soloLectura && <Boton variante="secundario" tamano="grande" type="button" onClick={onDescuento} disabled={ocupado}>
             <MinusCircle className="w-5 h-5" aria-hidden="true" /> Descuento
-          </button>}
-          {!soloLectura && <button type="button" onClick={onAdicional} disabled={ocupado} className={`${BOTON_GRANDE} border border-input bg-card text-foreground hover:bg-secondary`}>
+          </Boton>}
+          {!soloLectura && <Boton variante="secundario" tamano="grande" type="button" onClick={onAdicional} disabled={ocupado}>
             <PlusCircle className="w-5 h-5" aria-hidden="true" /> Pago adicional
-          </button>}
+          </Boton>}
           {descuentos.length > 0 && (
-            <button type="button" onClick={() => setVerDescuentos((v) => !v)} aria-expanded={verDescuentos} aria-controls="descuentos-del-tecnico" className={`${BOTON_GRANDE} border border-input bg-card text-foreground hover:bg-secondary`}>
+            <Boton variante="secundario" tamano="grande" type="button" onClick={() => setVerDescuentos((v) => !v)} aria-expanded={verDescuentos} aria-controls="descuentos-del-tecnico">
               <ListChecks className="w-5 h-5" aria-hidden="true" /> Ver descuentos{pendientesDescontar > 0 ? ` (${pendientesDescontar})` : ''}
               <ChevronDown className={`w-4 h-4 transition-transform ${verDescuentos ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
+            </Boton>
           )}
         </div>
         <Colapsable>{verDescuentos && descuentos.length > 0 && (
@@ -174,7 +166,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
               <li key={d.id} className="py-3 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_4rem_6rem_7rem_9rem] items-center gap-x-4 gap-y-1">
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-foreground">{d.nombre}</span>
-                  <span className={`${TEXTO_SUAVE} tabular-nums lg:hidden`}>{d.cantidad} × {dolares(d.precio)}{tasa > 0 ? ` (${montoBs(d.precio, tasa)})` : ''}</span>
+                  <span className={`${TEXTO_SUAVE} tabular-nums lg:hidden`}>{d.cantidad} × {dolares(d.precio)}{tasa > 0 ? ` (${montoBs(d.precio, tasa)})` : ''} c/u</span>
                 </span>
                 <span className="hidden lg:block text-right text-sm font-bold tabular-nums text-foreground">{d.cantidad}</span>
                 <span className="hidden lg:block text-right text-sm tabular-nums text-foreground">{dolares(d.precio)}</span>
@@ -184,8 +176,9 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
               </li>
             ))}
           </ul>
-          <dl className="mt-1 border-t border-input divide-y divide-border">
-            {pendientes > 0 && <div className="py-3 flex items-center justify-between gap-4"><dt className="text-sm font-bold text-foreground">Total de órdenes</dt><dd><Monto usd={fila.total} tasa={tasa} /></dd></div>}
+          {/* El subtotal de las órdenes y lo que se le suma o resta solo salen si hay algo que sumar o restar: si no, repetirían el total de abajo. */}
+          {(bonos > 0 || extras > 0 || descuento > 0) && <dl className="border-t-2 border-input divide-y divide-border">
+            {pendientes > 0 && <div className="py-3 flex items-center justify-between gap-4"><dt className="text-sm font-black text-foreground">Total de órdenes</dt><dd><Monto usd={fila.total} tasa={tasa} /></dd></div>}
             {bonos > 0 && (
               <div className="py-3 flex items-center justify-between gap-4">
                 <dt className="text-sm font-bold text-foreground">Pago por garantías de otro técnico</dt>
@@ -204,7 +197,14 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
                 <dd className="text-right"><span className="block text-sm font-bold tabular-nums text-emerald-800 dark:text-emerald-300 whitespace-nowrap">− {dolares(descuento)}</span>{tasa > 0 && <span className="block text-xs font-bold tabular-nums text-muted-foreground whitespace-nowrap">− {montoBs(descuento, tasa)}</span>}</dd>
               </div>
             )}
-            <div className="py-3 flex items-center justify-between gap-4 bg-secondary px-3 -mx-3 rounded-campo"><dt className="text-sm font-bold text-foreground">Total pendiente por pagar</dt><dd><Monto usd={neto} tasa={tasa} grande /></dd></div>
+          </dl>}
+          {/* El total va aparte y en grande, sin recuadro: es la cifra que Finanzas paga. A la derecha, en columna con los demás montos. */}
+          <dl className="mt-1 border-t-2 border-input py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <dt className="text-sm font-black text-foreground">Total pendiente por pagar</dt>
+            <dd className="ml-auto text-right">
+              <span className="block text-3xl font-black tabular-nums whitespace-nowrap leading-tight text-foreground">{dolares(neto)}</span>
+              {tasa > 0 && <span className="block text-base font-bold tabular-nums whitespace-nowrap text-foreground">{montoBs(neto, tasa)}</span>}
+            </dd>
           </dl>
           {saldoQueda > 0 && <p className={`${TEXTO_SUAVE} mt-2`}>Le quedan {dolares(saldoQueda)} por descontar en un próximo pago.</p>}
         </Seccion>
@@ -262,7 +262,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
                 </span>
                 <span className="flex items-center gap-4">
                   <Monto usd={p.neto ?? p.total} tasa={p.tasa > 0 ? p.tasa : tasa} className={p.anulado ? 'line-through' : ''} />
-                  {!soloLectura && !p.anulado && <button type="button" onClick={() => onAnularPago(p)} disabled={ocupado} className={BOTON_FILA}>Anular</button>}
+                  {!soloLectura && !p.anulado && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onAnularPago(p)} disabled={ocupado}>Anular</Boton>}
                 </span>
                 {!p.anulado && p.cantidadOrdenes > 0 && onLeerOrdenesDelPago && <OrdenesDelPago pago={p} leer={onLeerOrdenesDelPago} onAnular={onAnularOrdenDelPago} ocupado={ocupado} />}
               </li>
@@ -283,7 +283,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
                 </span>
                 <span className="flex items-center gap-4">
                   <Monto usd={a.monto} tasa={tasa} />
-                  {!soloLectura && sePuedeAnularAdicional(a) && <button type="button" onClick={() => onAnularAdicional(a)} disabled={ocupado} className={BOTON_FILA}>Anular</button>}
+                  {!soloLectura && sePuedeAnularAdicional(a) && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onAnularAdicional(a)} disabled={ocupado}>Anular</Boton>}
                 </span>
               </li>
             ))}
@@ -321,7 +321,7 @@ export default function DetalleTecnico({ fila, tarifas, tasa, rango, etiqueta, p
                 </span>
                 <span className="flex items-center gap-4">
                   <Monto usd={a.monto} tasa={tasa} className={a.anulado ? 'line-through' : ''} />
-                  {!soloLectura && sePuedeAnularAdelanto(a) && <button type="button" onClick={() => onAnularAdelanto(a)} disabled={ocupado} className={BOTON_FILA}>Anular</button>}
+                  {!soloLectura && sePuedeAnularAdelanto(a) && <Boton variante="secundario" tamano="compacto" type="button" onClick={() => onAnularAdelanto(a)} disabled={ocupado}>Anular</Boton>}
                 </span>
               </li>
             ))}

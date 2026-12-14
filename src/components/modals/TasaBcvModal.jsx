@@ -10,7 +10,9 @@ import PieVersion from '../PieVersion';
 import Boton from '../Boton';
 import { TARJETA, TITULO_SECCION, claseCampo } from '../estilos';
 import Aviso from '../Aviso';
+import Pestanas from '../Pestanas';
 import ResumenCifras from '../finanzas/ResumenCifras';
+import Campo from '../Campo';
 
 // Convierte una tasa/monto (número) a los dígitos que representarían sus centavos,
 // para poder editarlos como una calculadora: cada dígito que se escribe entra por la derecha.
@@ -88,33 +90,18 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
       <div className={enPagina ? PANEL_PAGINA : `bg-card rounded-card shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto border border-border ${PANEL_COMPLETO}`}>
         <EncabezadoModulo Icono={Coins} titulo="Tasa y pagos" onClose={onClose} enPagina={enPagina} />
 
-        <div className={`border-b border-border ${CENTRADO_AMPLIO}`}>
-        <div role="tablist" aria-label="Secciones de Tasa y pagos" className="flex">
-          {PESTANAS.map(p => (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              id={`tab-${p.id}`}
-              aria-selected={pestana === p.id}
-              aria-controls={`panel-${p.id}`}
-              onClick={() => setPestana(p.id)}
-              className={`flex-1 lg:flex-none px-3 lg:px-5 py-3 text-sm font-bold border-b-2 -mb-px transition-colors ${pestana === p.id ? 'border-red-600 text-red-700 dark:text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
-              {p.etiqueta}
-            </button>
-          ))}
-        </div>
+        <div className={CENTRADO_AMPLIO}>
+          <Pestanas idBase="tasa" ariaLabel="Secciones de Tasa y pagos" opciones={PESTANAS} valor={pestana} onCambiar={setPestana} />
         </div>
 
         {pestana === 'formas' ? (
-          <div role="tabpanel" id="panel-formas" aria-labelledby="tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
+          <div role="tabpanel" id="tasa-panel-formas" aria-labelledby="tasa-tab-formas" className={`p-4 sm:p-6 ${CENTRADO_AMPLIO}`}>
             <fieldset disabled={soloLectura} className="min-w-0">
               <FormasPagoEditor formasPago={formasPago} onGuardar={onGuardarFormasPago} />
             </fieldset>
           </div>
         ) : (
-          <div role="tabpanel" id="panel-tasa" aria-labelledby="tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
+          <div role="tabpanel" id="tasa-panel-tasa" aria-labelledby="tasa-tab-tasa" className={`p-4 sm:p-6 space-y-4 ${CENTRADO_AMPLIO}`}>
             {estaDesactualizada && (
               <Aviso nivel="atencion" compact>{dias === null ? 'Nunca se ha configurado la tasa.' : dias === 1 ? 'Tasa desactualizada: es de ayer.' : `Tasa desactualizada: tiene ${dias} días.`}</Aviso>
             )}
@@ -140,8 +127,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
               <form onSubmit={handleManualSubmit} aria-labelledby="tasa-ajuste" className={`${TARJETA} p-4 sm:p-5 space-y-3`}>
                 <h3 id="tasa-ajuste" className={TITULO_SECCION}>Ajuste manual</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label htmlFor="tasa-manual" className="text-xs font-bold text-muted-foreground ml-1">Tasa (Bs por EUR)</label>
+                  <Campo id="tasa-manual" etiqueta="Tasa (Bs por EUR)">
                     <input
                       id="tasa-manual"
                       required
@@ -151,9 +137,8 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
                       onChange={(e) => setTasaDigits(digitsFromInput(e.target.value))}
                       className={NUMBER_INPUT_CLASS}
                     />
-                  </div>
-                  <div className="space-y-1">
-                    <label htmlFor="monto-manual" className="text-xs font-bold text-muted-foreground ml-1">Monto base (EUR)</label>
+                  </Campo>
+                  <Campo id="monto-manual" etiqueta="Monto base (EUR)">
                     <input
                       id="monto-manual"
                       required
@@ -163,7 +148,7 @@ export default function TasaBcvModal({ tasaConfig, onActualizarAutomatica, onAct
                       onChange={(e) => setMontoDigits(digitsFromInput(e.target.value))}
                       className={NUMBER_INPUT_CLASS}
                     />
-                  </div>
+                  </Campo>
                 </div>
                 <Boton variante="principal" tamano="grande" className="w-full sm:w-auto" type="submit" disabled={isSaving}>{isSaving && <Spinner />}{isSaving ? 'Guardando...' : 'Guardar manual'}</Boton>
               </form>

@@ -10,6 +10,8 @@ import AvisoRevision from '../AvisoRevision';
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
+import Insignia from '../Insignia';
 
 // El técnico (o la oficina) deja la orden esperando a infraestructura, con el motivo (ver utils/infraestructura).
 // `onConfirmar(ticket, motivo)` guarda y avisa; devuelve true si se pudo. `esTecnico` solo cambia lo que se explica.
@@ -37,7 +39,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
         <div className="encabezado-d bg-black px-4 py-3.5 border-b-2 border-orange-500 flex justify-between items-center sticky top-0 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="bg-orange-500 text-black text-etiqueta font-black px-2 py-0.5 rounded">Infraestructura</span>
+              <Insignia tono="naranja" fuerte>Infraestructura</Insignia>
               <span className="text-xs font-bold text-orange-400">{ticket.codigo || 'S/C'}</span>
             </div>
             <h2 className="text-sm font-black text-white mt-0.5 truncate">{ticket.nombre}</h2>
@@ -48,10 +50,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
         </div>
 
         <div className="p-4 space-y-4">
-          <div className="space-y-1">
-            <label htmlFor="motivo-infraestructura" className="text-xs font-bold text-orange-700 dark:text-orange-400 ml-1 flex items-center gap-1">
-              <HardHat className="w-3.5 h-3.5" aria-hidden="true" /> ¿Qué hace falta de infraestructura? <span className="font-normal">(obligatorio)</span>
-            </label>
+          <Campo id="motivo-infraestructura" icono={HardHat} tono="aviso" etiqueta="¿Qué hace falta de infraestructura?" requisito="obligatorio">
             <textarea
               id="motivo-infraestructura"
               value={motivo}
@@ -69,7 +68,7 @@ export default function EscalarInfraestructuraModal({ ticket, otrosRevisando = [
                 ? 'La orden sale de tu lista y la oficina recibe un aviso. Cuando infraestructura termine, la oficina decide cómo sigue.'
                 : `La orden sale de la lista del técnico${ticket.tecnico ? ` (${legible(ticket.tecnico)})` : ''} y queda esperando en "En infraestructura". Tú decides cómo sigue.`}
             </p>
-          </div>
+          </Campo>
           <AccionesConfirmacion
             nivel="atencion"
             cancelLabel="Cancelar"

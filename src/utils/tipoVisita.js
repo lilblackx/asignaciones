@@ -140,6 +140,10 @@ export const TIPOS_VISITA_OBLIGATORIO = TIPOS_VISITA.filter((t) => t.value);
 // Pide el equipo nuevo (tipo y serial): el cambio de equipo y todas sus combinaciones.
 export const esCambioEquipo = (tipoVisita) => tipoVisita === TIPO_CAMBIO_EQUIPO || esCombinadoConCambio(tipoVisita);
 export const esReconexion = (tipoVisita) => tipoBase(tipoVisita) === TIPO_RECONEXION;
+// ¿El equipo de esta orden es de una reconexión? Por la visita (Reconexión, sola o con cambio de equipo) o por el tipo de trabajo RECONEXIÓN. Lleva la marca "Reconexión" al
+// inventario del almacén y en el panel de Almacén.
+export const ETIQUETA_RECONEXION = 'Reconexión';
+export const esEquipoDeReconexion = (o) => esReconexion(o?.tipoVisita) || String(o?.tipoTrabajo || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase() === 'RECONEXION';
 // Piden el serial del equipo: el cambio de equipo (el del equipo nuevo) y la reconexión (el del equipo del cliente).
 export const pideSerialEquipo = (tipoVisita) => esCambioEquipo(tipoVisita) || esReconexion(tipoVisita);
 

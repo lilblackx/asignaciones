@@ -9,6 +9,7 @@ import { setSwRegistration } from './lib/swRegistration'
 import { setUpdateAvailable } from './lib/updateAvailable'
 import UpdatePrompt from './components/UpdatePrompt.jsx'
 import BotonVolverArriba from './components/BotonVolverArriba.jsx'
+import { marcarDesplazamiento } from './lib/scrollbarEnReposo'
 
 // Registro del Service Worker para habilitar la PWA. El navegador no se entera solo
 // de un despliegue: hay que preguntarle. Se revisa si hay una versión nueva al abrir la
@@ -56,6 +57,8 @@ const updateSW = registerSW({
     console.log('La aplicación está lista para funcionar sin conexión.')
   },
 })
+
+marcarDesplazamiento()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

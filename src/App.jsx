@@ -10,11 +10,15 @@ import { ordenesDelTecnico } from './utils/ordenesDelTecnico';
 import TasaIndicador from './components/TasaIndicador';
 import AvisoNotificaciones from './components/AvisoNotificaciones';
 import TituloLista from './components/TituloLista';
+import CabeceraTecnico from './components/CabeceraTecnico';
+import { esPendienteDelTecnico } from './utils/pendientesTecnico';
 import AvisoSinConexion from './components/AvisoSinConexion';
 import EnviosInventarioModal, { AvisoInventario } from './components/AlertaInventario';
 import { crearConAviso } from './utils/errores';
 import { usePushToken } from './hooks/usePushToken';
 import { useToast } from './hooks/useToast';
+import { useAsignacionAutomatica } from './hooks/useAsignacionAutomatica';
+import { useNovedades } from './hooks/useNovedades';
 import { useNotifications } from './hooks/useNotifications';
 import { useAvisosPagos } from './hooks/useAvisosPagos';
 import { useTechnicians } from './hooks/useTechnicians';
@@ -26,6 +30,7 @@ import { usePlanes } from './hooks/usePlanes';
 import { useAhora } from './hooks/useAhora';
 import { useFilasCambiadas } from './hooks/useFilasCambiadas';
 import { useBloqueosOrden } from './hooks/useBloqueosOrden';
+import { useAvisoRevision } from './hooks/useAvisoRevision';
 import { useReports } from './hooks/useReports';
 import { useFilteredTickets } from './hooks/useFilteredTickets';
 import { useAvisoCierreAutomatico } from './hooks/useAvisoCierreAutomatico';
@@ -33,6 +38,8 @@ import { useEnviosInventario } from './hooks/useEnviosInventario';
 import { veEnviosInventario, vinculaTecnicosInventario } from './utils/accesoInventario';
 import { veEstaciones } from './utils/estaciones';
 import EstacionesView from './components/EstacionesView';
+import AuditoriaView from './components/AuditoriaView';
+import { veAuditoria } from './utils/auditoria';
 import BotonRuta from './components/BotonRuta';
 import { useFunciones } from './hooks/useFunciones';
 import { useCompartirUbicacion } from './hooks/useCompartirUbicacion';
@@ -65,7 +72,7 @@ import { useTema } from './hooks/useTema';
 import Sidebar from './components/Sidebar';
 import PieVersion from './components/PieVersion';
 import PaginaMarco from './components/PaginaMarco';
-import { Archive, BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, Settings, ShieldCheck, Users } from 'lucide-react';
+import { Archive, BarChart, Cable, ClipboardCheck, ClipboardList, Coins, History, LocateFixed, MonitorSmartphone, PackageCheck, ScrollText, Settings, ShieldCheck, Users } from 'lucide-react';
 import { aplanarArchivados } from './utils/reincidencia';
 import { buscaEnCerradas } from './utils/ordenesCerradas';
 import { construirNapsConocidas } from './utils/napsConocidas';
@@ -75,6 +82,7 @@ import TechnicianWorkload from './components/TechnicianWorkload';
 import TicketsMobileList from './components/TicketsMobileList';
 import TicketsTable from './components/TicketsTable';
 import Cargando from './components/Cargando';
+import Boton from './components/Boton';
 // Modales: ninguno se ve en la primera pintura (todos cuelgan de un estado que
 // arranca en false/null), así que van en chunks separados en vez del bundle inicial.
 const CreateTicketModal = lazy(() => import('./components/modals/CreateTicketModal'));
@@ -83,6 +91,8 @@ const TechniciansModal = lazy(() => import('./components/modals/TechniciansModal
 const UsersModal = lazy(() => import('./components/modals/UsersModal'));
 const VerComoTecnico = lazy(() => import('./components/VerComoTecnico'));
 const ConfiguracionView = lazy(() => import('./components/ConfiguracionView'));
+// Novedades: solo el ADMIN la abre, así que no va en lo que bajan los demás al entrar.
+const NovedadesModal = lazy(() => import('./components/modals/NovedadesModal'));
 const UbicacionView = lazy(() => import('./components/UbicacionView'));
 const RutaDelDiaModal = lazy(() => import('./components/modals/RutaDelDiaModal'));
 const ConfirmModal = lazy(() => import('./components/modals/ConfirmModal'));
@@ -111,13 +121,13 @@ const EMPTY_FORM = () => ({
   fechaProgramada: '',
   codigo: '', nombre: '', cedula: '', tipoDocumento: 'V', direccion: '', telefono: '', nap: '', napCoordenadas: '', ubicacion: '',
   tipoTrabajo: 'AVERÍA', falla: '', tecnico: '', observacion: '', observacionInterna: false, estado: 'PENDIENTE',
-  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '',
+  plantillaOriginal: '', ventaTecnico: '', promotora: '', garantiaDe: null, olt: '', serialSmartOlt: '', planId: '', costo: '', costoMoneda: 'USD', costoNota: '',
   // Cobro acordado con el cliente (formulario; se guarda como `cobroAcordado`, ver utils/cobroAcordado).
   cobroSel: { modo: '', otro: '', moneda: 'BS', nota: '' }
 });
 
 // Qué opción del menú lateral se marca según el módulo abierto (sin módulo, la oficina).
-const ACTIVO_EN_MENU = { CAJA: 'caja', ADMINISTRACION: 'administracion', FINANZAS: 'finanzas', PROMOTORA: 'ventas', ALMACEN: 'almacen', INFRAESTRUCTURA: 'infraestructura', REVISION: 'revision', CIERRE: 'cierre', REPORTES: 'reportes', HISTORIAL: 'historial', TASA: 'tasa', CONFIGURACION: 'configuracion', UBICACION: 'ubicacion', ESTACIONES: 'estaciones', TECNICOS: 'tecnicos', USUARIOS: 'usuarios', INVENTARIO: 'inventario' };
+const ACTIVO_EN_MENU = { CAJA: 'caja', ADMINISTRACION: 'administracion', FINANZAS: 'finanzas', PROMOTORA: 'ventas', ALMACEN: 'almacen', INFRAESTRUCTURA: 'infraestructura', REVISION: 'revision', CIERRE: 'cierre', REPORTES: 'reportes', HISTORIAL: 'historial', TASA: 'tasa', CONFIGURACION: 'configuracion', UBICACION: 'ubicacion', ESTACIONES: 'estaciones', AUDITORIA: 'auditoria', TECNICOS: 'tecnicos', USUARIOS: 'usuarios', INVENTARIO: 'inventario' };
 
 // `auth`: la sesión (useAuth) la resuelve Root, que decide qué pantalla corresponde al rol.
 // `moduloActivo` / `onAbrirModulo(id)`: el administrador abre cada módulo desde el menú lateral y se ve como página dentro del marco, a la derecha del menú (los demás roles los abren como ventana); Root guarda cuál está abierto
@@ -135,6 +145,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // ADMIN_LECTURA ve la app como el administrador (isAdmin) y no edita nada. `veOficina` es lo que solo se mira; `canEditTickets`, lo que cambia órdenes.
   const soloLectura = role === ROLES.ADMIN_LECTURA;
   const isAdmin = role === ROLES.ADMIN || soloLectura;
+  // Lo que trajo cada actualización: solo el ADMIN (no la cuenta de solo lectura). Se abre sola una vez al entrar a una versión nueva.
+  const novedades = useNovedades({ uid, activo: role === ROLES.ADMIN });
   const canEditTickets = role === ROLES.ADMIN || role === ROLES.USUARIO;
   const veOficina = canEditTickets || soloLectura;
   const verCierres = canCerrar || soloLectura;
@@ -143,7 +155,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const inactividad = useInactividadTecnicos(firebaseUser, veOficina, currentUser);
   const minutosInactividad = inactividad.cargado && !inactividad.error && inactividad.config.activa ? inactividad.config.minutos : null;
   const { technicians, getTecnicoColor, handleAddTech, handleDeleteTech, toggleTechnicoActivo, vincularTecnicoInventario } = useTechnicians(firebaseUser, setToastMsg, role, tecnicoAsociado, currentUser, notifications.addNotification, minutosInactividad);
-  const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
+  const { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserCorreo, adminResetPassword } = useUsers(firebaseUser, setToastMsg, role);
   const { tickets, ticketsCargados, cobrosPendientes, mostrarCobro, mostrarCobroInmediato, cerrarCobro, createTicket, verificarCodigoManual, updateTicket, cancelarTicket, asegurarNumero, guardarUbicacion, preFinalizarTicket, cobrosPorRegistrar, registrarPagoDeOrden, registrarPagoPendienteDeOrden, subirDetallesDeLaOrden, consultarCobroRecableado, responderConsultaCobro, aprobarFinalizarTicket, guardarValoresCliente, devolverTicket, finalizarTicket, togglePrioridad, escalarAInfraestructura, resolverInfraestructura, iniciarEnCamino, marcarLlegada, cancelarViaje } = useTickets(firebaseUser, currentUser, setToastMsg, role, tecnicoAsociado, notifications.addNotification, currentUserName);
   // Un aviso de una orden que ya se atendió se quita solo (y el contador baja). Corre también cuando entra un aviso o se cargan los guardados,
   // no solo al cambiar las órdenes; sin cambios no hace nada, así que no hay vuelta.
@@ -163,13 +175,22 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // nombre de cada técnico en el inventario (Técnicos) sigue siendo solo de estos últimos.
   const verInventario = veEnviosInventario(currentUser, role) || soloLectura;
   const vinculaInventario = vinculaTecnicosInventario(currentUser);
-  const verEstaciones = veEstaciones(currentUser);
+  const verEstaciones = veEstaciones(currentUser, role);
   const { envios: enviosInventario, pendientes: enviosPendientes, recientes: enviosRecientes, cargandoRecientes, hayMas: hayMasEnvios, cargarRecientes, cargarMas: cargarMasEnvios, actualizarRecientes, reintentar: reintentarEnvio, reenviar: reenviarEnvio, liberar: liberarEnvio, reenviarAviso: reenviarAvisoEnvio, reintentarTodas: reintentarTodasEnvios, buscar: buscarEnvios, descartar: descartarEnvio } = useEnviosInventario(firebaseUser, verInventario, currentUser, setToastMsg);
   useCompletarPromotoras(firebaseUser, role, tickets);
   const { reports, isProcessing, cerrarDia, hasMoreReports, isLoadingReports, loadMoreReports, refreshReports } = useReports(firebaseUser, verCierres, currentUser, tickets, setToastMsg);
   const { config: tasaConfig, loading: tasaLoading, actualizarAutomatica, actualizarManual } = useTasaBcv(firebaseUser);
   const { formasPago, guardarFormasPago } = useFormasPago(firebaseUser);
-  const { orden: ordenTurno, tecnicoSugerido, guardarOrden, avanzarTurno } = useTurnoInstalaciones(firebaseUser, technicians, setToastMsg);
+  const { orden: ordenTurno, turnoActualIndex, tecnicoSugerido, guardarOrden, avanzarTurno, asignacionAutomatica, cambiarAsignacionAutomatica } = useTurnoInstalaciones(firebaseUser, technicians, setToastMsg);
+  // Con el interruptor del panel del turno encendido, la sesión de un ADMIN asigna sola las instalaciones nuevas al técnico del turno (ver hooks/useAsignacionAutomatica).
+  useAsignacionAutomatica({
+    firebaseUser, habilitada: role === ROLES.ADMIN, activa: asignacionAutomatica.activa, desde: asignacionAutomatica.desde, tickets, tecnicoSugerido, turnoActualIndex, usuario: currentUser,
+    asignar: async (orden, tecnico) => {
+      if (await updateTicket({ ...orden, tecnico }, orden, { automatica: true }) === false) throw new Error('No se pudo guardar la asignación automática.');
+      avanzarTurno(tecnico);
+    },
+    avisar: (text) => setToastMsg({ type: 'aviso', duration: 9000, text }),
+  });
 
   const copyToClipboard = async (mensaje, textoExito = 'Plantilla copiada, lista para WhatsApp.', tipoExito = 'success', textoError = 'No se pudo copiar la plantilla.') => {
     if (soloLectura) return false;
@@ -283,6 +304,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   // con las flechas no se rehace cada vez que llega un cambio de sus órdenes.
   const paradasRuta = isTecnico && funciones.rutasActivas ? paradasDeRuta(ticketsParaVer) : null;
   const [rutaAbierta, setRutaAbierta] = useState(null);
+  const botonRuta = paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null;
   // Ubicación de un técnico en la calle (ver utils/ubicacionTecnico.js), con la función encendida en Configuración: el ADMIN la pide desde el módulo Ubicación del menú y el teléfono del técnico la envía en silencio (sin avisos) mientras la solicitud esté vigente.
   const { registrarPunto } = useCompartirUbicacion({ firebaseUser, tecnico: tecnicoAsociado, activo: isTecnico && funciones.ubicacionActiva, ahora });
   // El teléfono del técnico anota cuándo usa la app (para los inactivos automáticos).
@@ -383,6 +405,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     firebaseUser, rol: role, usuario: currentUser, nombre: currentUserName || currentUser, ahora,
     ordenId: aprobarTarget?.id || finalizarTarget?.id || resolverInfraTarget?.id || escalarTarget?.id || cancelarTarget?.id || editingTicket?.id || null,
   });
+  // El técnico se entera (push) de que su orden pre-finalizada ya la están revisando.
+  useAvisoRevision({ firebaseUser, rol: role, orden: aprobarTarget, actual: aprobarTarget ? tickets.find((t) => t.id === aprobarTarget.id) || null : null, otrosRevisando: aprobarTarget ? revisando.get(aprobarTarget.id) : null });
 
   // Click en una notificación: lleva a la orden o a la acción que avisa. Si la orden ya no
   // está (o cambió de estado), cae a la vista de la lista más cercana.
@@ -416,6 +440,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
       case 'nuevaAsignacion':
       case 'nuevaVenta':
       case 'prioridad':
+      case 'enRevision':
         if (ticket) mostrarOrden(ticket);
         else handleGoHome();
         break;
@@ -556,6 +581,22 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
     setEditingTicket(null);
   }, 'No se pudieron guardar los cambios.');
 
+  // "Asignar" desde la fila de una orden sin técnico: guarda igual que Editar con solo el técnico cambiado (numera la instalación, deja la línea
+  // en el historial y avisa al técnico) y, en una instalación, también consume el turno. Si le falta algo que Editar exige (la ubicación de una
+  // instalación, el teléfono), el aviso dice qué y se abre Editar con el técnico ya elegido para completarlo.
+  const esOrdenDeInstalacion = (orden) => Boolean(orden?.tipoTrabajo?.toUpperCase().includes('INSTAL'));
+  const handleAsignarTecnico = conAviso(async (ticket, tecnico) => {
+    const guardado = await updateTicket({ ...ticket, tecnico }, ticket);
+    if (guardado === false) {
+      const actual = tickets.find((t) => t.id === ticket.id) || ticket;
+      if (!actual.tecnico) { setEdicionBase(actual); setEditingTicket({ ...actual, tecnico }); }
+      return;
+    }
+    if (esOrdenDeInstalacion(ticket)) avanzarTurno(tecnico);
+  }, 'No se pudo asignar el técnico.');
+  const asignarDesdeLista = canEditTickets && !soloLectura && !isTecnico ? handleAsignarTecnico : undefined;
+  const sugerenciaPara = (orden) => (esOrdenDeInstalacion(orden) ? tecnicoSugerido : null);
+
   // Las otras órdenes del mismo cliente (misma cédula), por si pagó varias con un solo pago ("pagó junto con otra orden").
   const otrasOrdenesDelCliente = (orden) => {
     const cedula = String(orden?.cedula || '').replace(/\D/g, '');
@@ -682,7 +723,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
   const encabezadoMarco = { nombre: currentUserName || currentUser, rol: role, isDarkMode, setIsDarkMode, handleLogout, onAbrirMenu: () => setIsSidebarOpen(true) };
   // Los módulos que se desplazan por dentro ponen ellos el pie, al final de su lista.
-  const CON_PIE_DENTRO = ['Configuración', 'Técnicos', 'Usuarios', 'Cierre diario', 'Reportes', 'Historial de órdenes', 'Tasa y pagos', 'Envíos al inventario', 'Estaciones'];
+  const CON_PIE_DENTRO = ['Configuración', 'Técnicos', 'Usuarios', 'Cierre diario', 'Reportes', 'Historial de órdenes', 'Tasa y pagos', 'Envíos al inventario', 'Estaciones', 'Auditoría'];
   const enMarco = (titulo, Icono, hijo, contexto = '') => (isAdmin ? <PaginaMarco titulo={titulo} Icono={Icono} contexto={contexto} encabezado={encabezadoMarco} pieDentro={CON_PIE_DENTRO.includes(titulo)}>{hijo}</PaginaMarco> : hijo);
 
   if (!authReady) {
@@ -721,10 +762,24 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             onCerrar={() => setIsSidebarOpen(false)}
             veInventario={verInventario}
             veEstaciones={verEstaciones}
+            veAuditoria={veAuditoria(role)}
             veUbicacion={funciones.ubicacionActiva}
             alertasInventario={enviosInventario.length}
-            acciones={{ inicio: () => { onAbrirModulo(null); handleGoHome(); }, modulo: onAbrirModulo }}
+            acciones={{ inicio: () => { onAbrirModulo(null); handleGoHome(); }, modulo: onAbrirModulo, ...(role === ROLES.ADMIN ? { novedades: novedades.abrir } : {}) }}
           />
+        )}
+
+        {role === ROLES.ADMIN && novedades.ventana && (
+          <Suspense fallback={null}>
+            <NovedadesModal
+              novedades={novedades.ventana.novedades}
+              nuevas={novedades.ventana.nuevas}
+              error={novedades.ventana.error}
+              cargando={novedades.cargando}
+              onCopy={(texto, mensaje) => copyToClipboard(texto, mensaje, 'success', 'No se pudo copiar.')}
+              onClose={novedades.cerrar}
+            />
+          </Suspense>
         )}
 
         {isAdmin && ['FINANZAS', 'PROMOTORA', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA'].includes(moduloActivo) && (
@@ -797,7 +852,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
         <AvisoSinConexion />
 
         <div className="p-4 sm:px-6 max-w-[1400px] mx-auto w-full flex-1">
-          <TituloLista titulo={isTecnico ? 'Mis órdenes' : 'Órdenes'} ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} />
+          {isTecnico
+            ? <CabeceraTecnico ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} porCompletar={ticketsParaVer.filter((t) => esPendienteDelTecnico(t)).length} tecnico={technicians[0]} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={botonRuta} />
+            : <TituloLista titulo="Órdenes" ahora={ahora} pendientes={ticketsParaVer.filter((t) => t.estado === 'PENDIENTE').length} />}
           {verInventario && <AvisoInventario cantidad={enviosInventario.length} pendientes={enviosPendientes.length} onAbrir={abrirVentana('INVENTARIO', setIsInventarioOpen)} />}
           {(isTecnico || canEditTickets) && <AvisoNotificaciones permiso={push.permiso} registro={push.registro} detalleError={push.detalleError} brave={push.brave} onActivar={push.activar} avisarFallo={isTecnico} />}
           <FiltersBar
@@ -813,13 +870,16 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             isTecnico={isTecnico}
           />
 
-          <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={veOficina} soloLectura={soloLectura} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={paradasRuta?.paradas.length ? <BotonRuta cantidad={paradasRuta.paradas.length} onClick={() => setRutaAbierta(paradasRuta)} /> : null} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
+          {/* En el celular el técnico no lleva esta fila ni el contador: su interruptor, la Ruta y las cuentas van en CabeceraTecnico. */}
+          <div className={isTecnico ? 'hidden lg:block' : 'contents'}>
+            <TechnicianWorkload tickets={tickets} technicians={technicians} getTecnicoColor={getTecnicoColor} canEditTickets={veOficina} soloLectura={soloLectura} isTecnico={isTecnico} onToggleActivo={toggleTechnicoActivoSeguro} rutaBoton={botonRuta} onOpenSinTecnico={() => setStatusFilter('PENDIENTE_SIN_TECNICO')} ahora={ahora} onOpenViaje={setStatusFilter} />
+          </div>
 
           {/* lg:pr-2: en escritorio el texto termina alineado con el contenido de la
               última columna de la tabla (ACC), no en el borde exterior. */}
           {/* En móvil el contador y la tasa se apilan (juntos no caben en una línea);
               desde sm: van en fila, contador a la izquierda y tasa a la derecha. */}
-          <div className="text-xs text-muted-foreground mb-3 font-medium flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center lg:pr-2">
+          <div className={`text-xs text-muted-foreground mb-3 font-medium flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:items-center lg:pr-2 ${isTecnico ? 'max-lg:hidden' : ''}`}>
             <span className="whitespace-nowrap">{visibleTickets.length} de {filteredTickets.length} registros</span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {veOficina && !tasaLoading && <TasaIndicador tasaConfig={tasaConfig} onClick={isAdmin ? abrirVentana('TASA', setIsTasaModalOpen) : undefined} />}
@@ -857,6 +917,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
               onIniciarViaje={handleIniciarViaje}
               onLlegue={handleLlegue}
               onCancelarViaje={handleCancelarViaje}
+              onAsignarTecnico={asignarDesdeLista}
+              technicians={technicians}
+              sugerenciaPara={sugerenciaPara}
             />
 
             <TicketsTable
@@ -890,6 +953,9 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
               onIniciarViaje={handleIniciarViaje}
               onLlegue={handleLlegue}
               onCancelarViaje={handleCancelarViaje}
+              onAsignarTecnico={asignarDesdeLista}
+              technicians={technicians}
+              sugerenciaPara={sugerenciaPara}
             />
           </div>
 
@@ -897,17 +963,17 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
           {veOficina && verCierres && hasMoreReports && statusFilter === 'TODOS' && buscaEnCerradas(searchTerm) && (
             <div className="flex flex-col items-center gap-1 mt-4 text-center">
               <span className="text-xs text-muted-foreground font-medium">¿No aparece la orden que buscas? Puede estar en un cierre más antiguo.</span>
-              <button type="button" onClick={loadMoreReports} disabled={isLoadingReports} className="min-h-11 px-5 py-2 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors shadow-sm text-sm disabled:opacity-60 shadow-card">
+              <Boton tamano="bloque" className="px-5" onClick={loadMoreReports} disabled={isLoadingReports}>
                 {isLoadingReports ? 'Buscando...' : 'Buscar en cierres anteriores'}
-              </button>
+              </Boton>
             </div>
           )}
 
           {hasMore && (
             <div className="flex justify-center mt-4">
-              <button onClick={loadMore} className="px-6 py-2.5 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors shadow-sm text-sm shadow-card">
+              <Boton tamano="bloque" className="px-6" onClick={loadMore}>
                 Cargar más ({filteredTickets.length - visibleTickets.length} restantes)
-              </button>
+              </Boton>
             </div>
           )}
         </div>
@@ -967,6 +1033,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             ordenTurno={ordenTurno}
             tecnicoSugerido={tecnicoSugerido}
             onGuardarOrden={guardarOrdenSeguro}
+            asignacionAutomatica={asignacionAutomatica}
+            onCambiarAsignacionAutomatica={role === ROLES.ADMIN ? (valor) => cambiarAsignacionAutomatica(valor, currentUser) : undefined}
             onVerComo={isAdmin ? setVerComo : undefined}
             enPagina={isAdmin}
             onClose={cerrarVentana(setIsAddTechModalOpen)}
@@ -994,6 +1062,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             setUserRole={setUserRole}
             setUserPuedeCrearVentas={setUserPuedeCrearVentas}
             setUserPuedeVerHistorial={setUserPuedeVerHistorial}
+            setUserPuedeAgregarPagos={setUserPuedeAgregarPagos}
+            setUserCorreo={setUserCorreo}
             adminResetPassword={adminResetPassword}
             currentUsername={currentUser}
             technicians={technicians}
@@ -1272,6 +1342,10 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
 
         {verEstaciones && abierta('ESTACIONES', isEstacionesOpen) && enMarco('Estaciones', MonitorSmartphone, (
           <EstacionesView enPagina={isAdmin} onClose={cerrarVentana(setIsEstacionesOpen)} />
+        ))}
+
+        {veAuditoria(role) && moduloActivo === 'AUDITORIA' && enMarco('Auditoría', ScrollText, (
+          <AuditoriaView enPagina onClose={() => onAbrirModulo(null)} />
         ))}
 
 

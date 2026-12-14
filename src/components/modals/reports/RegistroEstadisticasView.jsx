@@ -60,6 +60,7 @@ export default function RegistroEstadisticasView({ ordenes, rango, tecnico, hist
         titulo={`Hoja de ${hoja.singular} (${hoja.lista.length})`}
         nota="Una fila por orden, con las mismas columnas de la hoja de cálculo. Desliza hacia el lado para ver todas."
         columnas={hoja.columnasLista}
+        columnaFija={1}
         filas={hoja.lista.map((t, i) => hoja.filaLista(t, i + 1))}
         vacio="Ninguna orden en este periodo."
       />

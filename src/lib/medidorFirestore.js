@@ -9,9 +9,35 @@ import {
   getDocsFromServer as getDocsFromServerFirestore, onSnapshot as onSnapshotFirestore,
   runTransaction as runTransactionFirestore, setDoc as setDocFirestore, updateDoc as updateDocFirestore, writeBatch as writeBatchFirestore,
 } from 'firebase/firestore';
-import { crearMedidor } from '../utils/estaciones.js';
+import { DESCONEXION_LARGA_MS, crearMedidor } from '../utils/estaciones.js';
 
 export const medidor = crearMedidor();
+
+// Desconexiones largas (ver DESCONEXION_LARGA_MS en utils/estaciones): se notan porque el latido de cada minuto no se ejecutó (equipo dormido, pestaña congelada o página cerrada) o porque
+// el navegador estuvo sin red. El latido también se guarda en el navegador para saber, al abrir la página, cuánto llevaba sin usarse.
+const CLAVE_LATIDO = 'asignaciones:medidor:latido';
+const leerLatido = () => { try { return Number(localStorage.getItem(CLAVE_LATIDO)) || 0; } catch { return 0; } };
+const guardarLatido = (ahora) => { try { localStorage.setItem(CLAVE_LATIDO, String(ahora)); } catch { /* sin almacenamiento: no se mide la apertura */ } };
+const aperturaLarga = (() => { const antes = leerLatido(); return antes > 0 && Date.now() - antes > DESCONEXION_LARGA_MS; })();
+if (typeof window !== 'undefined') {
+  let ultimo = Date.now();
+  let sinRedDesde = navigator.onLine === false ? Date.now() : 0;
+  const latir = () => {
+    const ahora = Date.now();
+    if (ahora - ultimo > DESCONEXION_LARGA_MS) seguro(() => medidor.volvioDeDesconexionLarga(ahora));
+    ultimo = ahora;
+    guardarLatido(ahora);
+  };
+  guardarLatido(ultimo);
+  setInterval(latir, 60 * 1000);
+  window.addEventListener('pagehide', () => guardarLatido(Date.now()));
+  window.addEventListener('offline', () => { sinRedDesde = Date.now(); });
+  window.addEventListener('online', () => {
+    const ahora = Date.now();
+    if (sinRedDesde && ahora - sinRedDesde > DESCONEXION_LARGA_MS) seguro(() => medidor.volvioDeDesconexionLarga(ahora));
+    sinRedDesde = 0;
+  });
+}
 
 // El nombre de la colección de una referencia, consulta o documento (para agrupar).
 function coleccionDe(ref) {
@@ -39,14 +65,16 @@ const medirEscritura = (coleccion, n, promesa) => {
 
 // --- Lecturas ---
 
+let siguienteEscuchador = 0;
 export function onSnapshot(ref, ...args) {
   const coleccion = coleccionDe(ref);
-  let primera = true;
+  const id = ++siguienteEscuchador;
+  seguro(() => medidor.abrirEscuchador(id, coleccion, Date.now(), aperturaLarga));
   const medir = (snap) => seguro(() => {
     if (snap?.metadata?.fromCache) return;
-    const n = typeof snap?.docChanges === 'function' ? snap.docChanges().length : 1;
-    lecturas(coleccion, n || (primera ? 1 : 0));
-    primera = false;
+    const cambios = typeof snap?.docChanges === 'function' ? snap.docChanges().length : 1;
+    const tamano = typeof snap?.size === 'number' ? snap.size : 1;
+    medidor.leyoDelServidor(id, coleccion, cambios, tamano, Date.now());
   });
   const i = args.findIndex((a) => typeof a === 'function' || (a && typeof a === 'object' && typeof a.next === 'function'));
   if (i >= 0) {
@@ -64,7 +92,7 @@ export function onSnapshot(ref, ...args) {
   const cancelar = onSnapshotFirestore(ref, ...args);
   let cancelado = false;
   return () => {
-    if (!cancelado) { cancelado = true; seguro(() => medidor.desuscrito()); }
+    if (!cancelado) { cancelado = true; seguro(() => { medidor.desuscrito(); medidor.cerrarEscuchador(id, Date.now()); }); }
     return cancelar();
   };
 }

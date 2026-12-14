@@ -10,6 +10,8 @@ import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
 import { desactivarTecnicosInactivos } from './inactividad.js';
+import { conciliarCobros } from './conciliarCobros.js';
+import { enviarCorreoDePago } from './correoPago.js';
 
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const FIREBASE_JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -258,7 +260,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
     return new Response('JSON inválido', { status: 400, headers });
   }
 
-  const { email, password, username, nombre, role, tecnicoAsociado, puedeCerrar, promotoraNombres, verTodasInstalaciones, puedeCrearVentas, puedeVerHistorial, createdBy } = body || {};
+  const { email, password, username, nombre, role, tecnicoAsociado, puedeCerrar, promotoraNombres, verTodasInstalaciones, puedeCrearVentas, puedeVerHistorial, puedeAgregarPagos, createdBy } = body || {};
   const nombreLimpio = String(nombre || '').trim();
   if (!USERNAME_VALIDO.test(username || '') || !email || !nombreLimpio || !ROLES_VALIDOS.includes(role)) {
     return new Response('Datos de usuario inválidos.', { status: 400, headers });
@@ -301,7 +303,8 @@ async function handleCreateUser(request, env, headers, callerUid) {
       verTodasInstalaciones: { booleanValue: veTodas },
       puedeCrearVentas: { booleanValue: role === 'PROMOTORA' && puedeCrearVentas === true },
       puedeVerHistorial: { booleanValue: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true },
-      permisos: valorFirestore(permisosDe({ username, role, puedeCerrar: role === 'USUARIO' && puedeCerrar === true, verTodasInstalaciones: veTodas, puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true, puedeVerHistorial: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true })),
+      puedeAgregarPagos: { booleanValue: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true },
+      permisos: valorFirestore(permisosDe({ username, role, puedeCerrar: role === 'USUARIO' && puedeCerrar === true, verTodasInstalaciones: veTodas, puedeCrearVentas: role === 'PROMOTORA' && puedeCrearVentas === true, puedeVerHistorial: role === 'INFRAESTRUCTURA' && puedeVerHistorial === true, puedeAgregarPagos: role === 'INFRAESTRUCTURA' && puedeAgregarPagos === true })),
       disabled: { booleanValue: false },
       createdAt: { integerValue: String(Date.now()) },
       createdBy: { stringValue: String(createdBy || '') },
@@ -387,7 +390,7 @@ async function handleUpdateUser(request, env, headers, callerUid) {
     const objetivo = await getUserDoc(env, accessToken, targetUserId);
     if (!objetivo) return new Response('Usuario no encontrado.', { status: 404, headers });
 
-    const perfil = Object.fromEntries(['role', 'username', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'permisos'].map((k) => [k, valorPlano(objetivo.fields?.[k])]));
+    const perfil = Object.fromEntries(['role', 'username', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'permisos'].map((k) => [k, valorPlano(objetivo.fields?.[k])]));
     perfil.disabled = valorPlano(objetivo.fields?.disabled) === true;
     const { campos, error } = cambiosDeUsuario(accion, datos, perfil);
     if (error) return new Response(error, { status: 400, headers });
@@ -613,6 +616,8 @@ async function commitFirestore(env, accessToken, writes) {
 // lo que ve ventas, que es lo más largo; cada pantalla descarta lo que le sobra).
 const RETENCION_MS_HISTORIAL = 30 * 24 * 60 * 60 * 1000;
 const TIPO_INSTALACION = 'INSTALACIÓN';
+// Las reconexiones también: las promotoras las cargan y las siguen (esReconexionDeLista en estadoInstalacion.js).
+const TIPO_RECONEXION = 'RECONEXIÓN';
 // Las averías LOS también pasan al historial: ventas las sigue junto con las instalaciones (esDeVentas en estadoInstalacion.js).
 const esAveriaLosFirestore = (f) => f?.tipoTrabajo?.stringValue === 'AVERÍA' && f?.falla?.stringValue === 'LOS';
 
@@ -681,6 +686,8 @@ function resumenInstalacionFirestore(t, ahoraMs) {
     direccion: { stringValue: direccionCliente(f.direccion?.stringValue) }, tecnico: texto('tecnico'), estado: texto('estado'),
     tipoTrabajo: { stringValue: f.tipoTrabajo?.stringValue || TIPO_INSTALACION }, falla: { stringValue: esAveriaLosFirestore(f) ? 'LOS' : '' },
     promotora: { stringValue: promotora }, promotoraClave: { stringValue: claveNombre(promotora) },
+    // El plan vendido: con él se cuentan las instaladas por plan también cuando la orden ya salió de la lista.
+    planNombre: texto('planNombre'),
     // La plantilla final se guarda en la orden al finalizarla (la app la arma); aquí solo se copia, sin repetir esa lógica.
     plantillaFinal: { stringValue: f.estado?.stringValue === 'FINALIZADO' && !esAveriaLosFirestore(f) ? (f.plantillaFinal?.stringValue || '') : '' },
     creadaEn: numero('createdAt'), finalizadoEn: numero('finalizadoEn'), canceladaEn: numero('canceladaEn'), archivadoEn: { integerValue: String(ahoraMs) },
@@ -691,7 +698,7 @@ function resumenInstalacionFirestore(t, ahoraMs) {
 
 async function guardarHistorialInstalaciones(env, accessToken, tickets, ahoraMs) {
   const escrituras = tickets
-    .filter((t) => t.fields?.tipoTrabajo?.stringValue === TIPO_INSTALACION || esAveriaLosFirestore(t.fields))
+    .filter((t) => [TIPO_INSTALACION, TIPO_RECONEXION].includes(t.fields?.tipoTrabajo?.stringValue) || esAveriaLosFirestore(t.fields))
     .map((t) => ({
       update: {
         name: `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${rutaDatos(env)}/historialInstalaciones/${t.name.split('/').pop()}`,
@@ -840,6 +847,9 @@ async function avisarTecnico(env, accessToken, name, title, body, extra) {
 
 // Lo que los técnicos inactivos (inactividad.js) toman de este archivo.
 const depsInactividad = { getGoogleAccessToken, leerConfig, runQuery, commitFirestore, docsBase, rutaDatos, avisarTecnico };
+
+// Lo que la conciliación de cobros (conciliarCobros.js) toma de este archivo.
+const depsConciliacion = { getGoogleAccessToken, leerConfig, runQuery, commitFirestore, docsBase, rutaDatos };
 
 // Lo que el envío al inventario (inventario.js) toma de este archivo; va aparte para no importarse en círculo.
 export const depsInventario = { getGoogleAccessToken, commitFirestore, docsBase, rutaDatos, runQuery, getUserDoc, avisarInventario };
@@ -1012,6 +1022,9 @@ export default {
     if (pathname === '/inventario/notificar') {
       return reenviarNotificacion(request, env, headers, payload.sub, depsInventario);
     }
+    if (pathname === '/finanzas/correo-pago') {
+      return enviarCorreoDePago(request, env, headers, payload.sub, depsInventario);
+    }
     if (pathname === '/inventario/enviar' || pathname === '/inventario/reintentar' || pathname === '/inventario/reenviar') {
       return manejarInventario(request, env, headers, payload.sub, depsInventario);
     }
@@ -1062,12 +1075,13 @@ export default {
     }
   },
 
-  // Cron (ver wrangler.toml): revisa si toca el cierre automático, la tasa del día y los técnicos sin usar la app.
+  // Cron (ver wrangler.toml): revisa si toca el cierre automático, la tasa del día, los técnicos sin usar la app y los cobros desfasados.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(cierreAutomatico(env).catch((err) => console.error('Cron de cierre automático:', err)));
     ctx.waitUntil(reintentarPendientes(env, depsInventario, event.scheduledTime).catch((err) => console.error('Cron de envíos al inventario:', err)));
     ctx.waitUntil(actualizarTasaBcv(env).catch((err) => console.error('Cron de tasa BCV:', err)));
     ctx.waitUntil(actualizarUsoFirestore(env, depsInventario, event.scheduledTime).catch((err) => console.error('Cron de uso de Firestore:', err)));
     ctx.waitUntil(desactivarTecnicosInactivos(env, depsInactividad, event.scheduledTime).catch((err) => console.error('Cron de técnicos inactivos:', err)));
+    ctx.waitUntil(conciliarCobros(env, depsConciliacion, event.scheduledTime).catch((err) => console.error('Cron de conciliación de cobros:', err)));
   },
 };

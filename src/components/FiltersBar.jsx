@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { ArrowDownAZ, Filter, Search, Wrench, X } from 'lucide-react';
+import { ArrowDownAZ, Filter, Wrench, X } from 'lucide-react';
 import { TIPOS_TRABAJO } from '../constants';
 import SelectMenu from './SelectMenu';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Colapsable from './Colapsable';
+import Buscador from './Buscador';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR } from './estilos';
 import { oracion } from '../utils/oracion';
+import { legible } from '../utils/nombreTecnico';
 
 export default function FiltersBar({
   searchTerm, setSearchTerm,
@@ -53,7 +53,7 @@ export default function FiltersBar({
     { value: 'TECNICO', label: 'Técnico (A-Z)' },
     { value: 'TIPO_TRABAJO', label: 'Tipo de Trabajo (A-Z)' },
     { value: 'PROGRAMADA', label: 'Fecha programada (próximas primero)' },
-    { group: 'Filtrar por Técnico', options: technicians.map(t => ({ value: 'TEC:' + t.name, label: 'Solo: ' + t.name })) }
+    { group: 'Filtrar por Técnico', options: technicians.map(t => ({ value: 'TEC:' + t.name, label: 'Solo: ' + legible(t.name) })) }
   ];
 
   const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
@@ -61,19 +61,7 @@ export default function FiltersBar({
   return (
     <div className="mb-3 space-y-3">
       <div className="flex gap-2">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-          <label htmlFor={`${prefijoId}ticket-search`} className="sr-only">Buscar órdenes</label>
-          <input
-            id={`${prefijoId}ticket-search`}
-            type="search"
-            placeholder="Nombre, código o cédula..."
-            className={BUSCADOR}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <BotonLimpiarBusqueda valor={searchTerm} onLimpiar={() => setSearchTerm('')} />
-        </div>
+        <Buscador id={`${prefijoId}ticket-search`} valor={searchTerm} onCambiar={setSearchTerm} etiqueta="Buscar órdenes" placeholder="Nombre, código o cédula..." className="flex-1 min-w-0" />
         <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={activeFiltersCount} />
       </div>
 

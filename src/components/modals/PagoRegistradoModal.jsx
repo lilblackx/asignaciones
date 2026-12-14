@@ -1,7 +1,7 @@
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import Modal from '../Modal';
-import TelefonoAccion from '../TelefonoAccion';
+import TelefonoAccion, { PASTILLA_TELEFONO } from '../TelefonoAccion';
 import { ETIQUETA } from '../estilos';
 import { formatCedula } from '../../utils/ticketDisplay';
 import { formatoMontoBs, textoMonto } from '../../utils/cobro';
@@ -9,18 +9,10 @@ import { CLASE_PAGO_FINANZAS, ETIQUETA_PAGO_FINANZAS, partesDePago, textoPago } 
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
+import Dato from '../Dato';
+import Boton from '../Boton';
 
 const fechaHora = (ms) => (ms ? new Date(Number(ms)).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
-
-function Dato({ etiqueta, children }) {
-  if (!children && children !== 0) return null;
-  return (
-    <div className="min-w-0">
-      <p className={ETIQUETA}>{etiqueta}</p>
-      <p className="text-sm font-bold text-foreground break-words">{children}</p>
-    </div>
-  );
-}
 
 // Un pago que el técnico registró (historial: desde que los cobros pasaron a Administración ya no se registran pagos), con todos sus datos y en solo lectura. Lo ve Finanzas, siempre como "Registrado".
 export default function PagoRegistradoModal({ pago, onClose }) {
@@ -54,9 +46,9 @@ export default function PagoRegistradoModal({ pago, onClose }) {
               {pago.telefono && (
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
                   <span className="text-sm font-bold text-foreground break-words">{pago.telefono}</span>
-                  <TelefonoAccion telefono={pago.telefono} tipo="llamar" nombre={pago.nombre} className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors" />
-                  <button type="button" onClick={copiarNumero} className="max-lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-secondary text-foreground text-xs font-bold hover:bg-accent transition-colors">{numeroCopiado ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {numeroCopiado ? 'Copiado' : 'Copiar'}</button>
-                  <TelefonoAccion telefono={pago.telefono} tipo="chat" nombre={pago.nombre} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-boton bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 text-xs font-bold hover:bg-green-200 dark:hover:bg-green-900/50 transition-colors" />
+                  <TelefonoAccion telefono={pago.telefono} tipo="llamar" nombre={pago.nombre} className={`lg:hidden ${PASTILLA_TELEFONO}`} />
+                  <Boton variante="suave" tamano="pastilla" className="max-lg:hidden" onClick={copiarNumero}>{numeroCopiado ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />} {numeroCopiado ? 'Copiado' : 'Copiar'}</Boton>
+                  <TelefonoAccion telefono={pago.telefono} tipo="chat" nombre={pago.nombre} />
                 </div>
               )}
             </div>

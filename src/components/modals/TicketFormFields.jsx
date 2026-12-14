@@ -6,6 +6,8 @@ import { buscarOrdenesGarantia, datosGarantia } from '../../utils/garantia';
 import { CAMPO_ORDEN, SELECTOR_ORDEN, SELECTOR_TECNICO_ORDEN, SELECTOR_TIPO_DOC_ORDEN, claseCampo } from '../estilos';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
+import Campo from '../Campo';
+import Casilla from '../Casilla';
 
 // Estilos por variante: 'create' (CreateTicketModal) y 'edit' (EditTicketModal).
 // Los campos (CAMPOS) son los mismos en los dos: vienen de estilos.js. Aquí solo quedan las etiquetas y los textos que sí difieren.
@@ -14,19 +16,9 @@ const CAMPOS = { selectTipoDoc: SELECTOR_TIPO_DOC_ORDEN, inputCedula: CAMPO_ORDE
 const STYLES = {
   create: {
     ...CAMPOS,
-    label: 'text-xs font-bold text-muted-foreground ml-1',
-    labelObs: 'text-xs font-bold text-muted-foreground',
-    labelObsInterna: 'flex items-center gap-1.5 max-lg:min-h-11 text-xs font-bold text-muted-foreground cursor-pointer',
-    hint: 'text-xs text-muted-foreground ml-1',
-    checkbox: 'w-4 h-4 accent-red-600',
   },
   edit: {
     ...CAMPOS,
-    label: 'text-etiqueta font-bold text-muted-foreground ml-1',
-    labelObs: 'text-etiqueta font-bold text-muted-foreground',
-    labelObsInterna: 'flex items-center gap-1 max-lg:min-h-11 text-etiqueta font-bold text-muted-foreground cursor-pointer',
-    hint: 'text-etiqueta text-muted-foreground ml-1',
-    checkbox: 'w-3 h-3 max-lg:w-4 max-lg:h-4 accent-red-600',
   },
 };
 
@@ -41,16 +33,12 @@ function formatCedulaValue(rawValue) {
 // `extra`: controles opcionales a la derecha del campo (p. ej. el estado de SmartOLT). `error`: el aviso en texto junto al campo (solo la variante 'create').
 export function CedulaField({ variant, wrapperClassName, idPrefix, tipoDocumento, cedula, onChange, disabled = false, extra = null, dentro = null, error = '' }) {
   const s = STYLES[variant];
-  const nuevo = variant === 'create';
   const handleCedulaChange = (e) => {
     e.target.value = formatCedulaValue(e.target.value);
     onChange(e);
   };
   return (
-    <div className={wrapperClassName}>
-      <label htmlFor={`${idPrefix}-cedula`} className={s.label}>
-        {nuevo ? <>Cédula / RIF<span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span></> : <>Cédula / RIF<span className="text-red-700 dark:text-red-400"> *</span></>}
-      </label>
+    <Campo id={`${idPrefix}-cedula`} etiqueta="Cédula / RIF" requisito="obligatorio" className={wrapperClassName}>
       <div className="flex gap-1">
         <div className="shrink-0">
           <SelectMenu
@@ -85,7 +73,7 @@ export function CedulaField({ variant, wrapperClassName, idPrefix, tipoDocumento
         {extra}
       </div>
       {error && <p id={`${idPrefix}-cedula-error`} role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1 mt-0.5">{error}</p>}
-    </div>
+    </Campo>
   );
 }
 
@@ -96,8 +84,7 @@ export function TecnicoField({ variant, wrapperClassName, idPrefix, label, value
     ...technicians.map(t => ({ value: t.name, label: showSuggestion && t.name === turnoSugerido ? `${legible(t.name)} (turno sugerido)` : legible(t.name) }))
   ];
   return (
-    <div className={wrapperClassName}>
-      <label htmlFor={`${idPrefix}-tecnico`} className={s.label}>{label}</label>
+    <Campo id={`${idPrefix}-tecnico`} etiqueta={label} className={wrapperClassName}>
       <SelectMenu
         id={`${idPrefix}-tecnico`}
         ariaLabel={label}
@@ -108,15 +95,14 @@ export function TecnicoField({ variant, wrapperClassName, idPrefix, label, value
         className={s.selectTecnico}
         chevronClassName="w-3.5 h-3.5 right-2"
       />
-    </div>
+    </Campo>
   );
 }
 
 export function TipoTrabajoField({ variant, wrapperClassName, idPrefix, value, onChange, disabled = false }) {
   const s = STYLES[variant];
   return (
-    <div className={wrapperClassName}>
-      <label htmlFor={`${idPrefix}-tipo`} className={s.label}>{variant === 'create' ? 'Trabajo' : 'Trabajo'}</label>
+    <Campo id={`${idPrefix}-tipo`} etiqueta="Trabajo" className={wrapperClassName}>
       <SelectMenu
         id={`${idPrefix}-tipo`}
         ariaLabel="Trabajo"
@@ -127,24 +113,22 @@ export function TipoTrabajoField({ variant, wrapperClassName, idPrefix, value, o
         className={s.selectTipoTrabajo}
         chevronClassName="w-3.5 h-3.5 right-2"
       />
-    </div>
+    </Campo>
   );
 }
 
 export function ObservacionField({ variant, wrapperClassName, idPrefix, value, checked, onChange, etiqueta = 'OBSERVACIÓN' }) {
   const s = STYLES[variant];
   return (
-    <div className={wrapperClassName}>
-      <div className="flex items-center justify-between ml-1 mr-1">
-        <label htmlFor={`${idPrefix}-observacion`} className={s.labelObs}>{etiqueta}</label>
-        <label htmlFor={`${idPrefix}-observacion-interna`} className={s.labelObsInterna}>
-          <input id={`${idPrefix}-observacion-interna`} type="checkbox" name="observacionInterna" checked={checked} onChange={onChange} className={s.checkbox} />
-          Observación interna
-        </label>
-      </div>
-      <textarea id={`${idPrefix}-observacion`} name="observacion" maxLength="500" value={value} onChange={onChange} rows="2" className={s.textarea}></textarea>
-      <p className={s.hint}>{checked ? 'Solo la ve la oficina: no sale en la plantilla de WhatsApp ni la ven los técnicos.' : 'Se agrega en la plantilla de WhatsApp, después del aviso de cobro, y el técnico la ve.'}</p>
-    </div>
+    <Campo
+      id={`${idPrefix}-observacion`}
+      etiqueta={etiqueta}
+      className={wrapperClassName}
+      accion={<Casilla id={`${idPrefix}-observacion-interna`} name="observacionInterna" compacto checked={checked} onChange={(_, e) => onChange(e)}>Observación interna</Casilla>}
+      ayuda={checked ? 'Solo la ve la oficina: no sale en la plantilla de WhatsApp ni la ven los técnicos.' : 'Se agrega en la plantilla de WhatsApp, después del aviso de cobro, y el técnico la ve.'}
+    >
+      <textarea name="observacion" maxLength="500" value={value} onChange={onChange} rows="2" className={s.textarea}></textarea>
+    </Campo>
   );
 }
 
@@ -152,11 +136,9 @@ export function ObservacionField({ variant, wrapperClassName, idPrefix, value, c
 export function ObservacionTecnicoField({ wrapperClassName, idPrefix, value, onChange }) {
   const s = STYLES.edit;
   return (
-    <div className={wrapperClassName}>
-      <label htmlFor={`${idPrefix}-observacion-tecnico`} className={`${s.labelObs} ml-1 block`}>Observación del técnico</label>
-      <textarea id={`${idPrefix}-observacion-tecnico`} name="observacionTecnico" maxLength="300" value={value} onChange={onChange} rows="2" className={s.textarea}></textarea>
-      <p className={s.hint}>Detalles del trabajo que escribió el técnico al pre-finalizar. No sale en la plantilla de WhatsApp.</p>
-    </div>
+    <Campo id={`${idPrefix}-observacion-tecnico`} etiqueta="Observación del técnico" className={wrapperClassName} ayuda="Detalles del trabajo que escribió el técnico al pre-finalizar. No sale en la plantilla de WhatsApp.">
+      <textarea name="observacionTecnico" maxLength="300" value={value} onChange={onChange} rows="2" className={s.textarea}></textarea>
+    </Campo>
   );
 }
 
@@ -176,10 +158,7 @@ export function GarantiaField({ wrapperClassName, idPrefix, value, onChange, ord
   const marcada = Boolean(value);
   return (
     <div className={`${wrapperClassName} ${suave ? 'space-y-1' : 'rounded border border-border px-2.5 py-2 space-y-2'}`}>
-      <label htmlFor={`${idPrefix}-garantia`} className={`flex items-center gap-2 max-lg:min-h-11 font-bold text-foreground cursor-pointer ${suave ? 'text-sm' : 'text-etiqueta'}`}>
-        <input id={`${idPrefix}-garantia`} type="checkbox" checked={marcada} disabled={disabled} onChange={(e) => onChange(e.target.checked ? { id: '' } : null)} className="w-3.5 h-3.5 max-lg:w-4 max-lg:h-4 accent-red-600" />
-        Garantía de otro técnico
-      </label>
+      <Casilla id={`${idPrefix}-garantia`} compacto={!suave} checked={marcada} disabled={disabled} onChange={(v) => onChange(v ? { id: '' } : null)}>Garantía de otro técnico</Casilla>
       {marcada && (
         <div className={suave ? 'space-y-1 rounded-campo bg-secondary/60 p-3' : 'space-y-1'}>
           <p className="text-etiqueta text-muted-foreground">Elige la orden original que falló. Al revisar esta orden se decide si se le descuenta algo a su técnico.</p>

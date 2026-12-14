@@ -3,13 +3,14 @@ import { Eye } from 'lucide-react';
 import Modal from './Modal';
 import BotonCerrar from './BotonCerrar';
 import FiltersBar from './FiltersBar';
-import TechnicianWorkload from './TechnicianWorkload';
 import TicketsMobileList from './TicketsMobileList';
-import TituloLista from './TituloLista';
+import CabeceraTecnico from './CabeceraTecnico';
 import { useFilteredTickets } from '../hooks/useFilteredTickets';
 import { ordenesDelTecnico } from '../utils/ordenesDelTecnico';
 import { esProgramadaFutura } from '../utils/programada';
+import { esPendienteDelTecnico } from '../utils/pendientesTecnico';
 import { legible } from '../utils/nombreTecnico';
+import Boton from './Boton';
 
 // La lista de órdenes tal como la ve un técnico, para el administrador. Es de SOLO LECTURA: la sesión sigue siendo la del administrador (que sí
 // puede escribir), así que aquí no se monta nada de lo que corre en el teléfono del técnico (actividad, ubicación, avisos, borradores) y toda
@@ -34,7 +35,7 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          <TituloLista siempreVisible titulo="Mis órdenes" ahora={ahora} pendientes={suyas.filter((t) => t.estado === 'PENDIENTE').length} />
+          <CabeceraTecnico siempreVisible ahora={ahora} pendientes={suyas.filter((t) => t.estado === 'PENDIENTE').length} porCompletar={suyas.filter((t) => esPendienteDelTecnico(t)).length} tecnico={tecnico} onToggleActivo={onSoloLectura} />
           <FiltersBar
             prefijoId="ver-como-"
             searchTerm={searchTerm}
@@ -48,8 +49,6 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
             technicians={[]}
             isTecnico
           />
-          <TechnicianWorkload tickets={suyas} technicians={[tecnico]} getTecnicoColor={getTecnicoColor} canEditTickets={false} isTecnico onToggleActivo={onSoloLectura} ahora={ahora} />
-          <p className="text-xs text-muted-foreground mb-3 font-medium">{visibleTickets.length} de {filteredTickets.length} registros</p>
           <TicketsMobileList
             siempreVisible
             filteredTickets={visibleTickets}
@@ -68,9 +67,9 @@ export default function VerComoTecnico({ tecnico, tickets, getTecnicoColor, ahor
           />
           {hasMore && (
             <div className="flex justify-center mt-4">
-              <button type="button" onClick={loadMore} className="min-h-11 px-6 py-2.5 bg-card border-2 border-input text-card-foreground font-bold rounded-card hover:bg-secondary transition-colors text-sm shadow-card">
+              <Boton tamano="bloque" className="px-6" onClick={loadMore}>
                 Cargar más ({filteredTickets.length - visibleTickets.length} restantes)
-              </button>
+              </Boton>
             </div>
           )}
         </div>

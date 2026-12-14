@@ -28,8 +28,8 @@ export default function ContactoCliente({ telefono, ubicacion, napCoordenadas, n
           <Network className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">NAP</span>
         </a>
       )}
-      <TelefonoAccion telefono={telefono} tipo="llamar" nombre={nombre} className={`${base} lg:hidden bg-secondary text-foreground hover:bg-accent`} />
-      <TelefonoAccion telefono={telefono} tipo="chat" nombre={nombre} className={`${base} lg:hidden bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50`} />
+      <TelefonoAccion telefono={telefono} tipo="llamar" nombre={nombre} className={`${base} lg:hidden`} />
+      <TelefonoAccion telefono={telefono} tipo="chat" nombre={nombre} className={`${base} lg:hidden`} />
     </div>
   );
 }

@@ -2,9 +2,10 @@ import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import AnularOrdenPagoModal from './AnularOrdenPagoModal';
-import { BOTON_FILA, CHIP, ESTADO, TEXTO_SUAVE } from './estilos';
+import { CHIP, ESTADO, TEXTO_SUAVE } from './estilos';
 import { CONCEPTOS_PAGO, anulacionesDeOrdenes, dolares, ordenAnuladaEnPago } from '../../utils/finanzas';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
+import Boton from '../Boton';
 
 const nombreConcepto = (id) => CONCEPTOS_PAGO.find((c) => c.id === id)?.nombre || id;
 
@@ -40,9 +41,9 @@ export default function OrdenesDelPago({ pago, leer, onAnular, ocupado }) {
 
   return (
     <div className="w-full">
-      <button type="button" onClick={alternar} aria-expanded={abierto} className={`${BOTON_FILA} mt-1`}>
+      <Boton variante="secundario" tamano="compacto" className="mt-1" type="button" onClick={alternar} aria-expanded={abierto}>
         <ChevronDown className={`w-4 h-4 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" /> Órdenes del pago{anuladas.length > 0 ? ` (${anuladas.length} anulada${anuladas.length === 1 ? '' : 's'})` : ''}
-      </button>
+      </Boton>
       {abierto && (
         <ul className="mt-2 divide-y divide-border rounded-campo border border-border px-3">
           {fallo && <li className="py-2 text-xs font-bold text-red-700 dark:text-red-400">No se pudieron leer las órdenes de este pago. Intenta de nuevo.</li>}
@@ -52,7 +53,7 @@ export default function OrdenesDelPago({ pago, leer, onAnular, ocupado }) {
               <span className="min-w-0 text-sm text-foreground"><span className="font-bold">{o.codigo || 'S/C'}</span> <span className={TEXTO_SUAVE}>{nombreConcepto(o.concepto)}</span></span>
               <span className="flex items-center gap-3">
                 <span className="text-sm font-bold tabular-nums text-foreground">{dolares(o.monto)}</span>
-                {!soloLectura && <button type="button" onClick={() => setElegida(o)} disabled={ocupado} className={`${BOTON_FILA} !border-red-600 !text-red-700 dark:!text-red-400`}>Anular pago de esta orden</button>}
+                {!soloLectura && <Boton variante="secundario" tamano="compacto" className="!border-red-600 !text-red-700 dark:!text-red-400" type="button" onClick={() => setElegida(o)} disabled={ocupado}>Anular pago de esta orden</Boton>}
               </span>
             </li>
           ))}

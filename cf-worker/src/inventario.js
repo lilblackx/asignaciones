@@ -79,7 +79,7 @@ export function textoAuditoria(p) {
   if (p.accion === ACCION_INSTALACION) {
     return { accion: 'Instalación a Cliente', detalle: `INSTALACIÓN NUEVA: Serial [${p.serial}] a '${p.cliente}'. Téc: '${p.tecnico}'. ${consumo}` };
   }
-  return { accion: 'Cambio de Equipo', detalle: `CAMBIO DE EQUIPO: Serial [${p.serial}] a '${p.cliente}'. Téc: '${p.tecnico}'.` };
+  return { accion: 'Cambio de Equipo', detalle: `CAMBIO DE EQUIPO${p.motivo ? ` (${p.motivo})` : ''}: Serial [${p.serial}] a '${p.cliente}'. Téc: '${p.tecnico}'.` };
 }
 
 // --- Valores de Firestore (REST) ---

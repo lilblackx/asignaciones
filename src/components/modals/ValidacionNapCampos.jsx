@@ -1,16 +1,15 @@
 import { claseCampo } from '../estilos';
 import { CAPACIDADES_NAP } from '../../utils/validacionNap';
+import Campo from '../Campo';
 
 const ETIQUETA = 'text-xs font-bold text-card-foreground ml-1';
 const AVISO = 'text-etiqueta font-bold text-red-700 dark:text-red-400 ml-1';
 
 function Numero({ id, etiqueta, valor, onValor, error }) {
   return (
-    <div className="space-y-1 min-w-0">
-      <label htmlFor={id} className={`${ETIQUETA} block`}>{etiqueta}</label>
+    <Campo id={id} etiqueta={etiqueta} error={error} className="min-w-0">
       <input id={id} type="text" inputMode="numeric" maxLength="2" value={valor} onChange={(e) => onValor(e.target.value.replace(/\D/g, ''))} aria-invalid={!!error} className={claseCampo('grande', error ? 'error' : 'normal')} />
-      {error && <p role="alert" className={AVISO}>{error}</p>}
-    </div>
+    </Campo>
   );
 }
 
@@ -18,11 +17,9 @@ function Numero({ id, etiqueta, valor, onValor, error }) {
 export default function ValidacionNapCampos({ nap, capacidad, libres, ocupados, errores = {}, onCambio }) {
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <label htmlFor="pf-vn-nap" className={`${ETIQUETA} block`}>Nomenclatura de la NAP</label>
+      <Campo id="pf-vn-nap" etiqueta="Nomenclatura de la NAP" error={errores.nap}>
         <input id="pf-vn-nap" type="text" maxLength="50" autoCapitalize="characters" placeholder="Ej. N10D14" value={nap} onChange={(e) => onCambio('nap', e.target.value)} aria-invalid={!!errores.nap} className={claseCampo('grande', errores.nap ? 'error' : 'normal')} />
-        {errores.nap && <p role="alert" className={AVISO}>{errores.nap}</p>}
-      </div>
+      </Campo>
       <fieldset className="space-y-1">
         <legend className={`${ETIQUETA} mb-1`}>La NAP es de</legend>
         <div className="grid grid-cols-2 gap-2">

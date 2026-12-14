@@ -64,7 +64,7 @@ check('un sábado la más reciente es la del viernes y no dice "hoy"', opcionesD
 // --- Conexión en la app ---
 const app = leer('../src/components/FinanzasApp.jsx');
 check('Finanzas usa la tasa del día elegido (la más reciente si no se elige) y la de ahora solo si no hay historial', app.includes('const tasa = tasaElegida ? tasaElegida.tasa : bcv.tasa;'), true);
-check('el pago nuevo sale con la tasa elegida', app.includes('onPagar={(fila, opciones) => finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa })}'), true);
+check('el pago nuevo sale con la tasa elegida', app.includes('finanzas.pagar(fila, rangoDeuda, { ...opciones, tasa, alGuardar:'), true);
 check('el selector va junto a la tasa y vuelve a "la más reciente" al elegirla', app.includes('onElegir={(dia) => setDiaTasa(dia === tasas.opciones[0]?.dia ? null : dia)}'), true);
 check('el panel de pago dice de qué día es la tasa cuando no es la de hoy', leer('../src/components/finanzas/PanelPago.jsx').includes('{etiquetaTasa && ` (${etiquetaTasa})`}') && app.includes('etiquetaTasa={etiquetaTasa}'), true);
 const hook = leer('../src/hooks/useTasasDolar.js');

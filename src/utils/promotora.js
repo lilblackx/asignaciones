@@ -11,9 +11,15 @@ const SIN_DATO = new Set(['', 'na', 'n a', 'no aplica', 'ninguno', 'ninguna', 'p
 
 export const MAX_NOMBRE_PROMOTORA = 100;
 
-// El promotor es obligatorio en toda instalación (al crearla y al editarla): sin él, nadie la ve en su pantalla.
-export const MENSAJE_PROMOTOR_OBLIGATORIO = 'Promotor: es obligatorio en una instalación, escribe el nombre como aparece en la plantilla.';
-export const MENSAJE_PROMOTOR_CAMPO = 'Escribe el promotor de la instalación, como aparece en la plantilla.';
+// El promotor es obligatorio cuando la venta la carga un perfil de ventas (Nueva venta: instalación o reconexión). En la oficina es opcional: sin él, solo la ve
+// ventas (el promotor con "ve todas") y en los conteos sale como "Sin promotor".
+export const MENSAJE_PROMOTOR_OBLIGATORIO = 'Promotor: es obligatorio, escribe el nombre como aparece en la plantilla.';
+export const MENSAJE_PROMOTOR_CAMPO = 'Escribe el promotor, como aparece en la plantilla.';
+
+// Las órdenes que vende un promotor y llevan plan: la instalación y la reconexión (tipo de trabajo RECONEXIÓN).
+export const esTrabajoInstalacion = (tipoTrabajo) => String(tipoTrabajo || '').toUpperCase().includes('INSTAL');
+export const esTrabajoReconexion = (tipoTrabajo) => String(tipoTrabajo || '').toUpperCase().includes('RECONEX');
+export const llevaPromotorYPlan = (tipoTrabajo) => esTrabajoInstalacion(tipoTrabajo) || esTrabajoReconexion(tipoTrabajo);
 export const MAX_NOMBRES_POR_PROMOTORA = 5;
 
 // "Alexis Añez" -> "alexis anez". '' si no hay un nombre.

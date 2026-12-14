@@ -83,6 +83,13 @@ await check('ADMIN crea retenida, excluida o pendiente con pendientePago false',
   await assertSucceeds(col(asAdmin(), 'revisionPagos').doc('exc').set(revision({ estado: 'EXCLUIDA', motivo: 'prueba' })));
   await assertSucceeds(col(asAdmin(), 'revisionPagos').doc('pen').set(revision({ estado: 'PENDIENTE', tecnicoCorregido: 'REINEL BRAVO' })));
 });
+await check('ADMIN aprueba una garantía con descuento sin la marca de pendiente de pago (no se paga como orden); con la marca, no', async () => {
+  const garantia = (extra) => revision({ codigo: 'IO9', descuento: 5, descuentoDe: { id: 'orig', codigo: 'IO1', tecnico: 'REINEL BRAVO' }, ...extra });
+  await assertSucceeds(col(asAdmin(), 'revisionPagos').doc('gar-1').set(garantia({ pendientePago: false })));
+  await assertFails(col(asAdmin(), 'revisionPagos').doc('gar-2').set(garantia({ pendientePago: true })));
+  await assertSucceeds(col(asAdmin(), 'revisionPagos').doc('gar-1').set(garantia({ pendientePago: false, en: 11 })));
+  await assertFails(col(asAdmin(), 'revisionPagos').doc('gar-1').set(garantia({ pendientePago: true, en: 12 })));
+});
 await check('ADMIN no crea una revisión con pagoId (nace sin pagar)', async () => {
   await assertFails(col(asAdmin(), 'revisionPagos').doc('con-pago').set(revision({ pagoId: 'pago-x', pendientePago: false })));
 });

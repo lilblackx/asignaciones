@@ -183,7 +183,7 @@ export default [
       { id: 'detalle-pd3', preparar: (n) => n.clic('ver detalle completo'), limpiar: seguir, espera: 1500 },
       { id: 'detalle-pd3-abajo', preparar: (n) => desplazarAbajo('[role="dialog"]')(n), espera: 800 },
       { id: 'revision', preparar: (n) => n.irAModulo('Revisión de órdenes') },
-      { id: 'revision-menu', preparar: (n) => n.ev(() => { const b = document.querySelector('button[aria-haspopup="menu"][aria-label^="Más acciones de la orden"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.click(); return true; }) },
+      { id: 'revision-menu', preparar: async (n) => { const sel = 'button[aria-haspopup="menu"][aria-label^="Más acciones de la orden"]'; await n.ev((s) => document.querySelector(s)?.scrollIntoView({ block: 'center' }), sel); await n.dormir(600); return n.ev((s) => { const b = document.querySelector(s); if (!b) return false; b.click(); return true; }, sel); } },
       { id: 'tecnicos', preparar: (n) => n.irAModulo('Técnicos') },
       { id: 'usuarios', preparar: (n) => n.irAModulo('Usuarios') },
       // El formulario de "Nuevo usuario" se abre con el botón rojo de la lista (a la derecha en PC; debajo en celular).
@@ -203,6 +203,8 @@ export default [
     pantallas: [
       { id: 'resumen-ejecutivo', preparar: (n) => n.irAModulo('Reportes') },
       { id: 'exportar', preparar: (n) => n.clic('exportar'), limpiar: (n) => n.esc() },
+      // El campo "Filtros" abierto con Rango (solo existe en celular; en PC la barra ya está a la vista).
+      { id: 'filtros', preparar: async (n) => { if (await n.clicEtiqueta('^filtros:')) { await n.dormir(500); await clicTexto(n, 'rango'); } return true; }, limpiar: async (n) => { await clicTexto(n, '7 días'); await n.clicEtiqueta('^filtros:'); }, espera: 900 },
       ...['Estadísticas', 'Registro de estadísticas', 'Causas de avería', 'Cobros y exoneraciones', 'Tendencia mensual', 'Tiempo de atención', 'Esperas del ciclo', 'Productividad', 'Calidad y reincidencias', 'Activación de técnicos']
         .map((nombre) => ({ id: nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ /g, '-'), preparar: vistaReporte(nombre), espera: 2200 })),
       // El detalle de las órdenes que forman una cifra del Registro (la ventana sobre el reporte).
@@ -210,15 +212,56 @@ export default [
     ],
   },
   // Finanzas con su propio usuario: su pantalla de inicio con la barra de filtros.
-  { id: 'finanzas', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }] },
+  { id: 'finanzas', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'nuevo', preparar: (n) => n.clic('nuevo'), limpiar: (n) => n.esc(), espera: 900 }] },
   // Administración (concilia los cobros de los clientes): la lista y su panel de filtros.
   { id: 'administracion', usuario: 'administracion', clave: 'Administracion1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') }, { id: 'cobro-ver', preparar: (n) => clicTexto(n, 'ver'), limpiar: (n) => n.esc(), espera: 1500 }, { id: 'sin-resultados', preparar: async (n) => { await n.escribir('input[type="search"]', 'zzzzzz'); await n.dormir(800); return true; }, espera: 800 }] },
   // Infraestructura (instalaciones realizadas): la lista y su panel de filtros.
   { id: 'infraestructura', usuario: 'infra', clave: 'Infra1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }, { id: 'filtros', preparar: (n) => n.clicEtiqueta('^filtros$'), limpiar: (n) => n.clicEtiqueta('^filtros$') }] },
+  // INFRAESTRUCTURA con el permiso de pagos adicionales (puedeAgregarPagos, cuenta infrapagos del seed-infra-minimo): la pestaña, el formulario con errores y el formulario lleno con su vista previa.
+  { id: 'infraestructura-pagos', usuario: 'infrapagos', clave: 'Infra1234', pantallas: [
+    { id: 'pestana', preparar: async (n) => { const ok = await n.clic('pago adicional'); await n.dormir(1200); return ok; }, espera: 1200 },
+    { id: 'errores', preparar: async (n) => { await n.clic('pago adicional'); await n.dormir(900); return n.clic('registrar pago adicional'); }, espera: 900 },
+    { id: 'lleno', preparar: async (n) => {
+      await n.clic('pago adicional'); await n.dormir(900);
+      await n.clic('elige el técnico'); await n.dormir(500);
+      await n.clic('gerardo'); await n.dormir(400);
+      await n.escribir('#infra-pago-monto', '1250');
+      await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
+      return true;
+    }, espera: 1000 },
+    // Registra de verdad (en el emulador): el aviso de éxito y la lista "Registrados ahora".
+    { id: 'guardado', preparar: async (n) => {
+      await n.clic('pago adicional'); await n.dormir(900);
+      await n.clic('elige el técnico'); await n.dormir(500);
+      await n.clic('gerardo'); await n.dormir(400);
+      await n.escribir('#infra-pago-monto', '1250');
+      await n.escribir('#infra-pago-motivo', 'Cable extra en la NAP del sector');
+      await n.dormir(300);
+      const ok = await n.clic('registrar pago adicional'); await n.dormir(1500);
+      return ok;
+    }, espera: 1200 },
+  ] },
+  // Novedades del ADMIN: el navegador de la auditoría no las ha visto nunca, así que la ventana se abre sola al entrar (las de los últimos 7 días, por módulo).
+  { id: 'novedades', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'abierta', preparar: async (n) => { for (let i = 0; i < 20; i += 1) { if (await n.ev(() => [...document.querySelectorAll('[role="dialog"] h2')].some((h) => /novedades/i.test(h.innerText)))) return true; await n.dormir(500); } return false; }, limpiar: seguir, espera: 1200 },
+    // Más abajo en la lista (los encabezados de módulo quedan fijos arriba).
+    { id: 'abajo', preparar: (n) => n.ev(() => { const l = document.querySelector('[role="dialog"] .overflow-y-auto'); if (!l) return false; l.scrollTop = l.scrollHeight * 0.6; return true; }), espera: 800 },
+  ] },
+  // INFRAESTRUCTURA con el permiso de historial (cuenta infrahist del seed-infra-minimo; equipos del seed:almacen): la pestaña Almacén, la ventana Recibir, el historial y Materiales.
+  { id: 'infraestructura-almacen', usuario: 'infrahist', clave: 'Infra1234', pantallas: [
+    { id: 'equipos', preparar: async (n) => { const ok = await n.clic('almacén'); await n.dormir(2500); return ok; }, espera: 1200 },
+    // Una orden con el serial que el cliente tenía en SmartOLT (seed:almacen: todas menos AE904).
+    { id: 'con-serial', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); await n.escribir('input[placeholder^="Código, cliente"]', 'AE902'); await n.dormir(800); return n.ev(() => { const e = [...document.querySelectorAll('p')].find((p) => p.innerText.startsWith('Serial a recibir')); if (!e) return false; e.scrollIntoView({ block: 'center' }); return true; }); }, espera: 800 },
+    { id: 'recibir', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return n.clicEtiqueta('^recibir el equipo de la orden'); }, limpiar: (n) => n.esc(), espera: 1200 },
+    // Recibe de verdad (en el emulador; las reglas tienen que dejar a infrahist): el aviso de éxito.
+    { id: 'recibido', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); if (!(await n.clicEtiqueta('^recibir el equipo de la orden'))) return false; await n.dormir(800); const ok = await n.ev(() => { const b = [...([...document.querySelectorAll('[role="dialog"]')].pop() || document).querySelectorAll('button')].filter((e) => /^recibí el equipo$/i.test((e.innerText || '').trim())).pop(); if (!b) return false; b.click(); return true; }); await n.dormir(1500); return ok; }, espera: 800 },
+    { id: 'recibidos', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return clicTexto(n, 'recibidos'); }, espera: 1200 },
+    { id: 'materiales', preparar: async (n) => { await n.clic('almacén'); await n.dormir(1500); return clicTexto(n, 'materiales'); }, espera: 1800 },
+  ] },
   // Las secciones de la vista propia de Finanzas (cada rol tiene su vista, distinta de la del administrador). La pestaña Historial de Infraestructura solo existe con el permiso `puedeVerHistorial` (se marca en Usuarios): sin él no hay nada que abrir.
   // El calendario del campo de fecha (Rango de Finanzas): el desplegable "Desde" abierto.
   { id: 'finanzas-calendario', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
-    { id: 'rango-desde', preparar: async (n) => { await clicTexto(n, 'rango'); await n.dormir(700); return n.clicEtiqueta('^desde:'); }, limpiar: (n) => n.esc(), espera: 1200 },
+    { id: 'rango-desde', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); await clicTexto(n, 'rango'); await n.dormir(700); return n.clicEtiqueta('^desde:'); }, limpiar: (n) => n.esc(), espera: 1200 },
   ] },
   // Anular el pago de una orden: Reporte de pagos > las órdenes de un técnico > Anular.
   { id: 'finanzas-anular', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
@@ -233,10 +276,30 @@ export default [
   // Finanzas por dentro (con scripts/seed-finanzas-emulator.mjs): el técnico elegido y los paneles de pago, adelanto, descuento y pago adicional.
   { id: 'finanzas-tecnico', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'tecnico', preparar: (n) => n.clic('gerardo molero'), espera: 1500 },
+    { id: 'total', preparar: (n) => n.ev(() => { const t = [...document.querySelectorAll('dt')].find((e) => e.textContent === 'Total pendiente por pagar'); if (!t) return false; t.scrollIntoView({ block: 'end' }); window.scrollBy(0, 90); return true; }), espera: 800 },
     { id: 'pagar', preparar: (n) => clicTexto(n, 'pagar'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'descuento', preparar: (n) => clicTexto(n, 'descuento'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'adelanto', preparar: (n) => clicTexto(n, 'adelanto'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
     { id: 'adicional', preparar: (n) => clicTexto(n, 'pago adicional'), limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
+  ] },
+  // El correo para los pagos de un técnico (Usuarios > Permisos > Correo para los pagos): el campo abierto y su error.
+  { id: 'usuarios-correo', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'editar', preparar: async (n) => { await n.irAModulo('Usuarios'); await n.dormir(1200); if (!(await n.clicEtiqueta('^permisos de tecnico1$'))) return false; await n.dormir(500); return n.ev(() => { const b = [...document.querySelectorAll('button')].find((e) => /^correo para los pagos/i.test((e.innerText || '').trim())); if (!b) return false; b.click(); return true; }); }, espera: 1200 },
+    { id: 'error', preparar: async (n) => { await n.escribir('input[type="email"]', 'jose@gmail'); await n.dormir(300); return n.clicEtiqueta('^guardar correo de tecnico1$'); }, espera: 800 },
+  ] },
+  // "Asignar" en las órdenes sin técnico del panel (con scripts/seed-ventas-emulator.mjs: AS201 es una avería sin técnico e IO102 una instalación sin
+  // ubicación, que abre Editar con el técnico elegido). Asigna de verdad: para repetirlo, vuelve a sembrar.
+  { id: 'asignar-tecnico', usuario: 'admin', clave: 'Admin1234', pantallas: [
+    { id: 'menu', preparar: async (n) => { await n.esc(); await n.dormir(500); return n.clicEtiqueta('^asignar técnico a la orden as201$'); }, limpiar: (n) => n.esc(), espera: 800 },
+    { id: 'asignada', preparar: async (n) => { if (!(await n.clicEtiqueta('^asignar técnico a la orden as201$'))) return false; await n.dormir(600); return n.clic('reinel bravo', { en: '[role="menu"]' }); }, espera: 2000 },
+    { id: 'sin-ubicacion', preparar: async (n) => { if (!(await n.clicEtiqueta('^asignar técnico a la orden io102$'))) return false; await n.dormir(600); return n.clic('gerardo molero', { en: '[role="menu"]' }); }, limpiar: (n) => n.esc(), espera: 2200 },
+  ] },
+  // El aviso de las aprobadas de días anteriores que un pago por periodo deja fuera (con scripts/seed-finanzas-emulator.mjs: con "Hoy", las de los 6 días anteriores quedan fuera), arriba y al pagar.
+  { id: 'finanzas-fuera-del-periodo', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
+    { id: 'hoy', preparar: async (n) => { await n.clicEtiqueta('^filtros:'); await n.dormir(500); return clicTexto(n, 'hoy'); }, espera: 2000 },
+    { id: 'pagar', preparar: async (n) => { await n.clic('gerardo molero'); await n.dormir(1200); return clicTexto(n, 'pagar'); }, limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1500 },
+    // El final del paso 2: "Notificar al técnico" y "Enviar el PDF por correo".
+    { id: 'pagar-correo', preparar: async (n) => { if (!(await clicTexto(n, 'pagar'))) return false; await n.dormir(1200); return n.ev(() => { const c = document.getElementById('pago-correo'); if (!c) return false; c.scrollIntoView({ block: 'center' }); return true; }); }, limpiar: (n) => clicTexto(n, 'cancelar'), espera: 1000 },
   ] },
   // Los demás roles en su propia vista: la cabecera de cada uno.
   { id: 'almacen', usuario: 'almacen', clave: 'Almacen1234', pantallas: [{ id: 'inicio', preparar: async () => true, espera: 2200 }] },

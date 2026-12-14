@@ -30,6 +30,7 @@ export default function CalidadView({ ordenes, rango, tecnico, getTecnicoColor, 
       />
       <TablaReporte
         titulo="Clientes que reincidieron"
+        columnaFija={0}
         columnas={[{ titulo: 'Técnico' }, { titulo: 'Cliente' }, { titulo: 'Orden' }, { titulo: 'Finalizada' }, { titulo: 'Nueva avería' }, { titulo: 'Después', derecha: true }]}
         filas={cal.reincidencias.map((r) => [
           <NombreTecnico key={r.codigo} nombre={r.tecnico} getTecnicoColor={getTecnicoColor} />,

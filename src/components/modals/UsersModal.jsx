@@ -1,24 +1,29 @@
 import { useState } from 'react';
-import { Ban, Check, CheckCircle2, KeyRound, Pencil, Search, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
+import { Ban, Check, CheckCircle2, KeyRound, Pencil, ShieldCheck, UserPlus, X, SearchX } from 'lucide-react';
 import { ADMINISTRACION_ACTIVA, CAJA_ACTIVA, ROLES, etiquetaRol } from '../../constants';
 import { errorNombresPromotora } from '../../utils/promotora';
+import { errorCorreo, MAX_CORREO } from '../../utils/correoTecnico';
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { getPasswordPolicyError, PASSWORD_POLICY_HINT } from '../../utils/passwordPolicy';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
 import EncabezadoModulo from '../EncabezadoModulo';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
+import Casilla from '../Casilla';
 import SelectMenu from '../SelectMenu';
 
 import Spinner from '../Spinner';
 import DialogoConfirmacion from './DialogoConfirmacion';
 
 import MenuPermisos from '../MenuPermisos';
-import { BUSCADOR, CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector, ETIQUETA_CAMPO } from '../estilos';
+import { CAMPO, CAMPO_FORMULARIO, ETIQUETA as ETIQUETA_TABLA, TARJETA, TITULO_SECCION, claseSelector } from '../estilos';
 import Boton from '../Boton';
 import Chip from '../Chip';
 import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
+import Campo from '../Campo';
+import Buscador from '../Buscador';
+import BotonIcono from '../BotonIcono';
+import { legible } from '../../utils/nombreTecnico';
 
 // En el celular la fila es: nombre y botones arriba, y debajo el rol y los permisos lado a lado; en PC son cuatro columnas.
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.1fr)_9.5rem_minmax(0,1.3fr)_5.5rem]';
@@ -40,7 +45,6 @@ const SELECT_FORM_CLASS = claseSelector('grande');
 // Lo que de verdad abre cada casilla según las reglas (firestore.rules), no solo lo que dice su nombre. Se usa en el menú de permisos y en el formulario.
 const AYUDA_CIERRE = 'Ejecuta el cierre del día y ve los anteriores. También permite borrar órdenes y cierres, manejar cobros a clientes, configurar el cierre automático y enviar al inventario.';
 const AYUDA_VER_TODAS = 'Ve las instalaciones de todas las promotoras y las estadísticas del mes. También permite crear, cambiar y borrar planes.';
-const AYUDA_CASILLA = 'text-etiqueta text-muted-foreground ml-1';
 const descripcionRol = (rol) => ROL_NUEVO_ITEMS.find((r) => r.value === rol)?.descripcion || '';
 
 const ORDEN_ROLES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.USUARIO, ROLES.TECNICO, ROLES.ALMACEN, ROLES.PROMOTORA, ROLES.FINANZAS, ROLES.INFRAESTRUCTURA, ROLES.ADMINISTRACION, ROLES.CAJA];
@@ -53,7 +57,7 @@ const claseRol = (rol) => (rol === ROLES.ADMIN || rol === ROLES.ADMIN_LECTURA
       ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300'
       : 'bg-secondary text-secondary-foreground');
 
-const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false };
+const EMPTY_NEW_USER = { usuario: '', nombre: '', clave: '', role: ROLES.USUARIO, puedeCerrar: false, tecnicoAsociado: '', promotoraNombres: '', verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false, puedeAgregarPagos: false };
 
 export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConfirm }) {
   const darAdmin = rol === ROLES.ADMIN;
@@ -83,7 +87,7 @@ export function ConfirmacionUsuario({ usuario, rol, procesando, onCancel, onConf
   );
 }
 
-export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
+export default function UsersModal({ users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserCorreo, adminResetPassword, currentUsername, onClose, technicians = [], enPagina = false }) {
   const soloLectura = useSoloLectura();
   const [roleEditId, setRoleEditId] = useState(null);
   const [roleDraft, setRoleDraft] = useState('');
@@ -126,8 +130,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     cancelRoleEdit();
   };
 
-  const techItemsInline = [{ value: '', label: 'Técnico...' }, ...technicians.map(t => ({ value: t.name, label: t.name }))];
-  const techItemsNuevo = [{ value: '', label: 'Selecciona el técnico...' }, ...technicians.map(t => ({ value: t.name, label: t.name }))];
+  const techItemsInline = [{ value: '', label: 'Técnico...' }, ...technicians.map(t => ({ value: t.name, label: legible(t.name) }))];
+  const techItemsNuevo = [{ value: '', label: 'Selecciona el técnico...' }, ...technicians.map(t => ({ value: t.name, label: legible(t.name) }))];
 
   const onChangeRole = async (u, role) => {
     if (role === u.role) {
@@ -175,6 +179,25 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
   const [resetDraft, setResetDraft] = useState('');
   const [resetError, setResetError] = useState('');
   const [isResetting, setIsResetting] = useState(false);
+  // El correo real del técnico, al que le llega el PDF de cada pago que registra Finanzas.
+  const [correoEditId, setCorreoEditId] = useState(null);
+  const [correoDraft, setCorreoDraft] = useState('');
+  const [correoError, setCorreoError] = useState('');
+
+  const startEditCorreo = (u) => {
+    setCorreoEditId(u.id);
+    setCorreoDraft(u.correo || '');
+    setCorreoError('');
+  };
+
+  const saveCorreo = async (userId) => {
+    const error = errorCorreo(correoDraft);
+    if (error) { setCorreoError(error); return; }
+    setTogglingId(userId);
+    const guardado = await setUserCorreo(userId, correoDraft);
+    setTogglingId(null);
+    if (guardado) setCorreoEditId(null);
+  };
 
   const startResetPassword = (u) => {
     setResettingId(u.id);
@@ -255,6 +278,12 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     setTogglingId(null);
   };
 
+  const onTogglePuedeAgregarPagos = async (id, puedeAgregarPagos) => {
+    setTogglingId(id);
+    await setUserPuedeAgregarPagos(id, puedeAgregarPagos);
+    setTogglingId(null);
+  };
+
   const onTogglePuedeCerrar = async (id, puedeCerrar) => {
     setTogglingId(id);
     await setUserPuedeCerrar(id, puedeCerrar);
@@ -297,9 +326,14 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
     }
     if (u.role === ROLES.INFRAESTRUCTURA) {
       const veHistorial = u.puedeVerHistorial === true;
+      const agregaPagos = u.puedeAgregarPagos === true;
+      const activos = [veHistorial && 'Ve el historial y Almacén', agregaPagos && 'Agrega pagos'].filter(Boolean);
       return {
-        resumen: veHistorial ? 'Ve el historial' : 'Sin permisos',
-        opciones: [{ clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) }],
+        resumen: activos.length ? activos.join(' · ') : 'Sin permisos',
+        opciones: [
+          { clave: 'historial', etiqueta: 'Ver el historial de órdenes', ayuda: 'Ve todas las órdenes y cierres (con cédula, teléfono y cobros), como el administrador, solo para mirar. Además usa el módulo de Almacén completo: recibe equipos como Almacén.', marcado: veHistorial, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeVerHistorial(u.id, v) },
+          { clave: 'pagos', etiqueta: 'Agregar pagos adicionales a técnicos', ayuda: 'Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.', marcado: agregaPagos, deshabilitado: ocupado, onCambiar: (v) => onTogglePuedeAgregarPagos(u.id, v) },
+        ],
         acciones: [],
       };
     }
@@ -307,7 +341,10 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
       return {
         resumen: u.tecnicoAsociado ? `Técnico: ${u.tecnicoAsociado}` : 'Sin técnico',
         opciones: [],
-        acciones: [{ clave: 'tecnico', etiqueta: 'Técnico asociado', detalle: u.tecnicoAsociado || 'Sin elegir', onClick: () => { setRoleEditId(u.id); setRoleDraft(ROLES.TECNICO); setTechDraft(u.tecnicoAsociado || ''); } }],
+        acciones: [
+          { clave: 'tecnico', etiqueta: 'Técnico asociado', detalle: u.tecnicoAsociado || 'Sin elegir', onClick: () => { setRoleEditId(u.id); setRoleDraft(ROLES.TECNICO); setTechDraft(u.tecnicoAsociado || ''); } },
+          { clave: 'correo', etiqueta: 'Correo para los pagos', detalle: u.correo || 'Sin correo: no le llega el PDF', onClick: () => startEditCorreo(u) },
+        ],
       };
     }
     return { resumen: 'Sin permisos', opciones: [], acciones: [] };
@@ -344,18 +381,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
             </div>
             <div className="p-3 space-y-3 border-b border-border">
             <div className="flex gap-2">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Buscar usuario"
-                  placeholder="Nombre o usuario..."
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  className={BUSCADOR}
-                />
-                <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-              </div>
+              <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar usuario" placeholder="Nombre o usuario..." className="flex-1 min-w-0" />
 
             </div>
             {/* Los filtros por rol siempre a la vista (antes estaban escondidos tras el botón Filtros). */}
@@ -393,12 +419,12 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                             onKeyDown={(e) => e.key === 'Enter' && saveNombre(u.id)}
                             className={CAMPO}
                           />
-                          <button type="button" onClick={() => saveNombre(u.id)} aria-label="Guardar nombre" className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-campo"><Check className="w-4 h-4" /></button>
+                          <BotonIcono icono={Check} etiqueta="Guardar nombre" tono="exito" onClick={() => saveNombre(u.id)} />
                         </div>
                       ) : (
                         <p className="text-sm font-black text-foreground flex items-center gap-1.5 break-words">
                           {u.nombre || u.username}
-                          {!soloLectura && <button type="button" onClick={() => startEditNombre(u)} aria-label={`Editar nombre de ${u.username}`} className="inline-flex items-center justify-center text-muted-foreground hover:text-foreground"><Pencil className="w-3.5 h-3.5" /></button>}
+                          {!soloLectura && <BotonIcono icono={Pencil} etiqueta={`Editar nombre de ${u.username}`} tamano="mini" onClick={() => startEditNombre(u)} />}
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">@{u.username}{u.disabled && <span className="font-bold"> · deshabilitado</span>}</p>
@@ -430,7 +456,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                   <div className="col-span-full grid grid-cols-[auto_minmax(0,1fr)] max-[350px]:grid-cols-1 gap-2 md:contents">
                   <div className="min-w-0 md:col-start-2 md:row-start-1">
                     {soloLectura || u.username === currentUsername ? (
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-campo ${claseRol(u.role)}`} title={soloLectura ? undefined : 'No puedes cambiar tu propio rol'}>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-boton ${claseRol(u.role)}`} title={soloLectura ? undefined : 'No puedes cambiar tu propio rol'}>
                         {etiquetaRol(u.role)}
                       </span>
                     ) : (
@@ -441,7 +467,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                         ariaLabel={`Rol de ${u.username}`}
                         items={ROL_ITEMS}
                         chevronClassName="w-3 h-3 right-1.5"
-                        className={`text-xs font-bold pl-2.5 pr-6 py-1 rounded-campo border-0 cursor-pointer disabled:opacity-50 ${claseRol(roleEditId === u.id ? roleDraft : u.role)}`}
+                        className={`text-xs font-bold pl-2.5 pr-6 py-1 rounded-boton border-0 cursor-pointer disabled:opacity-50 ${claseRol(roleEditId === u.id ? roleDraft : u.role)}`}
                       />
                     )}
                   </div>
@@ -450,15 +476,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                   </div>
                   </div>
 
-                  {(roleEditId === u.id && (roleDraft === ROLES.PROMOTORA || roleDraft === ROLES.TECNICO)) || resettingId === u.id ? (
+                  {(roleEditId === u.id && (roleDraft === ROLES.PROMOTORA || roleDraft === ROLES.TECNICO)) || resettingId === u.id || correoEditId === u.id ? (
                     <div className="col-span-full space-y-3">
                       {roleEditId === u.id && roleDraft === ROLES.PROMOTORA && (
                     <div className="rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-3 space-y-2.5">
-                      <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                        <input type="checkbox" checked={verTodasDraft} onChange={(e) => { setVerTodasDraft(e.target.checked); setPromError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                        Ver todas las instalaciones
-                      </label>
-                      <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
+                      <Casilla checked={verTodasDraft} onChange={(v) => { setVerTodasDraft(v); setPromError(''); }} ayuda={AYUDA_VER_TODAS}>Ver todas las instalaciones</Casilla>
                       <input
                         type="text"
                         value={promDraft}
@@ -492,6 +514,29 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                       </div>
                     </div>
                   )}
+                  {correoEditId === u.id && (
+                    <Campo id={`correo-${u.id}`} etiqueta="Correo para los pagos" ayuda="Le llega el PDF de cada pago que registra Finanzas. Déjalo vacío para quitarlo." error={correoError || null}>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id={`correo-${u.id}`}
+                          autoFocus
+                          type="email"
+                          inputMode="email"
+                          autoComplete="off"
+                          maxLength={MAX_CORREO}
+                          value={correoDraft}
+                          onChange={(e) => { setCorreoDraft(stripEmojis(e.target.value)); setCorreoError(''); }}
+                          aria-invalid={!!correoError}
+                          aria-describedby={correoError ? `correo-${u.id}-error` : `correo-${u.id}-ayuda`}
+                          onKeyDown={(e) => e.key === 'Enter' && saveCorreo(u.id)}
+                          placeholder="nombre@gmail.com"
+                          className={CAMPO}
+                        />
+                        <BotonIcono icono={Check} etiqueta={`Guardar correo de ${u.username}`} tono="exito" onClick={() => saveCorreo(u.id)} disabled={togglingId === u.id} />
+                        <BotonIcono icono={X} etiqueta="Cancelar" onClick={() => setCorreoEditId(null)} />
+                      </div>
+                    </Campo>
+                  )}
                       {resettingId === u.id && (
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-1.5">
@@ -507,8 +552,8 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                             placeholder="nueva clave"
                             className={CAMPO}
                           />
-                          <button type="button" onClick={() => saveResetPassword(u.id)} disabled={isResetting} aria-label={`Guardar clave de ${u.username}`} className="p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-campo disabled:opacity-50"><Check className="w-4 h-4" /></button>
-                          <button type="button" onClick={() => setResettingId(null)} aria-label="Cancelar" className="p-2 text-muted-foreground hover:bg-secondary rounded-campo"><X className="w-4 h-4" /></button>
+                          <BotonIcono icono={Check} etiqueta={`Guardar clave de ${u.username}`} tono="exito" onClick={() => saveResetPassword(u.id)} disabled={isResetting} />
+                          <BotonIcono icono={X} etiqueta="Cancelar" onClick={() => setResettingId(null)} />
                         </div>
                         {resetError && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold">{resetError}</p>}
                       </div>
@@ -531,22 +576,17 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                 <Boton variante="discreto" tamano="compacto" icono={X} type="button" onClick={() => setNuevoAbierto(false)} aria-label="Cerrar el formulario de nuevo usuario" title="Cerrar" className="w-9 !px-0" />
               </div>
               <div className="grid gap-4 grid-cols-[minmax(0,1fr)] sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)]">
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-nombre" className={ETIQUETA_CAMPO}>Nombre completo</label>
+                <Campo id="user-nombre" etiqueta="Nombre completo" className="min-w-0">
                   <input id="user-nombre" required type="text" maxLength="80" value={newUser.nombre} onChange={(e) => setNewUser({ ...newUser, nombre: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej. Luis Fernández" />
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-usuario" className={ETIQUETA_CAMPO}>Usuario</label>
+                </Campo>
+                <Campo id="user-usuario" etiqueta="Usuario" className="min-w-0">
                   <input id="user-usuario" required type="text" maxLength="40" value={newUser.usuario} onChange={(e) => setNewUser({ ...newUser, usuario: stripEmojis(e.target.value) })} className={CAMPO_FORMULARIO} placeholder="Ej: lfernandez" />
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-clave" className={ETIQUETA_CAMPO}>Clave</label>
+                </Campo>
+                <Campo id="user-clave" etiqueta="Clave" error={passwordError} className="min-w-0">
                   <input id="user-clave" required type="password" autoComplete="new-password" minLength={8} value={newUser.clave} onChange={(e) => { setNewUser({ ...newUser, clave: stripEmojis(e.target.value) }); setPasswordError(''); }} className={CAMPO_FORMULARIO} placeholder="mínimo 8 caracteres" />
                   <p className="text-etiqueta text-muted-foreground ml-1">{PASSWORD_POLICY_HINT}</p>
-                  {passwordError && <p role="alert" className="text-xs text-red-700 dark:text-red-400 font-bold ml-1">{passwordError}</p>}
-                </div>
-                <div className="space-y-2 min-w-0">
-                  <label htmlFor="user-role" className={ETIQUETA_CAMPO}>Rol</label>
+                </Campo>
+                <Campo id="user-role" etiqueta="Rol" className="min-w-0">
                   <SelectMenu
                     id="user-role"
                     ariaLabel="Rol"
@@ -556,12 +596,11 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     className={SELECT_FORM_CLASS}
                     chevronClassName="w-4 h-4 right-3"
                   />
-                </div>
+                </Campo>
               </div>
 
               {newUser.role === ROLES.TECNICO && (
-                <div className="space-y-2 rounded-campo border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
-                  <label htmlFor="user-tecnico" className={ETIQUETA_CAMPO}>Vincular con el técnico registrado</label>
+                <Campo id="user-tecnico" etiqueta="Vincular con el técnico registrado" className="rounded-campo border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
                   <SelectMenu
                     id="user-tecnico"
                     ariaLabel="Vincular con técnico registrado"
@@ -579,32 +618,21 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     chevronClassName="w-4 h-4 right-3"
                   />
                   <p className="text-etiqueta text-muted-foreground ml-1">Este usuario solo verá las órdenes asignadas a este técnico.</p>
-                </div>
+                </Campo>
               )}
 
               {newUser.role === ROLES.INFRAESTRUCTURA && (
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeVerHistorial} onChange={(e) => setNewUser({ ...newUser, puedeVerHistorial: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Ver el historial de órdenes
-                  </label>
-                  <p className="text-etiqueta text-muted-foreground ml-1">Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar.</p>
+                  <Casilla checked={newUser.puedeVerHistorial} onChange={(v) => setNewUser({ ...newUser, puedeVerHistorial: v })} ayuda="Ve todas las órdenes y cierres (con cédula, teléfono y cobros), solo para mirar. Además usa el módulo de Almacén completo (recibe equipos).">Ver el historial de órdenes</Casilla>
+                  <Casilla checked={newUser.puedeAgregarPagos} onChange={(v) => setNewUser({ ...newUser, puedeAgregarPagos: v })} ayuda="Registra un pago adicional (monto y motivo, hasta 500 $) a un técnico; Finanzas lo suma a su próximo pago.">Agregar pagos adicionales a técnicos</Casilla>
                 </div>
               )}
 
               {newUser.role === ROLES.PROMOTORA && (
                 <div className="space-y-3 rounded-campo border border-sky-200 dark:border-sky-900/50 bg-sky-50/60 dark:bg-sky-950/20 p-4">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.verTodasInstalaciones} onChange={(e) => { setNewUser({ ...newUser, verTodasInstalaciones: e.target.checked }); setUserError(''); }} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Ver todas las instalaciones
-                  </label>
-                  <p className={AYUDA_CASILLA}>{AYUDA_VER_TODAS}</p>
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeCrearVentas} onChange={(e) => setNewUser({ ...newUser, puedeCrearVentas: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Puede crear ventas
-                  </label>
-                  <div className="space-y-2">
-                    <label htmlFor="user-promotora" className={ETIQUETA_CAMPO}>Nombre en las plantillas{newUser.verTodasInstalaciones && <span className="font-normal text-muted-foreground"> (opcional)</span>}</label>
+                  <Casilla checked={newUser.verTodasInstalaciones} onChange={(v) => { setNewUser({ ...newUser, verTodasInstalaciones: v }); setUserError(''); }} ayuda={AYUDA_VER_TODAS}>Ver todas las instalaciones</Casilla>
+                  <Casilla checked={newUser.puedeCrearVentas} onChange={(v) => setNewUser({ ...newUser, puedeCrearVentas: v })}>Puede crear ventas</Casilla>
+                  <Campo id="user-promotora" etiqueta={<>Nombre en las plantillas{newUser.verTodasInstalaciones && <span className="font-normal text-muted-foreground"> (opcional)</span>}</>} className="space-y-2">
                     <input
                       id="user-promotora"
                       type="text"
@@ -615,17 +643,13 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                       className={SELECT_FORM_CLASS}
                     />
                     <p className="text-etiqueta text-muted-foreground ml-1">Como aparece en la línea "Promotor:" (o "Promotora:") de las plantillas. Si lo escriben de varias formas, sepáralas con coma (Ej. Sariana, Sariana Pérez). Sin "Ver todas las instalaciones", este usuario solo verá las instalaciones cuyo promotor coincida.</p>
-                  </div>
+                  </Campo>
                 </div>
               )}
 
               {newUser.role === ROLES.USUARIO && (
                 <div className="space-y-1">
-                  <label className="flex items-center gap-2 max-lg:min-h-11 text-sm font-bold text-card-foreground ml-1 cursor-pointer">
-                    <input type="checkbox" checked={newUser.puedeCerrar} onChange={(e) => setNewUser({ ...newUser, puedeCerrar: e.target.checked })} className="w-4 h-4 text-red-600 rounded border-input focus:ring-primary cursor-pointer" />
-                    Permitir realizar cierres
-                  </label>
-                  <p className={AYUDA_CASILLA}>{AYUDA_CIERRE}</p>
+                  <Casilla checked={newUser.puedeCerrar} onChange={(v) => setNewUser({ ...newUser, puedeCerrar: v })} ayuda={AYUDA_CIERRE}>Permitir realizar cierres</Casilla>
                 </div>
               )}
 

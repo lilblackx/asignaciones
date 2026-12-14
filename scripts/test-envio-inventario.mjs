@@ -731,7 +731,7 @@ r = await llamar('/inventario/tecnicos', 'lf-uid', {});
 check('el usuario del módulo recibe la lista de técnicos del inventario, ordenada y con su estado', [r.status, r.json.tecnicos.map((x) => [x.nombre, x.activo])], [200, [['ÁNGEL RUIZ', false], ['GERARDO MOLERO', true], ['OTRO TECNICO', true]]]);
 check('nadie más la ve: ni otro ADMIN (es de quien elige el nombre de cada técnico), ni un USUARIO', [(await llamar('/inventario/tecnicos', 'admin-uid', {})).status, (await llamar('/inventario/tecnicos', 'usuario-uid', {})).status], [403, 403]);
 check('sin los secretos la lista viene vacía y apagada', (await llamar('/inventario/tecnicos', 'lf-uid', {}, { ...env, TELECOM_PASSWORD: undefined })).json, { estado: 'DESHABILITADO', tecnicos: [] });
-check('las reglas de Firestore dejan elegir el nombre en el inventario solo a la lista (vinculaInventario; los demás ADMIN no lo ponen ni lo cambian)', reglas.includes("isAdminUser(appId) && (vinculaInventario(appId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tecnicoInventario']))"), true);
+check('las reglas de Firestore dejan elegir el nombre en el inventario solo a la lista (vinculaInventario; los demás ADMIN no lo ponen ni lo cambian)', [reglas.includes("allow create: if isAdminUser(appId) && (!('tecnicoInventario' in request.resource.data) || vinculaInventario(appId))"), reglas.includes("&& (perfilVinculaInventario(perfil) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tecnicoInventario']))"), /function perfilVinculaInventario\(perfil\) \{\s*return perfil\.get\('username', ''\) in \[/.test(reglas)], [true, true, true]);
 
 // Notificaciones para el módulo del otro sistema (syncNotifications)
 reiniciar();

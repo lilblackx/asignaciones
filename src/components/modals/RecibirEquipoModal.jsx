@@ -1,31 +1,48 @@
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { Check, CheckCircle2 } from 'lucide-react';
 import Modal from '../Modal';
 import BotonCerrar from '../BotonCerrar';
 import Spinner from '../Spinner';
 import Aviso from '../Aviso';
-import { AREA_TEXTO, ETIQUETA_CAMPO } from '../estilos';
-import { MAX_MOTIVO_ALMACEN, SIN_TIPO_DE_EQUIPO, queSeEntrega, tipoPorRecibir } from '../../utils/almacen';
+import SelectMenu from '../SelectMenu';
+import { AREA_TEXTO, ETIQUETA_CAMPO, claseSelector } from '../estilos';
+import {
+  MAX_MOTIVO_ALMACEN, RAZONES_NO_DEVOLVIO, RAZON_OTRA, RESULTADO_DIFERENCIA, RESULTADO_NO_DEVOLVIO, RESULTADO_RECIBIDO, SIN_SERIAL, SIN_TIPO_DE_EQUIPO, esDeReconexion, queSeEntrega, serialPorRecibir, tipoPorRecibir,
+} from '../../utils/almacen';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
+import Boton from '../Boton';
+import Insignia from '../Insignia';
 
-// Almacén marca que recibió el equipo de una orden: si todo cuadra es un solo toque; si no, se marca la casilla y se escribe qué pasó.
-// `fila`: la de filasDeAlmacen; `onRecibir({ diferencia, motivo })` guarda y devuelve { ok } o { error, campo }.
+const OPCIONES = [
+  [RESULTADO_RECIBIDO, 'Recibí el equipo', 'Todo cuadra.'],
+  [RESULTADO_NO_DEVOLVIO, 'El cliente no lo devolvió', 'Se queda registrado.'],
+  [RESULTADO_DIFERENCIA, 'Otro','El técnico no lo entregó, falta una parte o es otro.'],
+];
+const TEXTO_BOTON = { [RESULTADO_RECIBIDO]: 'Recibí el equipo', [RESULTADO_NO_DEVOLVIO]: 'Registrar y aprobar', [RESULTADO_DIFERENCIA]: 'Aprobar con diferencia' };
+
+// Almacén anota qué pasó con el equipo de una orden: lo recibió (un solo toque), el cliente no lo devolvió (con la razón) o algo no cuadra (con lo que pasó).
+// `fila`: la de filasDeAlmacen; `onRecibir({ resultado, razon, motivo })` guarda y devuelve { ok } o { error, campo }.
 export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
   const { orden } = fila;
-  const [diferencia, setDiferencia] = useState(false);
+  const [resultado, setResultado] = useState(RESULTADO_RECIBIDO);
+  const [razon, setRazon] = useState('');
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const noDevolvio = resultado === RESULTADO_NO_DEVOLVIO;
+  const notaObligatoria = resultado === RESULTADO_DIFERENCIA || (noDevolvio && razon === RAZON_OTRA);
 
+  const elegir = (valor) => { setResultado(valor); setError(null); };
   const guardar = async (e) => {
     e.preventDefault();
     setGuardando(true);
     try {
-      const r = await onRecibir({ diferencia, motivo });
+      const r = await onRecibir({ resultado, razon, motivo });
       if (r?.ok) { onClose(); return; }
       setError({ texto: r?.error || 'No se pudo guardar.', campo: r?.campo });
-      if (r?.campo === 'motivo') document.getElementById('almacen-motivo')?.focus();
+      if (r?.campo) document.getElementById(`almacen-${r.campo}`)?.focus();
     } finally {
       setGuardando(false);
     }
@@ -46,29 +63,68 @@ export default function RecibirEquipoModal({ fila, onRecibir, onClose }) {
             <p className="text-xs font-bold text-muted-foreground">{legible(fila.tecnico)} tiene que entregar el equipo que le quitó al cliente</p>
             <p className="mt-1 text-3xl font-black text-foreground break-words">{tipoPorRecibir(orden) || SIN_TIPO_DE_EQUIPO}</p>
             <p className="text-sm font-bold text-card-foreground break-words">{queSeEntrega(orden)}</p>
-            {orden.serialEquipo && <p className="mt-1 text-xs text-card-foreground break-words">Equipo nuevo que instaló: {[orden.tipoEquipoNuevo, orden.serialEquipo].filter(Boolean).join(' · ')}</p>}
+            <p className="mt-2 text-xs font-bold text-muted-foreground">Serial del equipo del cliente (SmartOLT)</p>
+            <p className={`break-all ${serialPorRecibir(orden) ? 'font-mono text-lg font-black text-foreground' : 'text-sm font-bold text-muted-foreground'}`}>{serialPorRecibir(orden) || SIN_SERIAL}</p>
+            {esDeReconexion(orden) && <p className="mt-1"><Insignia tono="azul" fuerte>Reconexión</Insignia></p>}
             {orden.observacionTecnico && <p className="mt-1 text-xs text-card-foreground break-words whitespace-pre-wrap">Nota del técnico: {orden.observacionTecnico}</p>}
           </div>
 
-          <label className="flex items-start gap-3 min-h-11 text-sm font-bold text-foreground cursor-pointer">
-            <input type="checkbox" checked={diferencia} onChange={(e) => { setDiferencia(e.target.checked); setError(null); }} className="mt-0.5 w-5 h-5 accent-red-600" />
-            <span>Algo no cuadra<span className="block text-xs font-normal text-muted-foreground">No entregó el equipo, falta una parte o es otro.</span></span>
-          </label>
-
-          {diferencia && (
-            <div className="space-y-2">
-              <Aviso nivel="atencion" compact>La orden pasará a Revisión marcada con la diferencia.</Aviso>
-              <div>
-                <label htmlFor="almacen-motivo" className={ETIQUETA_CAMPO}>Qué pasó (obligatorio)</label>
-                <textarea id="almacen-motivo" value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(null); }} maxLength={MAX_MOTIVO_ALMACEN} rows={2} aria-invalid={error?.campo === 'motivo'} className={`${AREA_TEXTO} mt-1`} />
-              </div>
+          <div className="space-y-2">
+            <p id="almacen-resultado" className={`${ETIQUETA_CAMPO} ml-1`}>Qué pasó con el equipo</p>
+            <div role="radiogroup" aria-labelledby="almacen-resultado" className="space-y-2">
+              {OPCIONES.map(([valor, titulo, detalle]) => {
+                const activa = resultado === valor;
+                return (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={activa}
+                    onClick={() => elegir(valor)}
+                    className={`w-full flex items-center gap-3 text-left px-3 py-3 rounded-campo border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                      activa ? 'border-red-600 bg-red-50 dark:bg-red-950/30' : 'border-input bg-card hover:border-muted-foreground'
+                    }`}
+                  >
+                    <span className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${activa ? 'bg-red-600 border-red-600 text-white' : 'border-input'}`} aria-hidden="true">
+                      {activa && <Check className="w-3 h-3" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold text-foreground">{titulo}</span>
+                      <span className="block text-xs text-muted-foreground">{detalle}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          {noDevolvio && (
+            <div className="space-y-2">
+              <Aviso nivel="info" compact>La orden pasa a Revisión con esta nota, sin marcar al técnico.</Aviso>
+              <Campo id="almacen-razon" etiqueta="Por qué no lo devolvió" requisito="obligatorio">
+                <SelectMenu
+                  id="almacen-razon"
+                  ariaLabel="Por qué no lo devolvió"
+                  className={`${claseSelector('grande', error?.campo === 'razon' ? 'error' : 'normal')} mt-1`}
+                  value={razon}
+                  onChange={(v) => { setRazon(v); setError(null); }}
+                  items={[{ value: '', label: 'Elige la razón' }, ...RAZONES_NO_DEVOLVIO.map((r) => ({ value: r, label: r }))]}
+                />
+              </Campo>
+            </div>
+          )}
+          {resultado === RESULTADO_DIFERENCIA && <Aviso nivel="atencion" compact>La orden pasará a Revisión marcada con la diferencia.</Aviso>}
+
+          {resultado !== RESULTADO_RECIBIDO && (
+            <Campo id="almacen-motivo" etiqueta={noDevolvio ? 'Nota' : 'Qué pasó'} requisito={notaObligatoria ? 'obligatorio' : 'opcional'}>
+              <textarea id="almacen-motivo" value={motivo} onChange={(e) => { setMotivo(stripEmojis(e.target.value)); setError(null); }} maxLength={MAX_MOTIVO_ALMACEN} rows={2} aria-invalid={error?.campo === 'motivo'} className={`${AREA_TEXTO} mt-1`} />
+            </Campo>
           )}
           {error && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error.texto}</p>}
 
-          <button type="submit" disabled={guardando} className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-4 py-2 rounded-boton bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-black text-sm transition-colors">
-            {guardando ? <Spinner /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />} {diferencia ? 'Aprobar con diferencia' : 'Recibí el equipo'}
-          </button>
+          <Boton variante="exito" tamano="grande" type="submit" disabled={guardando} className="w-full min-h-12 font-black">
+            {guardando ? <Spinner /> : <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />} {TEXTO_BOTON[resultado]}
+          </Boton>
         </form>
       </div>
     </Modal>

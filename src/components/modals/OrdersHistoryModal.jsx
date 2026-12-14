@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import NombreTecnico from '../NombreTecnico';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, Search, SearchX } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, History, SearchX } from 'lucide-react';
 import DetalleOrdenModal from './DetalleOrdenModal';
 import { TIPOS_TRABAJO } from '../../constants';
 import { motivoCancelacion } from '../../utils/cancelacion';
@@ -17,15 +17,17 @@ import SelectMenu from '../SelectMenu';
 import PlantillaFinalModal from './PlantillaFinalModal';
 import Colapsable from '../Colapsable';
 import BotonExportar from '../BotonExportar';
-import BotonLimpiarBusqueda from '../BotonLimpiarBusqueda';
+import Buscador from '../Buscador';
 import BotonFiltros from '../BotonFiltros';
 import Chip from '../Chip';
-import { BUSCADOR, CAMPO_FECHA, SELECTOR } from '../estilos';
+import { CAMPO_FECHA, SELECTOR } from '../estilos';
 import { fallaVisible } from '../../utils/fallaVisible';
 import { oracion } from '../../utils/oracion';
 import EstadoVacio from '../EstadoVacio';
 import ContenidoConPie from '../ContenidoConPie';
 import { FilaDeslizable } from '../BarraFiltros';
+import Boton from '../Boton';
+import { legible } from '../../utils/nombreTecnico';
 
 const PAGE_SIZE = 25;
 const ESTADOS = ['PENDIENTE', 'PRE-FINALIZADO', 'FINALIZADO', 'CANCELADO'];
@@ -132,7 +134,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
   const withResetValue = (setter) => (v) => { setter(v); setPage(0); setExpandedKey(null); };
   const estadoItems = [{ value: '', label: 'Estado: todos' }, ...ESTADOS.map(s => ({ value: s, label: oracion(s) }))];
   const tipoItems = [{ value: '', label: 'Trabajo: todos' }, ...TIPOS_TRABAJO.map(s => ({ value: s, label: oracion(s) }))];
-  const tecnicoItems = [{ value: '', label: 'Técnico: todos' }, ...tecnicos.map(s => ({ value: s, label: oracion(s) }))];
+  const tecnicoItems = [{ value: '', label: 'Técnico: todos' }, ...tecnicos.map(s => ({ value: s, label: legible(s) }))];
 
   // Se renderiza solo una página a la vez: el DOM nunca pasa de PAGE_SIZE filas,
   // sin importar cuánto historial haya cargado.
@@ -150,12 +152,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
 
         <div className={`px-6 py-4 shrink-0 bg-fondo border-b border-border space-y-3 ${CENTRADO_AMPLIO}`}>
           <div className="flex gap-2">
-            <div className="relative flex-1 min-w-0">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" aria-hidden="true" />
-              <label htmlFor="history-search" className="sr-only">Buscar en el historial</label>
-              <input id="history-search" type="search" value={search} onChange={withReset(setSearch)} placeholder="Código, nombre o cédula..." title="Busca por código, nombre, cédula, dirección, teléfono o técnico" className={BUSCADOR} />
-              <BotonLimpiarBusqueda valor={search} onLimpiar={() => { setSearch(''); setPage(0); setExpandedKey(null); }} />
-            </div>
+            <Buscador id="history-search" valor={search} onCambiar={withResetValue(setSearch)} etiqueta="Buscar en el historial" placeholder="Código, nombre o cédula..." title="Busca por código, nombre, cédula, dirección, teléfono o técnico" className="flex-1 min-w-0" />
             <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={activeFiltersCount} />
           </div>
 
@@ -200,7 +197,7 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
             <span>
               {filtered.length} {filtered.length === 1 ? 'orden' : 'órdenes'}
             </span>
-            {hasFilters && <button type="button" onClick={clearFilters} className="font-bold underline hover:text-foreground">Limpiar filtros</button>}
+            {hasFilters && <Boton variante="enlace" className="underline" type="button" onClick={clearFilters}>Limpiar filtros</Boton>}
           </div>
         </div>
 
@@ -257,22 +254,10 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
                       {pagoClienteDe(o) && <p><span className="font-bold">Pago del cliente:</span> {textoDelPago(o)}</p>}
                       {o.creado && <p><span className="font-bold">Creada por:</span> {o.creado}</p>}
                       <div className="pt-1.5 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDetalleAbierto(o)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-campo border-2 border-input bg-card dark:bg-background text-xs font-bold text-foreground hover:border-red-600 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                        >
-                          <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" /> Ver detalle completo
-                        </button>
+                        <Boton tamano="compacto" icono={ClipboardList} onClick={() => setDetalleAbierto(o)}>Ver detalle completo</Boton>
                       {puedeVerPlantilla && armarPlantilla?.(o) && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => setPlantillaAbierta(o)}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-campo border-2 border-input bg-card dark:bg-background text-xs font-bold text-foreground hover:border-red-600 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                          >
-                            <FileText className="w-3.5 h-3.5" aria-hidden="true" /> Ver plantilla
-                          </button>
+                          <Boton tamano="compacto" icono={FileText} onClick={() => setPlantillaAbierta(o)}>Ver plantilla</Boton>
                         </>
                       )}
                       </div>
@@ -299,13 +284,13 @@ export default function OrdersHistoryModal({ tickets, reports, hasMoreReports, i
 
         {totalPages > 1 && (
           <div className={`px-4 sm:px-6 py-2.5 lg:py-1.5 shrink-0 border-t border-border bg-fondo flex items-center justify-between gap-3 text-xs max-lg:text-sm font-bold text-card-foreground ${CENTRADO_AMPLIO}`}>
-            <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Página anterior" className="flex items-center justify-center gap-1 h-11 min-w-11 px-3 lg:h-8 rounded-campo bg-secondary hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <Boton variante="suave" tamano="bloque" className="min-w-11 lg:min-h-8 lg:h-8" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 0} aria-label="Página anterior">
               <ChevronLeft className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" /> <span className="max-sm:hidden">Anterior</span>
-            </button>
+            </Boton>
             <span className="text-center whitespace-nowrap">Página {currentPage + 1} de {totalPages}</span>
-            <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} aria-label="Página siguiente" className="flex items-center justify-center gap-1 h-11 min-w-11 px-3 lg:h-8 rounded-campo bg-secondary hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <Boton variante="suave" tamano="bloque" className="min-w-11 lg:min-h-8 lg:h-8" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages - 1} aria-label="Página siguiente">
               <span className="max-sm:hidden">Siguiente</span> <ChevronRight className="w-4 h-4 lg:w-3.5 lg:h-3.5" aria-hidden="true" />
-            </button>
+            </Boton>
           </div>
         )}
       </div>

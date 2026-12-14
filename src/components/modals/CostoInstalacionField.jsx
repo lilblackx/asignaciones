@@ -1,8 +1,9 @@
 import SelectMenu from '../SelectMenu';
-import { ETIQUETA_ORDEN, claseArea, claseCampo, claseSelector } from '../estilos';
+import { claseArea, claseCampo, claseSelector } from '../estilos';
 import { MAX_NOTA_COSTO } from '../../utils/planes';
 import { montoCalculadora } from '../../utils/montoCalculadora';
 import { stripEmojis } from '../../utils/sanitizeInput';
+import Campo from '../Campo';
 
 const MONEDAS = [{ value: 'USD', label: '$' }, { value: 'BS', label: 'Bs' }];
 
@@ -13,12 +14,9 @@ export default function CostoInstalacionField({ idPrefix, monto, moneda, nota, o
   const idNota = `${idPrefix}-costo-nota`;
   return (
     <div className={`space-y-2 ${wrapperClassName}`}>
-      <div className="space-y-1">
-        <label htmlFor={idMonto} className={ETIQUETA_ORDEN}>
-          Monto de la instalación{obligatorio
+      <Campo id={idMonto} etiqueta={<>Monto de la instalación{obligatorio
             ? <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>
-            : <span className="font-normal text-muted-foreground"> (opcional)</span>}
-        </label>
+            : <span className="font-normal text-muted-foreground"> (opcional)</span>}</>} error={error}>
         <div className="flex gap-2">
           <input
             id={idMonto}
@@ -44,10 +42,8 @@ export default function CostoInstalacionField({ idPrefix, monto, moneda, nota, o
             />
           </div>
         </div>
-        {error && <p id={`${idMonto}-error`} role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1">{error}</p>}
-      </div>
-      <div className="space-y-1">
-        <label htmlFor={idNota} className={ETIQUETA_ORDEN}>Nota del monto<span className="font-normal text-muted-foreground"> (opcional)</span></label>
+      </Campo>
+      <Campo id={idNota} etiqueta="Nota del monto" requisito="opcional">
         <textarea
           id={idNota}
           rows="2"
@@ -58,7 +54,7 @@ export default function CostoInstalacionField({ idPrefix, monto, moneda, nota, o
           onChange={(e) => onNota(stripEmojis(e.target.value))}
           className={`${claseArea('compacto')} resize-none`}
         />
-      </div>
+      </Campo>
     </div>
   );
 }

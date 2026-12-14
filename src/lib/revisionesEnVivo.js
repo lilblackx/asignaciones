@@ -6,7 +6,8 @@ import { idsPagadas, marcadorDeInicio, marcadorDeLectura, pagadasCoinciden } fro
 
 // Lo que Revisión de órdenes lee de Firestore vive aquí, fuera de la pantalla, y se queda leyendo mientras la sesión siga abierta. Si viviera en la pantalla, cada vez que se entra a Revisión después
 // de más de 30 minutos Firestore cobraría de nuevo todos los documentos de la ventana (más de 200 hoy y crecen cada día). Son cuatro lecturas:
-//   - lo no pagado, de cualquier fecha y en vivo: las aprobadas sin pagar (`pendientePago`) y las retenidas, excluidas o pendientes con corrección. Es lo que de verdad se trabaja y son pocas.
+//   - lo no pagado, de cualquier fecha y en vivo: las aprobadas sin pagar (`pendientePago`), las retenidas, excluidas o pendientes con corrección y las garantías con descuento (no llevan la marca porque
+//     no se pagan como orden, pero Revisión tiene que saber que ya se aprobaron). Es lo que de verdad se trabaja y son pocas.
 //   - lo pagado: no se relee entero. Se parte de lo que el navegador ya tiene guardado y al servidor solo se le piden los pagos nuevos (el `pagoId` lleva la hora del pago, ver utils/pagadasRevision).
 //   - las filas de VN y TA de la ventana, en vivo.
 // La caché del navegador puede quedarse corta (se borra al cerrar sesión, se limpia sola cuando se llena), así que no se confía a ciegas en ella: al empezar, y cada 10 minutos al entrar a Revisión,
@@ -33,6 +34,7 @@ let uidSinPagar = '';
 let bajasSinPagar = [];
 const docsAprobadas = new Map();
 const docsOtras = new Map();
+const docsGarantias = new Map();
 // Las filas de VN y TA de la ventana
 let bajaRegistros = null;
 // Lo pagado: `semilla` es lo que se conocía de antes (caché o relectura completa) y `vivas` lo que llega en vivo; clave de la orden -> pagoId
@@ -52,7 +54,7 @@ const poner = (parcial) => {
 
 // Junta lo no pagado y lo pagado en la foto que ve la pantalla. Una orden con el pago anulado vuelve a salir sin pagar y eso gana sobre lo que la caché recuerde.
 function recalcular() {
-  const docs = new Map([...docsAprobadas, ...docsOtras]);
+  const docs = new Map([...docsGarantias, ...docsAprobadas, ...docsOtras]);
   const sinPagar = [];
   const conPago = new Map();
   for (const [id, d] of docs) {
@@ -67,12 +69,14 @@ function asegurarSinPagar(uid) {
   bajasSinPagar.forEach((baja) => baja());
   docsAprobadas.clear();
   docsOtras.clear();
+  docsGarantias.clear();
   uidSinPagar = uid;
   // Un error termina ese escuchador: se marca para volver a empezar la próxima vez que se pida.
   const alFallar = (que) => (e) => { console.error(`No se pudo leer ${que}:`, e); uidSinPagar = ''; poner({ error: true }); };
   bajasSinPagar = [
     onSnapshot(query(revisiones(), where('pendientePago', '==', true)), (snap) => { llenar(docsAprobadas, snap); recalcular(); }, alFallar('lo aprobado sin pagar')),
     onSnapshot(query(revisiones(), where('estado', 'in', ['RETENIDA', 'EXCLUIDA', 'PENDIENTE'])), (snap) => { llenar(docsOtras, snap); recalcular(); }, alFallar('lo retenido y excluido')),
+    onSnapshot(query(revisiones(), where('descuento', '>', 0)), (snap) => { llenar(docsGarantias, snap); recalcular(); }, alFallar('las garantías con descuento')),
   ];
 }
 

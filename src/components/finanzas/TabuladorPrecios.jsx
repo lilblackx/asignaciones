@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import Spinner from '../Spinner';
-import { BOTON_GRANDE, CAMPO, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
+import { CAMPO, TARJETA, TEXTO_SUAVE, TITULO_SECCION } from './estilos';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import { CONCEPTOS_PAGO, aBs, bolivares, parseTarifa } from '../../utils/finanzas';
 import Cargando from '../Cargando';
+import Boton from '../Boton';
 
 // El tabulador de precios en filas grandes, sin cajas: el concepto, su precio en dólares (el campo) y su equivalente en bolívares a la tasa BCV de hoy.
 const enTexto = (valor) => String(valor).replace('.', ',');
@@ -55,9 +56,9 @@ function Formulario({ tarifas, tasa, ocupado, onGuardar }) {
       </ul>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button type="button" onClick={guardar} disabled={ocupado || !cambiado} className={`${BOTON_GRANDE} min-w-[10rem] bg-primary hover:bg-primary-hover text-white`}>
+        <Boton variante="principal" tamano="grande" className="min-w-[10rem]" type="button" onClick={guardar} disabled={ocupado || !cambiado}>
           {ocupado && <Spinner />}Guardar precios
-        </button>
+        </Boton>
         <span className="text-sm font-bold text-muted-foreground">{cambiado ? 'Hay cambios sin guardar' : 'Precios al día'}</span>
       </div>
     </section>

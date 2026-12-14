@@ -417,26 +417,44 @@ await check('pago mixto con efectivo + pago móvil (una sola referencia): pasa r
   return assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
 });
 
-// El caso más caro para el tope de 1.000 expresiones y de lecturas por lote: 4 partes, cada una con su referencia.
-const cuatroValor = (prefijo) => parsePagoCliente({
-  pagos: [1, 2, 3, 4].map((n) => ({ moneda: 'BS', forma: 'Pago móvil', monto: '1000', banco: 'Banesco', titular: '', cuentaEmpresa: '', referencia: `${prefijo}-${n}`, fecha: '2026-10-28', hora: '10:00' })),
-  nota: 'Pagó en cuatro partes',
-}, { ahora: Date.parse('2026-10-28T15:00:00-04:00') }).valor;
+// Un pago nuevo lleva hasta 3 partes (MAX_PAGOS_MIXTOS); los de 4 son de antes y se siguen conciliando y corrigiendo. El caso más caro para el tope de 1.000 expresiones al crear: 3 partes con su referencia cada una.
+const partesValor = (prefijo, n) => parsePagoCliente({
+  pagos: Array.from({ length: n }, (_, i) => ({ moneda: 'BS', forma: 'Pago móvil', monto: '1000', banco: 'Banesco', titular: '', cuentaEmpresa: '', referencia: `${prefijo}-${i + 1}`, fecha: '2026-10-28', hora: '10:00' })),
+  nota: `Pagó en ${n} partes`,
+}, { ahora: Date.parse('2026-10-28T15:00:00-04:00'), maxPartes: n }).valor;
+const tresValor = (prefijo) => partesValor(prefijo, 3);
+const cuatroValor = (prefijo) => partesValor(prefijo, 4);
+// Un pago de 4 partes de antes: guardado tal cual, con sus reservas.
+const sembrarPagoDeAntes = (doc) => testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await pagos(ctx).doc(doc.ticketId).set(doc);
+  for (const clave of clavesDePago(doc)) await refs(ctx).doc(clave).set(reserva(doc, doc.registradoPor));
+});
 await sembrar('mix4');
 await sembrar('mix5');
 await sembrar('mix6');
-await check('las partes 2 a 4 se validan igual que la primera: forma inventada, campo de más o textos largos se rechazan, en el pago y en la copia de la orden', async () => {
-  const doc = armarPagoRegistrado(ordenDe('mix4'), cuatroValor('V4'), { por: 'gerardo', ahora: AHORA });
-  for (const i of [1, 2, 3]) {
-    for (const malo of [{ forma: 'Cheque' }, { extra: 'x' }, { banco: 'x'.repeat(41) }, { titular: 'x'.repeat(81) }, { cuentaEmpresa: 'x'.repeat(161) }, { referencia: 'x'.repeat(41) }, { pagadoEn: 'ayer' }, { monto: 0 }]) {
+await sembrar('mix8');
+await check('la parte 2 se valida igual que la primera y la 3 en lo que no es largo de texto: forma inventada, campo de más, fecha o monto se rechazan, en el pago y en la copia de la orden', async () => {
+  const doc = armarPagoRegistrado(ordenDe('mix4'), tresValor('V4'), { por: 'gerardo', ahora: AHORA });
+  const siempre = [{ forma: 'Cheque' }, { moneda: 'EUR' }, { extra: 'x' }, { pagadoEn: 'ayer' }, { monto: 0 }];
+  const largos = [{ banco: 'x'.repeat(41) }, { titular: 'x'.repeat(81) }, { cuentaEmpresa: 'x'.repeat(161) }, { referencia: 'x'.repeat(41) }];
+  for (const [i, malos] of [[1, [...siempre, ...largos]], [2, siempre]]) {
+    for (const malo of malos) {
       const pagosMalos = doc.pagos.map((p, j) => (j === i ? { ...p, ...malo } : p));
       await assertFails(registrarMixto(como('gerardo-uid'), { ...doc, pagos: pagosMalos }));
     }
   }
   await assertFails(ordenes(como('gerardo-uid')).doc('mix4').update({ pagoCliente: { ...resumenDePago(doc), pagos: [doc.pago, { ...doc.pagos[1], forma: 'Cheque' }] } }));
 });
-await check('el técnico registra un pago de 4 partes con 4 referencias (pago, 4 reservas y la orden en un lote)', () => assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix4'), cuatroValor('C4'), { por: 'gerardo', ahora: AHORA }))));
-await check('el ADMIN también registra uno de 4 partes a nombre del técnico', () => assertSucceeds(registrarMixto(como('admin-uid'), armarPagoRegistrado(ordenDe('mix5'), cuatroValor('A4'), { por: 'admin', ahora: AHORA, aNombreDelTecnico: true }))));
+await check('un pago nuevo de 4 partes ya no entra: ni del técnico ni del ADMIN a su nombre (la app pide hasta 3)', async () => {
+  await assertFails(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix4'), cuatroValor('C4'), { por: 'gerardo', ahora: AHORA })));
+  await assertFails(registrarMixto(como('admin-uid'), armarPagoRegistrado(ordenDe('mix5'), cuatroValor('A4'), { por: 'admin', ahora: AHORA, aNombreDelTecnico: true })));
+  if (parsePagoCliente({ pagos: cuatroValor('X4').pagos.map((p) => ({ ...p, monto: '1000', fecha: '2026-10-28', hora: '10:00' })), nota: '' }, { ahora: AHORA }).error === undefined) throw new Error('la app debería pedir hasta 3 formas de pago');
+});
+await check('el técnico registra un pago de 3 partes con 3 referencias (pago, 3 reservas y la orden en un lote)', () => assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix8'), tresValor('T3'), { por: 'gerardo', ahora: AHORA }))));
+await check('los pagos de 4 partes de antes siguen ahí: el del técnico y el que el ADMIN registró a su nombre', async () => {
+  await sembrarPagoDeAntes(armarPagoRegistrado(ordenDe('mix4'), cuatroValor('C4'), { por: 'gerardo', ahora: AHORA }));
+  await sembrarPagoDeAntes(armarPagoRegistrado(ordenDe('mix5'), cuatroValor('A4'), { por: 'admin', ahora: AHORA, aNombreDelTecnico: true }));
+});
 await check('no se acepta la misma clave repetida para saltarse la reserva de otra referencia', () => {
   const doc = armarPagoRegistrado(ordenDe('mix6'), mixtoValor('DUP-1', 'DUP-2'), { por: 'gerardo', ahora: AHORA });
   return assertFails(registrarMixto(como('gerardo-uid'), { ...doc, referenciasClaves: [doc.referenciaClave, doc.referenciaClave] }));
@@ -468,15 +486,22 @@ await check('ADMINISTRACION concilia un pago de 4 partes', async () => {
   const { cambios } = armarConciliacion(await leerDoc(pagos, 'mix4'), {}, { por: 'admon', ahora: AHORA + 10 });
   await assertSucceeds(pagos(como('admon-uid')).doc('mix4').update(cambios));
 });
+await check('en un pago de 4 partes de antes, la 4ª parte se sigue revisando al corregir: forma inventada o monto cero se rechazan', async () => {
+  const actualDoc = await leerDoc(pagos, 'mix5');
+  for (const malo of [{ forma: 'Cheque' }, { monto: 0 }, { extra: 'x' }]) {
+    const partes = actualDoc.pagos.map((p, j) => (j === 3 ? { ...p, ...malo } : p));
+    await assertFails(pagos(como('admin-uid')).doc('mix5').update({ pagos: partes, actualizadoEn: AHORA + 11, historial: [...actualDoc.historial, { en: AHORA + 11, por: 'admin', detalle: 'x' }] }));
+  }
+});
 
 await check('la copia de un pago mixto tiene que ser la del documento: una distinta se rechaza en el cobro', async () => {
   await sembrar('mix7');
-  await assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix7'), cuatroValor('K4'), { por: 'gerardo', ahora: AHORA })));
+  await assertSucceeds(registrarMixto(como('gerardo-uid'), armarPagoRegistrado(ordenDe('mix7'), tresValor('K3'), { por: 'gerardo', ahora: AHORA })));
   const resumen = resumenDePago(await leerDoc(pagos, 'mix7'));
   await assertFails(cobrosC(como('gerardo-uid')).doc('mix7').update({ pagoCliente: { ...resumen, pagos: resumen.pagos.map((x, i) => (i === 2 ? { ...x, monto: 1 } : x)) } }));
   await assertSucceeds(cobrosC(como('gerardo-uid')).doc('mix7').update({ pagoCliente: resumen }));
 });
-await check('la oficina emite el cobro de una orden que ya trae un pago de 4 partes', async () => {
+await check('la oficina emite el cobro de una orden que ya trae un pago de 3 partes', async () => {
   const resumen = resumenDePago(await leerDoc(pagos, 'mix7'));
   await testEnv.withSecurityRulesDisabled(async (ctx) => cobrosC(ctx).doc('mix7').delete());
   await assertSucceeds(cobrosC(como('usuario-uid')).doc('mix7').set(armarCobro({ ...ordenDe('mix7'), pagoCliente: resumen }, { por: 'usuario', ahora: AHORA })));
@@ -512,14 +537,14 @@ const loteDe = (id, v) => {
   for (const clave of clavesDePago(doc)) lote.set(refs(ctx).doc(clave), reserva(doc));
   return lote.commit();
 };
-await check('en un pago mixto, basta que falte el de la segunda parte para rechazarlo; con todos, el de 4 partes pasa', async () => {
-  const v = cuatroValor('77');
+await check('en un pago mixto, basta que falte el de la segunda parte para rechazarlo; con todos, el de 3 partes pasa', async () => {
+  const v = tresValor('77');
   const sinUno = v.pagos.map((p, i) => (i === 1 ? (({ comprobante: _, ...resto }) => resto)(p) : p));
   await assertFails(loteDe('comp4', { ...v, pagos: sinUno }));
   await assertSucceeds(loteDe('comp4', v));
 });
-await check('en una instalación, el pago de 4 partes con sus comprobantes y la copia en la orden cabe en el tope de 1.000 expresiones', () => {
-  const doc = armarPagoRegistrado(instalacionConCosto('comp7'), cuatroValor('I4'), { por: 'gerardo', ahora: AHORA });
+await check('en una instalación, el pago de 3 partes con sus comprobantes y la copia en la orden cabe en el tope de 1.000 expresiones', () => {
+  const doc = armarPagoRegistrado(instalacionConCosto('comp7'), tresValor('I3'), { por: 'gerardo', ahora: AHORA });
   if (!doc.cobro) throw new Error('el pago de la prueba debería llevar el cobro esperado');
   return assertSucceeds(registrarMixto(como('gerardo-uid'), doc));
 });
@@ -620,11 +645,11 @@ await check('donde es opcional (avería), si viene también tiene que ser válid
   await assertSucceeds(registrar(como('admin-uid'), conNombre(oficina, 'p1-abc123.jpg')));
   await aceptado(doc);
 });
-// Las partes 3 y 4 de un pago mixto no se revisan: no cabe en el tope de 1.000 expresiones (ver comprobantesDelTecnico en las reglas).
-await check('en un pago de 4 partes de una instalación, un comprobante mal formado en la parte 1 o en la 2 se rechaza; con los 4 válidos pasa', async () => {
+// La parte 3 de un pago mixto no se revisa: no cabe en el tope de 1.000 expresiones (ver comprobantesDelTecnico en las reglas).
+await check('en un pago de 3 partes de una instalación, un comprobante mal formado en la parte 1 o en la 2 se rechaza; con los 3 válidos pasa', async () => {
   await sembrar('forma4');
   await testEnv.withSecurityRulesDisabled(async (ctx) => ordenes(ctx).doc('forma4').update({ tipoTrabajo: 'INSTALACIÓN' }));
-  const doc = armarPagoRegistrado(instalacionDe('forma4'), cuatroValor('F4'), { por: 'gerardo', ahora: AHORA });
+  const doc = armarPagoRegistrado(instalacionDe('forma4'), tresValor('F3'), { por: 'gerardo', ahora: AHORA });
   const conParte = (i, malo) => {
     const partes = doc.pagos.map((p, j) => (j === i ? { ...p, comprobante: malo } : p));
     return { ...doc, pago: partes[0], pagos: partes };
@@ -665,7 +690,7 @@ await check('Administración no corrige con un comprobante mal formado; un pago 
 });
 
 // Una sesión de técnico de varios días (vale hasta 7) cuesta más expresiones en las reglas que miran el rol: es el caso más ajustado frente al tope de 1.000.
-await check('con una sesión de 6 días, el técnico registra el pago de 4 partes de una instalación y el de una parte, con sus copias en la orden y en el cobro', async () => {
+await check('con una sesión de 6 días, el técnico registra el pago de 3 partes de una instalación y el de una parte, con sus copias en la orden y en el cobro', async () => {
   const viejo = () => testEnv.authenticatedContext('gerardo-uid', { auth_time: Math.floor(Date.now() / 1000) - 6 * 86400 });
   for (const id of ['sesion4', 'sesion1']) {
     await sembrar(id);
@@ -673,9 +698,9 @@ await check('con una sesión de 6 días, el técnico registra el pago de 4 parte
   }
   // El paso que falle se nombra en el error.
   const paso = (nombre, intento) => assertSucceeds(intento).catch((e) => { throw new Error(`${nombre}: ${e.code || e.message}`); });
-  const cuatro = armarPagoRegistrado(instalacionConCosto('sesion4'), cuatroValor('S4'), { por: 'gerardo', ahora: AHORA });
-  await paso('pago de 4 partes', registrarMixto(viejo(), cuatro));
-  await paso('copia de 4 partes en el cobro', cobrosC(viejo()).doc('sesion4').update({ pagoCliente: resumenDePago(cuatro) }));
+  const tres = armarPagoRegistrado(instalacionConCosto('sesion4'), tresValor('S3'), { por: 'gerardo', ahora: AHORA });
+  await paso('pago de 3 partes', registrarMixto(viejo(), tres));
+  await paso('copia de 3 partes en el cobro', cobrosC(viejo()).doc('sesion4').update({ pagoCliente: resumenDePago(tres) }));
   const uno = armarPagoRegistrado(instalacionConCosto('sesion1'), valor({ referencia: '970008' }), { por: 'gerardo', ahora: AHORA });
   await paso('pago de una parte con sus copias', registrarCompleto(viejo(), uno));
 });

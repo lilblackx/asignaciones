@@ -48,6 +48,8 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await base.collection('users').doc('almacen-uid').set({ role: 'ALMACEN', disabled: false });
   await base.collection('users').doc('cierra-uid').set({ role: 'USUARIO', disabled: false, puedeCerrar: true });
   await base.collection('users').doc('lfernandez-uid').set({ role: 'ADMIN', disabled: false, username: 'lfernandez' });
+  await base.collection('users').doc('eurdaneta-uid').set({ role: 'ADMIN', disabled: false, username: 'eurdaneta' });
+  await base.collection('users').doc('jcastellano-uid').set({ role: 'ADMIN', disabled: false, username: 'jcastellano' });
   await base.collection('telecomEnvios').doc('alerta-1').set({ ticketId: 'alerta-1', estado: 'SERIAL_NO_ENCONTRADO', codigo: 'IS10', serial: 'HWTC1A2B3C4D', intentos: 1 });
   await base.collection('telecomEnvios').doc('alerta-3').set({ ticketId: 'alerta-3', estado: 'EQUIPO_NO_ASIGNADO', codigo: 'IS13', serial: 'HWTC1A2B3C4D', intentos: 1 });
   await base.collection('telecomEnvios').doc('alerta-2').set({ ticketId: 'alerta-2', estado: 'ERROR', codigo: 'IS11', intentos: 4 });
@@ -85,6 +87,10 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await base.collection('users').doc('infra-historial-off-uid').set({ role: 'INFRAESTRUCTURA', disabled: true, username: 'infrahist-off', puedeVerHistorial: true });
   await base.collection('users').doc('almacen-con-historial-uid').set({ role: 'ALMACEN', disabled: false, username: 'almhist', puedeVerHistorial: true });
   await base.collection('users').doc('tecnico-con-historial-uid').set({ role: 'TECNICO', disabled: false, username: 'techist', tecnicoAsociado: 'GERARDO MOLERO', puedeVerHistorial: true });
+  // Con el permiso de pagos adicionales (puedeAgregarPagos): registra pagos adicionales a un técnico. Desactivado, sin el permiso o en otro rol no puede.
+  await base.collection('users').doc('infra-pagos-uid').set({ role: 'INFRAESTRUCTURA', disabled: false, username: 'infrapagos', puedeAgregarPagos: true });
+  await base.collection('users').doc('infra-pagos-off-uid').set({ role: 'INFRAESTRUCTURA', disabled: true, username: 'infrapagos-off', puedeAgregarPagos: true });
+  await base.collection('users').doc('almacen-con-pagos-uid').set({ role: 'ALMACEN', disabled: false, username: 'almpagos', puedeAgregarPagos: true });
   await base.collection('tickets').doc('instalacion-final').set({ codigo: 'IO9', tipoTrabajo: 'INSTALACIÓN', estado: 'FINALIZADO', nombre: 'Cliente instalado', cedula: '9', tecnico: 'GERARDO MOLERO', nap: 'NAP O02D10 - Puerto 3' });
   await base.collection('historialInstalaciones').doc('hist-1').set({ codigo: 'IO0', estado: 'FINALIZADO', archivadoEn: Date.now(), promotora: 'Sariana', promotoraClave: 'sariana' });
   await base.collection('historialInstalaciones').doc('hist-otra').set({ codigo: 'IO9', estado: 'FINALIZADO', archivadoEn: Date.now(), promotora: 'Maria', promotoraClave: 'maria' });
@@ -996,6 +1002,49 @@ await check('PROMOTORA con permiso NO edita ni borra órdenes, ni toca los conta
   await assertFails(ticketPath(asCreadora(), 'venta-nueva').delete());
   await assertFails(datos(asCreadora()).collection('counters').doc('I_O_2026').set({ ultimo: 1, actualizadoEn: 1 }));
 });
+// --- Reconexión que carga la promotora: código "A.." sin número, sin técnico, sin monto, con plan y a nombre de su promotor ---
+const reconexionValida = (extra = {}) => {
+  const r = ventaValida({ tipoTrabajo: 'RECONEXIÓN', falla: 'RECONEXIÓN', codigo: 'AO' });
+  delete r.costoInstalacion;
+  delete r.costoMoneda;
+  return { ...r, ...extra };
+};
+const ventasDeTipos = (db, clave) => datos(db).collection('tickets').where('tipoTrabajo', 'in', ['INSTALACIÓN', 'RECONEXIÓN']).where('promotoraClave', '==', clave);
+await check('PROMOTORA con permiso crea una reconexión con plan y sin monto, y la puede leer', async () => {
+  await assertSucceeds(nuevaVenta(asCreadora(), 'rx-1').set(reconexionValida()));
+  await assertSucceeds(nuevaVenta(asVentasCrea(), 'rx-2').set(reconexionValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'ventas' })));
+  await assertSucceeds(ventasDeTipos(asCreadora(), 'sariana').get());
+  await assertSucceeds(datos(asVentas()).collection('tickets').where('tipoTrabajo', 'in', ['INSTALACIÓN', 'RECONEXIÓN']).get());
+});
+await check('PROMOTORA sin "ve todas" NO lee las reconexiones de otro promotor', async () => {
+  await assertFails(ventasDeTipos(asCreadora(), 'maria').get());
+});
+await check('PROMOTORA NO crea una reconexión sin plan, con monto, con técnico, con número, con otra falla o de otro promotor', async () => {
+  let n = 0;
+  for (const mala of [
+    (() => { const r = reconexionValida(); delete r.planId; return r; })(),
+    (() => { const r = reconexionValida(); delete r.planNombre; return r; })(),
+    reconexionValida({ planNombre: 'Otro nombre' }),
+    reconexionValida({ planId: 'no-existe' }),
+    reconexionValida({ costoInstalacion: 30, costoMoneda: 'USD' }),
+    reconexionValida({ costoNota: 'algo' }),
+    reconexionValida({ tecnico: 'EDGAR MONTERO', ventaTecnico: 'EDGAR MONTERO', ventaTecnicoId: 'EDGAR MONTERO' }),
+    reconexionValida({ codigo: 'AO15' }),
+    reconexionValida({ codigo: 'IO' }),
+    reconexionValida({ falla: 'MRTV' }),
+    reconexionValida({ promotora: 'Maria', promotoraClave: 'maria' }),
+    reconexionValida({ promotoraClave: '' }),
+    reconexionValida({ estado: 'FINALIZADO' }),
+    // Una instalación no puede llevar el código de reconexión.
+    ventaValida({ codigo: 'AO' }),
+  ]) {
+    const caso = n++;
+    await assertFails(nuevaVenta(asCreadora(), `rx-mala-${caso}`).set(mala)).catch((err) => { throw new Error(`caso ${caso}: ${err.message}`); });
+  }
+});
+await check('PROMOTORA sin permiso de crear ventas NO crea reconexiones', async () => {
+  await assertFails(nuevaVenta(asPromotora(), 'rx-sin-permiso').set(reconexionValida()));
+});
 await check('PROMOTORA de ventas con permiso crea ventas de cualquier promotor', async () => {
   await assertSucceeds(nuevaVenta(asVentasCrea(), 'venta-de-maria').set(ventaValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'ventas' })));
   await assertFails(nuevaVenta(asVentasCrea(), 'venta-ajena').set(ventaValida({ promotora: 'Maria', promotoraClave: 'maria', creado: 'otra' })));
@@ -1115,19 +1164,66 @@ await check('no se reporta a nombre de otro, con otro id, con campos de más, co
   await assertFails(estacion(asUsuario(), 'estacionfalsa07').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa07', { reloj: 12345 })));
   await assertFails(estacion(asUsuario(), 'estacionfalsa08').set(reporteDe('usuario-uid', 'usuario', 'estacionfalsa08', { ventana: { desde: 1, hasta: 2, lecturas: 1, porColeccion: {}, extra: 1 } })));
 });
-await check('solo lfernandez ve (y puede borrar) las estaciones: ni otro ADMIN ni nadie más', async () => {
+// --- Asignación automática: el reclamo de cada orden (asignacionesAutomaticas/{id}) solo se crea, y solo lo hace un ADMIN ---
+const reclamo = (db, id) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('asignacionesAutomaticas').doc(id);
+await check('asignación automática: el ADMIN reclama una orden una sola vez; nadie más, y no se puede cambiar', async () => {
+  const datos = { tecnico: 'ABRAHAM', por: 'lfernandez', en: Date.now() };
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').set(datos));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-1').set({ ...datos, tecnico: 'EDGAR' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-1').update({ tecnico: 'EDGAR' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, extra: 1 }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, tecnico: '' }));
+  await assertFails(reclamo(asAdmin(), 'ord-auto-2').set({ ...datos, en: 'ahora' }));
+  await assertFails(reclamo(asUsuario(), 'ord-auto-3').set(datos));
+  await assertFails(reclamo(asTecnico(), 'ord-auto-3').set(datos));
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').get());
+  await assertFails(reclamo(asUsuario(), 'ord-auto-1').get());
+  await assertFails(reclamo(asUsuario(), 'ord-auto-1').delete());
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').delete());
+  await assertSucceeds(reclamo(asAdmin(), 'ord-auto-1').set(datos));
+});
+await check('asignación automática: el interruptor lo cambia el ADMIN; el USUARIO solo mueve el puntero del turno', async () => {
+  const turno = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('config').doc('turnoInstalaciones');
+  await assertSucceeds(turno(asAdmin()).set({ asignacionAutomatica: true, asignacionAutomaticaDesde: 1 }, { merge: true }));
+  await assertFails(turno(asUsuario()).set({ asignacionAutomatica: false }, { merge: true }));
+  await assertSucceeds(turno(asUsuario()).set({ turnoActualIndex: 2 }, { merge: true }));
+});
+await check('los administradores eurdaneta y jcastellano no ven ni borran las estaciones ni el uso de Firestore', async () => {
+  for (const uid of ['eurdaneta-uid', 'jcastellano-uid']) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    await assertFails(estacion(db, 'estacionadmin01').get());
+    await assertFails(db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
+    await assertFails(estacion(db, 'estacionadmin01').delete());
+    await assertFails(db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estadoFirestore').doc('actual').get());
+  }
+});
+await check('todo ADMIN y lfernandez ven (y pueden borrar) las estaciones: ni un USUARIO ni un técnico', async () => {
   await assertSucceeds(estacion(asLfEstaciones(), 'estacionadmin01').get());
   await assertSucceeds(asLfEstaciones().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
-  await assertFails(estacion(asAdmin(), 'estacionadmin01').get());
-  await assertFails(asAdmin().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
+  await assertSucceeds(estacion(asAdmin(), 'estacionadmin01').get());
+  await assertSucceeds(asAdmin().collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('estaciones').get());
   await assertFails(estacion(asUsuario(), 'estacionusuario1').get());
   await assertFails(estacion(asTecnico(), 'estaciontecnico1').get());
-  await assertFails(estacion(asAdmin(), 'estacionusuario1').delete());
-  await assertSucceeds(estacion(asLfEstaciones(), 'estacionusuario1').delete());
+  await assertFails(estacion(asUsuario(), 'estacionusuario1').delete());
+  await assertSucceeds(estacion(asAdmin(), 'estacionusuario1').delete());
 });
 
 // --- Envío al inventario del otro sistema: telecomEnvios (el módulo es de todo ADMIN y de lfernandez) ---
 const envios = (db) => datos(db).collection('telecomEnvios');
+// --- Auditoría (functions/): la escriben solo las funciones del servidor; la lee el ADMIN ---
+const auditoriaDe = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('auditoria');
+await check('auditoria: la lee un ADMIN; ni un USUARIO ni un técnico', async () => {
+  await assertSucceeds(auditoriaDe(asAdmin()).get());
+  await assertFails(auditoriaDe(asUsuario()).get());
+  await assertFails(auditoriaDe(asTecnico()).get());
+});
+await check('auditoria: nadie la escribe desde la app, tampoco el ADMIN', async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { await auditoriaDe(ctx.firestore()).doc('linea').set({ en: 1 }); });
+  await assertFails(auditoriaDe(asAdmin()).doc('nueva').set({ en: 1 }));
+  await assertFails(auditoriaDe(asAdmin()).doc('linea').update({ en: 2 }));
+  await assertFails(auditoriaDe(asAdmin()).doc('linea').delete());
+});
+
 const asCierra = () => testEnv.authenticatedContext('cierra-uid').firestore();
 const asLf = () => testEnv.authenticatedContext('lfernandez-uid').firestore();
 const asAlmacenInv = () => testEnv.authenticatedContext('almacen-uid').firestore();
@@ -1619,6 +1715,44 @@ await check('Pago adicional: cada técnico lee solo los suyos; no escribe ni lee
   await assertFails(fin(asTecnico(), 'pagosAdicionales').doc('adic-1').update({ aplicado: 0 }));
   await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('adic-1').get());
 });
+// Pago adicional de INFRAESTRUCTURA (monto libre y motivo): solo con el permiso puedeAgregarPagos, con la forma fija y hasta 500 $; sin aviso, sin leer nada de Finanzas
+const asInfraPagos = () => testEnv.authenticatedContext('infra-pagos-uid').firestore();
+const adicionalInfraDe = (extra = {}) => ({ tecnico: 'GERARDO MOLERO', concepto: 'infraestructura', nombre: 'Infraestructura', precio: 12.5, cantidad: 1, monto: 12.5, aplicado: 0, nota: 'Cable extra en la NAP', por: 'infrapagos', creadoEn: 6, anulado: false, notificado: false, ...extra });
+await check('Pago adicional de Infraestructura: con el permiso lo registra a su nombre (forma fija, monto hasta 500 y motivo); sin el permiso, desactivado o en otro rol no', async () => {
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').set(adicionalInfraDe()));
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-2').set(adicionalInfraDe({ precio: 500, monto: 500 })));
+  await assertSucceeds(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-3').set(adicionalInfraDe({ precio: 7, monto: 7 })));
+  await assertFails(fin(asInfra(), 'pagosAdicionales').doc('infra-sin').set(adicionalInfraDe({ por: 'infra' })));
+  await assertFails(fin(asInfraHistorial(), 'pagosAdicionales').doc('infra-hist').set(adicionalInfraDe({ por: 'infrahist' })));
+  await assertFails(fin(testEnv.authenticatedContext('infra-pagos-off-uid').firestore(), 'pagosAdicionales').doc('infra-off').set(adicionalInfraDe({ por: 'infrapagos-off' })));
+  await assertFails(fin(testEnv.authenticatedContext('almacen-con-pagos-uid').firestore(), 'pagosAdicionales').doc('alm-pagos').set(adicionalInfraDe({ por: 'almpagos' })));
+});
+await check('Pago adicional de Infraestructura: más de 500, sin motivo o con otro monto/precio/cantidad, con concepto o nombre propios, a nombre de otro, ya aplicado, anulado o con aviso, o con campos de más, no se guarda', async () => {
+  const intentos = [{ precio: 500.01, monto: 500.01 }, { precio: 0, monto: 0 }, { precio: -5, monto: -5 }, { monto: 13 }, { cantidad: 2, monto: 25 }, { cantidad: 0, monto: 0 }, { nota: '' }, { nota: 'x'.repeat(301) }, { nota: 5 },
+    { concepto: 'dom' }, { nombre: 'Domingo trabajado' }, { por: 'otro' }, { por: '' }, { aplicado: 5 }, { anulado: true }, { notificado: true }, { tecnico: '' }, { tecnico: 'x'.repeat(101) }, { creadoEn: 'ayer' }, { extra: 1 }, { pagoId: 'p1' }];
+  for (const [i, extra] of intentos.entries()) await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc(`infra-mal-${i}`).set(adicionalInfraDe(extra)));
+  const sinNota = adicionalInfraDe(); delete sinNota.nota;
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-sin-nota').set(sinNota));
+});
+await check('Pago adicional de Infraestructura: no lee, anula ni borra nada (ni lo suyo ni lo de Finanzas); lee los técnicos solo con el permiso; Finanzas ve y anula lo que registró', async () => {
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').get());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').get());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').update({ anulado: true, anuladoPor: 'infrapagos', anuladoEn: 9 }));
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').update({ monto: 1 }));
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('infra-1').delete());
+  await assertFails(fin(asInfraPagos(), 'pagosAdicionales').doc('adic-1').update({ anulado: true, anuladoPor: 'infrapagos', anuladoEn: 9 }));
+  for (const c of ['pagosTecnicos', 'adelantosTecnicos', 'descuentosTecnicos', 'ajustesTecnicos']) await assertFails(fin(asInfraPagos(), c).get());
+  await assertFails(fin(asInfraPagos(), 'adelantosTecnicos').doc('infra-adel').set({ tecnico: 'GERARDO MOLERO', monto: 5 }));
+  await assertFails(datos(asInfraPagos()).collection('tarifasPago').doc('adicionales').set({ items: [{ id: 'dom', nombre: 'Domingo', precio: 10 }], por: 'infrapagos', en: 1 }));
+  await assertFails(datos(asInfraPagos()).collection('users').doc('infra-pagos-uid').update({ puedeAgregarPagos: false }));
+  await assertSucceeds(datos(asInfraPagos()).collection('technicians').get());
+  await assertFails(datos(asInfra()).collection('technicians').get());
+  await assertFails(datos(testEnv.authenticatedContext('infra-pagos-off-uid').firestore()).collection('technicians').get());
+  await assertFails(datos(testEnv.authenticatedContext('almacen-con-pagos-uid').firestore()).collection('pagosAdicionales').get());
+  await assertFails(datos(asInfraPagos()).collection('tickets').get());
+  await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('infra-1').get());
+  await assertSucceeds(fin(asFinanzas(), 'pagosAdicionales').doc('infra-1').update({ anulado: true, anuladoPor: 'fina', anuladoEn: 9 }));
+});
 // Los ítems del tabulador: un solo documento, "adicionales", junto a las tarifas
 const catalogoDe = (extra = {}) => ({ items: [{ id: 'dom', nombre: 'Domingo trabajado', precio: 10 }], por: 'fina', en: 1, ...extra });
 await check('Ítems de pagos adicionales: Finanzas y ADMIN los guardan en tarifasPago/adicionales a su nombre; nadie más, ni con otro id ni con campos de más', async () => {
@@ -1633,6 +1767,22 @@ await check('Ítems de pagos adicionales: Finanzas y ADMIN los guardan en tarifa
   await assertFails(fin(asTecnico(), 'tarifasPago').doc('adicionales').set(catalogoDe({ por: 'tecnico' })));
   await assertFails(fin(asTecnico(), 'tarifasPago').doc('adicionales').get());
   await assertFails(fin(asFinanzas(), 'tarifasPago').doc('adicionales').delete());
+});
+// El pago a promotores: un solo documento, "promotores", con el precio por plan de una instalación y de una reconexión
+const preciosPromotoresDe = (extra = {}) => ({ items: [{ planId: 'plan-100', nombre: 'Plan 100 megas', instalacion: 5, reconexion: 2.5 }], por: 'fina', en: 1, ...extra });
+await check('Pago a promotores: Finanzas y ADMIN lo guardan en tarifasPago/promotores a su nombre y leen los planes; nadie más', async () => {
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe()));
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ items: [] })));
+  await assertSucceeds(fin(asAdmin(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ por: 'admin' })));
+  await assertSucceeds(fin(asFinanzas(), 'tarifasPago').doc('promotores').get());
+  await assertSucceeds(fin(asFinanzas(), 'planes').get());
+  const intentos = [{ por: 'otro' }, { en: 'hoy' }, { items: 'x' }, { items: Array.from({ length: 51 }, (_, i) => ({ planId: `p${i}`, nombre: `Plan ${i}`, instalacion: 1 })) }, { extra: 1 }];
+  for (const extra of intentos) await assertFails(fin(asFinanzas(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe(extra)));
+  await assertFails(fin(asUsuario(), 'tarifasPago').doc('promotores').set(preciosPromotoresDe({ por: 'usuario' })));
+  await assertFails(fin(asTecnico(), 'tarifasPago').doc('promotores').get());
+  await assertFails(fin(asFinanzas(), 'tarifasPago').doc('promotores').delete());
+  await assertFails(datos(asCreadora()).collection('tarifasPago').doc('promotores').get());
+  await assertFails(fin(asTecnico(), 'planes').get());
 });
 
 // Descuentos con motivo a los técnicos (Finanzas y ADMIN los crean; siempre con motivo; se restan del próximo pago como un adelanto)
@@ -2185,6 +2335,7 @@ await check('Solo lectura: lee todas las colecciones del administrador (listas y
 });
 await check('Solo lectura: no lee las estaciones ni el uso de Firestore; deshabilitado no lee nada', async () => {
   await assertFails(datosDe('lectura-uid').collection('estaciones').get());
+  await assertFails(datosDe('lectura-uid').collection('auditoria').get());
   await assertFails(datosDe('lectura-uid').collection('estadoFirestore').get());
   await assertFails(datosDe('lectura-off-uid').collection('tickets').get());
 });

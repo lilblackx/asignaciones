@@ -2,8 +2,8 @@ import SelectMenu from '../SelectMenu';
 import Aviso from '../Aviso';
 import { claseSelector } from '../estilos';
 import { MENSAJE_PLAN_OBLIGATORIO, avisoSinPlanes } from '../../utils/planes';
+import Campo from '../Campo';
 
-const ETIQUETA = 'text-xs font-bold text-muted-foreground ml-1';
 
 // El plan de una instalación (Nueva venta, Nueva asignación y Editar orden): se elige de la lista de planes. Un plan es solo su nombre; el monto se escribe aparte (CostoInstalacionField).
 //   catalogo: { planes, cargado, error }. value: el id elegido ('' ninguno). onChange(id).
@@ -17,12 +17,7 @@ export default function PlanField({ id, catalogo, value, onChange, actual = null
   ];
 
   return (
-    <div className={`space-y-1 ${wrapperClassName}`}>
-      <label htmlFor={id} className={ETIQUETA}>
-        Plan{obligatorio
-          ? <span className="font-normal text-red-700 dark:text-red-400"> (obligatorio)</span>
-          : <span className="font-normal text-muted-foreground"> (opcional)</span>}
-      </label>
+    <Campo id={id} etiqueta="Plan" requisito={obligatorio ? 'obligatorio' : 'opcional'} className={wrapperClassName}>
       <SelectMenu
         id={id}
         ariaLabel="Plan"
@@ -35,6 +30,6 @@ export default function PlanField({ id, catalogo, value, onChange, actual = null
       />
       {aviso && <Aviso nivel={catalogo.error ? 'error' : catalogo.cargado ? 'atencion' : 'info'} compact>{aviso}</Aviso>}
       {falta && !aviso && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400 ml-1">{MENSAJE_PLAN_OBLIGATORIO}</p>}
-    </div>
+    </Campo>
   );
 }

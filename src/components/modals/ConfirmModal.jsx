@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import DialogoConfirmacion from './DialogoConfirmacion';
 import CampoFecha from '../CampoFecha';
 import { claseFecha } from '../estilos';
+import Campo from '../Campo';
 
 // El color de cada confirmación se traduce al nivel del diálogo común: rojo = error, azul = info, amarillo = atención.
 const NIVEL_DE = { red: 'error', blue: 'info', yellow: 'atencion' };
@@ -57,10 +58,9 @@ export default function ConfirmModal({
       {description && <p>{description}</p>}
       {children}
       {dateInput !== undefined && setDateInput && (
-        <div className="space-y-1">
-          <label htmlFor="confirm-fecha" className="text-xs font-bold text-muted-foreground ml-1">Fecha del reporte</label>
+        <Campo id="confirm-fecha" etiqueta="Fecha del reporte">
           <CampoFecha id="confirm-fecha" ariaLabel="Fecha del reporte" valor={dateInput} onChange={(v) => v && setDateInput(v)} clase={claseFecha('grande')} />
-        </div>
+        </Campo>
       )}
     </DialogoConfirmacion>
   );

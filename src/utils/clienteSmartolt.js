@@ -80,9 +80,20 @@ export function camposDeOnu(onu, cedula) {
     nap: napDeOnu(onu),
     ubicacion: onu.latitud != null && onu.longitud != null ? `${onu.latitud}, ${onu.longitud}` : '',
     olt: String(onu.olt || '').trim(),
+    // El serial del equipo que el cliente tiene ahora, tal como lo da SmartOLT: Almacén lo ve para saber qué equipo le tienen que entregar si se cambia o se retira.
+    serialSmartOlt: String(onu.serial || '').trim(),
   };
   return Object.fromEntries(Object.entries(campos).filter(([, v]) => v));
 }
+
+// El serial del equipo de una cédula cuando no hay duda: una sola ONU. Con varias, '' (no se adivina cuál es: al crear la orden la oficina elige).
+export const serialUnico = (onus) => (Array.isArray(onus) && onus.length === 1 ? String(onus[0]?.serial ?? '').trim() : '');
+
+// ¿Esta orden guarda el serial del equipo del cliente? Todas menos la instalación (el cliente aún no tiene equipo) y la validación de NAP (no hay cliente).
+export const guardaSerialSmartOlt = (tipoTrabajo) => {
+  const t = String(tipoTrabajo || '').toUpperCase();
+  return Boolean(t) && !t.includes('INSTAL') && t !== 'VALIDACION NAP';
+};
 
 // Qué campos se llenan: solo los que están vacíos en el formulario (nunca se pisa
 // lo que ya escribió quien crea la orden). Devuelve { campos, etiquetas }.

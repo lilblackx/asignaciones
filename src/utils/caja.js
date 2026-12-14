@@ -11,7 +11,7 @@ import { CAJA_ACTIVA } from '../constants.js';
 
 // Desde qué día (Caracas) pasa por Caja el efectivo: los pagos registrados desde entonces. Debe ser el día en que se publica el módulo: con una fecha anterior, las órdenes en efectivo que ya
 // estaban esperando en Revisión quedarían frenadas. Para probar con otra fecha en local: VITE_CAJA_DESDE=AAAA-MM-DD en .env.development.local.
-export const FECHA_INICIO_CAJA = import.meta.env?.VITE_CAJA_DESDE ?? '2026-12-01';
+export const FECHA_INICIO_CAJA = import.meta.env?.VITE_CAJA_DESDE ?? '2026-12-02';
 // Lo recibido se ve de los últimos DIAS_DE_CAJA días. Lo pendiente se ve siempre, tenga la antigüedad que tenga (ver ventanaDeCaja y la marca).
 export const DIAS_DE_CAJA = 60;
 // La marca (config/caja, `desde`) puede quedarse hasta estos días atrás de la ventana normal sin volver a guardarla: así no se vuelve a leer todo cada día.
@@ -180,6 +180,9 @@ export function filasDeCaja(pagos, recibos, opciones) {
     })
     .sort((a, b) => (Number(a.pago.registradoEn) || 0) - (Number(b.pago.registradoEn) || 0));
 }
+
+// Los pagos que Caja pide: sin los de una orden que se canceló (ver marcarCajaDeCancelada) cuyo efectivo nadie había recibido todavía. Si Caja ya lo recibió, se sigue viendo. `canceladas` y `recibos`: { id de la orden: documento }.
+export const sinCanceladas = (pagos, canceladas, recibos) => (pagos || []).filter((p) => !canceladas?.[String(p.ticketId)] || recibos?.[String(p.ticketId)]);
 
 // La pantalla no lee toda la historia: lee desde la `marca`, una fecha antes de la cual se comprobó que no queda ningún efectivo por recibir (sin marca, desde que existe el módulo).
 // `hoy`: "AAAA-MM-DD". Devuelve { normal, desde }: `normal`, el principio de los últimos DIAS_DE_CAJA días; `desde`, desde dónde hay que leer.

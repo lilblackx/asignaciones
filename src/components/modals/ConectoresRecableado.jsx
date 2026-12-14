@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { COLORES_CONECTOR_EXTERNO, COLORES_CONECTOR_INTERNO, MAX_CONECTORES_POR_COLOR } from '../../utils/tipoVisita';
 import InsigniaConector from '../InsigniaConector';
 import { claseCampo } from '../estilos';
+import Campo from '../Campo';
 
 // Un conector con sus colores posibles. Tocar el color lo marca; volver a tocarlo lo quita
 // (los conectores son opcionales). Cada color es siempre su insignia (InsigniaConector): elegido va entera y con el visto; sin elegir, apagada.
@@ -59,10 +60,7 @@ function CampoCantidad({ id, etiqueta, color, valor, onChange, error }) {
   const poner = (x) => onChange(String(Math.min(MAX_CONECTORES_POR_COLOR, Math.max(0, x))));
   const boton = 'w-11 h-11 shrink-0 rounded-campo border-2 border-input bg-card dark:bg-background text-foreground text-lg font-black hover:border-amber-500 disabled:opacity-40 disabled:hover:border-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500';
   return (
-    <div className="flex-1 min-w-[9.5rem] flex flex-col justify-between gap-1.5">
-      <label htmlFor={id} className="flex items-center gap-2 text-xs font-bold text-card-foreground ml-1">
-        <InsigniaConector color={color}>{etiqueta}</InsigniaConector>
-      </label>
+    <Campo id={id} etiqueta={<InsigniaConector color={color}>{etiqueta}</InsigniaConector>} className="flex-1 min-w-[9.5rem] flex flex-col justify-between">
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label={`Quitar un conector ${etiqueta.toLowerCase()}`} disabled={n <= 0} onClick={() => poner(n - 1)} className={boton}>−</button>
         <input
@@ -78,7 +76,7 @@ function CampoCantidad({ id, etiqueta, color, valor, onChange, error }) {
         />
         <button type="button" aria-label={`Agregar un conector ${etiqueta.toLowerCase()}`} disabled={n >= MAX_CONECTORES_POR_COLOR} onClick={() => poner(n + 1)} className={boton}>+</button>
       </div>
-    </div>
+    </Campo>
   );
 }
 

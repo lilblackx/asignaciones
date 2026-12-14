@@ -1,21 +1,21 @@
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useState } from 'react';
-import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Search, Send, Unlock } from 'lucide-react';
+import { Bell, ChevronDown, ClipboardCopy, PackageCheck, PackageX, Pencil, RefreshCw, Send, Unlock } from 'lucide-react';
 import Modal, { CENTRADO_AMPLIO, CENTRADO_ESTRECHO, PANEL_COMPLETO, PANEL_PAGINA } from './Modal';
 import EncabezadoModulo from './EncabezadoModulo';
 import Colapsable from './Colapsable';
 import PieVersion from './PieVersion';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
-import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO } from '../utils/envioInventario';
+import { ESTADOS_CON_ALERTA, TEXTO_ESTADO_ENVIO, esEnvioDeReconexion } from '../utils/envioInventario';
 import Spinner from './Spinner';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR, TITULO_SECCION } from './estilos';
+import { TITULO_SECCION, colorInsignia } from './estilos';
 import ChipFiltro from './Chip';
 import Boton from './Boton';
 import CorregirEnvioModal from './modals/CorregirEnvioModal';
 import Aviso from './Aviso';
 import EstadoVacio from './EstadoVacio';
 import { legible } from '../utils/nombreTecnico';
+import Buscador from './Buscador';
 
 const ETIQUETA_ESTADO = {
   SERIAL_NO_ENCONTRADO: 'Serial no existe',
@@ -32,12 +32,14 @@ const ETIQUETA_ESTADO = {
   DESCARTADO: 'Descartada',
 };
 const ESTILO_ESTADO = {
-  ENVIADO: 'bg-emerald-700 text-white',
-  PENDIENTE: 'bg-amber-500 text-black',
+  ENVIADO: colorInsignia('verde', true),
+  PENDIENTE: colorInsignia('ambar', true),
   DESCARTADO: 'bg-zinc-400 dark:bg-zinc-600 text-white',
 };
-const ESTILO_ALERTA = 'bg-red-600 text-white';
+const ESTILO_ALERTA = colorInsignia('rojo', true);
 const ETIQUETA_ACCION = { instalacion_nueva: 'Instalación', cambio_equipo: 'Cambio de equipo', averia: 'Material de avería' };
+// "Cambio de equipo · Reconexión" cuando el equipo es de una reconexión.
+const etiquetaAccion = (e) => `${ETIQUETA_ACCION[e.accion] || 'Orden'}${esEnvioDeReconexion(e) ? ' · Reconexión' : ''}`;
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 
 // Aviso en la pantalla principal, solo para los usuarios del módulo: hay órdenes aprobadas que no se pudieron descontar del
@@ -70,7 +72,7 @@ function Chip({ estado }) {
 function Detalle({ envio }) {
   return (
     <p className="text-etiqueta text-muted-foreground">
-      {ETIQUETA_ACCION[envio.accion] || 'Orden'}{envio.tecnico || envio.tecnicoOrden ? ` · ${legible(envio.tecnico || envio.tecnicoOrden)}` : ''} · {fechaHora(envio.actualizadoEn)}
+      {etiquetaAccion(envio)}{envio.tecnico || envio.tecnicoOrden ? ` · ${legible(envio.tecnico || envio.tecnicoOrden)}` : ''} · {fechaHora(envio.actualizadoEn)}
     </p>
   );
 }
@@ -170,7 +172,7 @@ const unidad = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 function lineasEnvio(e) {
   const lineas = [
     `${e.codigo || 'S/C'}${e.cliente ? ` - ${e.cliente}` : ''}`,
-    `${ETIQUETA_ACCION[e.accion] || 'Orden'}${e.tecnico || e.tecnicoOrden ? ` · ${e.tecnico || e.tecnicoOrden}` : ''}`,
+    `${etiquetaAccion(e)}${e.tecnico || e.tecnicoOrden ? ` · ${e.tecnico || e.tecnicoOrden}` : ''}`,
     `Estado: ${ETIQUETA_ESTADO[e.estado] || e.estado}${e.intentos ? ` (${unidad(e.intentos, 'intento', 'intentos')})` : ''}`,
   ];
   if (e.serial) lineas.push(`Serial: ${e.serial}`);
@@ -251,7 +253,7 @@ function FilaReciente({ envio, columnas = false, onReintentar, onReenviar, onRee
           </div>
           {columnas && (
             <>
-              <span className="max-lg:hidden text-sm text-muted-foreground truncate">{ETIQUETA_ACCION[envio.accion] || 'Orden'}</span>
+              <span className="max-lg:hidden text-sm text-muted-foreground truncate">{etiquetaAccion(envio)}</span>
               <span className="max-lg:hidden text-sm font-bold text-foreground truncate">{legible(envio.tecnico || envio.tecnicoOrden || '') || '-'}</span>
               <span className="max-lg:hidden text-xs font-mono font-bold text-foreground break-all">{envio.serial || '-'}</span>
               <span className="max-lg:hidden text-sm text-muted-foreground tabular-nums">{fechaHora(envio.actualizadoEn)}</span>
@@ -396,18 +398,7 @@ export default function EnviosInventarioModal({ envios, pendientes = [], recient
             </div>
 
             <div className="flex gap-2">
-              <label className="relative block flex-1 min-w-0">
-                <span className="sr-only">Buscar por código, cliente, serial o técnico</span>
-                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-                <input
-                  type="search"
-                  value={texto}
-                  onChange={(e) => setTexto(e.target.value)}
-                  placeholder="Código, cliente, serial o técnico"
-                  className={BUSCADOR}
-                />
-                <BotonLimpiarBusqueda valor={texto} onLimpiar={() => setTexto('')} />
-              </label>
+              <Buscador valor={texto} onCambiar={setTexto} etiqueta="Buscar por código, cliente, serial o técnico" placeholder="Código, cliente, serial o técnico" className="flex-1 min-w-0" />
               <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={(filtro !== 'TODOS' ? 1 : 0)} />
             </div>
             <Colapsable>{filtersOpen && (

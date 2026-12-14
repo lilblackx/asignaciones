@@ -1,9 +1,8 @@
 import { useSoloLectura } from '../utils/contextoSoloLectura';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileText, Network, RefreshCw, Search, SearchX } from 'lucide-react';
+import { FileText, Network, RefreshCw, SearchX } from 'lucide-react';
 import { etiquetaRol } from '../constants';
 import BotonExportar from './BotonExportar';
-import BotonLimpiarBusqueda from './BotonLimpiarBusqueda';
 import Colapsable from './Colapsable';
 import { useToast } from '../hooks/useToast';
 import { useTema } from '../hooks/useTema';
@@ -18,15 +17,20 @@ import PlantillaFinalModal from './modals/PlantillaFinalModal';
 import EncabezadoSimple from './EncabezadoSimple';
 import PieVersion from './PieVersion';
 import BotonFiltros from './BotonFiltros';
-import { BUSCADOR } from './estilos';
+import Casilla from './Casilla';
 import Chip from './Chip';
 import Boton from './Boton';
 import RangoFechas from './RangoFechas';
 import { FilaDeslizable } from './BarraFiltros';
 import HistorialInfra from './HistorialInfra';
+import PagoAdicionalInfra from './PagoAdicionalInfra';
+import AlmacenInfra from './AlmacenInfra';
+import Pestanas from './Pestanas';
+import { usePagoAdicionalInfra } from '../hooks/usePagoAdicionalInfra';
 import EstadoVacio from './EstadoVacio';
 import Cargando from './Cargando';
 import { legible } from '../utils/nombreTecnico';
+import Buscador from './Buscador';
 
 const fechaHora = (ms) => (ms ? new Date(ms).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' }) : '-');
 const dato = (valor) => valor || '-';
@@ -39,15 +43,30 @@ const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 // `onAbrirMenu`: cuando un administrador está aquí dentro del menú lateral, el botón ☰ que lo abre en el celular.
 export default function InfraestructuraApp({ auth, onAbrirMenu }) {
   const soloLectura = useSoloLectura();
-  const { firebaseUser, currentUserName, currentUser, role, handleLogout, puedeVerHistorial } = auth;
-  // Con el permiso de historial hay dos pestañas: Instalaciones y el historial de órdenes (que se lee la primera vez que se abre y queda montado).
+  const { firebaseUser, currentUserName, currentUser, role, handleLogout, puedeVerHistorial, puedeAgregarPagos } = auth;
+  // Con el permiso de historial hay dos pestañas: Instalaciones y el historial de órdenes (que se lee la primera vez que se abre y queda montado). Con el de pagos adicionales, una más: Pago adicional.
   const [pestana, setPestana] = useState('instalaciones');
   const [historialAbierto, setHistorialAbierto] = useState(false);
   const [ranuraHistorial, setRanuraHistorial] = useState(null);
+  // Con el permiso de historial también la pestaña Almacén (el módulo completo, como el rol ALMACEN); se lee la primera vez que se abre y queda montada.
+  const [almacenAbierto, setAlmacenAbierto] = useState(false);
   const verHistorial = puedeVerHistorial === true && pestana === 'historial';
-  const elegirPestana = (valor) => { setPestana(valor); if (valor === 'historial') setHistorialAbierto(true); };
+  const verAlmacen = puedeVerHistorial === true && pestana === 'almacen';
+  const verPagos = puedeAgregarPagos === true && pestana === 'pagos';
+  const hayPestanas = puedeVerHistorial === true || puedeAgregarPagos === true;
+  const opcionesPestanas = [
+    { id: 'instalaciones', etiqueta: 'Instalaciones' },
+    ...(puedeVerHistorial === true ? [{ id: 'historial', etiqueta: 'Historial' }, { id: 'almacen', etiqueta: 'Almacén' }] : []),
+    ...(puedeAgregarPagos === true ? [{ id: 'pagos', etiqueta: 'Pago adicional' }] : []),
+  ];
+  const elegirPestana = (valor) => {
+    setPestana(valor);
+    if (valor === 'historial') setHistorialAbierto(true);
+    if (valor === 'almacen') setAlmacenAbierto(true);
+  };
   const [isDarkMode, setIsDarkMode] = useTema(currentUser);
   const { toastMsg, setToastMsg } = useToast();
+  const pago = usePagoAdicionalInfra({ firebaseUser: puedeAgregarPagos === true ? firebaseUser : null, usuario: currentUser, activo: verPagos, setToastMsg });
   const ahora = useAhora();
   const { instalaciones, marcas, marcar, cargado, error, actualizadoEn, actualizando, actualizar } = useInstalacionesInfra(firebaseUser);
   const [periodo, setPeriodo] = useState('30');
@@ -117,10 +136,9 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
   const checkAnotada = (f, conTexto) => {
     const marca = marcas[f.id];
     return (
-      <label className={`inline-flex items-center gap-2.5 cursor-pointer ${conTexto ? 'min-h-[44px] w-full text-sm font-bold' : 'p-1 max-lg:p-2.5'}`}>
-        <input type="checkbox" disabled={soloLectura} checked={Boolean(marca)} onChange={(e) => alMarcar(f, e.target.checked)} aria-label={`Ya anoté la instalación ${f.codigo}`} className={`w-6 h-6 shrink-0 accent-red-600 cursor-pointer ${recien[f.id] ? 'animate-pulso-numero' : ''}`} />
-        {conTexto && <span>{marca ? <>Anotada{marca.por ? ` por ${marca.por}` : ''}<span className="block text-xs font-normal text-muted-foreground">{fechaHora(marca.en)}</span></> : 'Ya la anoté'}</span>}
-      </label>
+      <Casilla disabled={soloLectura} checked={Boolean(marca)} onChange={(v) => alMarcar(f, v)} aria-label={`Ya anoté la instalación ${f.codigo}`} inputClassName={recien[f.id] ? 'animate-pulso-numero' : ''} className={conTexto ? 'w-full' : ''}>
+        {conTexto ? (marca ? <>Anotada{marca.por ? ` por ${marca.por}` : ''}<span className="block text-xs font-normal text-muted-foreground">{fechaHora(marca.en)}</span></> : 'Ya la anoté') : null}
+      </Casilla>
     );
   };
 
@@ -143,19 +161,23 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
         <EncabezadoSimple onAbrirMenu={onAbrirMenu} titulo="Infraestructura" icono={Network} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
 
-        {puedeVerHistorial === true && (
-          <div className="px-4 sm:px-6 pt-3 pb-3 max-w-[1400px] mx-auto w-full flex items-center gap-2 shrink-0">
-            <div className="flex gap-2" role="group" aria-label="Sección">
-              <Chip activo={!verHistorial} onClick={() => elegirPestana('instalaciones')}>Instalaciones</Chip>
-              <Chip activo={verHistorial} onClick={() => elegirPestana('historial')}>Historial</Chip>
-            </div>
-            {/* Hueco a la derecha de las pestañas: el historial pinta aquí "Actualizado hace…" y su botón Actualizar. */}
-            <div ref={setRanuraHistorial} className="ml-auto min-w-0 flex items-center gap-3" />
+        {hayPestanas && (
+          <div className="px-4 sm:px-6 pt-2 max-w-[1400px] mx-auto w-full shrink-0">
+            {/* `derecha`: hueco a la derecha de las pestañas; el historial pinta aquí "Actualizado hace…" y su botón Actualizar. */}
+            <Pestanas ariaLabel="Sección" opciones={opcionesPestanas} valor={pestana} onCambiar={elegirPestana} derecha={puedeVerHistorial === true ? <div ref={setRanuraHistorial} className="min-w-0 flex items-center gap-3 pb-1.5" /> : null} />
           </div>
         )}
         {puedeVerHistorial === true && historialAbierto && <HistorialInfra auth={auth} visible={verHistorial} copiar={copiar} setToastMsg={setToastMsg} ranura={ranuraHistorial} />}
 
-        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial ? ' hidden' : ''}`}>
+        {puedeVerHistorial === true && almacenAbierto && <AlmacenInfra auth={auth} visible={verAlmacen} setToastMsg={setToastMsg} />}
+
+        {puedeAgregarPagos === true && (
+          <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1${verPagos ? '' : ' hidden'}`}>
+            {verPagos && <PagoAdicionalInfra pago={pago} />}
+          </main>
+        )}
+
+        <main className={`p-4 sm:p-6 max-w-[1400px] mx-auto w-full flex-1 space-y-3${verHistorial || verPagos || verAlmacen ? ' hidden' : ''}`}>
           {!cargado ? (
             <Cargando variante="lista" texto="Cargando instalaciones..." />
           ) : error && !actualizadoEn ? (
@@ -163,18 +185,7 @@ export default function InfraestructuraApp({ auth, onAbrirMenu }) {
           ) : (
             <>
               <div className="flex gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Buscar por cliente, código, técnico o NAP"
-                    placeholder="Cliente, código o NAP"
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                    className={BUSCADOR}
-                  />
-                  <BotonLimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
-                </div>
+                <Buscador valor={busqueda} onCambiar={setBusqueda} etiqueta="Buscar por cliente, código, técnico o NAP" placeholder="Cliente, código o NAP" className="flex-1 min-w-0" />
                 <BotonFiltros abierto={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)} cuenta={filtrosActivos} />
                 <BotonExportar
                   grande

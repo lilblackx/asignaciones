@@ -8,6 +8,9 @@ import { MAX_LARGO_MOTIVO, RESULTADO_CERRADA, RESULTADO_DEVUELTA, enInfraestruct
 import { claseArea } from '../estilos';
 import BotonCerrar from '../BotonCerrar';
 import { legible } from '../../utils/nombreTecnico';
+import Campo from '../Campo';
+import Insignia from '../Insignia';
+import Boton from '../Boton';
 
 const OPCIONES = [
   {
@@ -46,7 +49,7 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
         <div className="encabezado-d bg-black px-4 py-3.5 border-b-2 border-orange-500 flex justify-between items-center sticky top-0 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="bg-orange-500 text-black text-etiqueta font-black px-2 py-0.5 rounded">En infraestructura</span>
+              <Insignia tono="naranja" fuerte>En infraestructura</Insignia>
               <span className="text-xs font-bold text-orange-400">{ticket.codigo || 'S/C'}</span>
             </div>
             <h2 className="text-sm font-black text-white mt-0.5 truncate">{ticket.nombre}</h2>
@@ -78,8 +81,7 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
                 ))}
               </fieldset>
 
-              <div className="space-y-1">
-                <label htmlFor="nota-infraestructura" className="text-xs font-bold text-card-foreground ml-1">Nota para el técnico <span className="font-normal text-muted-foreground">(opcional)</span></label>
+              <Campo id="nota-infraestructura" etiqueta="Nota para el técnico" requisito="opcional">
                 <textarea
                   id="nota-infraestructura"
                   value={nota}
@@ -89,11 +91,11 @@ export default function ResolverInfraestructuraModal({ ticket, otrosRevisando = 
                   placeholder="Ej. Poste instalado, ya puedes tender el cable."
                   className={`${claseArea('normal')} resize-none`}
                 />
-              </div>
+              </Campo>
 
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={onClose} disabled={enviando} className="flex-1 py-3 text-xs font-bold text-card-foreground bg-card dark:bg-secondary border border-input hover:bg-secondary rounded-campo transition-colors disabled:opacity-50">Cancelar</button>
-                <button type="button" onClick={confirmar} disabled={enviando} className="flex-1 py-3 text-xs font-black text-black bg-orange-500 hover:bg-orange-400 rounded-campo transition-colors disabled:opacity-50">{enviando && <Spinner />}{enviando ? 'Guardando...' : resultado === RESULTADO_CERRADA ? 'Cerrar como TA' : 'Devolver al técnico'}</button>
+                <Boton variante="secundario" tamano="grande" onClick={onClose} disabled={enviando} className="flex-1">Cancelar</Boton>
+                <Boton variante="atencion" tamano="grande" onClick={confirmar} disabled={enviando} className="flex-1 font-black">{enviando && <Spinner />}{enviando ? 'Guardando...' : resultado === RESULTADO_CERRADA ? 'Cerrar como TA' : 'Devolver al técnico'}</Boton>
               </div>
             </>
           )}

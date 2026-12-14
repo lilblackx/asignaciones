@@ -12,10 +12,10 @@ export default function NapPuertoCampos({ nap, onNap, napError, puerto, onPuerto
   // (el puerto es una columna angosta) o aparezca un aviso de error en una sola de las dos.
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-x-2.5 gap-y-1 items-end">
-      <label htmlFor="pf-nap" className="col-start-1 row-start-1 block text-xs font-bold text-card-foreground ml-1">
+      <label htmlFor="pf-nap" className="col-start-1 row-start-1 block text-xs font-bold text-muted-foreground ml-1">
         Nomenclatura de la NAP {marca}
       </label>
-      <label htmlFor="pf-puerto" className="col-start-2 row-start-1 block text-xs font-bold text-card-foreground ml-1">
+      <label htmlFor="pf-puerto" className="col-start-2 row-start-1 block text-xs font-bold text-muted-foreground ml-1">
         Puerto {marca}
       </label>
       <input

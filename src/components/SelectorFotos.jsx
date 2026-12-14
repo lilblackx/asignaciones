@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Camera, ImageOff, ImagePlus, RefreshCw, X } from 'lucide-react';
 import Spinner from './Spinner';
 import { urlDeFoto } from '../lib/fotosOrden';
+import BotonIcono from './BotonIcono';
+import Boton from './Boton';
 
 // La cuadrícula de fotos con sus botones "Tomar foto" y "Galería" (ver hooks/useFotosElegidas, que guarda la lista). La cámara toma una por toque; la galería (u otra app) deja elegir varias.
 // Cada foto se puede quitar o cambiar por otra.
@@ -49,7 +51,6 @@ export default function SelectorFotos({ seleccion, textoCuenta, apremia = false,
   };
 
   const lleno = fotos.length >= maximo;
-  const BOTON_AGREGAR = `inline-flex items-center justify-center gap-2 h-12 rounded-campo border-2 border-dashed text-sm font-bold text-foreground hover:bg-secondary disabled:opacity-50 transition-colors ${apremia ? 'border-amber-500' : 'border-input'}`;
 
   return (
     <>
@@ -73,12 +74,8 @@ export default function SelectorFotos({ seleccion, textoCuenta, apremia = false,
               <span className="absolute left-1 bottom-1 text-etiqueta font-black text-white bg-black/70 rounded px-1.5 py-0.5">{i + 1}</span>
               {!bloqueado && (
                 <>
-                  <button type="button" onClick={() => quitar(i)} aria-label={`Quitar la foto ${i + 1}`} className="absolute right-1 top-1 inline-flex items-center justify-center w-8 h-8 rounded-full bg-black/70 text-white hover:bg-red-700 transition-colors">
-                    <X className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" onClick={() => elegir(i)} aria-label={`Cambiar la foto ${i + 1} por otra`} className="absolute right-1 bottom-1 inline-flex items-center justify-center w-8 h-8 rounded-full bg-black/70 text-white hover:bg-sky-700 transition-colors">
-                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                  <BotonIcono icono={X} etiqueta={`Quitar la foto ${i + 1}`} tono="sobreFoto" tamano="compacto" redondo className="absolute right-1 top-1" onClick={() => quitar(i)} />
+                  <BotonIcono icono={RefreshCw} etiqueta={`Cambiar la foto ${i + 1} por otra`} tono="sobreFoto" tamano="compacto" redondo className="absolute right-1 bottom-1" onClick={() => elegir(i)} />
                 </>
               )}
             </li>
@@ -94,12 +91,12 @@ export default function SelectorFotos({ seleccion, textoCuenta, apremia = false,
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" id={idTomar} onClick={tomar} disabled={bloqueado || lleno} className={BOTON_AGREGAR}>
+        <Boton variante="punteado" tamano="grande" className={`h-12 ${apremia ? '!border-amber-500' : ''}`} type="button" id={idTomar} onClick={tomar} disabled={bloqueado || lleno}>
           <Camera className="w-5 h-5 shrink-0" aria-hidden="true" /> Tomar foto
-        </button>
-        <button type="button" onClick={() => elegir()} disabled={bloqueado || lleno} className={BOTON_AGREGAR}>
+        </Boton>
+        <Boton variante="punteado" tamano="grande" className={`h-12 ${apremia ? '!border-amber-500' : ''}`} type="button" onClick={() => elegir()} disabled={bloqueado || lleno}>
           <ImagePlus className="w-5 h-5 shrink-0" aria-hidden="true" /> Galería
-        </button>
+        </Boton>
       </div>
 
       <p className={`text-xs font-bold text-center ${apremia ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`} aria-live="polite">{textoCuenta}</p>

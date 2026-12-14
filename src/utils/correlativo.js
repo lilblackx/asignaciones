@@ -51,9 +51,9 @@ export function generarCodigoBase(tipoTrabajo, fecha = new Date()) {
   return `${prefijo}${obtenerCodigoMes(fecha)}`;
 }
 
-// Instalación todavía sin número ("IS", "IMZ", etc.).
+// Orden todavía sin número: una instalación ("IS", "IMZ", etc.) o la reconexión que cargó una promotora ("AS", "AMZ": los contadores son de la oficina, que la numera al verla).
 export function esCodigoSinNumero(codigo) {
-  return /^I[A-Z]{1,2}$/.test(codigo || '');
+  return /^[IA][A-Z]{1,2}$/.test(codigo || '');
 }
 
 // Los códigos que tuvo una orden antes de que la oficina se lo cambiara a mano: salen del historial ("Cód: AO299 → IO100").
@@ -222,6 +222,13 @@ export async function guardarConNumeracion(db, appId, tickets, ticketId, codigoA
     }
     return ticket;
   }
+  return numerarYGuardar(db, appId, tickets, ticketId, tipoTrabajo, fecha, armarTicket, base);
+}
+
+// Le pone número a una orden que no lo tiene y la guarda, en una sola transacción (si otro ya la numeró, se reutiliza ese código: `yaNumerada`).
+// Sin mirar si tiene técnico: lo usa también la reconexión de una promotora, que se numera al verla la oficina.
+export async function numerarYGuardar(db, appId, tickets, ticketId, tipoTrabajo, fecha, armarTicket, base = null) {
+  const ticketRef = doc(db, 'artifacts', appId, 'public', 'data', 'tickets', ticketId.toString());
   let guardado;
   await generarCorrelativoConCatchUp(db, appId, tickets, tipoTrabajo, fecha, (transaction, codigo, yaNumerada) => {
     guardado = armarTicket(codigo, yaNumerada);

@@ -2,13 +2,14 @@ import { AlarmClock, CalendarClock, FileText } from 'lucide-react';
 import { promotoraDeOrden } from '../utils/whatsapp';
 import { ESTILO_ESTADO_PROMOTORA } from './estilosInstalacion';
 import { legible } from '../utils/nombreTecnico';
-import { atrasoOrden, esAveriaLos, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
+import { ETIQUETA_CATEGORIA, TIPO_DE_CATEGORIA, atrasoOrden, categoriaOrden, fechaCorta, fechaOrden, textoPlantillaFinal } from '../utils/estadoInstalacion';
 import { formatearCedula } from '../utils/cedula';
 import { motivoCancelacion } from '../utils/cancelacion';
 import { getTipoTrabajoEstilo } from '../utils/ticketDisplay';
 import { textoCostoDeOrden } from '../utils/planes';
 import BotonCopiar from './BotonCopiar';
 import { useCopiado } from '../hooks/useCopiado';
+import Boton from './Boton';
 
 // Una orden vista por ventas o por la promotora: quién es el cliente, dónde, y en qué va. Solo lectura. En las finalizadas,
 // "Ver plantilla" (`onVerPlantilla`) abre la plantilla final ya llena por el técnico; ahí mismo está el botón para copiarla.
@@ -18,14 +19,13 @@ import { useCopiado } from '../hooks/useCopiado';
 const fecha = (ms) => (ms ? new Date(ms).toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const ETIQUETA = 'text-etiqueta font-bold text-muted-foreground';
 const VALOR = 'text-sm text-foreground mt-0.5 break-words';
-const BOTON = 'inline-flex items-center justify-center gap-1 text-etiqueta font-bold rounded-boton border border-input px-2.5 py-1 text-foreground hover:bg-secondary transition-colors';
 
 // `onCopy(texto, mensaje)` (opcional) copia y avisa con el toast; con él, el nombre del cliente lleva su botón de copiar.
 export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, mostrarTipo = false, ahora, indice = 0 }) {
   const { copiado, copiar } = useCopiado(onCopy);
   const { vista } = orden;
-  const esLos = esAveriaLos(orden);
-  const tipo = getTipoTrabajoEstilo(esLos ? 'AVERÍA' : 'INSTALACIÓN');
+  const categoria = categoriaOrden(orden);
+  const tipo = getTipoTrabajoEstilo(TIPO_DE_CATEGORIA[categoria]);
   const atraso = atrasoOrden(orden, ahora);
   const cerrada = orden.origen === 'historial' || orden.estado === 'FINALIZADO' || orden.estado === 'CANCELADO';
   const cuando = fechaOrden(orden);
@@ -41,7 +41,7 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
       <div className="px-5 pt-5 pb-2 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="text-xl font-black text-foreground tabular-nums leading-none">{orden.codigo || 'S/C'}</span>
-          {mostrarTipo && <div className="mt-2"><span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${tipo.badge}`}>{esLos ? 'LOS' : 'INSTALACIÓN'}</span></div>}
+          {mostrarTipo && <div className="mt-2"><span className={`text-etiqueta font-black px-1.5 py-0.5 leading-none rounded-md ${tipo.badge}`}>{ETIQUETA_CATEGORIA[categoria]}</span></div>}
         </div>
         <span className={`shrink-0 text-etiqueta font-bold rounded-full px-3 py-1 leading-none ${ESTILO_ESTADO_PROMOTORA[vista.clave]}`}>{vista.etiqueta}</span>
       </div>
@@ -120,9 +120,9 @@ export default function TarjetaInstalacion({ orden, onVerPlantilla, onCopy, most
         <span className={`${ETIQUETA} tabular-nums`}>{cuando ? `${cerrada ? 'Cerrada' : 'Creada'} ${fecha(cuando)}` : ''}</span>
         {conPlantilla && (
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => onVerPlantilla(orden)} className={BOTON}>
+            <Boton variante="secundario" tamano="normal" type="button" onClick={() => onVerPlantilla(orden)}>
               <FileText className="w-3 h-3 shrink-0" aria-hidden="true" /><span>Ver plantilla</span>
-            </button>
+            </Boton>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import Modal from './Modal';
 import BotonCerrar from './BotonCerrar';
+import BotonIcono from './BotonIcono';
 
 // Visor de fotos para cualquier pantalla de la app: una ventana como las demás (encabezado negro con su línea roja) que muestra la foto grande encima de lo que se está viendo, sin salir de la app ni abrir otra pestaña (así no se
 // ofrece descargarla). Flechas, teclado (← →), deslizar con el dedo o tocar una miniatura de abajo para pasar de una a otra; la X, Escape o el atrás del celular la cierran.
@@ -27,7 +28,6 @@ export default function VisorFotos({ fotos, indice, onCambiar, onClose, titulo =
   }, [total]);
 
   if (!foto) return null;
-  const flecha = 'absolute top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-11 h-11 rounded-full bg-black/60 text-white hover:bg-black/80 backdrop-blur-sm shadow-card transition-colors';
   return (
     <Modal onClose={onClose} zIndexClass="z-[120]">
       <div
@@ -59,8 +59,8 @@ export default function VisorFotos({ fotos, indice, onCambiar, onClose, titulo =
           <img key={foto.url} src={foto.url} alt={`Foto ${indice + 1} del trabajo`} draggable={false} className="w-full h-full object-contain animate-fade-in select-none" />
           {total > 1 && (
             <>
-              <button type="button" onClick={() => ir(-1)} aria-label="Foto anterior" className={`${flecha} left-2`}><ChevronLeft className="w-5 h-5" aria-hidden="true" /></button>
-              <button type="button" onClick={() => ir(1)} aria-label="Foto siguiente" className={`${flecha} right-2`}><ChevronRight className="w-5 h-5" aria-hidden="true" /></button>
+              <BotonIcono icono={ChevronLeft} etiqueta="Foto anterior" tono="sobreFoto" tamano="grande" redondo className="absolute top-1/2 -translate-y-1/2 left-2 backdrop-blur-sm shadow-card" onClick={() => ir(-1)} />
+              <BotonIcono icono={ChevronRight} etiqueta="Foto siguiente" tono="sobreFoto" tamano="grande" redondo className="absolute top-1/2 -translate-y-1/2 right-2 backdrop-blur-sm shadow-card" onClick={() => ir(1)} />
             </>
           )}
         </div>

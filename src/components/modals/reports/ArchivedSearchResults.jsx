@@ -4,6 +4,7 @@ import AvisoCargarAnteriores from '../../AvisoCargarAnteriores';
 import EstadoVacio from '../../EstadoVacio';
 import { oracion } from '../../../utils/oracion';
 import { legible } from '../../../utils/nombreTecnico';
+import Insignia from '../../Insignia';
 
 export default function ArchivedSearchResults({ archivedSearchResults, hasMoreReports, isLoadingReports, onLoadMoreReports }) {
   return (
@@ -27,9 +28,9 @@ export default function ArchivedSearchResults({ archivedSearchResults, hasMoreRe
               <tr key={`${ticket.id}-${i}`} className="hover:bg-accent/50 transition-colors">
                 <td className="px-4 py-3 align-middle">
                   <div className="font-black text-foreground">{ticket._reportFecha}</div>
-                  <div className={`text-etiqueta font-bold mt-1 px-1.5 py-0.5 rounded w-max ${ticket._reportTipo === 'CANCELADOS' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'}`}>
+                  <Insignia como="div" tono={ticket._reportTipo === 'CANCELADOS' ? 'rojo' : 'azul'} className="mt-1 w-max">
                     {ticket._reportTipo === 'CANCELADOS' ? 'CANCELADO' : 'FINALIZADO'}
-                  </div>
+                  </Insignia>
                 </td>
                 <td className="px-4 py-3 font-black text-red-700 dark:text-red-400 align-middle">{ticket.codigo}</td>
                 <td className="px-4 py-3 align-middle">
@@ -60,9 +61,9 @@ export default function ArchivedSearchResults({ archivedSearchResults, hasMoreRe
           <div key={`${ticket.id}-${i}`} className="bg-card p-4 rounded-card border border-transparent shadow-sm flex flex-col gap-2 relative shadow-card">
             <div className="absolute top-4 right-4 text-right">
               <div className="text-etiqueta font-black text-muted-foreground">{ticket._reportFecha}</div>
-              <div className={`text-etiqueta font-bold mt-0.5 px-1 py-0.5 rounded w-max ml-auto ${ticket._reportTipo === 'CANCELADOS' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'}`}>
+              <Insignia como="div" tono={ticket._reportTipo === 'CANCELADOS' ? 'rojo' : 'azul'} className="mt-0.5 w-max ml-auto">
                 {ticket._reportTipo === 'CANCELADOS' ? 'CANCELADO' : 'FINALIZADO'}
-              </div>
+              </Insignia>
             </div>
             <div className="pr-20">
               <span className="font-black text-red-700 dark:text-red-400 text-sm block mb-1">{ticket.codigo}</span>

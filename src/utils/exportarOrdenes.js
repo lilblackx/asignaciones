@@ -1,5 +1,5 @@
 // Exportar a Excel (CSV) lo que ventas está viendo. Solo lo que ya muestra la pantalla: sin plantillas, cobros ni datos de contacto.
-import { atrasoOrden, esAveriaLos, fechaOrden } from './estadoInstalacion.js';
+import { atrasoOrden, esAveriaLos, esReconexionDeLista, fechaOrden } from './estadoInstalacion.js';
 import { promotoraDeOrden } from './whatsapp.js';
 import { formatearCedula } from './cedula.js';
 
@@ -24,7 +24,7 @@ function celda(valor) {
 export function filasExportacion(ordenes, ahora = Date.now()) {
   return ordenes.map((o) => [
     o.codigo || 'S/C',
-    esAveriaLos(o) ? 'LOS' : 'Instalación',
+    esAveriaLos(o) ? 'LOS' : esReconexionDeLista(o) ? 'Reconexión' : 'Instalación',
     o.nombre || '',
     formatearCedula(o.cedula, o.tipoDocumento),
     o.direccion || '',

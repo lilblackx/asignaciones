@@ -44,6 +44,8 @@ await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await usuario('gerardo-uid', 'TECNICO', 'gerardo', { tecnicoAsociado: 'GERARDO MOLERO' });
   for (const id of ['o1', 'o2', 'o3', 'o4']) await b.collection('pagosOrdenes').doc(id).set(pago(id));
   await b.collection('tickets').doc('o1').set({ codigo: 'O1', tecnico: 'GERARDO MOLERO', estado: 'FINALIZADO' });
+  await b.collection('tickets').doc('o2').set({ codigo: 'O2', tecnico: 'GERARDO MOLERO', estado: 'PENDIENTE' });
+  await b.collection('tickets').doc('o3').set({ codigo: 'O3', tecnico: 'GERARDO MOLERO', estado: 'CANCELADO' });
   await b.collection('cobrosClientes').doc('o1').set({ ticketId: 'o1', estado: 'PENDIENTE' });
 });
 
@@ -110,6 +112,33 @@ await check('el técnico, Usuario y Finanzas no la cambian, y Caja no escribe ot
   await assertFails(base(como('caja-uid')).collection('config').doc('funciones').set({ desde: 0, por: 'caja', en: AHORA }));
 });
 await check('Caja lee los pagos por la fecha de su último cambio', () => assertSucceeds(base(como('caja-uid')).collection('pagosOrdenes').where('actualizadoEn', '>=', 0).get()));
+
+// --- Las órdenes con efectivo que se cancelaron (cajaCanceladas): las anota la oficina y las lee Caja ---
+const cancelada = (uid, id) => base(como(uid)).collection('cajaCanceladas').doc(id);
+const marcaCancelada = (id, { por = 'usuario', extra = {} } = {}) => ({ ticketId: id, codigo: id.toUpperCase(), tecnico: 'GERARDO MOLERO', por, en: AHORA, ...extra });
+await check('Usuario y ADMIN anotan que una orden cancelada sale de Caja', async () => {
+  await assertSucceeds(cancelada('usuario-uid', 'o3').set(marcaCancelada('o3')));
+  await assertSucceeds(cancelada('admin-uid', 'o3').set(marcaCancelada('o3', { por: 'admin' })));
+});
+await check('no se anota una orden que no está cancelada, ni a nombre de otro, ni con otros campos', async () => {
+  await assertFails(cancelada('usuario-uid', 'o2').set(marcaCancelada('o2')));
+  await assertFails(cancelada('usuario-uid', 'o3').set(marcaCancelada('o3', { por: 'admin' })));
+  await assertFails(cancelada('usuario-uid', 'o3').set(marcaCancelada('o3', { extra: { recibidoUsd: 0 } })));
+  await assertFails(cancelada('usuario-uid', 'o3').set(marcaCancelada('o4')));
+});
+await check('Caja y ADMIN leen las marcas; Usuario, el técnico, Finanzas y Administración no', async () => {
+  await assertSucceeds(cancelada('caja-uid', 'o3').get());
+  await assertSucceeds(base(como('caja-uid')).collection('cajaCanceladas').where('en', '>=', 0).get());
+  await assertSucceeds(cancelada('admin-uid', 'o3').get());
+  for (const uid of ['usuario-uid', 'gerardo-uid', 'finanzas-uid', 'admon-uid']) await assertFails(cancelada(uid, 'o3').get());
+});
+await check('Caja, el técnico, Finanzas y Administración no anotan ni borran marcas', async () => {
+  for (const uid of ['caja-uid', 'gerardo-uid', 'finanzas-uid', 'admon-uid']) {
+    await assertFails(cancelada(uid, 'o3').set(marcaCancelada('o3', { por: 'caja' })));
+    await assertFails(cancelada(uid, 'o3').delete());
+  }
+});
+await check('si la orden se reabre, Usuario borra la marca', () => assertSucceeds(cancelada('usuario-uid', 'o3').delete()));
 
 await testEnv.cleanup();
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }

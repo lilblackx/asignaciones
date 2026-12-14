@@ -1,6 +1,6 @@
 // Prueba Caja (utils/caja): qué pagos pasan por ella, lo que se anota al recibir, cuándo deja de valer y cómo frena la aprobación en Revisión. No necesita el emulador.
 // Uso: `node scripts/test-caja.mjs`.
-import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, antiguedadDeCaja, desdeDelHistorial, historialDeCaja, tituloDelDia, seccionesDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
+import { armarRecibo, debeGuardarMarca, efectivoDe, estadoDeCaja, antiguedadDeCaja, desdeDelHistorial, historialDeCaja, tituloDelDia, seccionesDeCaja, filasDeCaja, marcaQueCorresponde, motivoSinCaja, pasaPorCaja, recepcionVigente, sinCanceladas, sumaEfectivo, textoEfectivo, ventanaDeCaja, MENSAJE_PENDIENTE_CAJA } from '../src/utils/caja.js';
 import { aprobarPendientes, armarRevision, motivoSinCaja as barrera } from '../src/utils/revisionPagos.js';
 import { CAJA_ACTIVA } from '../src/constants.js';
 
@@ -93,6 +93,14 @@ check('lo ya recibido no la retiene, y un pendiente reciente tampoco', marcaQueC
 check('sin nada pendiente, la ventana normal', marcaQueCorresponde([], { normal, inicio }), normal);
 check('se guarda la primera vez y siempre que retrocede', [debeGuardarMarca(0, normal), debeGuardarMarca(normal, dia('2026-03-10'))], [true, true]);
 check('para adelantarla espera a que sobren más de 7 días (no se relee todo cada día)', [debeGuardarMarca(normal, normal), debeGuardarMarca(normal, normal + 7 * 86400000), debeGuardarMarca(normal, normal + 8 * 86400000)], [false, false, true]);
+
+// --- Una orden con efectivo que se cancela sale de Caja ---
+const pagosCancel = [{ ...documento, ticketId: 'c1' }, { ...documento, ticketId: 'c2' }, { ...documento, ticketId: 'c3' }];
+check('cancelada sin recibir: sale de lo que Caja pide; con recepción ya hecha, se queda; sin marca, se queda', sinCanceladas(pagosCancel, { c1: { en: 1 }, c2: { en: 1 } }, { c2: completo }).map((p) => p.ticketId), ['c2', 'c3']);
+check('sin marcas ni recibos no se quita nada', sinCanceladas(pagosCancel, {}, {}).length, 3);
+check('sin datos no falla', [sinCanceladas(undefined, undefined, undefined), sinCanceladas(pagosCancel, undefined, undefined).length], [[], 3]);
+const filasSinCancel = filasDeCaja(sinCanceladas(pagosCancel, { c1: { en: 1 }, c3: { en: 1 } }, {}), {}, desde);
+check('lo cancelado no cuenta para las filas ni para el total por recibir', [filasSinCancel.map((f) => f.id), sumaEfectivo(filasSinCancel).USD], [['c2'], 10]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');
