@@ -158,10 +158,14 @@ async function resolveTokens(env, accessToken, target) {
   return destinosDeDocs(docs);
 }
 
-async function getUserDoc(env, accessToken, uid) {
+// Devuelve null si no hay documento. Con `estricto`, un fallo de lectura que no sea "no existe" se lanza: quien decide un bloqueo no puede confundirlo con un perfil sin marcas.
+async function getUserDoc(env, accessToken, uid, { estricto = false } = {}) {
   const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/artifacts/${env.APP_ID}/public/data/users/${encodeURIComponent(uid)}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    if (estricto && res.status !== 404) throw new Error(`No se pudo leer el perfil (${res.status}).`);
+    return null;
+  }
   return res.json();
 }
 
@@ -1019,8 +1023,12 @@ export default {
     }
 
     // Dos cierres de sesión salen del perfil: el que hace el administrador (`sesionCerradaEn`) y el plazo de 24 horas, que para un técnico es de 7 días.
-    let documento = null;
-    try { documento = await getUserDoc(env, await getGoogleAccessToken(env), payload.sub); } catch (err) { console.error(err); }
+    // Sin poder leerlo no se sabe si está cerrada: se rechaza la petición en vez de dejarla pasar.
+    let documento;
+    try { documento = await getUserDoc(env, await getGoogleAccessToken(env), payload.sub, { estricto: true }); } catch (err) {
+      console.error(err);
+      return new Response('No se pudo comprobar la sesión. Intenta de nuevo.', { status: 503, headers });
+    }
     if (cierreForzado(valorPlano(documento?.fields?.sesionCerradaEn), payload.auth_time * 1000)) return new Response('La sesión venció. Inicia sesión de nuevo.', { status: 401, headers });
     if (!inicioDeSesionVigente(payload.auth_time)) {
       const perfil = perfilDeRest(documento);

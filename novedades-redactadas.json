@@ -38,5 +38,7 @@
   "abdc2dc": { "modulo": "Órdenes", "titulo": "Asignar técnico desde la lista", "detalle": "En las órdenes sin técnico, el botón Asignar elige el técnico sin abrir Editar." },
   "721774c": { "modulo": "Órdenes", "titulo": "Sin técnico más discreto", "detalle": "La píldora va en gris, como la de los técnicos." },
   "8315581": { "modulo": "Estaciones", "titulo": "Estaciones para todos los administradores", "detalle": "Ahora todos los administradores pueden ver el módulo." },
-  "6d9fe36": { "modulo": "Órdenes", "titulo": "Aviso al técnico cuando revisan su orden", "detalle": "Cuando la oficina empieza a revisar una orden pre-finalizada, el técnico recibe un aviso en el teléfono." }
+  "6d9fe36": { "modulo": "Órdenes", "titulo": "Aviso al técnico cuando revisan su orden", "detalle": "Cuando la oficina empieza a revisar una orden pre-finalizada, el técnico recibe un aviso en el teléfono." },
+  "c35c712": [{ "modulo": "Estaciones", "titulo": "Cerrar la sesión de un usuario", "detalle": "El administrador puede cerrarla desde la tarjeta de su estación." }, { "modulo": "General", "titulo": "Más confirmaciones", "detalle": "Aprobar, volver a pendiente, eliminar un técnico y registrar adelantos o pagos adicionales ahora piden confirmar." }],
+  "c9bb302": []
 }

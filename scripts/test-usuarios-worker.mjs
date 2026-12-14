@@ -125,6 +125,7 @@ let perfiles; // uid -> campos planos del perfil
 let commits;
 let fallaCommit; // (escrituras) => texto de error, o null
 let cuentasCreadas;
+let fallaLectura; // Firestore no responde al leer un perfil
 let actualizaciones; // lo que se le pide a Auth (cambiar la clave, revocar sesiones)
 const respuesta = (cuerpo, status = 200) => new Response(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
 const aFirestore = (v) => (typeof v === 'boolean' ? { booleanValue: v } : v === null ? { nullValue: null } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(aFirestore) } } : { stringValue: String(v) });
@@ -138,6 +139,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.includes('identitytoolkit.googleapis.com') && u.endsWith('/accounts:update')) { actualizaciones.push(JSON.parse(init.body)); return respuesta({}); }
   if (u.includes('/users/')) {
     const uid = decodeURIComponent(u.split('/users/')[1]);
+    if (fallaLectura) return respuesta('caído', 500);
     return perfiles[uid] ? respuesta(documento(uid)) : respuesta('no existe', 404);
   }
   if (u.includes(':runQuery')) {
@@ -178,6 +180,7 @@ function reiniciar() {
   fallaCommit = null;
   cuentasCreadas = 0;
   actualizaciones = [];
+  fallaLectura = false;
 }
 const campo = (escritura, nombre) => escritura.update.fields[nombre];
 const auditoria = (escritura) => Object.fromEntries(Object.entries(escritura.update.fields).map(([k, v]) => [k, v.stringValue ?? v.integerValue ?? v.mapValue ?? v.booleanValue]));
@@ -313,6 +316,9 @@ check('con la sesión cerrada, el token que ya tenía no sirve en el Worker', [r
 reiniciar(); perfiles['admin-1'].sesionCerradaEn = Date.now() - 60_000;
 r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'X' });
 check('quien volvió a entrar después del cierre puede seguir', r.status, 200);
+reiniciar(); fallaLectura = true;
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'X' });
+check('si no se puede leer el perfil, el Worker rechaza con 503 y no escribe', [r.status, commits.length], [503, 0]);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');
