@@ -22,7 +22,8 @@ export const COLECCIONES = {
   cajaRecibos: { grupo: 'caja', nombre: 'recibo de Caja' },
   cajaCanceladas: { grupo: 'caja', nombre: 'cancelada en Caja' },
   recibosAlmacen: { grupo: 'caja', nombre: 'recibo de Almacén' },
-  users: { grupo: 'usuarios', nombre: 'usuario', ignorar: ['fcmTokens'] },
+  // autorCambio dice quién pidió el cambio (ver quien.js) y permisos se calcula del rol y las casillas, que ya salen: ninguno es un cambio por sí mismo.
+  users: { grupo: 'usuarios', nombre: 'usuario', ignorar: ['fcmTokens', 'autorCambio', 'permisos'] },
   technicians: { grupo: 'usuarios', nombre: 'técnico', ignorar: ['activoUpdatedAt', 'activoUpdatedBy', 'activoUpdatedByRole'] },
   config: {
     grupo: 'configuracion', nombre: 'configuración', automaticos: ['tasasDolar', 'caja'],

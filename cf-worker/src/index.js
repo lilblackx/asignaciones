@@ -308,6 +308,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
       disabled: { booleanValue: false },
       createdAt: { integerValue: String(Date.now()) },
       createdBy: { stringValue: String(createdBy || '') },
+      autorCambio: valorFirestore({ uid: callerUid, en: Date.now() }),
     };
     const nombreDoc = `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${rutaDatos(env)}/users/${uid}`;
     try {
@@ -396,6 +397,8 @@ async function handleUpdateUser(request, env, headers, callerUid) {
     if (error) return new Response(error, { status: 400, headers });
     // Los permisos del perfil se actualizan con el cambio; en el historial solo va lo que pidió el administrador.
     const camposConPermisos = conPermisos(perfil, campos);
+    // La Auditoría lee de aquí quién pidió el cambio: esta escritura va con la cuenta de servicio (ver functions/src/quien.js).
+    const escritos = { ...camposConPermisos, autorCambio: { uid: callerUid, en: Date.now() } };
 
     if (quitaUnAdministrador(perfil, campos)) {
       const administradores = await runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: 'ADMIN' });
@@ -407,8 +410,8 @@ async function handleUpdateUser(request, env, headers, callerUid) {
     try {
       await commitFirestore(env, accessToken, [
         {
-          update: { name: objetivo.name, fields: Object.fromEntries(Object.entries(camposConPermisos).map(([k, v]) => [k, valorFirestore(v)])) },
-          updateMask: { fieldPaths: Object.keys(camposConPermisos) },
+          update: { name: objetivo.name, fields: Object.fromEntries(Object.entries(escritos).map(([k, v]) => [k, valorFirestore(v)])) },
+          updateMask: { fieldPaths: Object.keys(escritos) },
           // Si otro administrador cambió esta cuenta mientras tanto, no se pisa su cambio.
           currentDocument: objetivo.updateTime ? { updateTime: objetivo.updateTime } : { exists: true },
         },

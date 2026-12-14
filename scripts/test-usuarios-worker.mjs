@@ -202,8 +202,9 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: '
 check('cambiar el rol responde 200 y hace un solo commit con el perfil y su anotación', [r.status, commits.length, commits[0]?.length], [200, 1, 2]);
 const [perfilEsc, notaEsc] = commits[0] || [];
 check('solo se escriben los campos del cambio, con la versión leída como condición', [perfilEsc?.updateMask.fieldPaths, perfilEsc?.currentDocument, perfilEsc?.update.name], [
-  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'permisos'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
+  ['role', 'tecnicoAsociado', 'promotoraNombres', 'promotoraClaves', 'puedeCerrar', 'verTodasInstalaciones', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'permisos', 'autorCambio'], { updateTime: 'T-usuario-1' }, USER_DOC('usuario-1'),
 ]);
+check('cada cambio anota en la cuenta quién lo pidió, para la Auditoría', [typeof perfilEsc?.update.fields.autorCambio.mapValue.fields.uid.stringValue, perfilEsc?.update.fields.autorCambio.mapValue.fields.uid.stringValue === notaEsc?.update.fields.por.stringValue], ['string', true]);
 check('los valores escritos son los del cambio', [campo(perfilEsc, 'role'), campo(perfilEsc, 'puedeCerrar'), campo(perfilEsc, 'tecnicoAsociado')], [{ stringValue: 'ALMACEN' }, { booleanValue: false }, { nullValue: null }]);
 const nota = notaEsc ? auditoria(notaEsc) : {};
 check('queda anotado quién, a quién, qué y cómo estaba', [nota.porUsuario, nota.usuario, nota.usuarioId, nota.accion, nota.por, notaEsc?.currentDocument, notaEsc?.update.name.includes('/auditoriaUsuarios/')], ['ana', 'carla', 'usuario-1', 'rol', 'admin-1', { exists: false }, true]);
@@ -219,10 +220,10 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'rol', role: '
 check('pasar a Ventas guarda nombres, claves y "ver todas"', [r.status, campo(commits[0][0], 'promotoraNombres').arrayValue.values.map((v) => v.stringValue), campo(commits[0][0], 'promotoraClaves').arrayValue.values.map((v) => v.stringValue), campo(commits[0][0], 'verTodasInstalaciones')], [200, ['Sariana', 'Alexis Añez'], ['sariana', 'alexis anez'], { booleanValue: true }]);
 reiniciar();
 r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'puedeCerrar', valor: false });
-check('quitar «Realizar cierres» escribe esa casilla y actualiza los permisos', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['puedeCerrar', 'permisos']]);
+check('quitar «Realizar cierres» escribe esa casilla y actualiza los permisos', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['puedeCerrar', 'permisos', 'autorCambio']]);
 reiniciar();
 r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'deshabilitar', disabled: true });
-check('deshabilitar a un técnico escribe "disabled" (y sus permisos, que aún no tenía guardados)', [r.status, commits[0]?.[0].updateMask.fieldPaths, campo(commits[0][0], 'disabled')], [200, ['disabled', 'permisos'], { booleanValue: true }]);
+check('deshabilitar a un técnico escribe "disabled" (y sus permisos, que aún no tenía guardados)', [r.status, commits[0]?.[0].updateMask.fieldPaths, campo(commits[0][0], 'disabled')], [200, ['disabled', 'permisos', 'autorCambio'], { booleanValue: true }]);
 
 // Los permisos del perfil se actualizan con cada cambio (campo `permisos`, calculado con el catálogo), sin tocar la anotación del cambio.
 const listaGuardada = (escritura) => escritura.update.fields.permisos?.arrayValue.values?.map((v) => v.stringValue) ?? [];
@@ -235,10 +236,10 @@ r = await cambiar('admin-1', { targetUserId: 'usuario-1', accion: 'puedeCerrar',
 check('dar «Realizar cierres» a un Usuario agrega los permisos de cierre', [r.status, ['cierres.ejecutar', 'cierres.ver'].every((p) => listaGuardada(commits[0][0]).includes(p))], [200, true]);
 reiniciar(); perfiles['tecnico-1'].permisos = [];
 r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'deshabilitar', disabled: true });
-check('si los permisos guardados ya son los correctos, no se vuelven a escribir', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['disabled']]);
+check('si los permisos guardados ya son los correctos, no se vuelven a escribir', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['disabled', 'autorCambio']]);
 reiniciar(); perfiles['tecnico-1'].permisos = ['cierres.ver'];
 r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'Daniel' });
-check('si los guardados están atrasados, se corrigen con cualquier cambio', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['nombre', 'permisos']]);
+check('si los guardados están atrasados, se corrigen con cualquier cambio', [r.status, commits[0]?.[0].updateMask.fieldPaths], [200, ['nombre', 'permisos', 'autorCambio']]);
 check('conPermisos devuelve los mismos campos si nada cambia y agrega la lista si falta o está atrasada', [
   conPermisos({ role: 'ALMACEN', permisos: [...PLANTILLAS.ALMACEN].sort() }, { nombre: 'x' }),
   Object.keys(conPermisos({ role: 'ALMACEN' }, { nombre: 'x' })), Object.keys(conPermisos({ role: 'ALMACEN', permisos: ['otro'] }, { nombre: 'x' })),

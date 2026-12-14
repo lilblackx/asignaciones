@@ -2,7 +2,7 @@
 // y qué cambios cuentan en cada colección. Es JavaScript puro: no necesita el emulador ni instalar las funciones.
 import { existsSync, readFileSync } from 'node:fs';
 import { cambiosDe, resumir } from '../functions/src/campos.js';
-import { quienFue } from '../functions/src/quien.js';
+import { quienFue, resolverAutor } from '../functions/src/quien.js';
 import { armarEntrada, idEntrada } from '../functions/src/entrada.js';
 import { COLECCIONES, describir } from '../functions/src/colecciones.js';
 import { crearBuscadorDeCierres, describirOrden, describirReporte, esBorradoDeCierre } from '../functions/src/ordenes.js';
@@ -27,6 +27,16 @@ check('un campo quitado se ve vacío', cambiosDe({ a: 'x' }, {}), [{ campo: 'a',
 
 // --- quién fue ---
 check('con perfil sale la persona', quienFue({ authId: 'u1', perfil: { username: 'ana', nombre: 'Ana', role: 'ADMIN' } }), { uid: 'u1', usuario: 'ana', nombre: 'Ana', rol: 'ADMIN' });
+const perfiles = { u1: { username: 'ana', role: 'ADMIN' }, u2: { username: 'luis', role: 'ADMIN' } };
+const autor = async (authId, antes, despues) => {
+  const r = await resolverAutor({ authId, antes, despues, perfilDe: async (id) => perfiles[id] ?? null });
+  return quienFue({ ...r, antes, despues }).usuario;
+};
+const pide = (uid, en) => ({ autorCambio: { uid, en } });
+check('lo que cambia el Worker sale a nombre de quien lo pidió, también la segunda vez seguida', [await autor('sa@x.com', {}, pide('u1', 1)), await autor('sa@x.com', pide('u1', 1), pide('u1', 2))], ['ana', 'ana']);
+check('el autor anotado en un cambio anterior no cuenta', await autor('sa@x.com', pide('u1', 1), { ...pide('u1', 1), n: 2 }), 'Sistema');
+check('desde la app manda la sesión aunque el documento diga otra cosa', await autor('u2', {}, pide('u1', 1)), 'luis');
+check('un autor anotado que no existe sigue siendo Sistema', await autor('sa@x.com', {}, pide('nadie', 1)), 'Sistema');
 check('sin perfil sale Sistema', quienFue({ authId: 'sa@x.iam.gserviceaccount.com', perfil: null }).usuario, 'Sistema');
 check('Sistema toma el nombre que traiga el documento', quienFue({ perfil: null, despues: { actualizadoPor: 'worker' } }).nombre, 'worker');
 check('en un borrado por Sistema no se culpa al creador', quienFue({ perfil: null, antes: { por: 'ana' }, despues: null }).nombre, 'Sistema');
@@ -48,6 +58,7 @@ check('anular un pago', d('pagosTecnicos', { tecnico: 'Ger' }, { tecnico: 'Ger',
 check('anular se marca como tal', d('pagosTecnicos', { tecnico: 'Ger' }, { tecnico: 'Ger', anulado: true }).accion, 'anular');
 check('borrar un recibo de Caja', d('cajaRecibos', { codigo: 'IN1' }, null).accion, 'borrar');
 check('solo cambió el token de avisos', d('users', { username: 'a', fcmTokens: [] }, { username: 'a', fcmTokens: ['t'] }), null);
+check('solo cambiaron quién lo pidió y la lista de permisos: no es un cambio', d('users', { username: 'a' }, { username: 'a', autorCambio: { uid: 'u1', en: 1 }, permisos: ['x'] }), null);
 check('permiso nuevo a un usuario', d('users', { username: 'a' }, { username: 'a', puedeCerrar: true }).objeto, 'a');
 check('el pago no repite cada revisión', d('revisionPagos', { pendientePago: true, pagoId: '' }, { pendientePago: false, pagoId: 'p' }), null);
 check('crear una VN no se registra', d('registroVnTa', null, { codigo: 'VN1' }), null);

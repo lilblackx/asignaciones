@@ -5,7 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { onDocumentWrittenWithAuthContext } from 'firebase-functions/v2/firestore';
 import { COLECCIONES, describir } from './src/colecciones.js';
 import { crearBuscadorDeCierres, describirOrden, describirReporte } from './src/ordenes.js';
-import { quienFue } from './src/quien.js';
+import { quienFue, resolverAutor } from './src/quien.js';
 import { armarEntrada, idEntrada } from './src/entrada.js';
 
 initializeApp();
@@ -39,7 +39,7 @@ const disparador = (coleccion, describirCambio) => onDocumentWrittenWithAuthCont
     if (!descripcion) return;
     if (coleccion === 'tickets' && descripcion.accion === 'borrar' && ['FINALIZADO', 'CANCELADO'].includes(antes.estado)
       && await vieneDeUnCierre(docId, enMs - MAX_EDAD_MS)) return;
-    const quien = quienFue({ authId: event.authId, perfil: await perfilDe(event.authId), antes, despues });
+    const quien = quienFue({ ...await resolverAutor({ authId: event.authId, antes, despues, perfilDe }), antes, despues });
     try {
       await coleccionDe('auditoria').doc(idEntrada(event.id)).create(armarEntrada({ descripcion, quien, coleccion, docId, enMs }));
     } catch (error) {
