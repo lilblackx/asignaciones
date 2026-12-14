@@ -4,6 +4,7 @@ import { useAuth } from './hooks/useAuth';
 import { useControlRemoto } from './hooks/useControlRemoto';
 import { useEstacion } from './hooks/useEstacion';
 import { useSaludo } from './hooks/useSaludo';
+import { useSombraPermisos } from './hooks/useSombraPermisos';
 import SaludoDeEntrada from './components/SaludoDeEntrada';
 import { useTema } from './hooks/useTema';
 import App from './App.jsx';
@@ -33,6 +34,7 @@ export default function Root() {
   // Aquí y no dentro de cada pantalla: así llega a todos los roles.
   useControlRemoto(auth.firebaseUser);
   useEstacion(auth);
+  useSombraPermisos(auth);
   // El saludo según la hora, una vez por entrada (ver hooks/useSaludo); también aquí para que llegue a todos los roles.
   const saludo = useSaludo(auth);
   const [oscuro] = useTema(auth.currentUser);

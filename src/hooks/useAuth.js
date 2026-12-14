@@ -158,6 +158,8 @@ export function useAuth() {
     currentUser: profile?.username || null,
     currentUserName: profile?.nombre || profile?.username || null,
     role: profile?.role || null,
+    // El documento de la cuenta tal cual, para el modo sombra de los permisos (ver hooks/useSombraPermisos).
+    perfil: profile || null,
     tecnicoAsociado: profile?.tecnicoAsociado || null,
     // PROMOTORA: con qué nombres aparece en las plantillas (claves normalizadas, ver utils/promotora).
     promotoraNombres: profile?.promotoraNombres || [],

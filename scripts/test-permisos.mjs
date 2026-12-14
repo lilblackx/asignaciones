@@ -6,6 +6,7 @@ import { CASILLAS, PERMISOS, PLANTILLAS, permisosDe, puede } from '../src/utils/
 import { ROLES } from '../src/constants.js';
 import { veEnviosInventario, vinculaTecnicosInventario } from '../src/utils/accesoInventario.js';
 import { veEstaciones } from '../src/utils/estaciones.js';
+import { diferenciasDeSombra } from '../src/utils/sombraPermisos.js';
 
 let failures = 0;
 function check(name, actual, esperado) {
@@ -57,7 +58,7 @@ check('"edita planes" de la app = planes.editar', difieren((p) => p.role === 'AD
 // Primero un inventario: cuántas líneas de cada archivo de src/ comparan un rol. Si alguien agrega, quita o mueve una comprobación, esta prueba falla hasta que se revise contra el catálogo y se
 // actualice la tabla (así no queda ninguna decisión de la app sin su permiso al migrar). Después, cada decisión de quien usa la app se compara con el catálogo para todos los perfiles.
 const PATRON_ROL = /ROLES\.[A-Z_]+|role (===|!==|==|!=) '|rol (===|!==) '|\.role\b|\brole\b *(===|!==)|\['ADMIN/;
-const SIN_INVENTARIO = ['utils/permisos.js', 'constants.js'];
+const SIN_INVENTARIO = ['utils/permisos.js', 'utils/sombraPermisos.js', 'hooks/useSombraPermisos.js', 'constants.js'];
 const EN_LA_APP = {
   'components/modals/UsersModal.jsx': 50, // el rol de la cuenta que se edita o se crea (qué casillas y datos pide), no una decisión de quien la usa
   'hooks/useTickets.js': 33, // ADMIN/USUARIO (oficina) frente a TECNICO (tipo de cuenta): avisos, qué campos se validan y de dónde viene la orden
@@ -108,6 +109,30 @@ check('auditoría, novedades y asignación automática siguen siendo solo del AD
   app.includes('habilitada: role === ROLES.ADMIN, activa: asignacionAutomatica.activa'),
 ], [true, true, true]);
 check('solo ADMIN = auditoria.ver, novedades.ver y ordenes.asignarAutomatico', ['auditoria.ver', 'novedades.ver', 'ordenes.asignarAutomatico'].map((id) => difieren((p) => p.role === 'ADMIN', id)), [[], [], []]);
+
+// --- Modo sombra: lo que la app anota si su decisión y el catálogo no coinciden ---
+const sesionDe = (p) => ({
+  verTodasInstalaciones: p.role === 'PROMOTORA' && p.verTodasInstalaciones === true,
+  puedeCrearVentas: p.role === 'PROMOTORA' && p.puedeCrearVentas === true,
+  puedeVerHistorial: p.role === 'INFRAESTRUCTURA' && p.puedeVerHistorial === true,
+  puedeAgregarPagos: p.role === 'INFRAESTRUCTURA' && p.puedeAgregarPagos === true,
+  canCerrar: p.role === 'ADMIN' || (p.role !== 'ADMIN_LECTURA' && p.puedeCerrar === true),
+});
+const conNombres = [...perfiles, ...perfiles.map((p) => ({ ...p, username: 'eurdaneta' }))];
+check('sombra: ningún perfil da diferencias', conNombres.filter((p) => diferenciasDeSombra(p, sesionDe(p)).length).map((p) => `${descripcion(p)}: ${diferenciasDeSombra(p, sesionDe(p)).join()}`).slice(0, 5), []);
+check('sombra: nota una decisión distinta, una lista guardada atrasada y no dice nada sin perfil', [
+  diferenciasDeSombra({ role: 'USUARIO', username: 'juan' }, { ...sesionDe({ role: 'USUARIO' }), canCerrar: true }),
+  diferenciasDeSombra({ role: 'USUARIO', username: 'juan', permisos: [] }, sesionDe({ role: 'USUARIO' })),
+  diferenciasDeSombra({ role: 'USUARIO', username: 'juan', permisos: permisosDe({ role: 'USUARIO', username: 'juan' }) }, sesionDe({ role: 'USUARIO' })),
+  diferenciasDeSombra(null, {}),
+], [['cierres.ejecutar'], ['permisos guardados atrasados'], [], []]);
+check('sombra: las comprobaciones que copia siguen escritas así en la app', [
+  app.includes('const canEditTickets = role === ROLES.ADMIN || role === ROLES.USUARIO;'),
+  leer('../src/components/CajaApp.jsx').includes('const esAdmin = role === ROLES.ADMIN;'),
+  leer('../src/components/AdministracionApp.jsx').includes('const puedeCorregirPago = role === ROLES.ADMIN || role === ROLES.ADMINISTRACION;'),
+  promotora.includes('const puedeEditarPlanes = role === ROLES.ADMIN || (role === ROLES.PROMOTORA && verTodasInstalaciones);'),
+  leer('../src/Root.jsx').includes('const ROLES_QUE_VEN_COMPROBANTES = [ROLES.ADMIN, ROLES.ADMIN_LECTURA, ROLES.ADMINISTRACION, ROLES.FINANZAS, ROLES.TECNICO];'),
+], [true, true, true, true, true]);
 
 // El administrador y el Admin solo lectura (App, HeaderMovil y Root): "ve la oficina como administrador" y "solo lectura".
 check('App, HeaderMovil y Root siguen decidiendo igual quién es administrador y quién solo lee', [
