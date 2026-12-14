@@ -15,7 +15,14 @@ service cloud.firestore {
       return request.auth != null && inicioDeSesionDentroDe(605400);
     }
 
-    // El plazo de su rol: 24 h para todos; hasta 7 días solo si el perfil es TECNICO (la lectura del perfil es la misma que ya hacen las reglas de rol).
+    // El ADMIN puede cerrarle la sesión a una cuenta (Estaciones): el Worker anota la hora en `sesionCerradaEn` de su perfil (milisegundos). Un inicio de sesión anterior cuenta como una
+    // sesión vencida; volver a entrar con la clave sirve. Se compara en segundos enteros, como cierreForzado (src/utils/sesion.js). Sin el campo no cambia nada.
+    // Se revisa donde el perfil ya está leído (sesionConPerfil, isActiveUser y users), sin más lecturas. La única excepción es leer el perfil propio: ahí la app se entera del cierre.
+    function sesionNoCerrada(perfil) {
+      return perfil.get('sesionCerradaEn', 0) / 1000 <= request.auth.token.auth_time;
+    }
+
+    // El plazo de su rol: 24 h para todos; hasta 7 días solo si el perfil es TECNICO (la lectura del perfil es la misma que ya hacen las reglas de rol). No mira el cierre del administrador.
     function sesionVigente(appId) {
       return isSignedIn()
         && (inicioDeSesionDentroDe(87000)
@@ -29,13 +36,17 @@ service cloud.firestore {
     function isActiveUser(appId) {
       return sesionVigente(appId)
         && exists(profilePath(appId))
-        && get(profilePath(appId)).data.disabled != true;
+        && perfilHabilitado(get(profilePath(appId)).data);
+    }
+    function perfilHabilitado(perfil) {
+      return perfil.disabled != true && sesionNoCerrada(perfil);
     }
 
     function sesionConPerfil(perfil) {
       return request.auth != null
         && request.auth.token.auth_time > request.time.toMillis() / 1000 - (perfil.role == 'TECNICO' ? 605400 : 87000)
-        && perfil.disabled != true;
+        && perfil.disabled != true
+        && sesionNoCerrada(perfil);
     }
 
     // El rol se compara ANTES de revisar la sesión: las reglas de lectura (órdenes, técnicos...) prueban un rol tras otro y Firestore corta cada petición
@@ -308,6 +319,8 @@ service cloud.firestore {
     }
 
     match /artifacts/{appId}/public/data/users/{userId} {
+      // El perfil propio se sigue leyendo (get y en vivo) aunque le hayan cerrado la sesión: la app sale con su aviso al ver `sesionCerradaEn`; negarlo le daría solo un permission-denied.
+      // `sesionCerradaEn` no lo cambia ni lo quita la propia cuenta: fuera del ADMIN (y del Worker, que no pasa por las reglas), solo puede escribir su `fcmTokens`.
       allow get: if (request.auth != null && request.auth.uid == userId && sesionVigente(appId)) || isAdminUser(appId);
       allow list: if isAdminUser(appId);
       allow create, delete: if isAdminUser(appId);
@@ -316,7 +329,7 @@ service cloud.firestore {
       // Una lista que ya pasaba el tope siempre se puede achicar (cerrar sesión quita el token; ver utils/tokensPush).
       allow update: if isAdminUser(appId)
         || (
-          request.auth != null && request.auth.uid == userId && sesionVigente(appId)
+          request.auth != null && request.auth.uid == userId && sesionVigente(appId) && sesionNoCerrada(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmTokens'])
           && request.resource.data.fcmTokens is list
           && (request.resource.data.fcmTokens.size() <= 10

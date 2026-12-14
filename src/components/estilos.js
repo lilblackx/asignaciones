@@ -129,7 +129,7 @@ const TAMANOS_BOTON = {
   pastilla: 'gap-1 px-2.5 py-1 rounded-boton text-xs',
 };
 // Dos variantes traen su propia medida y no usan `tamano`: 'encabezado' (la cápsula de los encabezados de módulo) y 'enlace' (texto rojo subrayado al pasar, dentro de una frase).
-const ENLACE = 'inline-flex items-center gap-1 font-bold text-red-700 dark:text-red-400 hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed';
+const ENLACE = 'inline-flex items-center gap-1 font-bold text-red-700 dark:text-red-400 hover:underline disabled:text-muted-foreground dark:disabled:text-muted-foreground disabled:no-underline disabled:cursor-not-allowed';
 export const claseBoton = (variante = 'secundario', tamano = 'normal') => {
   if (variante === 'encabezado') return BOTON_ENCABEZADO;
   if (variante === 'enlace') return ENLACE;

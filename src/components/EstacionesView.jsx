@@ -273,7 +273,7 @@ export default function EstacionesView({ enPagina = false, onClose, onCerrarSesi
           confirmLabel="Cerrar sesión" procesando={cerrando} onCancel={() => setPorCerrar(null)} onConfirm={confirmarCierre}>
           <p>Se cierra en <strong>todos sus equipos</strong> y verá “Tu sesión venció”. Puede volver a entrar con su clave.</p>
           {porCerrar.rol === 'TECNICO' && <p><strong>Es un técnico:</strong> si tiene cambios sin enviar por falta de señal, se pueden perder.</p>}
-          {porCerrar.build && porCerrar.build !== __APP_BUILD__ && <p>Usa una versión anterior de la app: se cerrará cuando recargue.</p>}
+          {porCerrar.build && porCerrar.build !== __APP_BUILD__ && <p>Usa una versión anterior de la app: deja de leer y guardar ya, y se cierra cuando recargue.</p>}
         </DialogoConfirmacion>
       )}
     </Modal>

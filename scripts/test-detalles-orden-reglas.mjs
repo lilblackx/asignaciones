@@ -188,6 +188,39 @@ await check('Storage: nadie lo cambia ni lo borra', async () => {
   for (const uid of ['gerardo-uid', 'admin-uid']) await assertFails(archivo(uid, `comprobantes/g1/p1-${CORRIDA}.jpg`).delete());
 });
 
+// --- Sesión cerrada por el administrador (`sesionCerradaEn`): Storage rechaza lo que venga de un inicio de sesión anterior al cierre, como firestore.rules ---
+const CIERRE_S = Math.floor(Date.now() / 1000) - 3600;
+const CIERRE_MS = CIERRE_S * 1000 + 999;
+const cerrada = { claims: { auth_time: CIERRE_S - 1 } };
+const nueva = { claims: { auth_time: CIERRE_S } };
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const b = base(ctx);
+  await b.collection('users').doc('gerardo-cerrado-uid').set({ role: 'TECNICO', tecnicoAsociado: 'GERARDO MOLERO', disabled: false, username: 'gerardo-cerrado', sesionCerradaEn: CIERRE_MS });
+  await b.collection('users').doc('admin-cerrado-uid').set({ role: 'ADMIN', disabled: false, username: 'admin-cerrado', sesionCerradaEn: CIERRE_MS });
+  await b.collection('users').doc('infra-cerrado-uid').set({ role: 'INFRAESTRUCTURA', disabled: false, username: 'infra-cerrado', puedeVerHistorial: true, sesionCerradaEn: CIERRE_MS });
+});
+const verFoto = (uid, ruta, sesion) => archivo(uid, ruta, sesion).getDownloadURL();
+
+await check('Storage: con la sesión cerrada no sube fotos ni comprobantes (técnico y oficina)', async () => {
+  await assertFails(subir('gerardo-cerrado-uid', `ordenes/g1/09-${CORRIDA}.jpg`, cerrada));
+  await assertFails(subir('gerardo-cerrado-uid', `comprobantes/g1/c9-${CORRIDA}.jpg`, cerrada));
+  await assertFails(subir('admin-cerrado-uid', `comprobantes/g1/c10-${CORRIDA}.jpg`, cerrada));
+});
+await check('Storage: al volver a entrar sí sube (también en el mismo segundo del cierre)', async () => {
+  await assertSucceeds(subir('gerardo-cerrado-uid', `ordenes/g1/09-${CORRIDA}.jpg`, nueva));
+  await assertSucceeds(subir('gerardo-cerrado-uid', `comprobantes/g1/c9-${CORRIDA}.jpg`, nueva));
+  await assertSucceeds(subir('admin-cerrado-uid', `comprobantes/g1/c10-${CORRIDA}.jpg`, nueva));
+});
+await check('Storage: con la sesión cerrada no ve ni borra; con una nueva sí', async () => {
+  for (const uid of ['gerardo-cerrado-uid', 'admin-cerrado-uid', 'infra-cerrado-uid']) {
+    await assertFails(verFoto(uid, `ordenes/g1/09-${CORRIDA}.jpg`, cerrada));
+    await assertSucceeds(verFoto(uid, `ordenes/g1/09-${CORRIDA}.jpg`, nueva));
+  }
+  await assertFails(verFoto('admin-cerrado-uid', `comprobantes/g1/c9-${CORRIDA}.jpg`, cerrada));
+  await assertFails(archivo('gerardo-cerrado-uid', `ordenes/g1/09-${CORRIDA}.jpg`, cerrada).delete());
+  await assertSucceeds(archivo('gerardo-cerrado-uid', `ordenes/g1/09-${CORRIDA}.jpg`, nueva).delete());
+});
+
 await testEnv.cleanup();
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

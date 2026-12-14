@@ -472,7 +472,7 @@ export default function UsersModal({ users, createUser, setUserDisabled, updateU
                     )}
                   </div>
                   <div className="min-w-0 md:col-start-3 md:row-start-1">
-                    <MenuPermisos ariaLabel={`Permisos de ${u.username}`} {...permisosDe(u)} deshabilitado={soloLectura || (permisosDe(u).opciones.length === 0 && permisosDe(u).acciones.length === 0)} />
+                    {(permisosDe(u).opciones.length > 0 || permisosDe(u).acciones.length > 0) && <MenuPermisos ariaLabel={`Permisos de ${u.username}`} {...permisosDe(u)} deshabilitado={soloLectura} />}
                   </div>
                   </div>
 

@@ -144,8 +144,10 @@ export default function TicketsMobileList({
               )}
             </div>
           </div>
-          <div className="px-5 pb-4 pt-2 flex-1 flex flex-col gap-3">
-            <div>
+          <div className={`px-5 flex-1 flex flex-col ${isTecnico ? 'pb-4 pt-2 gap-3' : 'pb-3 pt-1 gap-2'}`}>
+            {/* La oficina llama y escribe desde dos círculos junto al nombre (44 px), sin fila propia: la tarjeta queda más baja. El técnico conserva los botones grandes. */}
+            <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-lg font-black text-foreground leading-tight min-w-0 break-words">{ticket.nombre}</h3>
                 {(canEditTickets || soloLectura) && onVerDetalle && <BotonVerDetalle ticket={ticket} onClick={onVerDetalle} />}
@@ -166,6 +168,10 @@ export default function TicketsMobileList({
                 ) : formatCedula(ticket.cedula, ticket.tipoDocumento)}
               </p>
             </div>
+            {!isTecnico && hayTelefono && ['llamar', 'chat'].map((tipo) => (
+              <TelefonoAccion key={tipo} telefono={ticket.telefono} tipo={tipo} nombre={ticket.nombre} className="shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-boton transition-colors [&>span]:sr-only" />
+            ))}
+            </div>
             <div className="flex items-center gap-2 text-sm">
               <MapPin className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
               <span className="min-w-0 flex-1 text-card-foreground leading-snug">{ticket.direccion}</span>
@@ -180,7 +186,7 @@ export default function TicketsMobileList({
                 )
               )}
             </div>
-            {(hayTelefono || enlaceUbicacion || enlaceNap) && (
+            {((isTecnico && hayTelefono) || enlaceUbicacion || enlaceNap) && (
               // Una sola fila (los que existan se reparten el ancho); texto corto y
               // aria-label completo para no gastar dos filas de alto por tarjeta.
               <div className="flex gap-2">
@@ -194,8 +200,8 @@ export default function TicketsMobileList({
                     <Network className="w-4 h-4 shrink-0" aria-hidden="true" /> <span className="truncate">NAP</span>
                   </a>
                 )}
-                <TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
-                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
+                {isTecnico && <><TelefonoAccion telefono={ticket.telefono} tipo="llamar" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" />
+                <TelefonoAccion telefono={ticket.telefono} tipo="chat" nombre={ticket.nombre} className="flex-1 min-w-0 flex items-center justify-center gap-1 min-h-11 py-2.5 rounded-boton text-xs font-bold transition-colors" /></>}
               </div>
             )}
             {/* El tipo de trabajo y la falla van en la cabecera de la tarjeta. */}
@@ -218,7 +224,7 @@ export default function TicketsMobileList({
           {/* El técnico solo ve sus propias órdenes: repetir su nombre (y el creador,
               que no le sirve) en cada tarjeta solo gasta alto de pantalla. */}
           {!isTecnico && (
-            <div className="p-3 border-t border-border flex justify-between items-center text-xs">
+            <div className="px-5 py-2 border-t border-border flex justify-between items-center text-xs">
               <div className="flex flex-col items-start gap-1">
                 {ticket.tecnico
                   ? <NombreTecnico nombre={ticket.tecnico} getTecnicoColor={getTecnicoColor} className="text-sm" />
@@ -276,7 +282,7 @@ export default function TicketsMobileList({
                 */}
               </div>
             ) : (
-              <div className="flex gap-2 px-5 py-4 border-t border-border">
+              <div className="flex gap-2 px-5 py-3 border-t border-border">
                 {canEditTickets ? (
                   <>
                     {/* Una acción principal (la que sigue en la orden), una secundaria y el menú con el resto: la tarjeta pasa de cuatro botones iguales a una jerarquía clara. */}

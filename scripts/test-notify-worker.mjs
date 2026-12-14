@@ -143,7 +143,7 @@ check('un solo envío a FCM', enviosFcm.length, 1);
   check('sesión técnico: pasados 7 días responde 401', [tecnico8.status, tecnico8.texto.includes('sesión venció')], [401, true]);
   const oficina3 = await llamar('admin-uid', dias(3));
   check('sesión: la oficina con 3 días responde 401 (los 7 días son solo del técnico)', oficina3.status, 401);
-  // Una sesión de más de 24 h consulta el rol una vez más; una de menos de 24 h no lo consulta de más.
+  // El perfil se lee para saber si le cerraron la sesión; pasar de 24 h no añade otra consulta para saber el rol.
   const consultasDeRol = [];
   const fetchAnterior = globalThis.fetch;
   globalThis.fetch = async (url, init) => { if (String(url).includes('/users/')) consultasDeRol.push(String(url)); return fetchAnterior(url, init); };
@@ -152,7 +152,7 @@ check('un solo envío a FCM', enviosFcm.length, 1);
   consultasDeRol.length = 0;
   await llamar('tecnico-uid', dias(3), alOficina);
   globalThis.fetch = fetchAnterior;
-  check('sesión: el Worker consulta una vez el rol de más solo cuando la sesión pasa de 24 h', consultasDeRol.length - consultasConSesionReciente, 1);
+  check('sesión: pasar de 24 h no hace consultar el perfil una vez más', consultasDeRol.length - consultasConSesionReciente, 0);
   ({ busquedas, roles, conPermisoVentas, tokensDelTecnico, comportamientoFcm, enviosFcm, commits } = guardado);
 }
 

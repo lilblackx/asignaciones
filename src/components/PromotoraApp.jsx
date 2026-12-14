@@ -230,26 +230,25 @@ export default function PromotoraApp({ auth, onAbrirMenu }) {
 
           {conSelector && (
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
-            <div role="group" aria-label="Qué órdenes ver" className="flex gap-1 p-1 rounded-campo bg-muted overflow-x-auto [scrollbar-width:none] md:max-w-xl lg:w-[36rem] lg:shrink-0">
-              {[
+            <Segmentado
+              llena
+              ajustar
+              tactil
+              ariaLabel="Qué órdenes ver"
+              className="md:max-w-xl lg:w-[36rem] lg:shrink-0"
+              valor={vista}
+              onCambiar={(clave) => { setCategoria(clave); setFiltro('TODAS'); }}
+              opciones={[
                 ['TODO', 'Todo', 'Todo', 'Todo', todas.length],
                 ['INSTALACION', 'Instalaciones', 'Instal.', 'Inst.', cuantasPorCategoria.INSTALACION || 0],
                 ['RECONEXION', 'Reconexiones', 'Reconex.', 'Rec.', cuantasPorCategoria.RECONEXION || 0],
                 ...(verTodasInstalaciones ? [['LOS', 'LOS', 'LOS', 'LOS', cuantasPorCategoria.LOS || 0]] : []),
-              ].map(([clave, texto, corto, minimo, n]) => (
-                <button
-                  key={clave}
-                  type="button"
-                  aria-pressed={vista === clave}
-                  aria-label={`${texto} (${n})`}
-                  onClick={() => { setCategoria(clave); setFiltro('TODAS'); }}
-                  className={`flex-1 min-w-fit whitespace-nowrap px-1.5 sm:px-2 py-2 rounded-campo text-xs sm:text-sm font-bold transition-colors ${vista === clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-                >
-                  <span className="min-[360px]:hidden">{minimo}</span><span className="hidden min-[360px]:inline sm:hidden">{corto}</span><span className="hidden sm:inline">{texto}</span>
-                  <Contador n={n} tono={vista === clave ? 'bg-accent' : 'bg-muted'} />
-                </button>
-              ))}
-            </div>
+              ].map(([clave, texto, corto, minimo, n]) => ({
+                id: clave,
+                ariaLabel: `${texto} (${n})`,
+                etiqueta: <><span className="min-[360px]:hidden">{minimo}</span><span className="hidden min-[360px]:inline sm:hidden">{corto}</span><span className="hidden sm:inline">{texto}</span><Contador n={n} tono={vista === clave ? 'bg-accent' : 'bg-muted'} /></>,
+              }))}
+            />
 
           {verTodasInstalaciones && (
             <div role="group" aria-label="Ver solo finalizadas o canceladas" className="flex flex-wrap gap-2">

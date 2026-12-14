@@ -18,11 +18,18 @@ service firebase.storage {
       return request.auth.token.auth_time > request.time.toMillis() / 1000 - segundos;
     }
 
+    // Cuenta habilitada y sesión vigente, con el perfil ya leído: dentro del plazo de su rol y, si el ADMIN le cerró la sesión (`sesionCerradaEn`, en milisegundos),
+    // iniciada después del cierre (en segundos enteros, como firestore.rules y src/utils/sesion.js).
+    function perfilVigente(perfil) {
+      return perfil.get('disabled', false) != true
+        && perfil.get('sesionCerradaEn', 0) / 1000 <= request.auth.token.auth_time
+        && (sesionDentroDe(87000) || (perfil.role == 'TECNICO' && sesionDentroDe(605400)));
+    }
+
     function perfilActivo() {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/artifacts/default-app-id/public/data/users/$(request.auth.uid))
-        && perfilDe(request.auth.uid).get('disabled', false) != true
-        && (sesionDentroDe(87000) || (perfilDe(request.auth.uid).role == 'TECNICO' && sesionDentroDe(605400)));
+        && perfilVigente(perfilDe(request.auth.uid));
     }
 
     function ordenDe(ticketId) {

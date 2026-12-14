@@ -15,7 +15,7 @@ export default function SaludoDeEntrada({ saludo, oscuro }) {
 
   return (
     <div className={oscuro ? 'dark' : ''}>
-      <div role="status" aria-live="polite" className={`fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[110] flex justify-center px-4 pointer-events-none ${saliendo ? 'animate-fade-out-up' : 'animate-fade-in-down'}`}>
+      <div role="status" aria-live="polite" className={`fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.75rem)] lg:top-[max(0.75rem,env(safe-area-inset-top))] z-[110] flex justify-center px-4 pointer-events-none ${saliendo ? 'animate-fade-out-up' : 'animate-fade-in-down'}`}>
         <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card/90 backdrop-blur-sm px-3.5 py-1.5 text-sm font-semibold text-muted-foreground shadow-sm">
           <Icono className={`w-4 h-4 shrink-0 ${tono}`} aria-hidden="true" />
           <span className="truncate">{ultimo.text}</span>

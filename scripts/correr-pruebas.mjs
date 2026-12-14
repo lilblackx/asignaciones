@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 // La ruta tal como está en el disco: en Windows, correr desde "c:\" en minúscula cargaba React dos veces y fallaban las pruebas que dibujan componentes.
 const carpeta = realpathSync.native(dirname(fileURLToPath(import.meta.url)));
 const HOST_EMULADOR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-const LIMITE_MS = 5 * 60 * 1000;
+const LIMITE_MS = 8 * 60 * 1000;
 const PROYECTO = 'seguimientons-f2026';
 
 const args = process.argv.slice(2);

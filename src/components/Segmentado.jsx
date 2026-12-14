@@ -3,11 +3,12 @@
 export default function Segmentado({ opciones, valor, onCambiar, ariaLabel, compacto = false, llena = false, ajustar = false, grande = false, tactil = false, deshabilitado = false, className = '' }) {
   return (
     <div role="group" aria-label={ariaLabel} className={`${llena ? 'flex w-full' : 'inline-flex max-w-full overflow-x-auto'} ${ajustar ? 'max-sm:flex max-sm:w-full' : ''} rounded-boton bg-black/[0.06] dark:bg-white/10 p-1 gap-1 ${className}`}>
-      {opciones.map(({ id, etiqueta, icono: Icono, deshabilitado: sinUso = false }) => (
+      {opciones.map(({ id, etiqueta, icono: Icono, deshabilitado: sinUso = false, ariaLabel: nombre }) => (
         <button
           key={id}
           type="button"
           aria-pressed={valor === id}
+          aria-label={nombre}
           disabled={deshabilitado || sinUso}
           onClick={() => onCambiar(id)}
           className={`min-w-0 ${llena ? 'flex-1' : 'shrink-0'} ${compacto ? 'h-8 px-3 text-xs' : grande ? 'h-11 min-w-11 px-4 text-sm' : 'h-9 px-4 text-sm'} ${tactil ? 'max-lg:h-11 max-lg:min-w-11' : ''} ${ajustar ? 'max-sm:flex-auto max-sm:px-1.5' : ''} ${Icono ? 'inline-flex items-center justify-center gap-1.5' : ''} rounded-boton font-bold whitespace-nowrap transition-colors disabled:opacity-60 ${valor === id ? 'bg-card text-foreground shadow-card' : 'text-muted-foreground hover:text-foreground'}`}

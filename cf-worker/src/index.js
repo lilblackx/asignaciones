@@ -5,7 +5,7 @@ import { liberarEquipoInventario, listarTecnicosInventario, manejarInventario, r
 import { USUARIOS_INVENTARIO } from '../../src/utils/accesoInventario.js';
 import { perfilDeRest } from '../../src/utils/perfilRest.js';
 import { puedeNotificar } from './permisoAvisos.js';
-import { inicioDeSesionVigente } from '../../src/utils/sesion.js';
+import { cierreForzado, inicioDeSesionVigente } from '../../src/utils/sesion.js';
 import { ACCIONES_USUARIO, cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../../src/utils/cambiosUsuario.js';
 import { permisosDe, puedeActivo, quienesTienen } from '../../src/utils/permisos.js';
 import { entraEnCierre } from '../../src/utils/resumenCierre.js';
@@ -188,6 +188,16 @@ async function adminResetPassword(env, accessToken, targetUid, newPassword) {
     body: JSON.stringify({ localId: targetUid, password: newPassword, returnSecureToken: false }),
   });
   if (!res.ok) throw new Error(`No se pudo cambiar la clave: ${await res.text()}`);
+}
+
+// Invalida los tokens de refresco emitidos antes del cierre: un equipo apagado o sin señal ya no puede renovar su sesión. Las reglas y este Worker rechazan además el token que todavía tenga.
+async function revocarSesiones(env, accessToken, uid, desdeMs) {
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ localId: uid, validSince: String(Math.floor(desdeMs / 1000)) }),
+  });
+  if (!res.ok) throw new Error(`No se pudieron revocar las sesiones: ${await res.text()}`);
 }
 
 async function handleResetPassword(request, env, headers, callerUid) {
@@ -438,6 +448,8 @@ async function handleUpdateUser(request, env, headers, callerUid) {
       }
       throw err;
     }
+    // La marca ya quedó guardada (y con ella el bloqueo): si la revocación falla, el cambio no se da por perdido.
+    if (accion === 'cerrarSesion') await revocarSesiones(env, accessToken, targetUserId, campos.sesionCerradaEn).catch((err) => console.error(err));
     return json({ ok: true }, 200, headers);
   } catch (err) {
     console.error(err);
@@ -1006,10 +1018,13 @@ export default {
       if (!success) return new Response('Demasiadas solicitudes. Espera un momento e intenta de nuevo.', { status: 429, headers: { ...headers, 'Retry-After': '30' } });
     }
 
-    // Con más de 24 horas desde el inicio de sesión solo vale la de un técnico (esa consulta del rol solo se hace en ese caso, no en cada llamada).
+    // Dos cierres de sesión salen del perfil: el que hace el administrador (`sesionCerradaEn`) y el plazo de 24 horas, que para un técnico es de 7 días.
+    let documento = null;
+    try { documento = await getUserDoc(env, await getGoogleAccessToken(env), payload.sub); } catch (err) { console.error(err); }
+    if (cierreForzado(valorPlano(documento?.fields?.sesionCerradaEn), payload.auth_time * 1000)) return new Response('La sesión venció. Inicia sesión de nuevo.', { status: 401, headers });
     if (!inicioDeSesionVigente(payload.auth_time)) {
-      let rol = null;
-      try { rol = (await perfilActivo(env, await getGoogleAccessToken(env), payload.sub))?.role || null; } catch (err) { console.error(err); }
+      const perfil = perfilDeRest(documento);
+      const rol = perfil && !perfil.disabled ? perfil.role : null;
       if (!inicioDeSesionVigente(payload.auth_time, rol)) return new Response('La sesión venció. Inicia sesión de nuevo.', { status: 401, headers });
     }
 

@@ -62,6 +62,20 @@ if (reglasAnteriores) {
   }
 }
 
+// La sesión cerrada por el administrador (`sesionCerradaEn`): por cada rol, con todas las casillas, el inicio de sesión fue hace una hora. Con el cierre posterior no pasa NINGUNA
+// operación (las de cada regla); con el cierre anterior, las mismas que dice el catálogo. Así una regla nueva que no revise el cierre sale aquí. Su propio perfil, que sí se lee, lo cubre test-rules.
+if (!reglasAnteriores) {
+  const todas = Object.fromEntries(NOMBRES_CASILLAS.map((c) => [c, true]));
+  for (const role of ROLES) {
+    for (const [cerrada, haceMs] of [[true, 60000], [false, 2 * 3600000]]) {
+      const uid = `s${perfiles.length}`;
+      horasDe.set(uid, 1);
+      // El ADMIN, como el usuario con permisos propios, para que también pasen las reglas que van por nombre de usuario.
+      perfiles.push({ uid, role, username: role === 'ADMIN' ? 'lfernandez' : uid, disabled: false, tecnicoAsociado: 'PROPIO', promotoraClaves: ['propia'], ...todas, sesionCerradaEn: Date.now() - haceMs, sesionCerrada: cerrada });
+    }
+  }
+}
+
 const base = (ctx) => ctx.firestore().collection('artifacts').doc(APP_ID).collection('public').doc('data');
 const AHORA = Date.now();
 const orden = (extra) => ({ codigo: 'X1', tecnico: 'NADIE', tipoTrabajo: 'MUDANZA', estado: 'PENDIENTE', historialEdiciones: [], ...extra });
@@ -196,7 +210,7 @@ for (const entorno of [testEnv, entornoAnterior].filter(Boolean)) {
   await entorno.clearFirestore();
   await sembrar(Object.keys(SEMILLA));
   await entorno.withSecurityRulesDisabled(async (ctx) => {
-    for (const { uid, sinPerfil, sinRol, ...datos } of perfiles) if (!sinPerfil) await base(ctx).collection('users').doc(uid).set(datos);
+    for (const { uid, sinPerfil, sinRol, sesionCerrada, ...datos } of perfiles) if (!sinPerfil) await base(ctx).collection('users').doc(uid).set(datos);
   });
 }
 
@@ -523,13 +537,13 @@ async function correr(entorno, p) {
   }
   return resultado;
 }
-const describir = (p) => `${p.sinPerfil ? 'sin perfil' : p.sinRol ? 'sin rol' : p.role}[${NOMBRES_CASILLAS.filter((c) => p[c]).join(',') || 'sin casillas'}]${p.username === 'lfernandez' ? ' lfernandez' : ''}${horasDe.has(p.uid) ? ` sesión ${horasDe.get(p.uid)} h${p.disabled === true ? ' deshabilitada' : p.disabled === undefined ? ' sin campo disabled' : ''}` : ''}`;
+const describir = (p) => `${p.sinPerfil ? 'sin perfil' : p.sinRol ? 'sin rol' : p.role}[${NOMBRES_CASILLAS.filter((c) => p[c]).join(',') || 'sin casillas'}]${p.username === 'lfernandez' ? ' lfernandez' : ''}${p.sesionCerrada === true ? ' sesión cerrada' : p.sesionCerrada === false ? ' volvió a entrar' : ''}${horasDe.has(p.uid) ? ` sesión ${horasDe.get(p.uid)} h${p.disabled === true ? ' deshabilitada' : p.disabled === undefined ? ' sin campo disabled' : ''}` : ''}`;
 for (const [n, p] of perfiles.entries()) {
   const antes = reglasAnteriores ? await correr(entornoAnterior, p) : null;
   const ahora = await correr(testEnv, p);
   for (const t of testigos) {
     const real = ahora.get(t);
-    const esperado = antes ? antes.get(t) : t.esperado(p);
+    const esperado = antes ? antes.get(t) : p.sesionCerrada ? false : t.esperado(p);
     comprobaciones += 1;
     if (real) permitidas.set(t, (permitidas.get(t) || 0) + 1);
     if (real === esperado) continue;

@@ -2065,6 +2065,131 @@ await check('sesión: al volver a iniciar sesión (hora nueva) vuelve a funciona
   await assertSucceeds(formasPagoPath(conInicioDeSesion('usuario-uid', horasAtras(0))).get());
 });
 
+// --- Sesión cerrada por el administrador (`sesionCerradaEn`, en milisegundos): las reglas rechazan lo que venga de un inicio de sesión anterior a esa hora ---
+// El cierre fue hace una hora, en el milisegundo 999 de su segundo: las horas se comparan en segundos enteros, como cierreForzado (utils/sesion).
+const CIERRE_S = horasAtras(1);
+const CIERRE_MS = CIERRE_S * 1000 + 999;
+const antesDelCierre = CIERRE_S - 1;
+const CUENTAS_CERRADAS = {
+  'cerrada-admin-uid': { role: 'ADMIN', disabled: false, username: 'lfernandez' },
+  'cerrada-usuario-uid': { role: 'USUARIO', disabled: false, username: 'cerrada-usuario', puedeCerrar: true },
+  'cerrada-tecnico-uid': { role: 'TECNICO', disabled: false, username: 'cerrada-tecnico', tecnicoAsociado: 'GERARDO MOLERO' },
+  'cerrada-lectura-uid': { role: 'ADMIN_LECTURA', disabled: false, username: 'cerrada-lectura' },
+};
+const sembrarCerradas = (extra = { sesionCerradaEn: CIERRE_MS }) => testEnv.withSecurityRulesDisabled(async (ctx) => {
+  for (const [uid, perfil] of Object.entries(CUENTAS_CERRADAS)) await perfilPropio(ctx.firestore(), uid).set({ ...perfil, ...extra });
+});
+const conLaSesion = (uid, authTime) => conInicioDeSesion(uid, authTime);
+const configPrueba = (db) => db.collection('artifacts').doc(APP_ID).collection('public').doc('data').collection('config').doc('prueba-cierre');
+await sembrarCerradas();
+
+await check('sesión cerrada: una sesión anterior al cierre no lee ni escribe nada (oficina, técnico y solo lectura)', async () => {
+  const admin = conLaSesion('cerrada-admin-uid', antesDelCierre);
+  await assertFails(ticketPath(admin, 'ticket-de-gerardo').get());
+  await assertFails(formasPagoPath(admin).get());
+  await assertFails(configPrueba(admin).set({ x: 1 }));
+  await assertFails(perfilPropio(admin, 'tecnico-uid').get());
+  await assertFails(perfilPropio(admin, 'tecnico-uid').update({ nombre: 'x' }));
+  const usuario = conLaSesion('cerrada-usuario-uid', antesDelCierre);
+  await assertFails(ticketPath(usuario, 'ticket-de-gerardo').get());
+  await assertFails(ticketPath(usuario, 'ticket-de-gerardo').update({ observacion: 'x' }));
+  await assertFails(formasPagoPath(usuario).get());
+  const tecnico = conLaSesion('cerrada-tecnico-uid', antesDelCierre);
+  await assertFails(ticketPath(tecnico, 'ticket-de-gerardo').get());
+  await assertFails(ticketPath(tecnico, 'ticket-de-gerardo').update({ observacionTecnico: 'x' }));
+  await assertFails(formasPagoPath(tecnico).get());
+  await assertFails(configPrueba(conLaSesion('cerrada-lectura-uid', antesDelCierre)).get());
+  await assertFails(ticketPath(conLaSesion('cerrada-lectura-uid', antesDelCierre), 'ticket-de-gerardo').get());
+});
+
+await check('sesión cerrada: un técnico con la sesión de 3 días (dentro de sus 7) tampoco entra si se la cerraron después', async () => {
+  const db = conLaSesion('cerrada-tecnico-uid', diasAtras(3));
+  await assertFails(formasPagoPath(db).get());
+  await assertFails(ticketPath(db, 'ticket-de-gerardo').get());
+});
+
+await check('sesión cerrada: sigue leyendo SU perfil (get), que es donde la app ve el cierre y sale con su aviso; no el de otro', async () => {
+  for (const uid of Object.keys(CUENTAS_CERRADAS)) {
+    const leido = await assertSucceeds(perfilPropio(conLaSesion(uid, antesDelCierre), uid).get());
+    if (leido.data().sesionCerradaEn !== CIERRE_MS) throw new Error(`${uid}: no llegó sesionCerradaEn`);
+  }
+  await assertFails(perfilPropio(conLaSesion('cerrada-tecnico-uid', antesDelCierre), 'tecnico-uid').get());
+  // Pero la sesión vencida sigue como antes: ni su perfil.
+  await assertFails(perfilPropio(conLaSesion('cerrada-usuario-uid', horasAtras(25)), 'cerrada-usuario-uid').get());
+});
+
+await check('sesión cerrada: la escucha en vivo de SU perfil recibe el cierre (no un permission-denied)', async () => {
+  await sembrarCerradas({});
+  for (const uid of Object.keys(CUENTAS_CERRADAS)) {
+    const db = conLaSesion(uid, antesDelCierre);
+    let dejar;
+    let espera;
+    const llegoElCierre = new Promise((resolve, reject) => {
+      espera = setTimeout(() => reject(new Error(`${uid}: la escucha no recibió el cierre`)), 10000);
+      let primera = true;
+      dejar = perfilPropio(db, uid).onSnapshot((snap) => {
+        if (primera) {
+          primera = false;
+          testEnv.withSecurityRulesDisabled(async (ctx) => perfilPropio(ctx.firestore(), uid).update({ sesionCerradaEn: CIERRE_MS })).catch(reject);
+          return;
+        }
+        if (snap.data()?.sesionCerradaEn === CIERRE_MS) resolve();
+      }, reject);
+    });
+    try { await llegoElCierre; } finally { clearTimeout(espera); dejar?.(); }
+  }
+});
+
+await check('sesión cerrada: al volver a entrar (también en el mismo segundo del cierre) todo funciona', async () => {
+  await sembrarCerradas();
+  for (const inicio of [CIERRE_S, CIERRE_S + 1, horasAtras(0)]) {
+    await assertSucceeds(ticketPath(conLaSesion('cerrada-admin-uid', inicio), 'ticket-de-gerardo').get());
+    await assertSucceeds(configPrueba(conLaSesion('cerrada-admin-uid', inicio)).set({ x: 1 }));
+    await assertSucceeds(formasPagoPath(conLaSesion('cerrada-usuario-uid', inicio)).get());
+    await assertSucceeds(ticketPath(conLaSesion('cerrada-tecnico-uid', inicio), 'ticket-de-gerardo').get());
+    await assertSucceeds(formasPagoPath(conLaSesion('cerrada-lectura-uid', inicio)).get());
+    await assertSucceeds(perfilPropio(conLaSesion('cerrada-tecnico-uid', inicio), 'cerrada-tecnico-uid').update({ fcmTokens: ['token-nuevo'] }));
+  }
+});
+
+await check('sesión cerrada: un perfil sin el campo (o con 0) sigue como antes con esa misma sesión', async () => {
+  for (const extra of [{}, { sesionCerradaEn: 0 }]) {
+    await sembrarCerradas(extra);
+    await assertSucceeds(ticketPath(conLaSesion('cerrada-admin-uid', antesDelCierre), 'ticket-de-gerardo').get());
+    await assertSucceeds(formasPagoPath(conLaSesion('cerrada-usuario-uid', antesDelCierre)).get());
+    await assertSucceeds(ticketPath(conLaSesion('cerrada-tecnico-uid', diasAtras(3)), 'ticket-de-gerardo').get());
+    await assertSucceeds(perfilPropio(conLaSesion('cerrada-tecnico-uid', antesDelCierre), 'cerrada-tecnico-uid').update({ fcmTokens: ['token'] }));
+  }
+});
+
+await check('sesión cerrada: la sesión cerrada no guarda su token de avisos', async () => {
+  await sembrarCerradas();
+  for (const uid of Object.keys(CUENTAS_CERRADAS)) {
+    // El ADMIN pasa por su regla de administrador, que también revisa el cierre.
+    await assertFails(perfilPropio(conLaSesion(uid, antesDelCierre), uid).update({ fcmTokens: ['token-de-otro'] }));
+  }
+});
+
+await check('sesión cerrada: nadie quita ni cambia su propio sesionCerradaEn (con la sesión cerrada o con una nueva); el ADMIN y el Worker sí', async () => {
+  await sembrarCerradas();
+  const borrarCampo = () => firebase.firestore.FieldValue.delete();
+  for (const uid of ['cerrada-usuario-uid', 'cerrada-tecnico-uid', 'cerrada-lectura-uid']) {
+    for (const inicio of [antesDelCierre, horasAtras(0)]) {
+      const perfil = perfilPropio(conLaSesion(uid, inicio), uid);
+      await assertFails(perfil.update({ sesionCerradaEn: borrarCampo() }));
+      await assertFails(perfil.update({ sesionCerradaEn: 0 }));
+      await assertFails(perfil.update({ sesionCerradaEn: borrarCampo(), fcmTokens: ['t'] }));
+      await assertFails(perfil.set(CUENTAS_CERRADAS[uid]));
+      await assertFails(perfil.delete());
+    }
+  }
+  const propio = perfilPropio(conLaSesion('cerrada-admin-uid', antesDelCierre), 'cerrada-admin-uid');
+  await assertFails(propio.update({ sesionCerradaEn: borrarCampo() }));
+  await assertFails(propio.set(CUENTAS_CERRADAS['cerrada-admin-uid']));
+  await assertFails(propio.delete());
+  await assertSucceeds(perfilPropio(asAdmin(), 'cerrada-tecnico-uid').update({ sesionCerradaEn: Date.now() }));
+});
+
 // --- Actividad de los técnicos (actividadTecnicos): la escribe solo el propio TECNICO con la hora del servidor; la lee y la borra solo el ADMIN ---
 await testEnv.withSecurityRulesDisabled(async (ctx) => {
   await datos(ctx.firestore()).collection('users').doc('tecnico-off-uid').set({ role: 'TECNICO', tecnicoAsociado: 'GERARDO MOLERO', disabled: true, username: 'gerardo-off' });

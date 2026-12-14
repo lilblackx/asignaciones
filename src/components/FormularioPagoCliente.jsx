@@ -328,13 +328,7 @@ export default function FormularioPagoCliente({
   return (
     <div className="space-y-4">
       {incrustado && permitirPagarDespues && (
-        <div role="group" aria-label="¿El cliente ya pagó?" className="flex gap-2">
-          {[[false, 'El cliente ya pagó'], [true, 'Paga después']].map(([valor, etiqueta]) => (
-            <button key={String(valor)} type="button" aria-pressed={pagaDespues === valor} onClick={() => { limpiarAvisos(); elegirPagaDespues(valor); }}
-              className={`flex-1 h-11 rounded-lg text-sm font-bold border transition-colors ${pagaDespues === valor ? 'bg-red-600 border-red-600 text-white' : 'bg-card dark:bg-background border-input text-foreground hover:border-muted-foreground'}`}
-            >{etiqueta}</button>
-          ))}
-        </div>
+        <Segmentado llena grande ariaLabel="¿El cliente ya pagó?" opciones={[{ id: false, etiqueta: 'El cliente ya pagó' }, { id: true, etiqueta: 'Paga después' }]} valor={pagaDespues} onCambiar={(valor) => { limpiarAvisos(); elegirPagaDespues(valor); }} />
       )}
 
       {incrustado && pagaDespues && permitirPagarDespues ? areaPaga : (

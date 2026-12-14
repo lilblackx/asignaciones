@@ -1,6 +1,6 @@
 import { useSoloLectura } from '../../utils/contextoSoloLectura';
 import { useRef, useState } from 'react';
-import { ChevronDown, HandCoins, MinusCircle, Plus, PlusCircle } from 'lucide-react';
+import { ChevronDown, HandCoins, MinusCircle, PlusCircle } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
 import AvisoHistorial from '../modals/reports/AvisoHistorial';
 import ConfirmModal from '../modals/ConfirmModal';
@@ -151,7 +151,7 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
               alto={140}
               className="p-1.5"
               boton={({ ref, abierto, alternar }) => (
-                <Boton ref={ref} variante="principal" icono={Plus} onClick={alternar} disabled={ocupado} aria-haspopup="menu" aria-expanded={abierto}>
+                <Boton ref={ref} variante="principal" onClick={alternar} disabled={ocupado} aria-haspopup="menu" aria-expanded={abierto}>
                   Nuevo <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
                 </Boton>
               )}

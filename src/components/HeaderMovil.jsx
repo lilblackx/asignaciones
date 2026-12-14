@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Menu, Plus } from 'lucide-react';
 import MenuCuenta from './MenuCuenta';
 import { legible } from '../utils/nombreTecnico';
+import { iniciales } from '../utils/iniciales';
 import { ROLES } from '../constants';
 import { logosDeTemporada } from '../utils/temporada';
 import NotificationBell from './NotificationBell';
@@ -16,7 +17,6 @@ const primerNombre = (nombre) => {
   const palabra = String(nombre || '').trim().split(/\s+/)[0] || '';
   return palabra ? palabra[0].toUpperCase() + palabra.slice(1).toLowerCase() : '';
 };
-const iniciales = (nombre) => String(nombre || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || '?';
 
 export default function HeaderMovil({
   currentUser, currentUserName, role, canEditTickets, isDarkMode, setIsDarkMode,
@@ -57,8 +57,8 @@ export default function HeaderMovil({
       <button type="button" onClick={onGoHome} aria-label="Volver al inicio" className={`flex items-center gap-3 min-w-0 flex-1 text-left ${isAdmin ? 'lg:hidden' : ''}`}>
         {!isAdmin && <img src={logo} alt="" width="44" height="44" className="w-11 h-11 rounded-campo shrink-0" />}
         <span className="min-w-0 leading-tight">
-          <span className="block text-base font-black text-foreground truncate">{isAdmin ? 'Asignaciones' : `Hola, ${primerNombre(nombre)}`}</span>
-          <span className="block text-xs font-bold text-muted-foreground truncate">{isAdmin ? primerNombre(nombre) : (ETIQUETA_ROL[role] || role)}</span>
+          <span className="block text-base font-black text-foreground truncate">{`Hola, ${primerNombre(nombre)}`}</span>
+          <span className="block text-xs font-bold text-muted-foreground truncate">{ETIQUETA_ROL[role] || role}</span>
         </span>
       </button>
 

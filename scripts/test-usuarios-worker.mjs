@@ -125,8 +125,9 @@ let perfiles; // uid -> campos planos del perfil
 let commits;
 let fallaCommit; // (escrituras) => texto de error, o null
 let cuentasCreadas;
+let actualizaciones; // lo que se le pide a Auth (cambiar la clave, revocar sesiones)
 const respuesta = (cuerpo, status = 200) => new Response(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json' } });
-const aFirestore = (v) => (typeof v === 'boolean' ? { booleanValue: v } : v === null ? { nullValue: null } : Array.isArray(v) ? { arrayValue: { values: v.map(aFirestore) } } : { stringValue: String(v) });
+const aFirestore = (v) => (typeof v === 'boolean' ? { booleanValue: v } : v === null ? { nullValue: null } : typeof v === 'number' ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(aFirestore) } } : { stringValue: String(v) });
 const documento = (uid) => ({ name: USER_DOC(uid), updateTime: `T-${uid}`, fields: Object.fromEntries(Object.entries(perfiles[uid]).map(([k, v]) => [k, aFirestore(v)])) });
 
 globalThis.fetch = async (url, init = {}) => {
@@ -134,7 +135,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.includes('oauth2.googleapis.com/token')) return respuesta({ access_token: 'AT', expires_in: 3600 });
   if (u.includes('securetoken@system.gserviceaccount.com')) return respuesta({ keys: [jwk] });
   if (u.includes('identitytoolkit.googleapis.com') && u.endsWith('/accounts')) { cuentasCreadas += 1; return respuesta({ localId: 'uid-nuevo' }); }
-  if (u.includes('identitytoolkit.googleapis.com') && u.endsWith('/accounts:update')) return respuesta({});
+  if (u.includes('identitytoolkit.googleapis.com') && u.endsWith('/accounts:update')) { actualizaciones.push(JSON.parse(init.body)); return respuesta({}); }
   if (u.includes('/users/')) {
     const uid = decodeURIComponent(u.split('/users/')[1]);
     return perfiles[uid] ? respuesta(documento(uid)) : respuesta('no existe', 404);
@@ -176,6 +177,7 @@ function reiniciar() {
   commits = [];
   fallaCommit = null;
   cuentasCreadas = 0;
+  actualizaciones = [];
 }
 const campo = (escritura, nombre) => escritura.update.fields[nombre];
 const auditoria = (escritura) => Object.fromEntries(Object.entries(escritura.update.fields).map(([k, v]) => [k, v.stringValue ?? v.integerValue ?? v.mapValue ?? v.booleanValue]));
@@ -299,6 +301,18 @@ check('el alta guarda los permisos del rol', listaGuardada(commits[0][0]), [...P
 reiniciar(); let falla = 0; fallaCommit = (escrituras) => (escrituras[0].update.name.includes('/auditoriaUsuarios/') && ++falla ? 'INTERNAL' : null);
 r = await llamar('/admin/create-user', 'admin-1', { email: 'nuevo@ns.test', password: 'Clave1234', username: 'nuevo', nombre: 'Nuevo Usuario', role: 'ALMACEN' });
 check('si el historial falla, el alta se hace igual', [r.status, commits.length], [200, 1]);
+
+// 4) Cerrar la sesión de una cuenta: guarda la marca, revoca los tokens de refresco y el token ya emitido deja de valer en el Worker.
+reiniciar();
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'cerrarSesion' });
+const marca = Number(commits[0]?.[0].update.fields.sesionCerradaEn?.integerValue);
+check('cerrar la sesión guarda la hora y revoca los tokens de refresco desde esa hora', [r.status, marca > 0, actualizaciones], [200, true, [{ localId: 'tecnico-1', validSince: String(Math.floor(marca / 1000)) }]]);
+reiniciar(); perfiles['admin-1'].sesionCerradaEn = Date.now() + 60_000;
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'X' });
+check('con la sesión cerrada, el token que ya tenía no sirve en el Worker', [r.status, commits.length], [401, 0]);
+reiniciar(); perfiles['admin-1'].sesionCerradaEn = Date.now() - 60_000;
+r = await cambiar('admin-1', { targetUserId: 'tecnico-1', accion: 'nombre', nombre: 'X' });
+check('quien volvió a entrar después del cierre puede seguir', r.status, 200);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

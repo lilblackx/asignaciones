@@ -80,12 +80,6 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
           <CancelacionAviso ticket={ticket} />
           {verRevision && <AprobacionSinDetalles orden={ticket} />}
 
-          {verCobro && (
-            <Seccion variante="tarjeta" icono={Landmark} titulo="Cobro al cliente">
-              <CobroClienteDetalle ticketId={ticket.id} />
-            </Seccion>
-          )}
-
           <Seccion variante="tarjeta" icono={User} titulo={esValidacionNap(ticket.tipoTrabajo) && !ticket.cedula ? 'Lugar' : 'Cliente'}>
             <Dato fila etiqueta="Nombre">{ticket.nombre}</Dato>
             <Dato fila etiqueta="Cédula / RIF">
@@ -129,6 +123,12 @@ export default function DetalleOrdenModal({ ticket, onCopy, onClose, verCobro = 
             {/* Sin datos del técnico todavía, la NAP que dice la plantilla se ve aquí. */}
             {!hayDatosTecnico && <Dato fila etiqueta="NAP">{ticket.nap}</Dato>}
           </Seccion>
+
+          {verCobro && (
+            <Seccion variante="tarjeta" icono={Landmark} titulo="Cobro al cliente">
+              <CobroClienteDetalle ticketId={ticket.id} />
+            </Seccion>
+          )}
 
           {datosNapDe(ticket) && (
             <Seccion variante="tarjeta" icono={Cable} titulo="Validación de NAP">
