@@ -1,7 +1,7 @@
 // Prueba las tasas BCV del dólar de los últimos 7 días que usa Finanzas (src/utils/tasasDolar.js): la ventana de 7 días, lo que sale del historial de la API y de la tasa del momento, cómo se juntan
 // con lo guardado (sin pisar lo que ya estaba, salvo hoy), las opciones del selector y que la pantalla y el pago las usen. No necesita el emulador. Uso: `node scripts/test-tasas-dolar.mjs`.
 import { readFileSync } from 'node:fs';
-import { DIAS_GUARDADOS, delMomento, desdeHistorico, diaCaracas, etiquetaDia, etiquetaDiaLarga, fusionarDias, opcionElegida, opcionesDeTasa, primerDiaGuardado } from '../src/utils/tasasDolar.js';
+import { DIAS_GUARDADOS, delMomento, desdeHistorico, diaCaracas, etiquetaDia, etiquetaDiaLarga, fusionarDias, opcionElegida, opcionesDeTasa, parseTasaAMano, primerDiaGuardado, saltoGrande } from '../src/utils/tasasDolar.js';
 
 let failures = 0;
 function check(name, actual, esperado) {
@@ -70,7 +70,15 @@ check('el panel de pago dice de qué día es la tasa cuando no es la de hoy', le
 const hook = leer('../src/hooks/useTasasDolar.js');
 check('el hook lee el documento, trae el historial y solo escribe cuando hay algo nuevo (una vez por cambio)', [hook.includes("'config', 'tasasDolar'"), hook.includes('ve.dolarapi.com/v1/historicos/dolares/oficial'), hook.includes('guardado.current === firma')], [true, true, true]);
 const reglas = leer('../firestore.rules');
-check('las reglas dejan guardar las tasas a FINANZAS (y ADMIN), solo ese documento y con esos campos', reglas.includes('match /artifacts/{appId}/public/data/config/tasasDolar') && reglas.includes("hasOnly(['dias', 'actualizadoEn', 'actualizadoPor'])"), true);
+check('las reglas dejan guardar las tasas a FINANZAS (y ADMIN), solo ese documento y con esos campos', reglas.includes('match /artifacts/{appId}/public/data/config/tasasDolar') && reglas.includes("hasOnly(['dias', 'manuales', 'actualizadoEn', 'actualizadoPor'])"), true);
+
+// --- La tasa a mano ---
+check('se escribe con coma o punto, y con punto de miles si lleva decimales', ['901,62', '901.62', ' 1.006,03 ', '900'].map((t) => parseTasaAMano(t).valor), [901.62, 901.62, 1006.03, 900]);
+check('vacía, cero, texto, tres decimales o "1.006" no se aceptan', ['', '0', 'abc', '901,625', '1.006', '-5'].map((t) => !!parseTasaAMano(t).error), [true, true, true, true, true, true]);
+check('un salto de más del 10 % pide confirmar; sin tasa con qué comparar, no', [saltoGrande(90.16, 901.62), saltoGrande(905, 901.62), saltoGrande(5, null)], [true, false, false]);
+const conMano = fusionarDias({ ...guardados, '2026-11-10': 898 }, nuevos, HOY, { '2026-11-10': true, '2026-10-30': true });
+check('la de hoy cargada a mano no la pisa la API, y la marca de un día fuera de la ventana se descarta', [conMano.dias['2026-11-10'], conMano.manuales, conMano.hayCambios], [898, { '2026-11-10': true }, false]);
+check('el selector dice cuál se cargó a mano', opcionesDeTasa(guardados, HOY, { '2026-11-09': true })[1].texto, 'lun 09/11 · 897,54 Bs · a mano');
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

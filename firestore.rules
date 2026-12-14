@@ -1703,12 +1703,15 @@ service cloud.firestore {
     }
 
     // Las tasas BCV del dólar de los últimos 7 días (utils/tasasDolar.js): las lee todo usuario activo (config/{docId}) y las guarda FINANZAS (el ADMIN ya puede escribir toda la
-    // configuración) cuando abre su pantalla. Solo ese documento y solo con esos campos: { dias: { 'AAAA-MM-DD': tasa }, actualizadoEn, actualizadoPor }.
+    // configuración) cuando abre su pantalla. Solo ese documento y solo con esos campos: { dias: { 'AAAA-MM-DD': tasa }, manuales?: { 'AAAA-MM-DD': true }, actualizadoEn, actualizadoPor }.
+    // `manuales`: los días cuya tasa se cargó a mano.
     match /artifacts/{appId}/public/data/config/tasasDolar {
       allow create, update: if llevaFinanzas(appId)
-        && request.resource.data.keys().hasOnly(['dias', 'actualizadoEn', 'actualizadoPor'])
+        && request.resource.data.keys().hasOnly(['dias', 'manuales', 'actualizadoEn', 'actualizadoPor'])
         && request.resource.data.dias is map
-        && request.resource.data.dias.size() <= 10;
+        && request.resource.data.dias.size() <= 10
+        && request.resource.data.get('manuales', {}) is map
+        && request.resource.data.get('manuales', {}).size() <= 10;
     }
 
     // El orden semanal (campo "orden") solo lo arma ADMIN. Pero USUARIO

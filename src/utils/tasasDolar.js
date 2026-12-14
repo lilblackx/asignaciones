@@ -1,6 +1,7 @@
 // Las tasas BCV del dólar de los últimos 7 días, para que Finanzas pueda pagar con la de un día anterior (los pagos son semanales y a veces se pagan el martes con la tasa del lunes).
 // Se guardan en config/tasasDolar como { dias: { 'AAAA-MM-DD': tasa, ... }, actualizadoEn, actualizadoPor }: una tasa por día hábil (el BCV no publica sábados ni domingos), solo de los últimos
 // 7 días de calendario (hoy y los 6 anteriores); lo más viejo se borra al guardar. Los días son de Caracas (UTC-4 todo el año). Módulo sin dependencias: lo usan el hook, la pantalla y las pruebas.
+// Cuando la API no trae la tasa se carga a mano: ese día queda en `manuales` ({ 'AAAA-MM-DD': true }) y la API ya no lo pisa.
 
 export const DIAS_GUARDADOS = 7;
 
@@ -48,9 +49,22 @@ export function delMomento(tasa, fecha, hoy) {
   return dia > hoy ? {} : { [dia]: redondear(tasa) };
 }
 
-// Une lo guardado con lo nuevo: cada día se queda con la tasa que ya tenía (lo guardado no se pisa: es la que se pudo haber usado para pagar), salvo hoy, que se actualiza si cambió. Lo que
+// Una tasa escrita a mano: "901,62", "901.62" o "1.006,03". "1.006" se rechaza: no se sabe si es mil seis o uno coma cero cero seis.
+export function parseTasaAMano(texto) {
+  const limpio = String(texto ?? '').trim();
+  if (limpio === '') return { error: 'Escribe la tasa.' };
+  if (!/^(\d{1,3}(\.\d{3})+,\d{1,2}|\d{1,7}([.,]\d{1,2})?)$/.test(limpio)) return { error: 'Escribe solo números, con hasta 2 decimales. Ejemplo: 901,62' };
+  const valor = Number(limpio.includes(',') ? limpio.replace(/\./g, '').replace(',', '.') : limpio);
+  if (!(valor > 0)) return { error: 'La tasa debe ser mayor a 0.' };
+  return { valor };
+}
+
+// ¿Se aparta más de un 10 % de la tasa conocida? Sirve para pedir confirmación antes de guardar un número mal escrito.
+export const saltoGrande = (tasa, referencia) => referencia > 0 && Math.abs(tasa - referencia) / referencia > 0.1;
+
+// Une lo guardado con lo nuevo: cada día se queda con la tasa que ya tenía (lo guardado no se pisa: es la que se pudo haber usado para pagar), salvo hoy, que se actualiza si cambió y no se cargó a mano. Lo que
 // queda fuera de la ventana de 7 días se descarta. `hayCambios`: ¿hay algo que guardar (días nuevos, hoy distinto o días viejos que borrar)?
-export function fusionarDias(guardados, nuevos, hoy) {
+export function fusionarDias(guardados, nuevos, hoy, manuales = {}) {
   const desde = primerDiaGuardado(hoy);
   const previos = {};
   for (const [dia, tasa] of Object.entries(guardados && typeof guardados === 'object' ? guardados : {})) {
@@ -60,24 +74,26 @@ export function fusionarDias(guardados, nuevos, hoy) {
   for (const [dia, tasa] of Object.entries(previos)) if (dia >= desde && dia <= hoy) dias[dia] = redondear(tasa);
   for (const [dia, tasa] of Object.entries(nuevos || {})) {
     if (!(Number(tasa) > 0) || dia < desde || dia > hoy) continue;
-    if (!(dia in dias) || (dia === hoy && dias[dia] !== redondear(tasa))) dias[dia] = redondear(tasa);
+    if (!(dia in dias) || (dia === hoy && !manuales?.[dia] && dias[dia] !== redondear(tasa))) dias[dia] = redondear(tasa);
   }
   const claves = Object.keys(dias).sort();
   const hayCambios = claves.length !== Object.keys(previos).length || claves.some((d) => previos[d] !== dias[d]);
-  return { dias, hayCambios };
+  const aMano = Object.fromEntries(claves.filter((d) => manuales?.[d]).map((d) => [d, true]));
+  return { dias, manuales: aMano, hayCambios };
 }
 
 const textoTasa = (tasa) => tasa.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// Las opciones del selector, la más reciente primero: [{ dia, tasa, esHoy, etiqueta, texto }]. `texto`: "mié 11/11 (hoy) · 901,62 Bs". Solo hasta hoy y dentro de los 7 días.
-export function opcionesDeTasa(dias, hoy) {
+// Las opciones del selector, la más reciente primero: [{ dia, tasa, esHoy, aMano, etiqueta, texto }]. `texto`: "mié 11/11 (hoy) · 901,62 Bs" ; la cargada a mano dice "· a mano" en lugar de "(hoy)", para que quepa en el celular. Solo hasta hoy y dentro de los 7 días.
+export function opcionesDeTasa(dias, hoy, manuales = {}) {
   const desde = primerDiaGuardado(hoy);
   return Object.entries(dias || {})
     .filter(([dia, tasa]) => FORMATO_DIA.test(dia) && dia >= desde && dia <= hoy && Number(tasa) > 0)
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([dia, tasa]) => {
       const esHoy = dia === hoy;
-      return { dia, tasa: Number(tasa), esHoy, etiqueta: etiquetaDia(dia), texto: `${etiquetaDia(dia)}${esHoy ? ' (hoy)' : ''} · ${textoTasa(Number(tasa))} Bs` };
+      const aMano = !!manuales?.[dia];
+      return { dia, tasa: Number(tasa), esHoy, aMano, etiqueta: etiquetaDia(dia), texto: `${etiquetaDia(dia)}${esHoy && !aMano ? ' (hoy)' : ''} · ${textoTasa(Number(tasa))} Bs${aMano ? ' · a mano' : ''}` };
     });
 }
 

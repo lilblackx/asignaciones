@@ -273,6 +273,11 @@ export default [
     { id: 'tabulador', preparar: async (n) => (await n.clic('tabulador de precios')) || n.clic('precios'), espera: 1800 },
     { id: 'reporte-de-pagos', preparar: async (n) => (await n.clic('reporte de pagos')) || n.clic('reporte'), espera: 1800 },
   ] },
+  // La tasa BCV cargada a mano (el lápiz junto a la tasa).
+  { id: 'finanzas-tasa', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
+    { id: 'barra', preparar: async () => true, espera: 2200 },
+    { id: 'a-mano', preparar: (n) => n.clic('cargar la tasa a mano'), limpiar: (n) => n.esc(), espera: 1200 },
+  ] },
   // Finanzas por dentro (con scripts/seed-finanzas-emulator.mjs): el técnico elegido y los paneles de pago, adelanto, descuento y pago adicional.
   { id: 'finanzas-tecnico', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'tecnico', preparar: (n) => n.clic('gerardo molero'), espera: 1500 },

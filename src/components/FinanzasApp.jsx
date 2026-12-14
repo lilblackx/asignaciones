@@ -39,6 +39,7 @@ import { useEsCelular } from '../hooks/useEsCelular';
 import AccionesEncabezado from './AccionesEncabezado';
 import MenuExportar from './modals/reports/MenuExportar';
 import TasaBcv from './finanzas/TasaBcv';
+import TasaAManoModal from './finanzas/TasaAManoModal';
 import TecnicosFinanzas from './finanzas/TecnicosFinanzas';
 import TamanoLetra from './finanzas/TamanoLetra';
 import { useTamanoLetra } from '../hooks/useTamanoLetra';
@@ -112,6 +113,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   const bcv = useTasaDolar();
   const tasas = useTasasDolar(firebaseUser, currentUser, bcv, soloLectura);
   const [diaTasa, setDiaTasa] = useState(null);
+  const [cargandoTasa, setCargandoTasa] = useState(false);
   const tasaElegida = opcionElegida(tasas.opciones, diaTasa);
   const tasa = tasaElegida ? tasaElegida.tasa : bcv.tasa;
   // Lo que se agrega al texto de los bolívares al pagar: de qué día es la tasa, solo si no es la de hoy.
@@ -174,7 +176,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   );
 
   const actual = SECCIONES.find((s) => s.id === seccion);
-  const tasaNodo = <TasaBcv tasa={tasa} fecha={bcv.fecha} cargando={bcv.cargando} error={bcv.error} onActualizar={() => { bcv.actualizar(); tasas.actualizar(); }} opciones={tasas.opciones} dia={tasaElegida?.dia ?? null} onElegir={(dia) => setDiaTasa(dia === tasas.opciones[0]?.dia ? null : dia)} conBotonActualizar={seccion === 'PRECIOS'} />;
+  const tasaNodo = <TasaBcv tasa={tasa} fecha={bcv.fecha} cargando={bcv.cargando} error={bcv.error} onActualizar={() => { bcv.actualizar(); tasas.actualizar(); }} opciones={tasas.opciones} dia={tasaElegida?.dia ?? null} onElegir={(dia) => setDiaTasa(dia === tasas.opciones[0]?.dia ? null : dia)} conBotonActualizar={seccion === 'PRECIOS'} onAMano={!soloLectura && tasas.puedeCargar ? () => setCargandoTasa(true) : undefined} />;
   // "Actualizar" vuelve a leer los pagos y también la tasa del dólar (el Tabulador, que no tiene Actualizar, deja el botón junto a la tasa).
   const actualizarTodo = () => { actualizar(); bcv.actualizar(); tasas.actualizar(); };
 
@@ -241,6 +243,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     <div className={isDarkMode ? 'dark' : ''}>
       <div className="min-h-dvh bg-fondo text-foreground flex flex-col font-sans transition-colors duration-200">
         <Toast toastMsg={toastMsg} onClose={() => setToastMsg(null)} />
+        {cargandoTasa && <TasaAManoModal hoy={tasas.hoy} opciones={tasas.opciones} onGuardar={tasas.guardarManual} onQuitar={tasas.quitarManual} onElegir={setDiaTasa} onClose={() => setCargandoTasa(false)} />}
         <EncabezadoSimple onAbrirMenu={onAbrirMenu} contexto={cargado ? (error ? 'No se pudo actualizar.' : `Última actualización: ${horaLegible(actualizadoEn)}`) : ''} titulo="Finanzas" icono={Banknote} nombre={currentUserName || currentUser} rol={etiquetaRol(role)} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} handleLogout={handleLogout} />
 
         {cargado && seccion !== 'PRECIOS' && (

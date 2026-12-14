@@ -1,4 +1,4 @@
-import { CircleDollarSign, RefreshCw, TriangleAlert } from 'lucide-react';
+import { CircleDollarSign, PencilLine, RefreshCw, TriangleAlert } from 'lucide-react';
 import SelectMenu from '../SelectMenu';
 import { fechaHoraLegible } from '../../utils/formatoFecha';
 import { etiquetaDiaLarga, opcionElegida } from '../../utils/tasasDolar';
@@ -11,7 +11,7 @@ import { useEsCelular } from '../../hooks/useEsCelular';
 // actualizó el BCV. Sin conexión a la API avisa, y si ya tenía una tasa la conserva.
 const NUMERO = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 
-export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, opciones = [], dia = null, onElegir, conBotonActualizar = true }) {
+export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, opciones = [], dia = null, onElegir, conBotonActualizar = true, onAMano }) {
   // En celular el signo va dentro del selector, para que el campo empiece y termine donde los demás.
   const celular = useEsCelular();
   const elegida = opcionElegida(opciones, dia);
@@ -20,6 +20,7 @@ export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, op
   const botonActualizar = (
     <BotonIcono icono={RefreshCw} etiqueta="Actualizar la tasa BCV" tono="borde" girando={cargando} onClick={onActualizar} disabled={cargando} />
   );
+  const botonAMano = onAMano && <BotonIcono icono={PencilLine} etiqueta="Cargar la tasa a mano" tono="borde" onClick={onAMano} />;
   return (
     <div className="space-y-1.5">
       <div className={`flex items-center gap-x-3 gap-y-1.5 text-sm ${elegida ? '' : 'flex-wrap'}`}>
@@ -35,6 +36,7 @@ export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, op
               <div className="min-w-0 flex-1">
               <SelectMenu id="finanzas-tasa-dia" icon={celular ? CircleDollarSign : undefined} ariaLabel="Tasa BCV para los pagos" className={`${claseSelector('normal')} ${SELECTOR_ABIERTO} tabular-nums`} value={elegida.dia} onChange={onElegir} items={opciones.map((o) => ({ value: o.dia, label: o.texto }))} />
               </div>
+              {botonAMano}
               {conBotonActualizar && botonActualizar}
             </div>
           </>
@@ -50,6 +52,7 @@ export default function TasaBcv({ tasa, fecha, cargando, error, onActualizar, op
           </>
         )}
         {error && <span role="alert" className="font-bold text-amber-800 dark:text-amber-300">{tasa ? 'No se pudo actualizar la tasa.' : 'No se pudo consultar la tasa: los bolívares no se muestran.'}</span>}
+        {!elegida && botonAMano}
         {!elegida && conBotonActualizar && botonActualizar}
       </div>
       {viejo && (

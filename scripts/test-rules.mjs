@@ -1403,6 +1403,12 @@ await check('config/tasasDolar: FINANZAS guarda las tasas de los días (solo ese
   await assertSucceeds(tasasDolarCfg(asTecnico()).get());
   await assertSucceeds(tasasDolarCfg(asUsuario()).get());
 });
+await check('config/tasasDolar: FINANZAS marca los días cargados a mano; `manuales` que no es un mapa o trae más de 10 días se rechaza', async () => {
+  await assertSucceeds(tasasDolarCfg(asFinanzas()).set({ dias: diasTasas, manuales: { '2026-11-11': true }, actualizadoEn: 4, actualizadoPor: 'fina' }));
+  await assertFails(tasasDolarCfg(asFinanzas()).set({ dias: diasTasas, manuales: 'x', actualizadoEn: 5, actualizadoPor: 'fina' }));
+  await assertFails(tasasDolarCfg(asFinanzas()).set({ dias: diasTasas, manuales: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`2026-10-${String(i + 10).padStart(2, '0')}`, true])), actualizadoEn: 5, actualizadoPor: 'fina' }));
+  await assertFails(tasasDolarCfg(asTecnico()).set({ dias: diasTasas, manuales: {}, actualizadoEn: 5, actualizadoPor: 'x' }));
+});
 await check('config/tasasDolar: lo que no es un mapa de días, con campos de más o con más de 10 días se rechaza; técnico, usuario, almacén y un FINANZAS desactivado no escriben', async () => {
   await assertFails(tasasDolarCfg(asFinanzas()).set({ dias: 'x', actualizadoEn: 1, actualizadoPor: 'fina' }));
   await assertFails(tasasDolarCfg(asFinanzas()).set({ dias: diasTasas, actualizadoEn: 1, actualizadoPor: 'fina', otro: 1 }));
