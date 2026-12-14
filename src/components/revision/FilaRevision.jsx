@@ -25,6 +25,7 @@ import PagoDelCliente from '../PagoDelCliente';
 import Aviso from '../Aviso';
 import { legible } from '../../utils/nombreTecnico';
 import Campo from '../Campo';
+import ConfirmModal from '../modals/ConfirmModal';
 
 // Una orden en la revisión de pagos: lo que se paga por ella, su estado y las acciones del administrador (aprobar, retener, excluir, corregir o volver a pendiente). Retener y excluir
 // piden un motivo y corregir deja elegir otro técnico y otro concepto: esos formularios se despliegan debajo de la fila. Una garantía de otro técnico (o cualquier orden, si la oficina olvidó marcarla) se
@@ -47,6 +48,8 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   // La decisión de la garantía: modo 'DESCONTAR' (con la original y el monto) o 'SIN' (con motivo).
   const [garantia, setGarantia] = useState({ modo: '', origen: null, monto: '', sinDescuento: '' });
   const [error, setError] = useState('');
+  const [confirmando, setConfirmando] = useState(false);
+  const [deshaciendo, setDeshaciendo] = useState(false);
 
   const estado = item.estadoRevision;
   const abrir = (que) => {
@@ -89,6 +92,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
   const aprobar = async () => {
     const r = await onAccion(item, 'APROBAR', {});
     if (typeof r === 'string') setError(r);
+    setConfirmando(false);
   };
 
   const topeOrigen = garantia.origen?.id ? precioOrigen(garantia.origen.id) : null;
@@ -124,7 +128,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
     ...(estado !== 'EXCLUIDA' ? [{ label: 'Excluir', icon: XCircle, onClick: () => abrir('EXCLUIR'), disabled: ocupado }] : []),
     ...((estado === 'PENDIENTE' || estado === 'APROBADA') && !garantiaPendiente ? [{ label: esGarantiaDeOtro ? 'Garantía' : 'Descuento por garantía', icon: ShieldAlert, onClick: () => abrir('GARANTIA'), disabled: ocupado }] : []),
     ...(estado !== 'EXCLUIDA' && estado !== 'RETENIDA' ? [{ label: 'Corregir', icon: Pencil, onClick: () => abrir('CORREGIR'), disabled: ocupado }] : []),
-    ...((estado !== 'PENDIENTE' || item.revision) ? [{ label: 'Volver a pendiente', icon: RotateCcw, onClick: () => onDeshacer(item), disabled: ocupado }] : []),
+    ...((estado !== 'PENDIENTE' || item.revision) ? [{ label: 'Volver a pendiente', icon: RotateCcw, onClick: () => setDeshaciendo(true), disabled: ocupado }] : []),
   ];
 
   return (
@@ -179,7 +183,7 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
       {/* A la vista, siempre en este orden: Aprobar (aunque esté apagado), lo que destraba la orden y el menú "⋯" con el resto. */}
       {!soloLectura && <div className="flex flex-wrap items-center gap-2">
         {(estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
-          <Boton variante="exito" icono={CheckCircle2} onClick={aprobar} disabled={ocupado || Boolean(problema)} title={problema || undefined}>Aprobar</Boton>
+          <Boton variante="exito" icono={CheckCircle2} onClick={() => setConfirmando(true)} disabled={ocupado || Boolean(problema)} title={problema || undefined}>Aprobar</Boton>
         )}
         {sinPago && onRegistrarPago && <Boton variante="ambarFuerte" onClick={() => onRegistrarPago(item)} disabled={ocupado}>Registrar el pago</Boton>}
         {sinDetalles && !sinPago && !sinCaja && !sinAlmacen && !motivoNoAprobable(item) && (estado === 'PENDIENTE' || estado === 'RETENIDA' || estado === 'EXCLUIDA') && (
@@ -190,6 +194,13 @@ export default function FilaRevision({ item, precio, tasa, tecnicos, ocupado, on
         )}
         {itemsMenu.length > 0 && <RowMenu grande tamano="normal" label={`Más acciones de la orden ${item.orden.codigo || 'sin código'}`} items={itemsMenu} />}
       </div>}
+      {/* Si mientras tanto la orden deja de poder aprobarse, la confirmación se quita sola. */}
+      {confirmando && !problema && (
+        <ConfirmModal color="blue" icon={CheckCircle2} title="¿Aprobar esta orden?" dato={dolares(precio)} datoDetalle={`${item.orden.codigo || 'S/C'} · ${legible(item.tecnico || '')}`} description="Pasa a Finanzas para el pago al técnico." confirmLabel="Sí, aprobar" processingLabel="Aprobando..." cancelLabel="Volver" onCancel={() => setConfirmando(false)} onConfirm={aprobar} />
+      )}
+      {deshaciendo && (
+        <ConfirmModal color="yellow" icon={RotateCcw} title="¿Volver a pendiente?" dato={item.orden.codigo || 'S/C'} datoDetalle={item.orden.nombre} description="Se borra lo decidido sobre esta orden: la revisión, sus correcciones y, si los tiene, el descuento y el bono de garantía." confirmLabel="Sí, volver a pendiente" processingLabel="Guardando..." cancelLabel="Volver" onCancel={() => setDeshaciendo(false)} onConfirm={async () => { await onDeshacer(item); setDeshaciendo(false); }} />
+      )}
       {/* El aviso de la garantía sin resolver ya está arriba, con la orden original, y el del pago y el de las fotos también (junto a la orden): no se repiten. Aquí solo va lo que no se dijo arriba (sin concepto, sin técnico). */}
       {bloqueo && !(esGarantiaDeOtro && !item.garantiaResuelta) && <p className="text-xs text-amber-800 dark:text-amber-300">{bloqueo}</p>}
       {error && !abierto && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{error}</p>}

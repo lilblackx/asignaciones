@@ -151,6 +151,7 @@ export default function CajaApp({ auth, onAbrirMenu }) {
           <ConfirmModal
             color="blue"
             title="¿Anular esta recepción?"
+            dato={anulando.pago.codigo || 'S/C'}
             description={`La orden ${anulando.pago.codigo || 'S/C'} vuelve a estar por recibir en Caja. Si ya estaba aprobada en Revisión, sigue aprobada: revísala allí.`}
             confirmLabel="Sí, anular"
             processingLabel="Anulando..."

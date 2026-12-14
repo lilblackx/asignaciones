@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, EyeOff, MonitorSmartphone, PauseCircle, ShieldAlert, Gauge } from 'lucide-react';
+import { CheckCircle2, EyeOff, LogOut, MonitorSmartphone, PauseCircle, ShieldAlert, Gauge } from 'lucide-react';
 import { collection, doc } from 'firebase/firestore';
 import { onSnapshot } from '../lib/medidorFirestore.js';
 import { db, appId } from '../lib/firebase';
@@ -16,6 +16,8 @@ import PieVersion from './PieVersion';
 import EstadoVacio from './EstadoVacio';
 import { etiquetaRol } from '../constants';
 import Insignia from './Insignia';
+import Boton from './Boton';
+import DialogoConfirmacion from './modals/DialogoConfirmacion';
 
 // Estaciones (para todo ADMIN y los usuarios de USUARIOS_ESTACIONES): todo lo que puede afectar a producción en Firestore. Arriba, el uso del proyecto
 // entero (lo calcula el Worker cada 15 minutos con las métricas de Google Cloud: estadoFirestore/actual); abajo, cada navegador con la app abierta,
@@ -155,7 +157,7 @@ const Dato = ({ etiqueta, children, alerta = false }) => (
   <div className="min-w-0"><dt className={ETIQUETA}>{etiqueta}</dt><dd className={`font-bold truncate ${alerta ? 'text-red-700 dark:text-red-400' : 'text-foreground'}`}>{children}</dd></div>
 );
 
-function Estacion({ e, ahora }) {
+function Estacion({ e, ahora, onPedirCierre }) {
   const activa = enLinea(e, ahora);
   const v = e.ventana || {};
   const minutos = Math.max(1, Math.round(((Number(v.hasta) || 0) - (Number(v.desde) || 0)) / 60000));
@@ -203,12 +205,27 @@ function Estacion({ e, ahora }) {
           {e.visible === false && <span className={`${CHIP} gap-1 bg-secondary text-card-foreground`}><EyeOff className="w-3.5 h-3.5" aria-hidden="true" /> Pestaña en segundo plano</span>}
         </div>
       )}
+
+      {onPedirCierre && (
+        <div className="flex justify-end">
+          <Boton onClick={() => onPedirCierre(e)} aria-label={`Cerrar la sesión de ${e.nombre || e.usuario}`}><LogOut className="w-4 h-4" aria-hidden="true" /> Cerrar sesión</Boton>
+        </div>
+      )}
     </li>
   );
 }
 
-export default function EstacionesView({ enPagina = false, onClose }) {
+// `onCerrarSesion` (solo el ADMIN): cierra la sesión de la cuenta de una estación en todos sus equipos. En la propia (`miUid`) no se ofrece: para eso está Salir.
+export default function EstacionesView({ enPagina = false, onClose, onCerrarSesion, miUid }) {
   const ahora = useAhora();
+  const [porCerrar, setPorCerrar] = useState(null);
+  const [cerrando, setCerrando] = useState(false);
+  const confirmarCierre = async () => {
+    setCerrando(true);
+    const hecho = await onCerrarSesion(porCerrar.uid);
+    setCerrando(false);
+    if (hecho) setPorCerrar(null);
+  };
   const estaciones = useEnVivo(refEstaciones, []);
   const proyecto = useEnVivo(refEstado, null);
   const [soloEnLinea, setSoloEnLinea] = useState(true);
@@ -245,12 +262,20 @@ export default function EstacionesView({ enPagina = false, onClose }) {
               <EstadoVacio compacto icono={MonitorSmartphone} titulo={soloEnLinea ? 'No hay estaciones en línea ahora' : 'Ninguna estación reportó en los últimos 7 días'} />
             )}
             <ul className={`grid grid-cols-1 gap-3 ${enPagina ? 'xl:grid-cols-2 xl:items-start' : ''}`}>
-              {visibles.map((e) => <Estacion key={e.id} e={e} ahora={ahora} />)}
+              {visibles.map((e) => <Estacion key={e.id} e={e} ahora={ahora} onPedirCierre={onCerrarSesion && e.uid && e.uid !== miUid ? setPorCerrar : undefined} />)}
             </ul>
           </section>
         </div>
         {enPagina && <PieVersion className="mt-auto shrink-0" />}
       </div>
+      {porCerrar && (
+        <DialogoConfirmacion nivel="atencion" icono={LogOut} titulo="¿Cerrar la sesión?" dato={porCerrar.nombre || porCerrar.usuario} datoDetalle={`@${porCerrar.usuario}`}
+          confirmLabel="Cerrar sesión" procesando={cerrando} onCancel={() => setPorCerrar(null)} onConfirm={confirmarCierre}>
+          <p>Se cierra en <strong>todos sus equipos</strong> y verá “Tu sesión venció”. Puede volver a entrar con su clave.</p>
+          {porCerrar.rol === 'TECNICO' && <p><strong>Es un técnico:</strong> si tiene cambios sin enviar por falta de señal, se pueden perder.</p>}
+          {porCerrar.build && porCerrar.build !== __APP_BUILD__ && <p>Usa una versión anterior de la app: se cerrará cuando recargue.</p>}
+        </DialogoConfirmacion>
+      )}
     </Modal>
   );
 }

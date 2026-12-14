@@ -13,13 +13,14 @@ export default function ConfirmPreFinalizarModal({ ticket, visita, datos = [], i
       icono={ClipboardCheck}
       ariaId="confirmar-prefinalizar-titulo"
       titulo="¿Pre-finalizar esta orden?"
-      subtitulo={`${ticket.codigo || 'S/C'}${ticket.nombre ? ` - ${ticket.nombre}` : ''}`}
+      dato={ticket.codigo || 'S/C'}
+      datoDetalle={ticket.nombre}
       confirmLabel="Sí, pre-finalizar"
       procesando={isSubmitting}
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      {visita && <p className="text-xs -mt-2">{visita}</p>}
+      {visita && <p className="text-xs">{visita}</p>}
       {datos.length > 0 && (
         <div className="rounded-campo bg-muted border border-border p-3 space-y-2.5">
           <p className="text-sm font-black text-card-foreground">Datos que se envían</p>

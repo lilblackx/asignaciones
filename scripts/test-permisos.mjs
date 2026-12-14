@@ -68,7 +68,7 @@ const EN_LA_APP = {
   'hooks/useUsers.js': 9,
   'hooks/useAuth.js': 8,
   'Root.jsx': 6,
-  'App.jsx': 9, // incluye novedades y asignación automática (solo ADMIN)
+  'App.jsx': 10, // incluye novedades y asignación automática (solo ADMIN)
   'utils/accesoInventario.js': 2,
   'hooks/useTechnicians.js': 2,
   'components/HeaderMovil.jsx': 2,
@@ -78,7 +78,7 @@ const EN_LA_APP = {
   'hooks/useCompletarPromotoras.js': 1,
   'hooks/useBloqueosOrden.js': 1,
   'components/PromotoraApp.jsx': 1,
-  'components/CajaApp.jsx': 1,
+  'components/CajaApp.jsx': 1, 'components/EstacionesView.jsx': 1,
   'utils/estaciones.js': 2,
   'utils/auditoria.js': 1,
   'utils/avisoEnRevision.js': 1,

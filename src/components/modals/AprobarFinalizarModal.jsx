@@ -576,11 +576,11 @@ export default function AprobarFinalizarModal({ ticket, actual, otrosRevisando =
         confirmLabel={finalizando ? 'Sí, finalizar' : 'Sí, aprobar'}
         processingLabel={finalizando ? 'Finalizando...' : 'Aprobando...'}
         cancelLabel="Volver"
+        dato={ticket.codigo || 'S/C'}
+        datoDetalle={ticket.nombre}
         onCancel={() => setConfirmando(null)}
         onConfirm={ejecutarCierre}
-      >
-        <p className="text-sm font-bold text-foreground break-words">{ticket.codigo || 'S/C'}{ticket.nombre ? ` - ${ticket.nombre}` : ''}</p>
-      </ConfirmModal>
+      />
     )}
     {confirmando === 'devolver' && (
       <ConfirmModal

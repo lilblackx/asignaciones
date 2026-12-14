@@ -27,7 +27,7 @@ const CAMPOS = {
   activo: 'Activo', anulado: 'Anulado', anuladoEn: 'Anulado el', anuladoPor: 'Anulado por', aplicado: 'Aplicado', cobroAcordado: 'Cobro acordado', cobroBs: 'Cobro',
   cobroMoneda: 'Moneda del cobro', cobroTipo: 'Tipo de cobro', correo: 'Correo', costo: 'Costo', costoMoneda: 'Moneda del costo', disabled: 'Deshabilitado', estado: 'Estado',
   monto: 'Monto', motivo: 'Motivo', nombre: 'Nombre', puedeAgregarPagos: 'Puede agregar pagos', puedeCerrar: 'Puede cerrar', puedeCrearVentas: 'Puede crear ventas',
-  puedeVerHistorial: 'Puede ver historial', role: 'Rol', tasa: 'Tasa', tecnico: 'Técnico', tecnicoAsociado: 'Técnico asociado', tipoTrabajo: 'Tipo de trabajo',
+  puedeVerHistorial: 'Puede ver historial', role: 'Rol', sesionCerradaEn: 'Sesión cerrada', tasa: 'Tasa', tecnico: 'Técnico', tecnicoAsociado: 'Técnico asociado', tipoTrabajo: 'Tipo de trabajo',
 };
 
 // En un reporte archivado el campo llega como "IN7 cobroBs": se traduce solo la última palabra.
@@ -50,7 +50,9 @@ function mapaLegible(texto) {
   }
 }
 
-export function valorVisible(texto) {
+export function valorVisible(texto, campo) {
+  // La hora en que el administrador cerró la sesión se guarda como número: se muestra como fecha.
+  if (campo === 'sesionCerradaEn' && Number(texto) > 0) return fechaCaracas(Number(texto));
   if (Object.hasOwn(VALORES, texto)) return VALORES[texto];
   return texto.startsWith('{') ? mapaLegible(texto) : texto;
 }

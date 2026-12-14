@@ -246,6 +246,7 @@ export default function EquiposAlmacen({ vista, firebaseUser, usuario, esAdmin =
         <ConfirmModal
           color="blue"
           title="¿Anular esta recepción?"
+          dato={anulando.codigo}
           description={`La orden ${anulando.codigo} vuelve a estar por recibir en Almacén. Si ya estaba aprobada en Revisión, sigue aprobada: revísala allí.`}
           confirmLabel="Sí, anular"
           processingLabel="Anulando..."

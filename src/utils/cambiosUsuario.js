@@ -6,12 +6,12 @@ import { errorCorreo, limpiarCorreo } from './correoTecnico.js';
 
 // Mantener igual que ROLES de src/constants.js y ROLES_VALIDOS del Worker (lo comprueba `npm run test:usuariosworker`).
 export const ROLES_ASIGNABLES = ['ADMIN', 'USUARIO', 'TECNICO', 'ALMACEN', 'PROMOTORA', 'FINANZAS', 'INFRAESTRUCTURA', 'ADMINISTRACION', 'CAJA', 'ADMIN_LECTURA'];
-export const ACCIONES_USUARIO = ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo'];
+export const ACCIONES_USUARIO = ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo', 'cerrarSesion'];
 
 const error = (texto) => ({ error: texto });
 
 // `perfil`: el perfil actual de la cuenta (role, ...). `datos`: lo que pide la acción. Devuelve { campos } con los campos a escribir, o { error }.
-export function cambiosDeUsuario(accion, datos, perfil) {
+export function cambiosDeUsuario(accion, datos, perfil, ahora = Date.now()) {
   const d = datos || {};
   if (!perfil || typeof perfil !== 'object') return error('Usuario no encontrado.');
 
@@ -56,6 +56,9 @@ export function cambiosDeUsuario(accion, datos, perfil) {
     const motivo = errorCorreo(d.correo);
     return motivo ? error(motivo) : { campos: { correo: limpiarCorreo(d.correo) } };
   }
+
+  // Cerrar la sesión en todos sus equipos (ver cierreForzado en utils/sesion). La hora la pone quien escribe, nunca quien lo pide.
+  if (accion === 'cerrarSesion') return { campos: { sesionCerradaEn: ahora } };
 
   // Las casillas: quitar siempre se puede (también a una cuenta que ya no es de ese rol); dar solo a quien tiene el rol al que pertenecen.
   const CASILLAS = { puedeCerrar: 'USUARIO', puedeCrearVentas: 'PROMOTORA', puedeVerHistorial: 'INFRAESTRUCTURA', puedeAgregarPagos: 'INFRAESTRUCTURA' };

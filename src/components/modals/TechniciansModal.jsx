@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Eye, ListOrdered, RefreshCw, Trash2, Users } from '
 import { COLOR_PALETTE, estiloTecnico, siguienteColorTecnico } from '../../constants';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Modal, { CENTRADO_AMPLIO, PANEL_COMPLETO, PANEL_PAGINA } from '../Modal';
+import ConfirmModal from './ConfirmModal';
 import EncabezadoModulo from '../EncabezadoModulo';
 import Spinner from '../Spinner';
 import Boton from '../Boton';
@@ -32,6 +33,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
   const soloLectura = useSoloLectura();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [porEliminar, setPorEliminar] = useState(null);
   const [ordenLocal, setOrdenLocal] = useState(() => mergeOrden(ordenTurno, technicians));
   const [savingOrden, setSavingOrden] = useState(false);
   // Nombre en el inventario (solo para quien gestiona los envíos): la lista de técnicos del almacén y a quién se está guardando.
@@ -97,6 +99,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
     setDeletingId(id);
     await handleDeleteTech(id);
     setDeletingId(null);
+    setPorEliminar(null);
   };
 
   const itemsInventario = (opciones, elegido, noEstaEnLista, cargando) => [
@@ -150,7 +153,7 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
                             {activo ? 'Activo' : 'Inactivo'}
                           </p>
                         </div>
-                        {!soloLectura && <Boton variante="peligro" tamano="compacto" icono={Trash2} onClick={() => onDelete(t.id)} disabled={deletingId === t.id} aria-label={`Eliminar técnico ${t.name}`} title="Eliminar técnico" className="w-9 !px-0 shrink-0" />}
+                        {!soloLectura && <Boton variante="peligro" tamano="compacto" icono={Trash2} onClick={() => setPorEliminar(t)} disabled={deletingId === t.id} aria-label={`Eliminar técnico ${t.name}`} title="Eliminar técnico" className="w-9 !px-0 shrink-0" />}
                       </div>
                       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
                         <span id={`recibe-${t.id}`} className="text-sm font-bold text-card-foreground">Recibe órdenes</span>
@@ -244,6 +247,9 @@ export default function TechniciansModal({ technicians, newTech, setNewTech, han
           </ContenidoConPie>
         </div>
       </div>
+      {porEliminar && (
+        <ConfirmModal color="red" icon={Trash2} title="¿Eliminar este técnico?" description="Se quita de la lista de técnicos y del turno. No se puede deshacer. Si solo no debe recibir órdenes, apaga «Recibe órdenes»." confirmLabel="Sí, eliminar" processingLabel="Eliminando..." cancelLabel="Volver" onCancel={() => setPorEliminar(null)} onConfirm={() => onDelete(porEliminar.id)} dato={legible(porEliminar.name)} />
+      )}
     </Modal>
   );
 }

@@ -119,6 +119,8 @@ export default function PanelDescuento({ tecnico, neto = 0, porDescontar = 0, ta
         <ConfirmModal
           color="yellow"
           title="El descuento es mayor a lo que tiene por cobrar"
+          dato={dolares(confirmando.entrada.monto)}
+          datoDetalle={legible(tecnico)}
           description={`${legible(tecnico)} tiene ${dolares(Math.max(0, neto))} por cobrar ahora. Del descuento de ${dolares(confirmando.entrada.monto)} se le restan ${dolares(Math.max(0, neto))} en su próximo pago y quedarán ${dolares(saldoTrasDescuento(confirmando.entrada.monto, neto))} por descontar en pagos siguientes.`}
           confirmLabel="Sí, registrar"
           processingLabel="Guardando..."

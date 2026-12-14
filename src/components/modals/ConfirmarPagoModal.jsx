@@ -23,13 +23,14 @@ export default function ConfirmarPagoModal({ ticket, decision, cobro = null, com
       ariaId="confirmar-pago-titulo"
       zIndexClass="z-[120]"
       titulo={TITULO[decision.tipo]}
-      subtitulo={`${ticket?.codigo || 'S/C'}${ticket?.nombre ? ` - ${ticket.nombre}` : ''}`}
+      dato={ticket?.codigo || 'S/C'}
+      datoDetalle={ticket?.nombre}
       confirmLabel={ACCION[decision.tipo]}
       procesando={isSubmitting}
       onCancel={onCancel}
       onConfirm={onConfirm}
     >
-      {cobro && decision.tipo === TIPO_PAGO.PAGO && <p className="text-xs -mt-2">Cobro de la orden: {textoMonto(formatoMontoBs(cobro.monto), cobro.moneda)}</p>}
+      {cobro && decision.tipo === TIPO_PAGO.PAGO && <p className="text-xs">Cobro de la orden: {textoMonto(formatoMontoBs(cobro.monto), cobro.moneda)}</p>}
       <div className="rounded-campo bg-muted border border-border p-3">
         <FichaDelPago pago={decision} />
       </div>

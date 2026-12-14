@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PlusCircle } from 'lucide-react';
 import Aviso from './Aviso';
 import Boton from './Boton';
+import ConfirmModal from './modals/ConfirmModal';
 import Campo from './Campo';
 import Colapsable from './Colapsable';
 import SelectMenu from './SelectMenu';
@@ -23,14 +24,21 @@ export default function PagoAdicionalInfra({ pago }) {
   const { tecnicos, errorLista, reintentar, ocupado, registrados, guardar } = pago;
   const [form, setForm] = useState(VACIO);
   const [error, setError] = useState(null);
+  const [porConfirmar, setPorConfirmar] = useState(null);
 
   const cambiar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setError(null); };
   const nombres = (tecnicos || []).map((t) => t.nombre);
   const vista = parseAdicionalInfra(form, nombres).valor;
   const texto = (campo) => (error?.campo === campo ? error.texto : '');
 
-  const alGuardar = async () => {
+  const alGuardar = () => {
+    const r = parseAdicionalInfra(form, nombres);
+    if (r.error) { setError({ texto: r.error, campo: r.campo }); return; }
+    setPorConfirmar(r.valor);
+  };
+  const registrar = async () => {
     const r = await guardar(form);
+    setPorConfirmar(null);
     if (r === true) { setForm(VACIO); setError(null); } else if (r && r.error) setError({ texto: r.error, campo: r.campo });
   };
 
@@ -82,6 +90,10 @@ export default function PagoAdicionalInfra({ pago }) {
           {ocupado ? <Spinner /> : <PlusCircle className="w-5 h-5" aria-hidden="true" />} Registrar pago adicional
         </Boton>
       </div>
+
+      {porConfirmar && (
+        <ConfirmModal color="yellow" icon={PlusCircle} title="¿Registrar el pago adicional?" description="Finanzas lo suma a su próximo pago. Solo Finanzas puede anularlo." confirmLabel="Sí, registrar" processingLabel="Guardando..." cancelLabel="Volver" onCancel={() => setPorConfirmar(null)} onConfirm={registrar} dato={dolares(porConfirmar.monto)} datoDetalle={`${legible(porConfirmar.tecnico)} · ${porConfirmar.motivo}`} />
+      )}
 
       {registrados.length > 0 && (
         <section aria-label="Registrados en esta sesión" className="max-w-xl space-y-2">

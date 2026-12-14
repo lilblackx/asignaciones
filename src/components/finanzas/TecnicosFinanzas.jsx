@@ -243,6 +243,8 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <ConfirmModal
           color="red"
           title="¿Anular este adelanto?"
+          dato={dolares(anulandoAdelanto.monto)}
+          datoDetalle={legible(anulandoAdelanto.tecnico)}
           description={`El adelanto de ${dolares(anulandoAdelanto.monto)} a ${anulandoAdelanto.tecnico} queda anulado y ya no se descuenta de sus pagos.`}
           confirmLabel="Sí, anular"
           processingLabel="Anulando..."
@@ -254,6 +256,8 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <ConfirmModal
           color="red"
           title="¿Anular este descuento?"
+          dato={dolares(anulandoDescuento.monto)}
+          datoDetalle={legible(anulandoDescuento.tecnico)}
           description={`El descuento de ${dolares(anulandoDescuento.monto)} a ${anulandoDescuento.tecnico} queda anulado y ya no se resta de sus pagos.`}
           confirmLabel="Sí, anular"
           processingLabel="Anulando..."
@@ -265,6 +269,8 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <ConfirmModal
           color="red"
           title="¿Anular este pago adicional?"
+          dato={dolares(anulandoAdicional.monto)}
+          datoDetalle={legible(anulandoAdicional.tecnico)}
           description={`El pago adicional de ${dolares(anulandoAdicional.monto)} (${textoAdicional(anulandoAdicional)}) a ${anulandoAdicional.tecnico} queda anulado y ya no se suma a sus pagos.`}
           confirmLabel="Sí, anular"
           processingLabel="Anulando..."
@@ -276,6 +282,8 @@ export default function TecnicosFinanzas({ filas, items, esperandoRevision = 0, 
         <ConfirmModal
           color="red"
           title="¿Anular este pago?"
+          dato={dolares(anulando.neto ?? anulando.total)}
+          datoDetalle={legible(anulando.tecnico)}
           description={`El pago de ${dolares(anulando.neto ?? anulando.total)} a ${anulando.tecnico} queda anulado: sus ${textoOrdenes(anulando.cantidadOrdenes)} vuelven a estar por pagar${anulando.descuento > 0 ? ` y los ${dolares(anulando.descuento)} de adelantos y descuentos, por descontar` : ''}.`}
           confirmLabel="Sí, anular"
           processingLabel="Anulando..."

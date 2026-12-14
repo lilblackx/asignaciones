@@ -372,6 +372,7 @@ export default function RevisionPagosModal({ technicians, tickets, reports, hasM
         <ConfirmModal
           color="blue"
           title={`¿Aprobar ${aprobando.titulo}?`}
+          dato={aprobando.documentos.length > 0 ? `${aprobando.documentos.length} ${aprobando.documentos.length === 1 ? 'orden' : 'órdenes'}` : undefined}
           description={aprobando.documentos.length === 0
             ? `No hay nada que se pueda aprobar ahora.${textoOmitidas(aprobando.omitidas, 'necesitan')}`
             : `Se aprueban ${aprobando.documentos.length} ${aprobando.documentos.length === 1 ? 'orden' : 'órdenes'} y pasan a Finanzas.${textoOmitidas(aprobando.omitidas, 'quedan pendientes porque necesitan')}`}

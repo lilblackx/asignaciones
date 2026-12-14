@@ -14,6 +14,8 @@ export default function ConfirmModal({
   color = 'red',
   icon: Icon = AlertTriangle,
   title,
+  dato,
+  datoDetalle,
   description,
   confirmLabel = 'Confirmar',
   processingLabel = 'Procesando...',
@@ -47,6 +49,8 @@ export default function ConfirmModal({
       nivel={NIVEL_DE[color] || 'error'}
       icono={Icon}
       titulo={title}
+      dato={dato}
+      datoDetalle={datoDetalle}
       zIndexClass={zIndexClass}
       cancelLabel={cancelLabel}
       confirmLabel={confirmLabel}

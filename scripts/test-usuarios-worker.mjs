@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { SignJWT, exportJWK, exportPKCS8, generateKeyPair } from '../cf-worker/node_modules/jose/dist/browser/index.js';
 import worker from '../cf-worker/src/index.js';
 import { ACCIONES_USUARIO, ROLES_ASIGNABLES, cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../src/utils/cambiosUsuario.js';
+import { cierreForzado } from '../src/utils/sesion.js';
 import { PLANTILLAS, permisosDe } from '../src/utils/permisos.js';
 import { parseNombresPromotora } from '../src/utils/promotora.js';
 
@@ -77,7 +78,13 @@ const constantes = leer('../src/constants.js');
 const rolesApp = [...constantes.match(/export const ROLES = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]);
 const rolesWorker = [...leer('../cf-worker/src/index.js').match(/const ROLES_VALIDOS = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 check('la lista de roles es la misma en la app, el Worker y el módulo compartido', [rolesApp, rolesWorker], [roles, roles]);
-check('las acciones de la app y del Worker son las mismas', ACCIONES_USUARIO, ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo']);
+check('las acciones de la app y del Worker son las mismas', ACCIONES_USUARIO, ['rol', 'deshabilitar', 'nombre', 'puedeCerrar', 'puedeCrearVentas', 'puedeVerHistorial', 'puedeAgregarPagos', 'correo', 'cerrarSesion']);
+check('cerrar la sesión guarda la hora de quien escribe, no la que mande quien lo pide', [
+  cambiosDeUsuario('cerrarSesion', { sesionCerradaEn: 1, ahora: 2 }, { role: 'TECNICO' }, 5000).campos, cambiosDeUsuario('cerrarSesion', {}, null).error,
+], [{ sesionCerradaEn: 5000 }, 'Usuario no encontrado.']);
+check('se cierran las sesiones iniciadas antes del cierre y no las posteriores', [
+  cierreForzado(10_000, 9_000), cierreForzado(10_500, 10_000), cierreForzado(10_000, 11_000), cierreForzado(10_000, 'Thu, 01 Jan 1970 00:00:09 GMT'), cierreForzado(undefined, 9_000), cierreForzado(10_000, undefined),
+], [true, false, false, true, false, false]);
 check('pagos adicionales: se dan solo a Infraestructura y quitar siempre se puede', [
   cambiosDeUsuario('puedeAgregarPagos', { valor: true }, { role: 'INFRAESTRUCTURA' }).campos, !!cambiosDeUsuario('puedeAgregarPagos', { valor: true }, { role: 'ADMIN' }).error, cambiosDeUsuario('puedeAgregarPagos', { valor: false }, { role: 'ADMIN' }).campos,
 ], [{ puedeAgregarPagos: true }, true, { puedeAgregarPagos: false }]);

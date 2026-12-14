@@ -12,6 +12,7 @@ import { MAX_NOTA_ADICIONAL, parseAdicional } from '../../utils/adicionales';
 import { stripEmojis } from '../../utils/sanitizeInput';
 import Aviso from '../Aviso';
 import Boton from '../Boton';
+import ConfirmModal from '../modals/ConfirmModal';
 
 // Sumarle un pago adicional a un técnico: eliges un ítem del tabulador, la cantidad y, si quieres, una nota. El monto es el precio por la cantidad, siempre en dólares, y entra entero en su próximo
 // pago. La fecha y la hora son las de ahora. Va en la misma pantalla (no es una ventana). `items`: los ítems del tabulador; `onGuardar(entrada, { notificar })` devuelve true si se guardó.
@@ -19,6 +20,7 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
   const [form, setForm] = useState({ itemId: items.length === 1 ? items[0].id : '', cantidad: '1', nota: '' });
   const [notificar, setNotificar] = useState(true);
   const [error, setError] = useState(null);
+  const [porConfirmar, setPorConfirmar] = useState(null);
 
   const cambiar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setError(null); };
   const vista = parseAdicional(form, items).valor;
@@ -27,7 +29,12 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
   const guardar = async () => {
     const r = parseAdicional(form, items);
     if (r.error) { setError({ texto: r.error, campo: r.campo }); return; }
-    if (await onGuardar(r.valor, { notificar })) onVolver();
+    setPorConfirmar(r.valor);
+  };
+  const registrar = async () => {
+    const hecho = await onGuardar(porConfirmar, { notificar });
+    setPorConfirmar(null);
+    if (hecho) onVolver();
   };
 
   return (
@@ -76,6 +83,10 @@ export default function PanelAdicional({ tecnico, items = [], porPagar = 0, tasa
         )}
         <Boton variante="secundario" tamano="grande" type="button" onClick={onVolver} disabled={ocupado}>Cancelar</Boton>
       </div>
+
+      {porConfirmar && (
+        <ConfirmModal color="yellow" icon={PlusCircle} title="¿Registrar el pago adicional?" description="Se suma a su próximo pago." confirmLabel="Sí, registrar" processingLabel="Guardando..." cancelLabel="Volver" onCancel={() => setPorConfirmar(null)} onConfirm={registrar} dato={dolares(porConfirmar.monto)} datoDetalle={`${legible(tecnico)} · ${porConfirmar.cantidad} × ${porConfirmar.item.nombre}`} />
+      )}
     </div>
   );
 }

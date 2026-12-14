@@ -34,8 +34,8 @@ function Linea({ l }) {
             <div key={c.campo}>
               <dt className={ETIQUETA_CAMPO}>{nombreCampo(c.campo)}</dt>
               <dd className="text-xs text-foreground break-all">
-                <span className="text-muted-foreground">Antes:</span> {valorVisible(c.antes)}<br />
-                <span className="text-muted-foreground">Después:</span> {valorVisible(c.despues)}
+                <span className="text-muted-foreground">Antes:</span> {valorVisible(c.antes, c.campo)}<br />
+                <span className="text-muted-foreground">Después:</span> {valorVisible(c.despues, c.campo)}
               </dd>
             </div>
           ))}

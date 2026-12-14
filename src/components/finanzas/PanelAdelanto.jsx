@@ -15,6 +15,7 @@ import { stripEmojis } from '../../utils/sanitizeInput';
 import Campo from '../Campo';
 import Casilla from '../Casilla';
 import Boton from '../Boton';
+import ConfirmModal from '../modals/ConfirmModal';
 
 // Registrar un adelanto a un técnico: siempre en dólares. Queda por descontar y se resta de lo que tenga pendiente en su próximo pago. Va en la misma pantalla (no es una ventana).
 // `onGuardar(entrada, { notificar })` devuelve true si se guardó.
@@ -23,6 +24,7 @@ export default function PanelAdelanto({ tecnico, porDescontar = 0, tasa, ocupado
   const [form, setForm] = useState(() => ({ monto: '', forma: '', banco: '', referencia: '', nota: '', ...fechaHoraDeMarca(Date.now()) }));
   const [notificar, setNotificar] = useState(true);
   const [error, setError] = useState(null);
+  const [porConfirmar, setPorConfirmar] = useState(null);
 
   const cambiar = (campo, valor) => { setForm((f) => ({ ...f, [campo]: valor })); setError(null); };
   const monto = parseMontoAdelanto(form.monto).valor;
@@ -31,7 +33,12 @@ export default function PanelAdelanto({ tecnico, porDescontar = 0, tasa, ocupado
   const guardar = async () => {
     const r = parseAdelanto(form);
     if (r.error) { setError({ texto: r.error, campo: r.campo }); return; }
-    if (await onGuardar(r.valor, { notificar })) onVolver();
+    setPorConfirmar(r.valor);
+  };
+  const registrar = async () => {
+    const hecho = await onGuardar(porConfirmar, { notificar });
+    setPorConfirmar(null);
+    if (hecho) onVolver();
   };
 
   return (
@@ -87,6 +94,10 @@ export default function PanelAdelanto({ tecnico, porDescontar = 0, tasa, ocupado
         </Boton>
         <Boton variante="secundario" tamano="grande" type="button" onClick={onVolver} disabled={ocupado}>Cancelar</Boton>
       </div>
+
+      {porConfirmar && (
+        <ConfirmModal color="yellow" icon={HandCoins} title="¿Registrar el adelanto?" description="Se resta de lo pendiente en su próximo pago." confirmLabel="Sí, registrar" processingLabel="Guardando..." cancelLabel="Volver" onCancel={() => setPorConfirmar(null)} onConfirm={registrar} dato={dolares(porConfirmar.monto)} datoDetalle={`${legible(tecnico)} · ${porConfirmar.forma}`} />
+      )}
     </div>
   );
 }

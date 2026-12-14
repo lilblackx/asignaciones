@@ -214,6 +214,13 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     return true;
   };
 
+  // Cierra la sesión de la cuenta en todos sus equipos (desde Estaciones). Devuelve true si se aplicó.
+  const cerrarSesionDeUsuario = async (userId) => {
+    if (!(await aplicarCambio('cerrarSesion', userId, {}, 'No se pudo cerrar la sesión.'))) return false;
+    setToastMsg({ type: 'success', text: 'Sesión cerrada.' });
+    return true;
+  };
+
   const adminResetPassword = async (userId, newPassword) => {
     if (!firebaseUser) return;
     try {
@@ -233,5 +240,5 @@ export function useUsers(firebaseUser, setToastMsg, role) {
     }
   };
 
-  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserTecnicoAsociado, setUserCorreo, adminResetPassword };
+  return { users, createUser, setUserDisabled, updateUserNombre, setUserPuedeCerrar, setUserRole, setUserPuedeCrearVentas, setUserPuedeVerHistorial, setUserPuedeAgregarPagos, setUserTecnicoAsociado, setUserCorreo, cerrarSesionDeUsuario, adminResetPassword };
 }

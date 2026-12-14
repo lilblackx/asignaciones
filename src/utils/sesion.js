@@ -30,6 +30,13 @@ export function msParaVencer(authTime, rol, ahora = Date.now()) {
   return vence === null ? null : Math.max(0, vence - ahora);
 }
 
+// El administrador puede cerrarle la sesión a una cuenta (Estaciones): guarda la hora en `sesionCerradaEn`. Toda sesión iniciada antes de esa hora se cierra; volver a entrar con la
+// clave sirve. Los dos se comparan en segundos, que es lo que trae el token. No es un bloqueo del servidor (para eso está deshabilitar la cuenta).
+export function cierreForzado(cerradaEn, authTime) {
+  const inicio = typeof authTime === 'number' ? authTime : Date.parse(authTime);
+  return Number.isFinite(inicio) && Number(cerradaEn) > 0 && Math.floor(Number(cerradaEn) / 1000) > Math.floor(inicio / 1000);
+}
+
 // Para el Worker: `auth_time` viene en segundos dentro del token. Sin él se rechaza (un token de Firebase siempre lo trae).
 export function inicioDeSesionVigente(authTimeSegundos, rol, ahora = Date.now()) {
   return Number.isFinite(authTimeSegundos) && authTimeSegundos * 1000 + duracionDeSesion(rol) + MARGEN_SERVIDOR_MS > ahora;

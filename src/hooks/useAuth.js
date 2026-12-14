@@ -5,7 +5,7 @@ import { onSnapshot } from '../lib/medidorFirestore.js';
 import { auth, db, appId, borrarCacheLocal } from '../lib/firebase';
 import { usernameToAuthEmail } from '../utils/authEmail';
 import { olvidarBorradoresDe } from '../utils/borradorPrefinalizar';
-import { MENSAJE_SESION_VENCIDA, msParaVencer, sesionVencida } from '../utils/sesion';
+import { MENSAJE_SESION_VENCIDA, msParaVencer, sesionVencida, cierreForzado } from '../utils/sesion';
 
 const GENERIC_LOGIN_ERROR = 'Usuario o clave incorrectos.';
 // Al vencer la sesión la página se recarga: esta marca (en la pestaña, no en el disco) le dice a la pantalla de inicio por qué se cerró.
@@ -13,6 +13,14 @@ const CLAVE_SESION_VENCIDA = 'asignaciones:sesion-vencida';
 const motivoDelCierre = () => {
   try { return sessionStorage.getItem(CLAVE_SESION_VENCIDA) ? MENSAJE_SESION_VENCIDA : ''; } catch { return ''; }
 };
+
+// Cierra la sesión sola (venció, o la cerró el administrador) y deja la marca para el aviso de la pantalla de inicio.
+async function cerrarConAviso() {
+  try { sessionStorage.setItem(CLAVE_SESION_VENCIDA, '1'); } catch { /* sin almacenamiento: se cierra igual, sin el aviso */ }
+  try { await signOut(auth); } catch { /* sin conexión: la caché se borra y se recarga igual */ }
+  await borrarCacheLocal();
+  window.location.reload();
+}
 
 export function useAuth() {
   const [firebaseUser, setFirebaseUser] = useState(null);
@@ -98,10 +106,7 @@ export function useAuth() {
     const cerrarPorVencimiento = async () => {
       if (cerrando) return;
       cerrando = true;
-      try { sessionStorage.setItem(CLAVE_SESION_VENCIDA, '1'); } catch { /* sin almacenamiento: se cierra igual, sin el aviso */ }
-      try { await signOut(auth); } catch { /* sin conexión: la caché se borra y se recarga igual */ }
-      await borrarCacheLocal();
-      window.location.reload();
+      await cerrarConAviso();
     };
     const revisar = () => { if (inicioDeSesion !== null && sesionVencida(inicioDeSesion, rol)) cerrarPorVencimiento(); };
     const alVolver = () => { if (document.visibilityState === 'visible') revisar(); };
@@ -128,6 +133,18 @@ export function useAuth() {
       window.removeEventListener('online', revisar);
     };
   }, [firebaseUser, rol]);
+
+  // El administrador le cerró la sesión (Estaciones): el perfil, que ya se escucha en vivo, trae la hora del cierre. Se muestra el mismo aviso que al vencer.
+  const cerradaEn = profile?.sesionCerradaEn;
+  useEffect(() => {
+    if (!firebaseUser || !cerradaEn) return undefined;
+    let cancelado = false;
+    firebaseUser.getIdTokenResult()
+      .then((r) => r.authTime)
+      .catch(() => firebaseUser.metadata?.lastSignInTime)
+      .then((inicio) => { if (!cancelado && cierreForzado(cerradaEn, inicio)) cerrarConAviso(); });
+    return () => { cancelado = true; };
+  }, [firebaseUser, cerradaEn]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
