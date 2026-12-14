@@ -3,9 +3,11 @@ import { manejarApiMateriales } from './materiales-api.js';
 import { manejarConsultaCliente, RUTA_CONSULTA } from './consulta-cliente.js';
 import { liberarEquipoInventario, listarTecnicosInventario, manejarInventario, reenviarNotificacion, reintentarPendientes } from './inventario.js';
 import { USUARIOS_INVENTARIO } from '../../src/utils/accesoInventario.js';
+import { perfilDeRest } from '../../src/utils/perfilRest.js';
+import { puedeNotificar } from './permisoAvisos.js';
 import { inicioDeSesionVigente } from '../../src/utils/sesion.js';
 import { ACCIONES_USUARIO, cambiosDeUsuario, conPermisos, quitaUnAdministrador } from '../../src/utils/cambiosUsuario.js';
-import { permisosDe } from '../../src/utils/permisos.js';
+import { permisosDe, puedeActivo, quienesTienen } from '../../src/utils/permisos.js';
 import { entraEnCierre } from '../../src/utils/resumenCierre.js';
 import { direccionCliente, nombrePersona } from '../../src/utils/datosCliente.js';
 import { actualizarUsoFirestore } from './usoFirestore.js';
@@ -121,6 +123,17 @@ function destinosDeDocs(docs) {
   return docs.flatMap((d) => [...new Set(tokensFromDoc(d))].map((token) => ({ token, docName: d.name })));
 }
 
+// Las cuentas cuyo rol o alguna casilla da el permiso, sin repetir a nadie.
+async function cuentasCon(env, accessToken, permiso) {
+  const { roles, casillas } = quienesTienen(permiso);
+  const resultados = await Promise.all([
+    ...roles.map((r) => runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: r })),
+    ...casillas.map((c) => runQuery(env, accessToken, c, 'EQUAL', { booleanValue: true })),
+  ]);
+  const seen = new Set();
+  return resultados.flat().filter((d) => (seen.has(d.name) ? false : (seen.add(d.name), true)));
+}
+
 async function resolveTokens(env, accessToken, target) {
   let docs = [];
   if (target?.type === 'tecnico' && target.name) {
@@ -132,18 +145,13 @@ async function resolveTokens(env, accessToken, target) {
     const seen = new Set();
     docs = (await Promise.all([...porNombre, ...porRol])).flat().filter((d) => (seen.has(d.name) ? false : (seen.add(d.name), true)));
   } else if (target?.type === 'oficina') {
-    // Quien crea y atiende órdenes: ADMIN y USUARIO (p. ej. responder la consulta de cobro de un técnico).
-    const oficina = await Promise.all(['ADMIN', 'USUARIO'].map((r) => runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: r })));
-    const seen = new Set();
-    docs = oficina.flat().filter((d) => (seen.has(d.name) ? false : (seen.add(d.name), true)));
+    // Quien crea y atiende órdenes (p. ej. responder la consulta de cobro de un técnico).
+    docs = await cuentasCon(env, accessToken, 'avisos.oficina');
   } else if (target?.type === 'administracion') {
-    // Quien concilia los pagos de los clientes: los usuarios con el rol ADMINISTRACION (el ADMIN no recibe estos avisos).
-    docs = await runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: 'ADMINISTRACION' });
+    // Quien concilia los pagos de los clientes (el ADMIN no recibe estos avisos).
+    docs = await cuentasCon(env, accessToken, 'avisos.administracion');
   } else if (target?.type === 'aprobadores') {
-    const admins = await runQuery(env, accessToken, 'role', 'EQUAL', { stringValue: 'ADMIN' });
-    const puedeCerrar = await runQuery(env, accessToken, 'puedeCerrar', 'EQUAL', { booleanValue: true });
-    const seen = new Set();
-    docs = [...admins, ...puedeCerrar].filter((d) => (seen.has(d.name) ? false : (seen.add(d.name), true)));
+    docs = await cuentasCon(env, accessToken, 'cierres.ejecutar');
   } else {
     return [];
   }
@@ -159,11 +167,10 @@ async function getUserDoc(env, accessToken, uid) {
 
 // Un token válido de Firebase no basta: cualquiera puede crear una cuenta de Auth
 // con la apiKey pública. Solo cuenta quien tiene perfil en "users" y no está
-// deshabilitado. Devuelve el rol, o null si no es un usuario activo de la app.
-async function rolActivo(env, accessToken, uid) {
-  const perfil = await getUserDoc(env, accessToken, uid);
-  if (!perfil || perfil.fields?.disabled?.booleanValue === true) return null;
-  return perfil.fields?.role?.stringValue || null;
+// deshabilitado. Devuelve su perfil, o null si no es un usuario activo de la app.
+async function perfilActivo(env, accessToken, uid) {
+  const perfil = perfilDeRest(await getUserDoc(env, accessToken, uid));
+  return perfil && !perfil.disabled ? perfil : null;
 }
 
 function passwordPolicyError(password) {
@@ -202,7 +209,7 @@ async function handleResetPassword(request, env, headers, callerUid) {
 
   try {
     const accessToken = await getGoogleAccessToken(env);
-    if (await rolActivo(env, accessToken, callerUid) !== 'ADMIN') {
+    if (!puedeActivo(await perfilActivo(env, accessToken, callerUid), 'usuarios.gestionar')) {
       return new Response('Solo un administrador puede cambiar claves de otros usuarios.', { status: 403, headers });
     }
 
@@ -280,7 +287,7 @@ async function handleCreateUser(request, env, headers, callerUid) {
 
   try {
     const accessToken = await getGoogleAccessToken(env);
-    if (await rolActivo(env, accessToken, callerUid) !== 'ADMIN') {
+    if (!puedeActivo(await perfilActivo(env, accessToken, callerUid), 'usuarios.gestionar')) {
       return new Response('Solo un administrador puede crear usuarios.', { status: 403, headers });
     }
 
@@ -385,7 +392,7 @@ async function handleUpdateUser(request, env, headers, callerUid) {
   try {
     const accessToken = await getGoogleAccessToken(env);
     const llamador = await getUserDoc(env, accessToken, callerUid);
-    if (!llamador || valorPlano(llamador.fields?.disabled) === true || valorPlano(llamador.fields?.role) !== 'ADMIN') {
+    if (!puedeActivo(perfilDeRest(llamador), 'usuarios.gestionar')) {
       return new Response('Solo un administrador puede cambiar usuarios.', { status: 403, headers });
     }
     const objetivo = await getUserDoc(env, accessToken, targetUserId);
@@ -1002,7 +1009,7 @@ export default {
     // Con más de 24 horas desde el inicio de sesión solo vale la de un técnico (esa consulta del rol solo se hace en ese caso, no en cada llamada).
     if (!inicioDeSesionVigente(payload.auth_time)) {
       let rol = null;
-      try { rol = await rolActivo(env, await getGoogleAccessToken(env), payload.sub); } catch (err) { console.error(err); }
+      try { rol = (await perfilActivo(env, await getGoogleAccessToken(env), payload.sub))?.role || null; } catch (err) { console.error(err); }
       if (!inicioDeSesionVigente(payload.auth_time, rol)) return new Response('La sesión venció. Inicia sesión de nuevo.', { status: 401, headers });
     }
 
@@ -1046,21 +1053,8 @@ export default {
 
     try {
       const accessToken = await getGoogleAccessToken(env);
-      // Avisar a un técnico es de quien asigna (ADMIN/USUARIO); avisar a los
-      // aprobadores lo hace también el TECNICO al pre-finalizar.
-      const rol = await rolActivo(env, accessToken, payload.sub);
-      // Una PROMOTORA solo avisa a la oficina de una venta nueva, y solo si el administrador le dio el permiso de crear ventas.
-      // FINANZAS solo le avisa a un técnico que se le registró un pago, un adelanto o un descuento.
-      // Avisar a ADMINISTRACION de un cobro nuevo lo hace quien finaliza la orden (ADMIN, USUARIO o un técnico con permiso de cierre; el rol TECNICO también cubre las versiones viejas de la app, donde
-      // el técnico avisaba del pago que registraba); nadie más, ni otro aviso a ese destino.
-      // ADMIN_LECTURA no envía ningún aviso.
-      const permitido = rol === 'ADMIN_LECTURA' ? false : target.type === 'administracion'
-        ? ['ADMIN', 'USUARIO', 'TECNICO'].includes(rol) && tipo === 'pagoCliente'
-        : rol === 'PROMOTORA'
-        ? target.type === 'oficina' && tipo === 'nuevaVenta' && (await getUserDoc(env, accessToken, payload.sub))?.fields?.puedeCrearVentas?.booleanValue === true
-        : rol === 'FINANZAS'
-          ? target.type === 'tecnico' && ['pagoTecnico', 'adelantoTecnico', 'descuentoTecnico'].includes(tipo)
-          : target.type === 'tecnico' ? ['ADMIN', 'USUARIO'].includes(rol) : Boolean(rol);
+      // Quién puede mandar cada aviso: ver permisoAvisos.js.
+      const permitido = puedeNotificar(await perfilActivo(env, accessToken, payload.sub), target.type, tipo);
       if (!permitido) return new Response('Sin permiso para enviar esta notificación.', { status: 403, headers });
 
       const destinos = await resolveTokens(env, accessToken, target);

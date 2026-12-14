@@ -2,11 +2,13 @@
 // la app, los Workers y las reglas de Storage. Donde la comprobación está escrita dentro de otro archivo, primero se confirma que sigue igual y después se compara con el catálogo para cada perfil:
 // si alguien cambia el original, la prueba avisa. No necesita el emulador. Uso: `npm run test:permisos`.
 import { readFileSync, readdirSync } from 'node:fs';
-import { CASILLAS, PERMISOS, PLANTILLAS, permisosDe, puede } from '../src/utils/permisos.js';
+import { CASILLAS, PERMISOS, PLANTILLAS, permisosDe, puede, puedeActivo, quienesTienen } from '../src/utils/permisos.js';
 import { ROLES } from '../src/constants.js';
 import { veEnviosInventario, vinculaTecnicosInventario } from '../src/utils/accesoInventario.js';
 import { veEstaciones } from '../src/utils/estaciones.js';
 import { diferenciasDeSombra } from '../src/utils/sombraPermisos.js';
+import { perfilDeRest } from '../src/utils/perfilRest.js';
+import { puedeNotificar } from '../cf-worker/src/permisoAvisos.js';
 
 let failures = 0;
 function check(name, actual, esperado) {
@@ -190,19 +192,52 @@ const caja = leer('../src/components/CajaApp.jsx');
 check('Caja sigue dejando corregir o anular una recepción solo al ADMIN', caja.includes('const esAdmin = role === ROLES.ADMIN;'), true);
 check('corregir o anular una recepción = caja.anular', difieren((p) => p.role === 'ADMIN', 'caja.anular'), []);
 
-// --- Los Workers ---
+// --- Los Workers: preguntan al catálogo. Aquí, cada decisión frente a la comprobación de rol que tenían antes ---
 const inventario = leer('../cf-worker/src/inventario.js');
-check('el Worker del inventario sigue decidiendo quién envía igual', inventario.includes("const aprueba = rol === 'ADMIN' || rol === 'USUARIO' || (rol !== 'ADMIN_LECTURA' && perfil.fields?.puedeCerrar?.booleanValue === true);"), true);
-check('enviar al inventario = inventario.enviar', difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO' || (p.role !== 'ADMIN_LECTURA' && p.puedeCerrar), 'inventario.enviar'), []);
 const tomodat = leer('../cf-worker-tomodat/src/index.js');
-check('la consulta de clientes sigue siendo de ADMIN y USUARIO', tomodat.includes("if (rol !== 'ADMIN' && rol !== 'USUARIO') return new Response('Sin permiso para consultar clientes.'"), true);
-check('consultar clientes = clientes.consultar', difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'clientes.consultar'), []);
 const avisos = leer('../cf-worker/src/index.js');
-check('crear cuentas y cambiar claves sigue siendo solo del ADMIN', (avisos.match(/await rolActivo\(env, accessToken, callerUid\) !== 'ADMIN'/g) || []).length, 2);
-check('crear cuentas = usuarios.gestionar', difieren((p) => p.role === 'ADMIN', 'usuarios.gestionar'), []);
-check('los avisos de la oficina siguen yendo a ADMIN y USUARIO', avisos.includes("const oficina = await Promise.all(['ADMIN', 'USUARIO'].map("), true);
-check('destinatarios de la oficina = avisos.oficina', difieren((p) => p.role === 'ADMIN' || p.role === 'USUARIO', 'avisos.oficina'), []);
-check('destinatarios de cobros nuevos = avisos.administracion', difieren((p) => p.role === 'ADMINISTRACION', 'avisos.administracion'), []);
+const correo = leer('../cf-worker/src/correoPago.js');
+check('ningún Worker vuelve a decidir un permiso comparando el rol del que llama', [
+  /llamador\.fields\?\.role|await rolActivo|rol !== 'ADMIN'|quien\.role !==/.test(avisos + inventario + correo + tomodat),
+  (avisos.match(/puedeActivo\(await perfilActivo\(env, accessToken, callerUid\), 'usuarios\.gestionar'\)/g) || []).length,
+  avisos.includes("puedeActivo(perfilDeRest(llamador), 'usuarios.gestionar')"),
+  inventario.includes("puedeActivo(perfil, 'inventario.enviar')"), tomodat.includes("puedeActivo(perfil, 'clientes.consultar')"), correo.includes("puedeActivo(perfilDeRest(perfil), 'finanzas.correoPago')"),
+], [false, 2, true, true, true, true]);
+// Cuentas activas y deshabilitadas: el Worker no tiene reglas delante, así que mira las dos cosas.
+const cuentas = [null, ...perfiles, ...perfiles.map((p) => ({ ...p, disabled: true })), { username: 'sinrol' }, { role: 'INVENTADO', username: 'x' }];
+const distintos = (antes, ahora) => cuentas.filter((p) => Boolean(antes(p)) !== Boolean(ahora(p))).map((p) => (p ? `${descripcion(p)}${p.disabled ? ' deshabilitada' : ''}` : 'sin perfil')).slice(0, 5);
+const activa = (p) => !!p && p.disabled !== true;
+check('gestionar cuentas, enviar al inventario, consultar clientes y enviar el correo de un pago deciden igual que antes', [
+  distintos((p) => activa(p) && p.role === 'ADMIN', (p) => puedeActivo(p, 'usuarios.gestionar')),
+  distintos((p) => activa(p) && (p.role === 'ADMIN' || p.role === 'USUARIO' || (p.role !== 'ADMIN_LECTURA' && p.puedeCerrar === true)), (p) => puedeActivo(p, 'inventario.enviar')),
+  distintos((p) => activa(p) && veEnviosInventario(p.username, p.role), (p) => puedeActivo(p, 'inventario.gestionar')),
+  distintos((p) => activa(p) && vinculaTecnicosInventario(p.username), (p) => puedeActivo(p, 'inventario.vincular')),
+  distintos((p) => activa(p) && (p.role === 'ADMIN' || p.role === 'USUARIO'), (p) => puedeActivo(p, 'clientes.consultar')),
+  distintos((p) => activa(p) && p.role === 'FINANZAS', (p) => puedeActivo(p, 'finanzas.correoPago')),
+], [[], [], [], [], [], []]);
+
+// Los avisos push: la expresión que tenía el Worker, copiada tal cual, frente a puedeNotificar.
+const notificabaAntes = (p, destino, tipo) => {
+  const rol = activa(p) ? p.role || null : null;
+  return rol === 'ADMIN_LECTURA' ? false : destino === 'administracion'
+    ? ['ADMIN', 'USUARIO', 'TECNICO'].includes(rol) && tipo === 'pagoCliente'
+    : rol === 'PROMOTORA'
+      ? destino === 'oficina' && tipo === 'nuevaVenta' && p.puedeCrearVentas === true
+      : rol === 'FINANZAS'
+        ? destino === 'tecnico' && ['pagoTecnico', 'adelantoTecnico', 'descuentoTecnico'].includes(tipo)
+        : destino === 'tecnico' ? ['ADMIN', 'USUARIO'].includes(rol) : Boolean(rol);
+};
+const DESTINOS = ['tecnico', 'usuarios', 'oficina', 'administracion', 'aprobadores', 'otro', undefined];
+const TIPOS = ['pagoCliente', 'nuevaVenta', 'pagoTecnico', 'adelantoTecnico', 'descuentoTecnico', 'consultaCobro', undefined];
+const avisosDistintos = DESTINOS.flatMap((d) => TIPOS.flatMap((tipo) => distintos((p) => notificabaAntes(p, d, tipo), (p) => puedeNotificar(p, d, tipo)).map((x) => `${d}/${tipo} ${x}`)));
+check(`quién puede mandar cada aviso decide igual que antes (${cuentas.length} cuentas x ${DESTINOS.length} destinos x ${TIPOS.length} tipos)`, avisosDistintos.slice(0, 5), []);
+check('los destinatarios se buscan con los mismos roles y casillas que antes', [quienesTienen('avisos.oficina'), quienesTienen('avisos.administracion'), quienesTienen('cierres.ejecutar')], [
+  { roles: ['ADMIN', 'USUARIO'], casillas: [] }, { roles: ['ADMINISTRACION'], casillas: [] }, { roles: ['ADMIN'], casillas: ['puedeCerrar'] },
+]);
+check('el perfil que llega por la API se lee completo, y sin documento no hay perfil', [
+  perfilDeRest({ fields: { role: { stringValue: 'USUARIO' }, username: { stringValue: 'ana' }, puedeCerrar: { booleanValue: true }, permisos: { arrayValue: { values: [{ stringValue: 'usuarios.gestionar' }] } } } }),
+  perfilDeRest(null),
+], [{ role: 'USUARIO', username: 'ana', disabled: false, puedeCerrar: true, verTodasInstalaciones: false, puedeCrearVentas: false, puedeVerHistorial: false, puedeAgregarPagos: false }, null]);
 
 // --- Las reglas de Storage (no se prueban en el emulador desde aquí: se leen sus listas de roles) ---
 const storage = leer('../storage.rules');
@@ -219,9 +254,8 @@ check('Infraestructura con historial = infra.historial', difieren((p) => p.role 
 check('subir un comprobante desde la oficina sigue siendo de ADMIN y ADMINISTRACION', storage.includes("&& (perfilDe(request.auth.uid).role in ['ADMIN', 'ADMINISTRACION']"), true);
 check('subir comprobantes desde la oficina = cobros.administrar', difieren((p) => p.role === 'ADMIN' || p.role === 'ADMINISTRACION', 'cobros.administrar'), []);
 
-// --- Todavía ninguna decisión de acceso usa el catálogo: solo se calculan y guardan los permisos al crear o cambiar una cuenta (cambiosUsuario.js, el Worker y la app en el emulador). Este paso no cambia lo que nadie puede hacer ---
-check('las pantallas, el inicio de sesión y los demás Workers no importan el catálogo', [app, auth, inventario, tomodat, promotora].some((t) => /utils\/permisos(\.js)?'/.test(t)), false);
-check('el Worker de avisos solo usa permisosDe (guardar la lista), nunca puede() para decidir', [/import \{ permisosDe \} from '\.\.\/\.\.\/src\/utils\/permisos\.js'/.test(avisos), /\bpuede\(/.test(avisos)], [true, false]);
+// --- Quién decide ya con el catálogo: los Workers. Las pantallas y el inicio de sesión todavía no (solo el modo sombra lo consulta, sin cambiar nada) ---
+check('las pantallas y el inicio de sesión todavía no deciden con el catálogo', [app, auth, promotora, leer('../src/Root.jsx')].some((t) => /utils\/permisos(\.js)?'/.test(t)), false);
 
 if (failures) { console.log(`\n${failures} prueba(s) fallaron`); process.exit(1); }
 console.log('\nTodas las pruebas pasaron');

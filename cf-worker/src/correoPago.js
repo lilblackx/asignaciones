@@ -5,6 +5,8 @@
 // Sin RESEND_API_KEY o sin CORREO_REMITENTE el envío está apagado: responde { estado: 'DESHABILITADO' }.
 
 import { CORREO_VALIDO } from '../../src/utils/correoTecnico.js';
+import { puedeActivo } from '../../src/utils/permisos.js';
+import { perfilDeRest } from '../../src/utils/perfilRest.js';
 import { plantillaCorreo } from './plantillaCorreo.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -100,7 +102,7 @@ export async function enviarCorreoDePago(request, env, headers, uid, deps, ahora
     const accessToken = await deps.getGoogleAccessToken(env);
     const perfil = await deps.getUserDoc(env, accessToken, uid);
     const quien = plano(perfil);
-    if (!perfil || quien.disabled === true || quien.role !== 'FINANZAS') return new Response('Sin permiso.', { status: 403, headers });
+    if (!puedeActivo(perfilDeRest(perfil), 'finanzas.correoPago')) return new Response('Sin permiso.', { status: 403, headers });
 
     const pagoDoc = await leerDoc(env, deps, accessToken, 'pagosTecnicos', pagoId);
     if (!pagoDoc) return new Response('No hay un pago con ese id.', { status: 404, headers });

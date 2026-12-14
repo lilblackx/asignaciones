@@ -6,7 +6,7 @@
 // Una cuenta deshabilitada conserva su lista: quien comprueba un permiso mira además que esté activa, como hoy.
 //
 // Se comprueba contra las reglas reales con `npm run test:permisosreglas` (emulador) y contra la app con `npm run test:permisos`.
-import { USUARIOS_INVENTARIO } from './accesoInventario.js';
+import { vinculaTecnicosInventario } from './accesoInventario.js';
 import { veEstaciones } from './estaciones.js';
 
 const permiso = (area, descripcion) => ({ area, descripcion });
@@ -117,7 +117,7 @@ export const CASILLAS = {
 function permisosPorUsuario({ username, role }) {
   const extra = [];
   if (veEstaciones(username, role)) extra.push('estaciones.ver');
-  if (USUARIOS_INVENTARIO.includes(username)) extra.push('inventario.gestionar', 'inventario.vincular');
+  if (vinculaTecnicosInventario(username)) extra.push('inventario.gestionar', 'inventario.vincular');
   return extra;
 }
 
@@ -138,4 +138,16 @@ export function permisosDe(perfil) {
 export function puede(perfil, id) {
   if (!Object.hasOwn(PERMISOS, id)) throw new Error(`Permiso desconocido: ${id}`);
   return permisosDe(perfil).includes(id);
+}
+
+// ¿Puede, estando la cuenta activa? Es lo que preguntan los Workers, que no tienen reglas delante.
+export const puedeActivo = (perfil, id) => !!perfil && perfil.disabled !== true && puede(perfil, id);
+
+// Los roles y las casillas que dan un permiso: para buscar a quiénes avisar con una consulta por `role` o por casilla, sin leer todas las cuentas.
+export function quienesTienen(id) {
+  if (!Object.hasOwn(PERMISOS, id)) throw new Error(`Permiso desconocido: ${id}`);
+  return {
+    roles: Object.keys(PLANTILLAS).filter((rol) => PLANTILLAS[rol].includes(id)),
+    casillas: Object.keys(CASILLAS).filter((c) => CASILLAS[c].permisos.includes(id)),
+  };
 }

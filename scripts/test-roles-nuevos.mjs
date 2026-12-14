@@ -238,7 +238,7 @@ check('las reglas dan los pagos adicionales y la lista de técnicos solo a INFRA
   /perfil\.role == 'INFRAESTRUCTURA' && \(perfil\.get\('puedeVerHistorial', false\) == true \|\| perfil\.get\('puedeAgregarPagos', false\) == true\)/.test(reglas),
 ], [true, true, true]);
 check('al cambiar de rol se quita el permiso de pagos adicionales, y en Usuarios se marca aparte', [
-  /\.\.\.\(role !== 'INFRAESTRUCTURA' && \{ puedeVerHistorial: false, puedeAgregarPagos: false \}\)/.test(leer('../src/hooks/useUsers.js')),
+  /\.\.\.\(role !== 'INFRAESTRUCTURA' && \{ puedeVerHistorial: false, puedeAgregarPagos: false \}\)/.test(leer('../src/utils/cambiosUsuario.js')),
   /onCambiar: \(v\) => onTogglePuedeAgregarPagos\(u\.id, v\)/.test(leer('../src/components/modals/UsersModal.jsx')),
 ], [true, true]);
 check('Finanzas tiene su pantalla y no importa hooks de la oficina', /FinanzasApp/.test(root) && !/useTickets'|usePushToken|useUsers/.test(leer('../src/components/FinanzasApp.jsx')), true);

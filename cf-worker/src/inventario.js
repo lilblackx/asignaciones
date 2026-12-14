@@ -25,7 +25,8 @@
 // alerta deja un documento en syncNotifications del otro sistema (notificarAlInventario) para su módulo de notificaciones.
 // Sin los secretos configurados el envío está apagado: no escribe nada ni genera alertas.
 import { ACCION_AVERIA, ACCION_INSTALACION, ESTADOS_CON_ALERTA, ESTADO_ENVIADO, ESTADO_PENDIENTE, TEXTO_ESTADO_ENVIO, payloadEnvioInventario } from '../../src/utils/envioInventario.js';
-import { veEnviosInventario, vinculaTecnicosInventario } from '../../src/utils/accesoInventario.js';
+import { puedeActivo } from '../../src/utils/permisos.js';
+import { perfilDeRest } from '../../src/utils/perfilRest.js';
 import { serialParaOlt } from '../../src/utils/serialOlt.js';
 import { camposAObjeto } from './materiales-api.js';
 
@@ -490,15 +491,11 @@ async function procesar(env, deps, accessToken, ticketId, p, existente, ahoraMs)
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
 
-// `enviar`: quien aprueba o finaliza órdenes (ADMIN, USUARIO o con permiso de cierre). `gestionar`: los usuarios del módulo (todo ADMIN y la
-// lista de utils/accesoInventario). `vincular`: quien elige el nombre de cada técnico en el inventario (solo la lista, no cualquier ADMIN).
+// `enviar`: quien aprueba o finaliza órdenes. `gestionar`: los usuarios del módulo. `vincular`: quien elige el nombre de cada técnico en el inventario (no cualquiera
+// que gestione). Qué rol, casilla o usuario da cada uno está en utils/permisos.
 async function permisos(env, deps, accessToken, uid) {
-  const perfil = await deps.getUserDoc(env, accessToken, uid);
-  if (!perfil || perfil.fields?.disabled?.booleanValue === true) return { enviar: false, gestionar: false, vincular: false };
-  const rol = perfil.fields?.role?.stringValue;
-  const username = perfil.fields?.username?.stringValue;
-  const aprueba = rol === 'ADMIN' || rol === 'USUARIO' || (rol !== 'ADMIN_LECTURA' && perfil.fields?.puedeCerrar?.booleanValue === true);
-  return { enviar: aprueba, gestionar: veEnviosInventario(username, rol), vincular: vinculaTecnicosInventario(username) };
+  const perfil = perfilDeRest(await deps.getUserDoc(env, accessToken, uid));
+  return { enviar: puedeActivo(perfil, 'inventario.enviar'), gestionar: puedeActivo(perfil, 'inventario.gestionar'), vincular: puedeActivo(perfil, 'inventario.vincular') };
 }
 
 export async function manejarInventario(request, env, headers, uid, deps, ahoraMs = Date.now()) {
