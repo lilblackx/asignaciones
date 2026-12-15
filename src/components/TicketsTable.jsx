@@ -2,7 +2,7 @@ import { observacionParaTecnico } from '../utils/observacion';
 import { useRef, useState } from 'react';
 import { Ban, Banknote, Camera, CheckCheck, ClipboardCheck, Clock, Edit, ExternalLink, Flag, HardHat, History, MapPinOff, MessageCircle, MessageSquareText, Navigation, Wrench, SearchX } from 'lucide-react';
 import { getEnlaceNavegacion, instalacionSinUbicacion } from '../utils/ubicacion';
-import { formatCedula, getEstadoPastel, getEtiquetaDia, getTipoTrabajoEstilo, renderCedulaConSaltos, renderProgramadaBadge } from '../utils/ticketDisplay';
+import { formatCedula, getEstadoPastel, getEtiquetaDia, renderCedulaConSaltos, renderProgramadaBadge } from '../utils/ticketDisplay';
 import { buildSmartOltUrl } from '../utils/smartolt';
 import { esProgramadaFutura } from '../utils/programada';
 import RowMenu from './RowMenu';
@@ -21,6 +21,7 @@ import FaltaPorCompletar from './FaltaPorCompletar';
 import { BotonPrioridad, InsigniaPrioridad } from './PrioridadControl';
 import InsigniaVentaTecnico from './InsigniaVentaTecnico';
 import InsigniaGarantia from './InsigniaGarantia';
+import ChipTipoTrabajo from './ChipTipoTrabajo';
 import BotonVerDetalle from './BotonVerDetalle';
 import CodigoOrden from './CodigoOrden';
 import NombreTecnico from './NombreTecnico';
@@ -114,7 +115,6 @@ export default function TicketsTable({
         </thead>
         <tbody ref={cuerpo}>
           {filteredTickets.map((ticket, index) => {
-            const tipoEstilo = getTipoTrabajoEstilo(ticket.tipoTrabajo);
             const enlaceNavegacion = getEnlaceNavegacion(ticket.ubicacion);
             const prioritaria = esPrioritaria(ticket);
             const sinPlantilla = ordenSinPlantilla(ticket);
@@ -198,7 +198,7 @@ export default function TicketsTable({
                 <td className="px-3 py-3 whitespace-normal leading-tight font-medium align-middle">
                   <div className="flex flex-col items-start justify-center h-full min-h-[2rem] gap-1">
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className={`inline-block text-etiqueta font-black px-1.5 py-0.5 rounded ${tipoEstilo.badge}`}>{oracion(ticket.tipoTrabajo)}</span>
+                      <ChipTipoTrabajo ticket={ticket} paraTecnico={isTecnico} />
                       <InsigniaVentaTecnico ticket={ticket} paraTecnico={isTecnico} />
                       {!isTecnico && <InsigniaGarantia ticket={ticket} />}
                     </div>

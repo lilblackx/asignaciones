@@ -18,6 +18,7 @@ import PagoDelCliente from './PagoDelCliente';
 import { BotonPrioridad, InsigniaPrioridad } from './PrioridadControl';
 import InsigniaVentaTecnico from './InsigniaVentaTecnico';
 import InsigniaGarantia from './InsigniaGarantia';
+import ChipTipoTrabajo from './ChipTipoTrabajo';
 import BotonVerDetalle from './BotonVerDetalle';
 import CodigoOrden from './CodigoOrden';
 import NombreTecnico from './NombreTecnico';
@@ -29,7 +30,7 @@ import { TEXTO_SIN_PLANTILLA, ordenSinPlantilla } from '../utils/whatsapp';
 import { PENDIENTE_PAGO, pendienteDelTecnico, puedeCorregirDetalles } from '../utils/detallesOrden';
 import FaltaPorCompletar from './FaltaPorCompletar';
 import { getEnlaceNavegacion, getEnlaceNavegacionNap, instalacionSinUbicacion } from '../utils/ubicacion';
-import { formatCedula, getEstadoPastel, getFechaStyles, getTipoTrabajoEstilo, renderProgramadaBadge } from '../utils/ticketDisplay';
+import { formatCedula, getEstadoPastel, getFechaStyles, renderProgramadaBadge } from '../utils/ticketDisplay';
 import { buildSmartOltUrl } from '../utils/smartolt';
 import { fallaVisible } from '../utils/fallaVisible';
 import EstadoVacio from './EstadoVacio';
@@ -121,7 +122,7 @@ export default function TicketsMobileList({
               {/* El tipo de trabajo y la falla van bajo el código (antes, en una fila aparte con un ícono): la tarjeta pierde una fila entera. */}
               <div className="col-start-1 row-start-2 min-w-0 flex flex-col items-start gap-1 text-xs">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`text-etiqueta font-black px-1.5 py-0.5 rounded ${getTipoTrabajoEstilo(ticket.tipoTrabajo || 'AVERÍA').badge}`}>{oracion(ticket.tipoTrabajo || 'AVERÍA')}</span>
+                  <ChipTipoTrabajo ticket={ticket} paraTecnico={isTecnico} />
                   <InsigniaVentaTecnico ticket={ticket} paraTecnico={isTecnico} />
                   {!isTecnico && <InsigniaGarantia ticket={ticket} />}
                 </div>
