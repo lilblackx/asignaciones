@@ -79,7 +79,8 @@ check('envío: responde ENVIADO con el correo oculto', [r.status, r.json], [200,
 check('envío: un correo a Resend, solo al perfil activo del técnico', correosResend.map((c) => c.cuerpo.to), [['jose@gmail.com']]);
 const c = correosResend[0].cuerpo;
 check('envío: remitente, asunto y saludo', [c.from, c.subject, c.text.startsWith('Hola, José Pérez.')], ['Pagos <pagos@empresa.test>', 'Pago del 08/12/2026 45,50$', true]);
-check('envío: adjunta el PDF con su nombre', c.attachments, [{ filename: 'pagos-detallados-jose-perez_2026-12-01_2026-12-08.pdf', content: PDF }]);
+check('envío: adjunta el PDF con su nombre', c.attachments[0], { filename: 'pagos-detallados-jose-perez_2026-12-01_2026-12-08.pdf', content: PDF });
+check('envío: el logo va en línea y el HTML lo llama por cid, sin imágenes externas', [c.attachments.length, c.attachments[1].content_id, c.attachments[1].content_type, c.html.includes(`src="cid:${c.attachments[1].content_id}"`), /<img[^>]+src="https?:/.test(c.html)], [2, 'logo-network-speed', 'image/png', true, false]);
 check('envío: llave de idempotencia por pago y vez', correosResend[0].headers['Idempotency-Key'], 'pago-pago-1-1');
 const campos = commits[0][0].update.fields;
 check('envío: queda el registro en correosPagos', [commits[0][0].update.name.endsWith('/correosPagos/pago-1'), campos.veces.integerValue, campos.por.stringValue, campos.a.arrayValue.values[0].stringValue], [true, '1', 'finanzas1', 'jose@gmail.com']);

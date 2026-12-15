@@ -5,7 +5,10 @@
 //
 // plantillaCorreo({ titulo, previa, saludo, parrafos, destacado: { etiqueta, valor, detalle }, adjunto })
 //   -> { html, texto }. El pie siempre dice que es un correo automático y que no se responda.
-const LOGO_URL = 'https://seguimientons-f2026.web.app/logo-reportes.png';
+import { LOGO_CORREO_ID } from './logoCorreo.js';
+
+// El logo va adjunto en línea al correo (cid), no desde otra web: ver logoCorreo.js.
+const LOGO_URL = `cid:${LOGO_CORREO_ID}`;
 const EMPRESA = 'Network Speed, C.A';
 const MARCA = 'Network Speed';
 const AVISO_TITULO = 'Este es un correo automático.';

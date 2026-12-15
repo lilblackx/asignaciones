@@ -8,6 +8,7 @@ import { CORREO_VALIDO } from '../../src/utils/correoTecnico.js';
 import { puedeActivo } from '../../src/utils/permisos.js';
 import { perfilDeRest } from '../../src/utils/perfilRest.js';
 import { plantillaCorreo } from './plantillaCorreo.js';
+import { LOGO_CORREO_ADJUNTO } from './logoCorreo.js';
 
 const RESEND_URL = 'https://api.resend.com/emails';
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -131,7 +132,7 @@ export async function enviarCorreoDePago(request, env, headers, uid, deps, ahora
         subject: asunto,
         html,
         text: texto,
-        attachments: [{ filename: nombrePdf(body?.nombreArchivo), content: body.pdf }],
+        attachments: [{ filename: nombrePdf(body?.nombreArchivo), content: body.pdf }, LOGO_CORREO_ADJUNTO],
       }),
     });
     if (!res.ok) {
