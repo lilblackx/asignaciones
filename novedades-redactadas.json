@@ -35,6 +35,7 @@
   "56f4e76": { "modulo": "General", "titulo": "Los cierres anteriores se cargan solos", "detalle": "Ya no hace falta tocar «Cargar cierres anteriores» en Finanzas, Revisión, Reportes, Historial y Almacén." },
   "973b613": { "modulo": "Usuarios", "titulo": "Rol Admin solo lectura", "detalle": "Ve todo lo del administrador, pero no puede cambiar datos, exportar ni copiar. Se crea desde Usuarios." },
   "93cc3bf": [],
+  "2506ee8": [],
   "abdc2dc": { "modulo": "Órdenes", "titulo": "Asignar técnico desde la lista", "detalle": "En las órdenes sin técnico, el botón Asignar elige el técnico sin abrir Editar." },
   "721774c": { "modulo": "Órdenes", "titulo": "Sin técnico más discreto", "detalle": "La píldora va en gris, como la de los técnicos." },
   "8315581": { "modulo": "Estaciones", "titulo": "Estaciones para todos los administradores", "detalle": "Ahora todos los administradores pueden ver el módulo." },
