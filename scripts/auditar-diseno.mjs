@@ -17,6 +17,7 @@ import ESCENARIOS from './auditoria-diseno/escenarios.mjs';
 const VIEWPORTS = {
   pc: { ancho: 1440, alto: 900, movil: false, minPx: 11 },
   movil: { ancho: 390, alto: 844, movil: true, minPx: 12 },
+  360: { ancho: 360, alto: 780, movil: true, minPx: 12 },
   320: { ancho: 320, alto: 640, movil: true, minPx: 12 },
 };
 const TEMAS = { claro: false, oscuro: true };
