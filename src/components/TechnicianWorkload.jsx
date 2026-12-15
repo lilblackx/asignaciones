@@ -28,7 +28,8 @@ export default function TechnicianWorkload({ tickets, technicians, getTecnicoCol
     });
     return technicians
       .map(t => ({ id: t.id, name: t.name, activo: t.activo !== false, count: byTech.get(t.name.toUpperCase()) || 0 }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      // Primero los activos y al final los inactivos; dentro de cada grupo, el que tiene más pendientes.
+      .sort((a, b) => Number(b.activo) - Number(a.activo) || b.count - a.count || a.name.localeCompare(b.name));
   }, [technicians, tickets]);
 
   // Órdenes pendientes que aún esperan técnico: lo más urgente de asignar. Solo
