@@ -45,11 +45,12 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
                     </div>
                     <p className="text-sm text-foreground mt-1">{frasePagado({ ...f, tecnico: legible(f.tecnico) })}</p>
                     <p className={TEXTO_SUAVE}>{textoGrupos(f.cantidades) || '-'} · {f.pagos === 1 ? '1 pago' : `${f.pagos} pagos`} · último {diaLegible(diaDe(f.ultimo))}</p>
-                    {f.descuento > 0 && <p className="text-sm font-bold text-sky-800 dark:text-sky-300 mt-1">Adelantos descontados {dolares(f.descuento)} · neto entregado {dolares(f.neto)}</p>}
+                    {/* Solo si hubo algo que sumar o restar a las órdenes: así el total de la derecha se puede comprobar. */}
+                    {(f.bonos > 0 || f.descuento > 0) && <p className="text-sm font-bold text-sky-800 dark:text-sky-300 mt-1">Órdenes {dolares(f.total)}{f.bonos > 0 ? ` · Adicionales y garantías +${dolares(f.bonos)}` : ''}{f.descuento > 0 ? ` · Descuentos −${dolares(f.descuento)}` : ''}</p>}
                   </div>
                   <div className="text-left sm:text-right shrink-0">
                     <p className="text-xs font-bold text-muted-foreground">Total pagado</p>
-                    <p className="text-xl font-black tabular-nums text-foreground whitespace-nowrap">{dolares(f.total)}</p>
+                    <p className="text-xl font-black tabular-nums text-foreground whitespace-nowrap">{dolares(f.neto)}</p>
                     {f.bs > 0 && <p className="text-sm font-bold tabular-nums text-foreground whitespace-nowrap">{bolivares(f.bs)}</p>}
                   </div>
                 </div>

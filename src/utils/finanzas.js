@@ -480,18 +480,18 @@ export function resumenPagado(pagos, rango, { tecnico, tasa = null } = {}) {
     f.bonos = redondear(f.bonos + (Number(p.bonos) || 0));
     f.descuento = redondear(f.descuento + (Number(p.descuento) || 0));
     f.neto = redondear(f.neto + (Number(p.neto ?? p.total) || 0) - anuladas.total);
-    f.bs = redondear(f.bs + (aBs((Number(p.total) || 0) - anuladas.total, p.tasa > 0 ? p.tasa : tasa) || 0));
+    f.bs = redondear(f.bs + (aBs((Number(p.neto ?? p.total) || 0) - anuladas.total, p.tasa > 0 ? p.tasa : tasa) || 0));
     for (const { id } of CONCEPTOS_PAGO) f.cantidades[id] += Number(p.cantidades?.[id]) || 0;
     f.cantidades.AVERIA += Number(p.cantidades?.VISITA) || 0;
     for (const a of anulacionesDeOrdenes(p)) if (f.cantidades[a.concepto === 'VISITA' ? 'AVERIA' : a.concepto] !== undefined) f.cantidades[a.concepto === 'VISITA' ? 'AVERIA' : a.concepto] -= 1;
     f.ultimo = Math.max(f.ultimo, Number(p.creadoEn) || 0);
   }
   const porTecnico = [...mapa.values()].sort((a, b) => b.total - a.total || a.tecnico.localeCompare(b.tecnico));
-  return { total: redondear(porTecnico.reduce((s, f) => s + f.total, 0)), bs: redondear(porTecnico.reduce((s, f) => s + f.bs, 0)), ordenes: porTecnico.reduce((s, f) => s + f.ordenes, 0), pagos: vigentes.length, porTecnico };
+  return { total: redondear(porTecnico.reduce((s, f) => s + f.total, 0)), neto: redondear(porTecnico.reduce((s, f) => s + f.neto, 0)), bs: redondear(porTecnico.reduce((s, f) => s + f.bs, 0)), ordenes: porTecnico.reduce((s, f) => s + f.ordenes, 0), pagos: vigentes.length, porTecnico };
 }
 
 export const cifrasResumenPagado = (r) => [
-  { etiqueta: 'Total pagado', valor: dolares(r.total), detalle: r.bs > 0 ? bolivares(r.bs) : `${r.pagos} ${r.pagos === 1 ? 'pago' : 'pagos'} en el periodo` },
+  { etiqueta: 'Total pagado', valor: dolares(r.neto), detalle: r.bs > 0 ? bolivares(r.bs) : `${r.pagos} ${r.pagos === 1 ? 'pago' : 'pagos'} en el periodo` },
   { etiqueta: 'Órdenes pagadas', valor: r.ordenes },
   { etiqueta: 'Técnicos pagados', valor: r.porTecnico.length },
 ];
@@ -513,11 +513,11 @@ export function textoGrupos(cantidades) {
   return [texto(instalaciones, 'instalación', 'instalaciones'), texto(averias, 'avería', 'averías'), texto(validacionesNap, 'validación de NAP', 'validaciones de NAP'), texto(adicionales, 'trabajo adicional', 'trabajos adicionales')].filter(Boolean).join(' · ');
 }
 
-export const columnasResumenPagado = () => [{ titulo: 'Técnico' }, { titulo: 'Órdenes pagadas', derecha: true }, ...COLUMNAS_GRUPOS, { titulo: 'Total pagado', derecha: true }, { titulo: 'Bonos y adicionales', derecha: true }, { titulo: 'Descuentos', derecha: true }, { titulo: 'Neto pagado', derecha: true }, { titulo: 'Total en Bs', derecha: true }];
+export const columnasResumenPagado = () => [{ titulo: 'Técnico' }, { titulo: 'Órdenes pagadas', derecha: true }, ...COLUMNAS_GRUPOS, { titulo: 'Total órdenes', derecha: true }, { titulo: 'Bonos y adicionales', derecha: true }, { titulo: 'Descuentos', derecha: true }, { titulo: 'Neto pagado', derecha: true }, { titulo: 'Total en Bs', derecha: true }];
 export const filaResumenPagado = (f) => [f.tecnico, String(f.ordenes), ...celdasGrupos(f.cantidades), dolares(f.total), dolares(f.bonos || 0), dolares(f.descuento || 0), dolares(f.neto ?? f.total), bolivares(f.bs || null)];
 
 // "Se pagó 245,00 $ por 15 órdenes a REINEL BRAVO".
-export const frasePagado = (f) => `Se pagó ${dolares(f.total)} por ${textoOrdenes(f.ordenes)} a ${legible(f.tecnico)}`;
+export const frasePagado = (f) => `Se pagó ${dolares(f.neto ?? f.total)} por ${textoOrdenes(f.ordenes)} a ${legible(f.tecnico)}`;
 
 // --- Aviso al técnico (push) ---
 

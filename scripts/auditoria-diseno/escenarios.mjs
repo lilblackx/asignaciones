@@ -276,6 +276,7 @@ export default [
   // Reenviar el PDF de un pago por correo: Reporte de pagos > Reenviar PDF.
   { id: 'finanzas-reenviar', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'lista', preparar: async (n) => (await n.clic('reporte de pagos')) || n.clic('reporte'), espera: 1800 },
+    { id: 'tarjeta', preparar: async (n) => { await ((await n.clic('reporte de pagos')) || n.clic('reporte')); await n.dormir(1200); return n.ev(() => { const b = [...document.querySelectorAll('button')].find((e) => /reenviar pdf/i.test(e.innerText || '')); if (!b) return false; b.scrollIntoView({ block: 'center' }); return true; }); }, espera: 1800 },
     { id: 'confirmar', preparar: async (n) => { await ((await n.clic('reporte de pagos')) || n.clic('reporte')); await n.dormir(1000); return clicTexto(n, 'reenviar pdf'); }, limpiar: (n) => n.esc(), espera: 1200 },
   ] },
   // La tasa BCV cargada a mano (el lápiz junto a la tasa).

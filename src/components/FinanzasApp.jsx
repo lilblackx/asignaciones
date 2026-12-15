@@ -165,7 +165,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
   // Lo ya pagado en el periodo por técnico. Con "Por pagar" no se leen las órdenes pagadas: sale de los pagos hechos en los últimos 35 días.
   const pagadasPorTecnico = useMemo(
     () => {
-      if (soloPendientes) return Object.fromEntries(pagado.porTecnico.map((f) => [f.tecnico, { ordenes: f.ordenes, total: f.total, bs: f.bs }]));
+      if (soloPendientes) return Object.fromEntries(pagado.porTecnico.map((f) => [f.tecnico, { ordenes: f.ordenes, total: f.neto, bs: f.bs }]));
       const tasaDe = (pagoId) => finanzas.pagos.find((p) => p.id === pagoId)?.tasa || tasa;
       return totalesPagados(finanzas.pagadas.filter((p) => !tecnico || String(p.tecnico).toUpperCase() === tecnico.toUpperCase()), tasaDe);
     },
