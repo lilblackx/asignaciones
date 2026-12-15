@@ -67,6 +67,7 @@ export const PERMISOS = {
 
   'finanzas.gestionar': permiso('Finanzas', 'Pagar a técnicos, tarifas, adelantos, descuentos y tasas.'),
   'finanzas.correoPago': permiso('Finanzas', 'Enviar por correo al técnico el PDF de un pago que registró.'),
+  'finanzas.correoCualquierPago': permiso('Finanzas', 'Enviar por correo el PDF de un pago que registró otra persona.'),
   'revision.aprobar': permiso('Revisión', 'Aprobar, retener, excluir y corregir órdenes antes de pagarlas.'),
 
   'clientes.consultar': permiso('Integraciones', 'Consultar clientes en SmartOLT.'),
@@ -82,7 +83,7 @@ export const PLANTILLAS = {
     'registro.ver', 'registro.editar', 'registro.borrarCualquiera', 'infra.operar', 'inventario.enviar', 'inventario.gestionar',
     'caja.recibir', 'caja.anular', 'almacen.recibir', 'almacen.anular', 'cobros.ver', 'cobros.registrar', 'cobros.administrar',
     'pagosCliente.ver', 'pagosCliente.registrarPorTecnico', 'pagosCliente.consultarReferencia', 'comprobantes.ver', 'fotos.ver',
-    'finanzas.gestionar', 'revision.aprobar', 'clientes.consultar', 'avisos.oficina',
+    'finanzas.gestionar', 'finanzas.correoPago', 'finanzas.correoCualquierPago', 'revision.aprobar', 'clientes.consultar', 'avisos.oficina',
     'auditoria.ver', 'novedades.ver', 'ordenes.asignarAutomatico',
   ],
   ADMIN_LECTURA: ['datos.leerTodo', 'comprobantes.ver', 'fotos.ver'],

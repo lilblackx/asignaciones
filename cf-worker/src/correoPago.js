@@ -1,6 +1,6 @@
 // Correo del pago al técnico: cuando Finanzas registra un pago, la app arma el PDF de los Pagos detallados de ese pago y lo manda aquí; el Worker lo envía por Resend
 // al correo que el ADMIN cargó en el perfil del técnico (campo `correo` de users, que Finanzas no puede leer). El destino nunca sale de la app: se busca aquí por el
-// técnico del pago. Solo quien registró el pago (rol FINANZAS, mismo usuario en `por`) puede enviarlo, y cada pago se envía como mucho MAX_ENVIOS veces.
+// técnico del pago. Lo puede enviar quien registró el pago (rol FINANZAS, mismo usuario en `por`) o el administrador (cualquiera), y cada pago se envía como mucho MAX_ENVIOS veces.
 // Cada envío queda en correosPagos/{pagoId} (solo el Worker lo escribe; las reglas no dan acceso a nadie).
 // Sin RESEND_API_KEY o sin CORREO_REMITENTE el envío está apagado: responde { estado: 'DESHABILITADO' }.
 
@@ -108,7 +108,8 @@ export async function enviarCorreoDePago(request, env, headers, uid, deps, ahora
     if (!pagoDoc) return new Response('No hay un pago con ese id.', { status: 404, headers });
     const pago = plano(pagoDoc);
     if (pago.anulado === true) return new Response('El pago está anulado.', { status: 409, headers });
-    if (!quien.username || pago.por !== quien.username) return new Response('Solo quien registró el pago puede enviarlo.', { status: 403, headers });
+    const cualquiera = puedeActivo(perfilDeRest(perfil), 'finanzas.correoCualquierPago');
+    if (!quien.username || (pago.por !== quien.username && !cualquiera)) return new Response('Solo quien registró el pago puede enviarlo.', { status: 403, headers });
 
     const registroDoc = await leerDoc(env, deps, accessToken, 'correosPagos', pagoId);
     const veces = Number(plano(registroDoc).veces) || 0;

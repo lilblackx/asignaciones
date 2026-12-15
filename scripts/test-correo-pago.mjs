@@ -86,7 +86,10 @@ check('envío: queda el registro en correosPagos', [commits[0][0].update.name.en
 
 // 2) Permisos
 reiniciar();
-check('permiso: otro rol (ADMIN) no puede', (await enviar('admin-uid', cuerpo)).status, 403);
+check('permiso: el ADMIN reenvía un pago que registró otra persona', (await enviar('admin-uid', cuerpo)).json?.estado, 'ENVIADO');
+reiniciar();
+perfiles['usu-uid'] = { role: s('USUARIO'), username: s('finanzas1') };
+check('permiso: otro rol no puede, ni con el mismo usuario del pago', (await enviar('usu-uid', cuerpo)).status, 403);
 check('permiso: otro usuario de Finanzas que no registró el pago no puede', (await enviar('fin2-uid', cuerpo)).status, 403);
 check('permiso: un usuario sin perfil no puede', (await enviar('nadie', cuerpo)).status, 403);
 perfiles['fin-uid'].disabled = { booleanValue: true };
@@ -147,4 +150,7 @@ check('avisoCorreoDePago: el límite de envíos sigue en rojo', avisoCorreoDePag
 check('avisoCorreoDePago: error deja claro que el pago quedó', [avisoCorreoDePago({ estado: 'ERROR' }, 'Jose Perez').type, avisoCorreoDePago({ estado: 'ERROR' }, 'Jose Perez').text.includes('El pago quedó registrado')], ['error', true]);
 
 if (failures > 0) { console.log(`\n${failures} prueba(s) fallaron.`); process.exit(1); }
+check('avisoCorreoDePago: el motivo de Resend sale en el aviso', avisoCorreoDePago({ estado: 'NO_ENVIADO', mensaje: '{"statusCode":403,"message":"The domain is not verified."}' }, 'Jose Perez').text, 'No se pudo enviar el PDF del pago por correo a Jose Perez. Motivo: The domain is not verified. El pago quedó registrado; compártele el PDF por WhatsApp.');
+check('avisoCorreoDePago: un motivo que no es JSON sale tal cual', avisoCorreoDePago({ estado: 'ERROR', mensaje: '403 Sin permiso.' }, 'Jose Perez').text.includes('Motivo: 403 Sin permiso. El pago'), true);
+
 console.log('\nTodas las pruebas del correo del pago pasaron.');

@@ -273,6 +273,11 @@ export default [
     { id: 'tabulador', preparar: async (n) => (await n.clic('tabulador de precios')) || n.clic('precios'), espera: 1800 },
     { id: 'reporte-de-pagos', preparar: async (n) => (await n.clic('reporte de pagos')) || n.clic('reporte'), espera: 1800 },
   ] },
+  // Reenviar el PDF de un pago por correo: Reporte de pagos > Reenviar PDF.
+  { id: 'finanzas-reenviar', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
+    { id: 'lista', preparar: async (n) => (await n.clic('reporte de pagos')) || n.clic('reporte'), espera: 1800 },
+    { id: 'confirmar', preparar: async (n) => { await ((await n.clic('reporte de pagos')) || n.clic('reporte')); await n.dormir(1000); return clicTexto(n, 'reenviar pdf'); }, limpiar: (n) => n.esc(), espera: 1200 },
+  ] },
   // La tasa BCV cargada a mano (el lápiz junto a la tasa).
   { id: 'finanzas-tasa', usuario: 'finanzas', clave: 'Finanzas1234', pantallas: [
     { id: 'barra', preparar: async () => true, espera: 2200 },

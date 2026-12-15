@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import ResumenCifras from './ResumenCifras';
 import Colapsable from '../Colapsable';
 import DetalleOrdenFinanzas from './DetalleOrdenFinanzas';
@@ -13,12 +13,15 @@ import PagoDelCliente from '../PagoDelCliente';
 import EstadoVacio from '../EstadoVacio';
 import Insignia from '../Insignia';
 import Boton from '../Boton';
+import ConfirmModal from '../modals/ConfirmModal';
 
 // El reporte de Finanzas: lo que se pagó en el periodo, por técnico (cuánto y por cuántas órdenes), en filas grandes y sin cajas. "Ver órdenes" muestra las órdenes ya pagadas del
 // técnico agrupadas como en los reportes, con la marca Pagada. `ordenesPagadas`: las órdenes ya pagadas del periodo (ordenesYaPagadas).
-export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tarifas = {}, tasa = null }) {
+// `pagos`: los pagos del periodo cuyo PDF se puede volver a enviar por correo (los que registró quien mira; el administrador, todos); `onReenviar(pago)` lo envía.
+export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tarifas = {}, tasa = null, pagos = [], onReenviar }) {
   const [abierto, setAbierto] = useState(null);
   const [detalle, setDetalle] = useState(null);
+  const [porReenviar, setPorReenviar] = useState(null);
   return (
     <div className="space-y-5">
       <ResumenCifras items={cifrasResumenPagado(resumen)} />
@@ -31,6 +34,7 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
           {resumen.porTecnico.map((f) => {
             const ordenes = ordenesPagadas.filter((o) => o.tecnico === f.tecnico);
             const expandido = abierto === f.tecnico;
+            const reenviables = onReenviar ? pagos.filter((p) => p.tecnico === f.tecnico) : [];
             return (
               <li key={f.tecnico} className="py-4 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -49,6 +53,16 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
                     {f.bs > 0 && <p className="text-sm font-bold tabular-nums text-foreground whitespace-nowrap">{bolivares(f.bs)}</p>}
                   </div>
                 </div>
+
+                {reenviables.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {reenviables.map((p) => (
+                      <Boton key={p.id} variante="secundario" tamano="normal" type="button" onClick={() => setPorReenviar(p)}>
+                        <Mail className="w-5 h-5" aria-hidden="true" /> Reenviar PDF{reenviables.length > 1 ? ` · ${diaLegible(diaDe(Number(p.creadoEn))).slice(0, 5)} · ${dolares(p.neto ?? p.total)}` : ''}
+                      </Boton>
+                    ))}
+                  </div>
+                )}
 
                 {ordenes.length > 0 && (
                   <>
@@ -94,6 +108,20 @@ export default function ResumenPagado({ resumen, rango, ordenesPagadas = [], tar
             );
           })}
         </ul>
+      )}
+      {porReenviar && (
+        <ConfirmModal
+          color="blue"
+          icon={Mail}
+          title="¿Reenviar el PDF por correo?"
+          dato={dolares(porReenviar.neto ?? porReenviar.total)}
+          datoDetalle={`${legible(porReenviar.tecnico)} · pago del ${diaLegible(diaDe(Number(porReenviar.creadoEn)))}`}
+          description="Le llega al correo que el administrador cargó en Usuarios. Cada pago se puede enviar hasta 3 veces."
+          confirmLabel="Sí, enviar"
+          processingLabel="Enviando..."
+          onCancel={() => setPorReenviar(null)}
+          onConfirm={async () => { await onReenviar(porReenviar); setPorReenviar(null); }}
+        />
       )}
       {detalle && <DetalleOrdenFinanzas item={detalle} tarifas={tarifas} tasa={tasa} onClose={() => setDetalle(null)} />}
       <p className={`${TEXTO_SUAVE} text-center pt-2`}>{textoOrdenes(resumen.ordenes)} pagadas en total. Los pagos anulados no suman.</p>

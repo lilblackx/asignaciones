@@ -213,8 +213,9 @@ check('gestionar cuentas, enviar al inventario, consultar clientes y enviar el c
   distintos((p) => activa(p) && veEnviosInventario(p.username, p.role), (p) => puedeActivo(p, 'inventario.gestionar')),
   distintos((p) => activa(p) && vinculaTecnicosInventario(p.username), (p) => puedeActivo(p, 'inventario.vincular')),
   distintos((p) => activa(p) && (p.role === 'ADMIN' || p.role === 'USUARIO'), (p) => puedeActivo(p, 'clientes.consultar')),
-  distintos((p) => activa(p) && p.role === 'FINANZAS', (p) => puedeActivo(p, 'finanzas.correoPago')),
-], [[], [], [], [], [], []]);
+  distintos((p) => activa(p) && (p.role === 'FINANZAS' || p.role === 'ADMIN'), (p) => puedeActivo(p, 'finanzas.correoPago')),
+  distintos((p) => activa(p) && p.role === 'ADMIN', (p) => puedeActivo(p, 'finanzas.correoCualquierPago')),
+], [[], [], [], [], [], [], []]);
 
 // Los avisos push: la expresión que tenía el Worker, copiada tal cual, frente a puedeNotificar.
 const notificabaAntes = (p, destino, tipo) => {

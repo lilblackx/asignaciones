@@ -19,6 +19,7 @@ import { diaDe } from '../utils/totalesMes';
 import { claveOrden, corteTodaviaNoLlega, textoFechaCorte, pagosDelPeriodo, rangoPagable, rangoPorPagar, ordenesYaPagadas, resumenPagado, resumenPagos, totalesPagados } from '../utils/finanzas';
 import { detalleDePagos } from '../utils/detallePagos';
 import { avisoCorreoDePago } from '../utils/correoTecnico';
+import { puede } from '../utils/permisos';
 import { legible } from '../utils/nombreTecnico';
 import { enviarPdfDePago } from '../lib/correoPago';
 import { itemsParaRevisar, paraFinanzas, revisar } from '../utils/revisionPagos';
@@ -230,6 +231,20 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
     setToastMsg(avisoCorreoDePago(resultado, legible(pago.tecnico)));
   };
 
+  // "Reenviar PDF" (Reporte de pagos): el mismo PDF de un pago ya registrado. Sus órdenes se leen por el id del pago si no están leídas. El Worker solo se lo acepta
+  // a quien registró el pago o al administrador, hasta 3 veces.
+  const reenviarPagoPorCorreo = async (pago) => {
+    let ordenesDelPago;
+    try {
+      ordenesDelPago = await finanzas.leerOrdenesDePagos([pago], finanzas.pagadas);
+    } catch (e) {
+      console.error('No se pudieron leer las órdenes del pago:', e);
+      setToastMsg({ type: 'error', text: 'No se pudieron leer las órdenes de ese pago. Revisa tu conexión e intenta de nuevo.' });
+      return;
+    }
+    await enviarPagoPorCorreo({ pago, ordenes: ordenesDelPago });
+  };
+
   const accionesBarra = {
     cargando: actualizando,
     onRecargar: () => { actualizarTodo(); if (seccion === 'CLIENTES') { pagosClientes.recargar(); cobrosClientes.recargar(); } },
@@ -375,7 +390,7 @@ export default function FinanzasApp({ auth, onAbrirMenu }) {
                   <TabuladorPromotores planes={catalogoPlanes.planes} planesCargados={catalogoPlanes.cargado} precios={preciosPromotores.precios} ocupado={preciosPromotores.ocupado} onGuardar={preciosPromotores.guardar} />
                 </fieldset>
               )}
-              {seccion === 'REPORTE' && <ResumenPagado resumen={pagado} rango={rango} ordenesPagadas={yaPagadas} tarifas={finanzas.tarifas} tasa={tasa} />}
+              {seccion === 'REPORTE' && <ResumenPagado resumen={pagado} rango={rango} ordenesPagadas={yaPagadas} tarifas={finanzas.tarifas} tasa={tasa} pagos={pagosDelPeriodo(finanzas.pagos, rango).filter((p) => !p.anulado && (p.por === currentUser || puede({ role, username: currentUser }, 'finanzas.correoCualquierPago')))} onReenviar={soloLectura ? undefined : reenviarPagoPorCorreo} />}
               </div>
             </>
           )}
