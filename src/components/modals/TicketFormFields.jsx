@@ -2,7 +2,7 @@ import { Star } from 'lucide-react';
 import { TIPOS_TRABAJO } from '../../constants';
 import SelectMenu from '../SelectMenu';
 import BuscadorOrden from '../BuscadorOrden';
-import { buscarOrdenesGarantia, datosGarantia } from '../../utils/garantia';
+import { buscarOrdenesGarantia, datosGarantia, errorGarantia } from '../../utils/garantia';
 import { CAMPO_ORDEN, SELECTOR_ORDEN, SELECTOR_TECNICO_ORDEN, SELECTOR_TIPO_DOC_ORDEN, claseCampo } from '../estilos';
 import { legible } from '../../utils/nombreTecnico';
 import { oracion } from '../../utils/oracion';
@@ -156,6 +156,8 @@ export function TurnoSugeridoBanner({ wrapperClassName, turnoSugerido }) {
 // `suave`: sin la caja con borde que la hacía parecer un campo; solo la casilla, y el buscador dentro de un bloque tenue al marcarla (lo usa la orden nueva).
 export function GarantiaField({ wrapperClassName, idPrefix, value, onChange, ordenes, idOrden = '', tecnico = '', cedula = '', disabled = false, suave = false }) {
   const marcada = Boolean(value);
+  // Original ya elegida del mismo técnico que tiene asignado esta orden: se avisa al momento (y el guardado lo rechaza).
+  const errorTecnico = value?.id ? errorGarantia(value, { tecnico, ordenes }) : '';
   return (
     <div className={`${wrapperClassName} ${suave ? 'space-y-1' : 'rounded border border-border px-2.5 py-2 space-y-2'}`}>
       <Casilla id={`${idPrefix}-garantia`} compacto={!suave} checked={marcada} disabled={disabled} onChange={(v) => onChange(v ? { id: '' } : null)}>Garantía de otro técnico</Casilla>
@@ -171,6 +173,7 @@ export function GarantiaField({ wrapperClassName, idPrefix, value, onChange, ord
             detalle={(o) => o.tipoTrabajo || ''}
             ayuda="Escribe el código, el cliente, la cédula o el técnico. Si la cédula ya está escrita salen primero las órdenes de ese cliente."
           />
+          {errorTecnico && <p role="alert" className="text-xs font-bold text-red-700 dark:text-red-400">{errorTecnico} Cambia la orden original o el técnico asignado.</p>}
         </div>
       )}
     </div>

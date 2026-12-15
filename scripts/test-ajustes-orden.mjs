@@ -32,6 +32,13 @@ check('no ofrece las del mismo técnico ni la misma orden', [buscarOrdenesGarant
 check('busca por cliente, cédula o técnico, sin importar tildes ni mayúsculas', [buscarOrdenesGarantia(todas, 'OTRO CLIENTE', {}).map((o) => o.codigo), buscarOrdenesGarantia(todas, 'v-999', {}).map((o) => o.codigo), buscarOrdenesGarantia(todas, 'luis', {}).map((o) => o.codigo)], [['IO9'], ['IO9'], ['IO9']]);
 check('sin texto solo salen las del mismo cliente (por la cédula)', [buscarOrdenesGarantia(todas, '', { cedula: 'V-111', tecnico: 'REINEL' }).map((o) => o.codigo), buscarOrdenesGarantia(todas, '', { tecnico: 'REINEL' }).length], [['IO1'], 0]);
 check('errores al guardar: sin original elegida o del mismo técnico', [errorGarantia(null), errorGarantia({ id: '' }), errorGarantia({ id: 'a', tecnico: 'GERARDO' }, { tecnico: 'gerardo' }), errorGarantia({ id: 'a', tecnico: 'GERARDO' }, { tecnico: 'REINEL' })], ['', 'Elige la orden original de la garantía.', 'La orden original es del mismo técnico: una garantía de otro técnico debe ser de uno distinto.', '']);
+const MISMO = 'La orden original es del mismo técnico: una garantía de otro técnico debe ser de uno distinto.';
+check('con las órdenes se compara con el técnico actual de la original (se le cambió el técnico después de elegirla)', [
+  errorGarantia({ id: claveOrden(original), tecnico: 'LUIS' }, { tecnico: 'GERARDO', ordenes: todas }),
+  errorGarantia({ id: claveOrden(original), tecnico: 'GERARDO' }, { tecnico: 'LUIS', ordenes: [{ ...original, tecnico: 'LUIS' }] }),
+  errorGarantia({ id: claveOrden(original), tecnico: 'GERARDO' }, { tecnico: 'LUIS', ordenes: todas }),
+  errorGarantia({ id: 'no-esta', tecnico: 'LUIS' }, { tecnico: 'REINEL', ordenes: todas }),
+], [MISMO, MISMO, '', '']);
 check('esGarantia', [esGarantia(yaGarantia), esGarantia(original)], [true, false]);
 
 // --- El monto ---

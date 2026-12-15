@@ -67,10 +67,12 @@ export const datosGarantia = (original) => ({
 });
 
 // Errores al guardar una orden con el check "Garantía de otro técnico": sin original elegida, o con la original del mismo técnico (entonces no es de otro técnico).
-export function errorGarantia(garantiaDe, { tecnico = '' } = {}) {
+// `ordenes` (opcional): con ellas se compara con el técnico ACTUAL de la original (si se le cambió el técnico después de elegirla, el guardado al elegir ya no vale).
+export function errorGarantia(garantiaDe, { tecnico = '', ordenes = null } = {}) {
   if (!garantiaDe) return '';
   if (!garantiaDe.id) return 'Elige la orden original de la garantía.';
-  if (mismoTecnico(garantiaDe.tecnico, tecnico)) return 'La orden original es del mismo técnico: una garantía de otro técnico debe ser de uno distinto.';
+  const actual = ordenes ? ordenes.find((o) => claveOrden(o) === garantiaDe.id) : null;
+  if (mismoTecnico(garantiaDe.tecnico, tecnico) || (actual && mismoTecnico(actual.tecnico, tecnico))) return 'La orden original es del mismo técnico: una garantía de otro técnico debe ser de uno distinto.';
   return '';
 }
 

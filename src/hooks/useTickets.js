@@ -865,7 +865,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
       }
     }
     // Garantía de otro técnico: con el check marcado hace falta la orden original, de un técnico distinto.
-    const errorDeGarantia = errorGarantia(formData.garantiaDe, { tecnico: formData.tecnico });
+    const errorDeGarantia = errorGarantia(formData.garantiaDe, { tecnico: formData.tecnico, ordenes: tickets });
     if (errorDeGarantia) {
       setToastMsg({ type: 'error', text: errorDeGarantia });
       return false;
@@ -987,7 +987,7 @@ export function useTickets(firebaseUser, currentUser, setToastMsg, role, tecnico
     }
 
     if (role !== 'TECNICO') {
-      const errorDeGarantia = errorGarantia(editingTicket.garantiaDe, { tecnico: editingTicket.tecnico });
+      const errorDeGarantia = errorGarantia(editingTicket.garantiaDe, { tecnico: editingTicket.tecnico, ordenes: tickets });
       if (errorDeGarantia) {
         setToastMsg({ type: 'error', text: errorDeGarantia });
         return false;
