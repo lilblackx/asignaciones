@@ -16,7 +16,7 @@
 // - Reconexión: el técnico indica el serial del equipo (obligatorio, el mismo formato y verificación que el del cambio de equipo). Se guarda en `serialEquipo`; no lleva tipo de equipo,
 //   ni genera cobro ni envío al inventario. La NAP y el puerto son opcionales.
 // - Mudanza externa: pide lo mismo que el recableado (NAP y puerto, metraje y conectores); en vez del metraje se puede marcar "Drop existente". No genera cobro.
-// - Drop atenuado, configuración de router, fuente averiada, mudanza interna y retiro de equipos: solo se registra el tipo de visita,
+// - Drop atenuado, tensado de drop, configuración de router, fuente averiada, mudanza interna y retiro de equipos: solo se registra el tipo de visita,
 //   sin datos extra.
 
 import { esValidacionNap } from './validacionNap.js';
@@ -30,6 +30,7 @@ export const TIPO_CONECTOR_INTERNO = 'CONECTOR_INTERNO';
 export const TIPO_RECABLEADO = 'RECABLEADO';
 export const TIPO_CAMBIO_EQUIPO = 'CAMBIO_EQUIPO';
 export const TIPO_DROP_ATENUADO = 'DROP_ATENUADO';
+export const TIPO_TENSADO_DROP = 'TENSADO_DROP';
 export const TIPO_CONFIG_ROUTER = 'CONFIG_ROUTER';
 export const TIPO_FUENTE_AVERIADA = 'FUENTE_AVERIADA';
 export const TIPO_MUDANZA_INTERNA = 'MUDANZA_INTERNA';
@@ -69,6 +70,7 @@ export const ETIQUETA_TIPO_VISITA = {
   [TIPO_RECABLEADO]: 'Recableado',
   [TIPO_CAMBIO_EQUIPO]: 'Cambio de equipo',
   [TIPO_DROP_ATENUADO]: 'Drop atenuado',
+  [TIPO_TENSADO_DROP]: 'Tensado de drop',
   [TIPO_CONFIG_ROUTER]: 'Configuración de router',
   [TIPO_FUENTE_AVERIADA]: 'Fuente averiada',
   [TIPO_MUDANZA_INTERNA]: 'Mudanza interna',
@@ -88,6 +90,7 @@ export const TIPOS_VISITA = [
   { value: TIPO_RECABLEADO, label: ETIQUETA_TIPO_VISITA[TIPO_RECABLEADO] },
   { value: TIPO_CAMBIO_EQUIPO, label: ETIQUETA_TIPO_VISITA[TIPO_CAMBIO_EQUIPO] },
   { value: TIPO_DROP_ATENUADO, label: ETIQUETA_TIPO_VISITA[TIPO_DROP_ATENUADO] },
+  { value: TIPO_TENSADO_DROP, label: ETIQUETA_TIPO_VISITA[TIPO_TENSADO_DROP] },
   { value: TIPO_CONFIG_ROUTER, label: ETIQUETA_TIPO_VISITA[TIPO_CONFIG_ROUTER] },
   { value: TIPO_FUENTE_AVERIADA, label: ETIQUETA_TIPO_VISITA[TIPO_FUENTE_AVERIADA] },
   { value: TIPO_MUDANZA_INTERNA, label: ETIQUETA_TIPO_VISITA[TIPO_MUDANZA_INTERNA] },

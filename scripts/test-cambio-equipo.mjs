@@ -1,7 +1,7 @@
 // Prueba el tipo de visita "Cambio de equipo" (serial del equipo nuevo, obligatorio) y "Drop atenuado"
 // (src/utils/tipoVisita.js). No necesita el emulador. Uso: `npm run test:equipo`.
 import {
-  ETIQUETA_TIPO_VISITA, TIPOS_VISITA, TIPOS_VISITA_OBLIGATORIO, TIPO_CAMBIO_EQUIPO, TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_DROP_ATENUADO, TIPO_RECABLEADO,
+  ETIQUETA_TIPO_VISITA, TIPOS_VISITA, TIPOS_VISITA_OBLIGATORIO, TIPO_CAMBIO_EQUIPO, TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_DROP_ATENUADO, TIPO_TENSADO_DROP, TIPO_RECABLEADO,
   TIPO_CONFIG_ROUTER, TIPO_CONFIG_VLAN, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS,
   datosSerialEquipo, datosVlanVisita, errorVlanVisita, parseVlanVisita, errorNapPuertoVisita, errorTipoEquipoNuevo, errorTipoVisita, esCambioEquipo, etiquetaTipoVisita, generaCobro, llevaConectores, parseSerialEquipo, pideNapPuertoVisita,
 } from '../src/utils/tipoVisita.js';
@@ -84,10 +84,11 @@ check('un tipo inválido no se guarda', datosSerialEquipo(TIPO_CAMBIO_EQUIPO, 'H
 // --- El tipo de visita es obligatorio al pre-finalizar (menos en instalaciones) ---
 const FALTA = 'Elige el tipo de visita.';
 check('sin tipo de visita no se puede pre-finalizar una avería ni una mudanza', [errorTipoVisita('AVERÍA', ''), errorTipoVisita('AVERÍA', undefined), errorTipoVisita('MUDANZA', '')], [FALTA, FALTA, FALTA]);
-check('con cualquiera de los doce tipos sí', [TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_RECABLEADO, TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_CONFIG_ROUTER, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_CONFIG_VLAN, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS].map((t) => errorTipoVisita('AVERÍA', t)), ['', '', '', '', '', '', '', '', '', '', '', '']);
+check('tensado de drop: solo se registra el tipo, sin datos extra, sin cobro ni NAP', [TIPOS_VISITA.find((v) => v.value === TIPO_TENSADO_DROP)?.label, esCambioEquipo(TIPO_TENSADO_DROP), llevaConectores(TIPO_TENSADO_DROP), generaCobro(TIPO_TENSADO_DROP), errorNapPuertoVisita(TIPO_TENSADO_DROP, '')], ['Tensado de drop', false, false, false, '']);
+check('con cualquiera de los trece tipos sí', [TIPO_CONECTOR_EXTERNO, TIPO_CONECTOR_INTERNO, TIPO_RECABLEADO, TIPO_CAMBIO_EQUIPO, TIPO_DROP_ATENUADO, TIPO_TENSADO_DROP, TIPO_CONFIG_ROUTER, TIPO_FUENTE_AVERIADA, TIPO_MUDANZA_INTERNA, TIPO_MUDANZA_EXTERNA, TIPO_CONFIG_VLAN, TIPO_RECONEXION, TIPO_RETIRO_EQUIPOS].map((t) => errorTipoVisita('AVERÍA', t)), ['', '', '', '', '', '', '', '', '', '', '', '', '']);
 check('un valor inventado no vale', errorTipoVisita('AVERÍA', 'OTRA_COSA'), FALTA);
 check('las instalaciones no llevan tipo de visita: no se les pide', [errorTipoVisita('INSTALACIÓN', ''), errorTipoVisita('Instalacion', undefined)], ['', '']);
-check('el técnico ve los doce tipos y las tres combinaciones con cambio de equipo, sin "Ninguno"', TIPOS_VISITA_OBLIGATORIO.map((t) => t.value), ['CONECTOR_EXTERNO', 'CONECTOR_INTERNO', 'RECABLEADO', 'CAMBIO_EQUIPO', 'DROP_ATENUADO', 'CONFIG_ROUTER', 'FUENTE_AVERIADA', 'MUDANZA_INTERNA', 'MUDANZA_EXTERNA', 'CONFIG_VLAN', 'RECONEXION', 'RECABLEADO_CAMBIO_EQUIPO', 'RECONEXION_CAMBIO_EQUIPO', 'CONECTOR_INTERNO_CAMBIO_EQUIPO', 'RETIRO_EQUIPOS']);
+check('el técnico ve los trece tipos y las tres combinaciones con cambio de equipo, sin "Ninguno"', TIPOS_VISITA_OBLIGATORIO.map((t) => t.value), ['CONECTOR_EXTERNO', 'CONECTOR_INTERNO', 'RECABLEADO', 'CAMBIO_EQUIPO', 'DROP_ATENUADO', 'TENSADO_DROP', 'CONFIG_ROUTER', 'FUENTE_AVERIADA', 'MUDANZA_INTERNA', 'MUDANZA_EXTERNA', 'CONFIG_VLAN', 'RECONEXION', 'RECABLEADO_CAMBIO_EQUIPO', 'RECONEXION_CAMBIO_EQUIPO', 'CONECTOR_INTERNO_CAMBIO_EQUIPO', 'RETIRO_EQUIPOS']);
 check('la oficina conserva "Ninguno" al corregir una orden vieja', TIPOS_VISITA[0], { value: '', label: 'Ninguno' });
 
 // --- NAP y puerto solo donde hacen falta ---
