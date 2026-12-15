@@ -12,7 +12,7 @@ const LOGO_URL = `cid:${LOGO_CORREO_ID}`;
 const EMPRESA = 'Network Speed, C.A';
 const MARCA = 'Network Speed';
 const AVISO_TITULO = 'Este es un correo automático.';
-const AVISO_DETALLE = 'Por favor no respondas a este mensaje: nadie lo lee.';
+const AVISO_DETALLE = 'Por favor no respondas a este mensaje.';
 export const AVISO_AUTOMATICO = `${AVISO_TITULO} ${AVISO_DETALLE}`;
 
 const escaparHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
