@@ -35,7 +35,7 @@ const disparador = (coleccion, describirCambio) => onDocumentWrittenWithAuthCont
     const antes = event.data?.before?.data() ?? null;
     const despues = event.data?.after?.data() ?? null;
     const { docId } = event.params;
-    const descripcion = describirCambio({ coleccion, docId, antes, despues });
+    const descripcion = describirCambio({ coleccion, docId, antes, despues, enMs });
     if (!descripcion) return;
     if (coleccion === 'tickets' && descripcion.accion === 'borrar' && ['FINALIZADO', 'CANCELADO'].includes(antes.estado)
       && await vieneDeUnCierre(docId, enMs - MAX_EDAD_MS)) return;
