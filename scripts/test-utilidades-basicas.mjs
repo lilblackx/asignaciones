@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { arrayUnion } from 'firebase/firestore';
+import { arrayUnion, deleteField } from 'firebase/firestore';
 import { AUTH_EMAIL_DOMAIN } from '../src/constants.js';
 import { normalizeUsername, usernameToAuthEmail } from '../src/utils/authEmail.js';
 import { cambiosDeTicket } from '../src/utils/cambiosTicket.js';
@@ -85,7 +85,9 @@ check('un campo distinto sí', cambiosDeTicket(base, { nombre: 'Ana María' }), 
 check('un objeto con el mismo contenido no cuenta como cambio', Object.keys(cambiosDeTicket(base, { direccion: { calle: 'Uno' } })), []);
 check('un valor undefined no se escribe', Object.keys(cambiosDeTicket(base, { telefono: undefined })), []);
 check('una entrada nueva del historial va con arrayUnion', JSON.stringify(cambiosDeTicket(base, { historialEdiciones: [e1, e2] }).historialEdiciones), JSON.stringify(arrayUnion(e2)));
-check('si el historial no es el anterior más entradas, se escribe tal cual', cambiosDeTicket(base, { historialEdiciones: [e2] }).historialEdiciones, [e2]);
+check('garantiaDe quitada se borra con deleteField', JSON.stringify(cambiosDeTicket({ ...base, garantiaDe: { id: 'T9' } }, { nombre: 'Ana' }).garantiaDe), JSON.stringify(deleteField()));
+check('garantiaDe que sigue igual no se toca', Object.keys(cambiosDeTicket({ ...base, garantiaDe: { id: 'T9' } }, { garantiaDe: { id: 'T9' } })), []);
+check('si el historial no es el anterior más entradas, se escribe tal cual',cambiosDeTicket(base, { historialEdiciones: [e2] }).historialEdiciones, [e2]);
 
 // --- Fecha legible en hora de Caracas ---
 check('fecha y hora de Caracas', fechaHoraLegible(Date.parse('2026-10-19T11:35:00-04:00')), '19/10/2026 11:35');

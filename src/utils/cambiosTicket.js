@@ -1,6 +1,9 @@
-import { arrayUnion } from 'firebase/firestore';
+import { arrayUnion, deleteField } from 'firebase/firestore';
 
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// Campos que, si la orden los traía y ya no, hay que borrar de verdad (si no, el check se vuelve a ver tildado).
+const CAMPOS_QUITABLES = ['garantiaDe'];
 
 // Campos que cambiaron entre la orden como la vio el usuario (`base`) y como queda
 // (`nueva`), listos para updateDoc. Así se escribe solo lo que este usuario tocó y no
@@ -18,6 +21,9 @@ export function cambiosDeTicket(base, nueva) {
       continue;
     }
     cambios[campo] = valor;
+  }
+  for (const campo of CAMPOS_QUITABLES) {
+    if (base[campo] !== undefined && base[campo] !== null && !(campo in nueva)) cambios[campo] = deleteField();
   }
   return cambios;
 }
