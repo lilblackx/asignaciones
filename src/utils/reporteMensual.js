@@ -84,7 +84,8 @@ export function planDe(t) {
   if (!texto) return '';
   const giga = /(\d+)\s*(?:g\b|gb|gbps|giga)/i.exec(texto);
   if (giga) return `${Number(giga[1])} GB`;
-  const mega = /(\d{2,4})\s*(?:m\b|mb|mbps|mega)?/i.exec(texto);
+  // La promotora suele anotar el precio junto al plan ("20$ Por 400MG"): manda el número con unidad y, sin unidad, el primero que no sea dinero.
+  const mega = /(\d{2,4})\s*(?:m|mb|mg|mgb|mbps|megas?)\b/i.exec(texto) || /(\d{2,4})/.exec(texto.replace(/\$\s*\d+(?:[.,]\d+)*|\d+(?:[.,]\d+)*\s*\$/g, ' '));
   if (mega) return Number(mega[1]) >= 1000 ? `${Number(mega[1]) / 1000} GB` : `${Number(mega[1])} Mbps`;
   return texto;
 }

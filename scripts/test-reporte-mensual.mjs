@@ -133,6 +133,9 @@ check('low signal: 3 exoneradas, 1 cobrada, 1 no realizada; pagadas 4 y total 5'
 const plantilla = (plan) => `*Cliente:* x\n*Plan a contratar:* ${plan}`;
 const instalacion = (extra) => orden({ tipoTrabajo: 'INSTALACIÓN', falla: 'MR', plantillaOriginal: plantilla('200 Mbps'), instalacion: { metraje: 120, conectores: { externo: { verde: 1 }, interno: { verde: 1, azul: 1 } } }, ...extra });
 check('el plan sale de la plantilla de la promotora', [planDe(instalacion()), planDe(instalacion({ plantillaOriginal: plantilla('PLAN 1GB') })), planDe(instalacion({ plantillaOriginal: plantilla('400 mbps') })), planDe(instalacion({ plantillaOriginal: '' }))], ['200 Mbps', '1 GB', '400 Mbps', '']);
+// El precio escrito junto a los megas no es el plan.
+const planesConPrecio = ['20$ Por 400MG', '17$ Por 200MG', '200mg x 17$', '400 Megas por 20$', '400 mgb por 20$', '$20 por 400', '20 $ por 400', '20$'];
+check('el precio no se lee como megas', planesConPrecio.map((p) => planDe(instalacion({ plantillaOriginal: plantilla(p) }))), ['400 Mbps', '200 Mbps', '200 Mbps', '400 Mbps', '400 Mbps', '400 Mbps', '400 Mbps', '20$']);
 // El plan elegido en la orden (planNombre) manda sobre la plantilla; las órdenes anteriores, sin planNombre, siguen leyendo la plantilla.
 const conPlan = (planNombre, extra) => instalacion({ planNombre, plantillaOriginal: plantilla('200 Mbps'), ...extra });
 check('el plan elegido gana a uno distinto de la plantilla, con la misma normalización', [planDe(conPlan('Hasta 1 GB')), planDe(conPlan('Plan 400 megas')), planDe(conPlan('100mb')), planDe(conPlan('1000 Mbps')), planDe(conPlan('Hasta 600 Mb'))], ['1 GB', '400 Mbps', '100 Mbps', '1 GB', '600 Mbps']);
