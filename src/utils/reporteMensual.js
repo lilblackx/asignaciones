@@ -10,7 +10,7 @@
 //   SC  finalizada sin cobro registrado: no existe en la hoja; se muestra aparte para que no se pierda en silencio
 // TIPO de una orden en la hoja de averías: NR (se canceló), EX (exonerada) o AC (cobrada al cliente); SC si se finalizó sin cobro registrado.
 // PROCESO de una instalación en la hoja de instalaciones: F (finalizada) o NR (no realizada: se canceló).
-// Estadística de instalaciones: TOTAL = F + NR; los planes (200 Mbps, 1 GB, 400 Mbps, 100 Mbps) salen del plan elegido en la orden (en las
+// Estadística de instalaciones: TOTAL = F + NR; los planes (200 Mbps, 1 GB, 1 GB corporativo, 400 Mbps, 100 Mbps) salen del plan elegido en la orden (en las
 // anteriores, de la línea "Plan a contratar" de la plantilla de la promotora); los equipos, del tipo de equipo de la orden; el drop, del metraje que registró el técnico; los conectores, de los
 // que usó por color.
 // Estadística de averías: TOTAL = EX + AC + NR; PAGADAS A TÉCNICO = EX + AC; LOW SIGNAL cuenta las órdenes de ese tipo y SIEMPRE son exoneradas (EX), tengan
@@ -77,16 +77,18 @@ export function tipoDeAveria(t) {
 }
 
 // El plan contratado de una instalación: el elegido en la orden (planNombre) y, en las anteriores, que no lo guardan, la línea "Plan a contratar"
-// de la plantilla de la promotora. Devuelve '100 Mbps', '200 Mbps', '400 Mbps', '1 GB', o el texto tal cual si no se reconoce; '' si no hay plan.
+// de la plantilla de la promotora. Devuelve '100 Mbps', '200 Mbps', '400 Mbps', '1 GB' (con ' corporativo' si el nombre lo dice), o el texto tal cual si no se reconoce; '' si no hay plan.
 // Con plan elegido nunca se mira la plantilla, aunque el nombre no se reconozca: podría decir otro plan.
 export function planDe(t) {
   const texto = String(t?.planNombre || parseDatosClienteTemplate(t?.plantillaOriginal).plan || '').trim();
   if (!texto) return '';
+  // El corporativo no se suma con el residencial de la misma velocidad.
+  const tipo = /corporativ/i.test(texto) ? ' corporativo' : '';
   const giga = /(\d+)\s*(?:g\b|gb|gbps|giga)/i.exec(texto);
-  if (giga) return `${Number(giga[1])} GB`;
+  if (giga) return `${Number(giga[1])} GB${tipo}`;
   // La promotora suele anotar el precio junto al plan ("20$ Por 400MG"): manda el número con unidad y, sin unidad, el primero que no sea dinero.
   const mega = /(\d{2,4})\s*(?:m|mb|mg|mgb|mbps|megas?)\b/i.exec(texto) || /(\d{2,4})/.exec(texto.replace(/\$\s*\d+(?:[.,]\d+)*|\d+(?:[.,]\d+)*\s*\$/g, ' '));
-  if (mega) return Number(mega[1]) >= 1000 ? `${Number(mega[1]) / 1000} GB` : `${Number(mega[1])} Mbps`;
+  if (mega) return `${Number(mega[1]) >= 1000 ? `${Number(mega[1]) / 1000} GB` : `${Number(mega[1])} Mbps`}${tipo}`;
   return texto;
 }
 
@@ -225,7 +227,7 @@ export function estadisticaAverias(averias) {
   };
 }
 
-export const PLANES = ['200 Mbps', '1 GB', '400 Mbps', '100 Mbps'];
+export const PLANES = ['200 Mbps', '1 GB', '1 GB corporativo', '400 Mbps', '100 Mbps'];
 
 // { f, nr, total, planes: { '200 Mbps': n, ..., otros }, materiales } de una lista de instalaciones.
 export function estadisticaInstalaciones(instalaciones) {

@@ -136,19 +136,22 @@ check('el plan sale de la plantilla de la promotora', [planDe(instalacion()), pl
 // El precio escrito junto a los megas no es el plan.
 const planesConPrecio = ['20$ Por 400MG', '17$ Por 200MG', '200mg x 17$', '400 Megas por 20$', '400 mgb por 20$', '$20 por 400', '20 $ por 400', '20$'];
 check('el precio no se lee como megas', planesConPrecio.map((p) => planDe(instalacion({ plantillaOriginal: plantilla(p) }))), ['400 Mbps', '200 Mbps', '200 Mbps', '400 Mbps', '400 Mbps', '400 Mbps', '400 Mbps', '20$']);
+// El corporativo no se mezcla con el residencial de la misma velocidad.
+const corporativos = [instalacion({ planNombre: 'Plan corporativo 1 GB' }), instalacion({ planNombre: 'Hasta 1 GB' })];
+check('el plan corporativo se cuenta aparte del residencial', [corporativos.map(planDe), estadisticaInstalaciones(corporativos).planes], [['1 GB corporativo', '1 GB'], { '200 Mbps': 0, '1 GB': 1, '1 GB corporativo': 1, '400 Mbps': 0, '100 Mbps': 0, otros: 0 }]);
 // El plan elegido en la orden (planNombre) manda sobre la plantilla; las órdenes anteriores, sin planNombre, siguen leyendo la plantilla.
 const conPlan = (planNombre, extra) => instalacion({ planNombre, plantillaOriginal: plantilla('200 Mbps'), ...extra });
 check('el plan elegido gana a uno distinto de la plantilla, con la misma normalización', [planDe(conPlan('Hasta 1 GB')), planDe(conPlan('Plan 400 megas')), planDe(conPlan('100mb')), planDe(conPlan('1000 Mbps')), planDe(conPlan('Hasta 600 Mb'))], ['1 GB', '400 Mbps', '100 Mbps', '1 GB', '600 Mbps']);
 check('una orden anterior, sin planNombre, usa la plantilla', [planDe(instalacion({ planNombre: undefined })), planDe(instalacion({ planNombre: '' }))], ['200 Mbps', '200 Mbps']);
 check('un plan elegido que no se reconoce sale tal cual (como en la plantilla), sin caer en la plantilla', [planDe(conPlan('Plan Hogar')), planDe(instalacion({ plantillaOriginal: plantilla('Plan Hogar') }))], ['Plan Hogar', 'Plan Hogar']);
 const ePlanes = estadisticaInstalaciones([conPlan('Hasta 1 GB'), conPlan('Plan Hogar'), conPlan('Hasta 400 Mb', { plantillaOriginal: '' }), instalacion()]);
-check('la estadística cuenta el plan elegido; el que no se reconoce va a "otros"', ePlanes.planes, { '200 Mbps': 1, '1 GB': 1, '400 Mbps': 1, '100 Mbps': 0, otros: 1 });
+check('la estadística cuenta el plan elegido; el que no se reconoce va a "otros"', ePlanes.planes, { '200 Mbps': 1, '1 GB': 1, '1 GB corporativo': 0, '400 Mbps': 1, '100 Mbps': 0, otros: 1 });
 check('las filas de la hoja (completa y resumida) muestran el plan elegido', [filaInstalacion(conPlan('Hasta 1 GB'), 1)[16], filaInstalacionCompacta(conPlan('Plan Hogar'))[6]], ['1 GB', 'Plan Hogar']);
 check('PROCESO: F si se finalizó, NR si se canceló', [procesoDeInstalacion(instalacion()), procesoDeInstalacion(instalacion({ estado: 'CANCELADO' })), procesoDeInstalacion(instalacion({ estado: 'PRE-FINALIZADO' }))], ['F', 'NR', '']);
 const listaInst = [instalacion(), instalacion({ falla: 'SM' }), instalacion({ plantillaOriginal: plantilla('1 GB'), falla: 'MTV' }), instalacion({ plantillaOriginal: '' }), instalacion({ estado: 'CANCELADO', motivoCancelacion: 'No hay cobertura' })];
 const eI = estadisticaInstalaciones(listaInst);
 check('instalaciones: 4 finalizadas, 1 no realizada, total 5', [eI.f, eI.nr, eI.total], [4, 1, 5]);
-check('instalaciones: planes (el sin plan va aparte, para que cuadre)', eI.planes, { '200 Mbps': 2, '1 GB': 1, '400 Mbps': 0, '100 Mbps': 0, otros: 1 });
+check('instalaciones: planes (el sin plan va aparte, para que cuadre)', eI.planes, { '200 Mbps': 2, '1 GB': 1, '1 GB corporativo': 0, '400 Mbps': 0, '100 Mbps': 0, otros: 1 });
 check('instalaciones: equipos, drop y conectores solo de lo finalizado', eI.materiales, { SM: 1, MTV: 1, MR: 2, MRTV: 0, azul: 4, verde: 8, drop: 480 });
 const filaI = filaInstalacion(instalacion({ codigo: 'IO9' }), 3);
 check('la fila de una instalación: ODT, proceso, equipo, plan y drop', [filaI[1], filaI[10], filaI[14], filaI[16], filaI[17]], ['IO9', 'F', '1', '200 Mbps', '120']);
