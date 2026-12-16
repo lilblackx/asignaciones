@@ -41,5 +41,6 @@
   "8315581": { "modulo": "Estaciones", "titulo": "Estaciones para todos los administradores", "detalle": "Ahora todos los administradores pueden ver el módulo." },
   "6d9fe36": { "modulo": "Órdenes", "titulo": "Aviso al técnico cuando revisan su orden", "detalle": "Cuando la oficina empieza a revisar una orden pre-finalizada, el técnico recibe un aviso en el teléfono." },
   "c35c712": [{ "modulo": "Estaciones", "titulo": "Cerrar la sesión de un usuario", "detalle": "El administrador puede cerrarla desde la tarjeta de su estación." }, { "modulo": "General", "titulo": "Más confirmaciones", "detalle": "Aprobar, volver a pendiente, eliminar un técnico y registrar adelantos o pagos adicionales ahora piden confirmar." }],
-  "c9bb302": []
+  "c9bb302": [],
+  "be235ee": []
 }
