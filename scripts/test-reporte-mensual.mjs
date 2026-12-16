@@ -70,6 +70,21 @@ const e4 = estadisticaVisitas([
 check('equipo, conectores por color y drop', e4.materiales, { SM: 0, MTV: 1, MR: 0, MRTV: 0, azul: 1, verde: 3, drop: 40 });
 check('el equipo sale de la falla', [equipoDe({ falla: 'mrtv' }), equipoDe({ falla: 'LOS' })], ['MRTV', '']);
 
+// El cambio de equipo hecho dentro de una avería o una garantía guarda el tipo en tipoEquipoNuevo.
+check('el equipo cambiado en una visita también suma material', [equipoDe({ falla: 'LOS', tipoEquipoNuevo: 'SM' }), equipoDe({ falla: 'MR', tipoEquipoNuevo: '' }), estadisticaAverias([cobrada({ tipoTrabajo: 'AVERÍA', falla: 'LOS', tipoVisita: 'CAMBIO_EQUIPO', tipoEquipoNuevo: 'MTV' })]).materiales.MTV], ['SM', 'MR', 1]);
+
+// --- Lo que no cuenta: garantías canceladas y órdenes canceladas por error de carga ---
+const hoy = { desde: '2026-10-02', hasta: '2026-10-02' };
+const anulada = (motivoCancelacion, extra) => cancelada({ motivoCancelacion, ...extra });
+const errores = ['Orden cargada por error.', 'Se cargo por error 2 veces.', 'Cargada con error.', 'Ya la venta esta repetida', 'Duplicada'];
+check('una cancelada por error de carga no está en ninguna hoja', errores.flatMap((m) => [anulada(m), anulada(m, { tipoTrabajo: 'AVERÍA' }), anulada(m, { tipoTrabajo: 'INSTALACIÓN' })]).map((t) => ordenesDeHoja([t], hojaDe(t), hoy).length).reduce((a, b) => a + b, 0), 0);
+check('una garantía cancelada no está en la hoja; una finalizada sí', [ordenesDeHoja([anulada('El cliente ya cuenta con servicio.', { tipoTrabajo: 'GARANTIA' })], 'VISITAS', hoy).length, ordenesDeHoja([orden({ tipoTrabajo: 'GARANTIA' })], 'VISITAS', hoy).length], [0, 1]);
+const siCuentan = ['No responde', 'El cliente se equivoco de titular', 'No contesta repetidamente', 'Equipo con error de señal', 'El cliente no dejó hacer la prueba'];
+check('las demás canceladas siguen contando como NR', ordenesDeHoja(siCuentan.map((m) => anulada(m)), 'VISITAS', hoy).length, 5);
+const pruebas = ['Prueba', 'PRUEBA', 'Es una prueba se cancela', 'fue una prueba con la promotora', 'Se usó de prueba para inducción.', 'prueba de aplicacion'];
+check('las órdenes de prueba no cuentan: por el motivo o por el código, aunque estén finalizadas', ordenesDeHoja([...pruebas.map((m) => anulada(m)), orden({ codigo: 'PRUEBA' })], 'VISITAS', hoy).length, 0);
+check('una cancelada para volver a cargarla modificada no cuenta', ordenesDeHoja([anulada('ORDEN SE VA A MODIFICAR', { tipoTrabajo: 'INSTALACIÓN' })], 'INSTALACIONES', hoy).length, 0);
+
 // --- El periodo y el técnico ---
 const rango = { desde: '2026-10-02', hasta: '2026-10-02' };
 const mezcla = [orden(), orden({ tecnico: 'REINEL' }), cancelada(), orden({ estado: 'PENDIENTE', finalizadoEn: undefined }), orden({ createdAt: DIA + 40 * 24 * HORA, finalizadoEn: DIA + 40 * 24 * HORA })];

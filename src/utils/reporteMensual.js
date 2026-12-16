@@ -114,13 +114,19 @@ export function fechaDeHoja(t) {
   return culminadaEn(t);
 }
 
+// El motivo es texto libre: así escribe la oficina que la orden se cargó mal, se cargó dos veces, se vuelve a cargar o era de prueba.
+const ERROR_DE_CARGA = /(cargad[ao]|carg[oó]|cread[ao]) (por|con) (un )?error|duplicad[ao]\b|repetid[ao]\b|(2|dos) veces|se va a modificar|^prueba|(es|fue|de) (una )?prueba/i;
+
+// No son trabajo (no salen en las hojas ni cuentan como NR): las órdenes de prueba (código PRUEBA), las garantías canceladas y las canceladas por error de carga.
+const noCuenta = (t) => /^prueba/i.test(t?.codigo || '') || (t?.estado === 'CANCELADO' && (trabajoDe(t) === 'GARANTIA' || ERROR_DE_CARGA.test(motivoCancelacion(t))));
+
 // Las órdenes de una hoja en el periodo, de la más antigua a la más nueva (como se lleva la hoja), sin repetir ninguna.
 export function ordenesDeHoja(ordenes, hoja, rango, { tecnico } = {}) {
   const vistas = new Set();
   return ordenes
     .filter((t) => {
       const fecha = fechaDeHoja(t);
-      if (!fecha || hojaDe(t) !== hoja || !delTecnico(t, tecnico) || !enRango(diaDe(fecha), rango)) return false;
+      if (!fecha || noCuenta(t) || hojaDe(t) !== hoja ||!delTecnico(t, tecnico) || !enRango(diaDe(fecha), rango)) return false;
       const clave = t.id ?? `${t.codigo}-${t.createdAt}`;
       if (vistas.has(clave)) return false;
       vistas.add(clave);
@@ -129,10 +135,10 @@ export function ordenesDeHoja(ordenes, hoja, rango, { tecnico } = {}) {
     .sort((a, b) => fechaDeHoja(a) - fechaDeHoja(b));
 }
 
-// El equipo (SM, MTV, MR, MRTV) de la orden, o '' (en un cambio de equipo el tipo de equipo va en la falla).
+// El equipo (SM, MTV, MR, MRTV) de la orden, o ''. En un trabajo de cambio de equipo el tipo va en la falla; cuando el cambio se hizo
+// dentro de una avería o una garantía (tipo de visita), va en tipoEquipoNuevo.
 export function equipoDe(t) {
-  const equipo = String(t?.falla || '').trim().toUpperCase();
-  return EQUIPOS.includes(equipo) ? equipo : '';
+  return [t?.falla, t?.tipoEquipoNuevo].map((v) => String(v || '').trim().toUpperCase()).find((v) => EQUIPOS.includes(v)) || '';
 }
 
 // El material que gastó la orden: conectores por color y metros de cable (drop). Solo cuenta lo finalizado y que no se escaló.
@@ -305,7 +311,7 @@ export function filasMaterialesVisitas({ materiales: m }) {
   return [['SM', m.SM], ['MTV', m.MTV], ['MR', m.MR], ['MRTV', m.MRTV], ['Azul (conectores)', m.azul], ['Verde (conectores)', m.verde], ['Drop (metros)', m.drop]].map(([nombre, valor]) => [nombre, String(valor)]);
 }
 
-export const NOTA_VISITAS = 'Una fila por orden: las finalizadas cuentan el día en que se terminó el trabajo, las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones.';
+export const NOTA_VISITAS = 'Una fila por orden: las finalizadas cuentan el día en que se terminó el trabajo, las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. No cuentan las órdenes de prueba, las garantías canceladas ni las canceladas por error de carga.';
 export const avisoSinCobro = (n, singular = 'visita', plural = 'visitas') => (n > 0 ? `${n} ${n === 1 ? `${singular} finalizada` : `${plural} finalizadas`} sin cobro registrado ${n === 1 ? 'no entra' : 'no entran'} en la estadística (la hoja no tiene esa categoría).` : '');
 
 // Las cifras de arriba de la pantalla de visitas.
@@ -323,7 +329,7 @@ export const cifrasAverias = (e) => [
   { id: 'NR', etiqueta: 'No realizadas (NR)', valor: e.nr, detalle: 'canceladas' },
 ];
 
-export const NOTA_AVERIAS = 'Una fila por orden: las finalizadas cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. Las averías escaladas a infraestructura van a la hoja de visitas como TA.';
+export const NOTA_AVERIAS = 'Una fila por orden: las finalizadas cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. Las averías escaladas a infraestructura no cuentan aquí: la hoja de VN y TA se llena a mano. No cuentan las órdenes de prueba, las garantías canceladas ni las canceladas por error de carga.';
 
 // La lista resumida del PDF y del Word (la hoja completa, de 19 columnas, no cabe en una hoja vertical: va en pantalla y en el CSV).
 export const columnasVisitasCompacta = () => [
@@ -393,7 +399,7 @@ export const cifrasInstalaciones = (e) => [
   { id: 'DROP', etiqueta: 'Drop', valor: `${e.materiales.drop} m`, detalle: 'metraje de las finalizadas' },
 ];
 
-export const NOTA_INSTALACIONES = 'Una fila por instalación: las finalizadas (F) cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. El plan es el elegido en la orden (en las anteriores, la línea "Plan a contratar" de la plantilla de la promotora); el drop, del metraje que registró el técnico.';
+export const NOTA_INSTALACIONES = 'Una fila por instalación: las finalizadas (F) cuentan el día en que se terminó el trabajo y las canceladas (NR) el día en que se cancelaron, con su motivo en Observaciones. El plan es el elegido en la orden (en las anteriores, la línea "Plan a contratar" de la plantilla de la promotora); el drop, del metraje que registró el técnico. No cuentan las órdenes de prueba, las garantías canceladas ni las canceladas por error de carga.';
 
 // --- Las hojas del registro, listas para la pantalla y el documento ---
 export const HOJAS = [
