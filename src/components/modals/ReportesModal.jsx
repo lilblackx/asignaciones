@@ -126,6 +126,7 @@ export default function ReportesModal({
   nombreUsuario,
   esAdmin = false,
   firebaseUser,
+  planes,
   onClose, enPagina = false }) {
   const [reporteId, setReporteId] = useState(REPORTES[0].id);
   // El periodo y el técnico valen para todos los reportes: al cambiar de reporte se conservan.
@@ -165,7 +166,7 @@ export default function ReportesModal({
     setErrorExportar('');
     setExportando(formato);
     try {
-      const contexto = { registrosVnTa: vnta.registros, eventos: logTecnicos.eventos, ordenes, rango, tecnico, metaHoras, contadores: totalesMensuales.contadores, tickets, ventana: ventanaMeses, ahora: Date.now(), generadoPor: usuario };
+      const contexto = { planes, registrosVnTa: vnta.registros, eventos: logTecnicos.eventos, ordenes, rango, tecnico, metaHoras, contadores: totalesMensuales.contadores, tickets, ventana: ventanaMeses, ahora: Date.now(), generadoPor: usuario };
       if (formato === 'csv') {
         const { texto, nombre } = reporte.exportar(contexto);
         descargarCsv(texto, nombre);
@@ -271,7 +272,7 @@ export default function ReportesModal({
             {errorExportar && <Aviso nivel="error" compact className="mb-4">{errorExportar}</Aviso>}
             <div key={reporteId} className="animate-fade-in">
               {reporteId === 'RESUMEN' && <ResumenEjecutivoView ordenes={ordenes} eventos={logTecnicos.eventos} contadores={totalesMensuales.contadores} tickets={tickets} rango={rango} tecnico={tecnico} getTecnicoColor={getTecnicoColor} historial={historial} />}
-              {reporteId === 'REGISTRO' && <RegistroEstadisticasView ordenes={ordenes} rango={rango} tecnico={tecnico} historial={historial} onDetalleAbierto={setDetalleAbierto} vnta={{ ...vnta, tecnicos: nombresTecnicos, hoy, puedeBorrar: (r) => esAdmin || r.creadoPor === usuario }} />}
+              {reporteId === 'REGISTRO' && <RegistroEstadisticasView ordenes={ordenes} rango={rango} tecnico={tecnico} planes={planes} historial={historial} onDetalleAbierto={setDetalleAbierto} vnta={{ ...vnta, tecnicos: nombresTecnicos, hoy, puedeBorrar: (r) => esAdmin || r.creadoPor === usuario }} />}
               {reporteId === 'CAUSAS' && <CausasAveriaView ordenes={ordenes} rango={rango} tecnico={tecnico} historial={historial} />}
               {reporteId === 'TENDENCIA' && <TendenciaMensualView contadores={totalesMensuales.contadores} cargando={totalesMensuales.cargando} error={totalesMensuales.error} tickets={tickets} ventana={ventanaMeses} onVentana={setVentanaMeses} />}
               {reporteId === 'COBROS' && <CobrosView ordenes={ordenes} rango={rango} tecnico={tecnico} getTecnicoColor={getTecnicoColor} historial={historial} />}

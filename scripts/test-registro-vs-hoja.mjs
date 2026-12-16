@@ -88,7 +88,7 @@ const instalaciones = [
 const hojaInst = armarHoja('INSTALACIONES', instalaciones, RANGO);
 const eI = hojaInst.estadistica;
 check('INSTALACIONES: F 77, NR 6, total 83', [eI.f, eI.nr, eI.total], [77, 6, 83]);
-check('INSTALACIONES: plan 200 Mbps 68, 1 GB 3, 400 Mbps 0, 100 Mbps 0', [eI.planes['200 Mbps'], eI.planes['1 GB'], eI.planes['400 Mbps'], eI.planes['100 Mbps']], [68, 3, 0, 0]);
+check('INSTALACIONES: plan 200 Mbps 68, 1 GB 3 y 6 sin plan', [eI.planes.map((p) => [p.nombre, p.cantidad]), eI.otros], [[['Plan 1 GB', 3], ['Plan 200 Mbps', 68]], 6]);
 check('INSTALACIONES: SM 48, MTV 2, MR 25, MRTV 2', [eI.materiales.SM, eI.materiales.MTV, eI.materiales.MR, eI.materiales.MRTV], [48, 2, 25, 2]);
 check('INSTALACIONES: drop 11599', eI.materiales.drop, 11599);
 check('INSTALACIONES: la lista trae las 83 órdenes', hojaInst.lista.length, 83);

@@ -301,7 +301,7 @@ export function documentoCobros(ctx) {
 // con las órdenes (cuadro de estadística, materiales y lista de cada orden); VN y TA se llena a mano (`registrosVnTa`, ver utils/registroVnTa). La
 // lista completa (19 o 20 columnas) va solo en el CSV; el PDF y el Word llevan una lista resumida que cabe en la hoja vertical.
 export function documentoRegistroEstadisticas(ctx) {
-  const { ordenes, rango, tecnico, registrosVnTa = [] } = ctx;
+  const { ordenes, rango, tecnico, registrosVnTa = [], planes = [] } = ctx;
   const bloquesDeHoja = (h) => [
     { tipo: 'seccion', titulo: h.nombre },
     { tipo: 'cifras', titulo: `Resumen de ${h.singular}`, items: h.cifras },
@@ -321,7 +321,7 @@ export function documentoRegistroEstadisticas(ctx) {
     { tipo: 'tabla', titulo: `Hoja de VN y TA (${filasVnTa.length})`, columnas: columnasVnTa(), filas: filasVnTa.map(filaVnTa), vacio: 'Ningún registro de VN o TA en este periodo.' },
   ];
   return encabezado('Registro de estadísticas', rango, tecnico, ctx, [
-    ...HOJAS.filter((h) => !h.manual).flatMap(({ id }) => bloquesDeHoja(armarHoja(id, ordenes, rango, { tecnico }))),
+    ...HOJAS.filter((h) => !h.manual).flatMap(({ id }) => bloquesDeHoja(armarHoja(id, ordenes, rango, { tecnico, planes }))),
     ...bloquesVnTa,
   ]);
 }

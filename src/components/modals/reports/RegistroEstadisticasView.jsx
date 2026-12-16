@@ -13,7 +13,7 @@ import Pestanas from '../../Pestanas';
 // averías e instalaciones), cada una con sus cifras, el cuadro de estadística, los materiales y la lista de cada orden.
 // `vnta`: lo que necesita la hoja de VN y TA, que se llena a mano (useRegistroVnTa + tecnicos, hoy, puedeBorrar).
 // `onDetalleAbierto(abierto)`: avisa si hay un detalle abierto encima, para que Escape cierre solo el detalle y no también la ventana de Reportes.
-export default function RegistroEstadisticasView({ ordenes, rango, tecnico, historial, vnta, onDetalleAbierto }) {
+export default function RegistroEstadisticasView({ ordenes, rango, tecnico, planes, historial, vnta, onDetalleAbierto }) {
   const [hojaId, setHojaId] = useState(HOJAS[0].id);
   // El detalle abierto: { tipo: 'NR' } (no realizadas) o { tipo: 'MATERIAL', material } (órdenes donde se usó un material); null = cerrado.
   const [detalle, setDetalle] = useState(null);
@@ -22,7 +22,7 @@ export default function RegistroEstadisticasView({ ordenes, rango, tecnico, hist
     return () => onDetalleAbierto?.(false);
   }, [detalle, onDetalleAbierto]);
   const manual = HOJAS.find((h) => h.id === hojaId)?.manual;
-  const hoja = useMemo(() => (manual ? null : armarHoja(hojaId, ordenes, rango, { tecnico })), [manual, hojaId, ordenes, rango, tecnico]);
+  const hoja = useMemo(() => (manual ? null : armarHoja(hojaId, ordenes, rango, { tecnico, planes })), [manual, hojaId, ordenes, rango, tecnico, planes]);
 
   return (
     <div>

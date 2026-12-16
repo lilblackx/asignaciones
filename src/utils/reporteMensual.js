@@ -10,7 +10,7 @@
 //   SC  finalizada sin cobro registrado: no existe en la hoja; se muestra aparte para que no se pierda en silencio
 // TIPO de una orden en la hoja de averías: NR (se canceló), EX (exonerada) o AC (cobrada al cliente); SC si se finalizó sin cobro registrado.
 // PROCESO de una instalación en la hoja de instalaciones: F (finalizada) o NR (no realizada: se canceló).
-// Estadística de instalaciones: TOTAL = F + NR; los planes (200 Mbps, 1 GB, 1 GB corporativo, 400 Mbps, 100 Mbps) salen del plan elegido en la orden (en las
+// Estadística de instalaciones: TOTAL = F + NR; los planes son los creados en Ventas y cada orden cuenta en el plan elegido en ella (en las
 // anteriores, de la línea "Plan a contratar" de la plantilla de la promotora); los equipos, del tipo de equipo de la orden; el drop, del metraje que registró el técnico; los conectores, de los
 // que usó por color.
 // Estadística de averías: TOTAL = EX + AC + NR; PAGADAS A TÉCNICO = EX + AC; LOW SIGNAL cuenta las órdenes de ese tipo y SIEMPRE son exoneradas (EX), tengan
@@ -36,6 +36,7 @@ import { parseDatosClienteTemplate } from './whatsapp.js';
 import { fueEscalada, infraestructuraDe } from './infraestructura.js';
 import { motivoCancelacion } from './cancelacion.js';
 import { llevaCable, esCambioEquipo, etiquetaTipoVisita } from './tipoVisita.js';
+import { claveDePlan } from './planes.js';
 
 export const TIPOS_VISITA_HOJA = ['EX', 'AC', 'NR', 'GA'];
 export const EQUIPOS = ['SM', 'MTV', 'MR', 'MRTV'];
@@ -233,20 +234,32 @@ export function estadisticaAverias(averias) {
   };
 }
 
-export const PLANES = ['200 Mbps', '1 GB', '1 GB corporativo', '400 Mbps', '100 Mbps'];
+// Una velocidad reconocida por planDe ('400 Mbps', '1 GB', '1 GB corporativo').
+const VELOCIDAD = /^\d+(\.\d+)? (GB|Mbps)( corporativo)?$/;
 
-// { f, nr, total, planes: { '200 Mbps': n, ..., otros }, materiales } de una lista de instalaciones.
-export function estadisticaInstalaciones(instalaciones) {
-  const finalizadas = instalaciones.filter((t) => procesoDeInstalacion(t) === 'F');
-  const planes = Object.fromEntries(PLANES.map((p) => [p, 0]));
-  planes.otros = 0;
+// Las filas de planes: una por cada plan creado en Ventas (con su nombre, aunque esté en cero) y, detrás, las velocidades de las órdenes que no
+// caen en ninguno (planes que ya no se ofrecen). La orden se reconoce por el id del plan; sin él, por el nombre; y si no, por la velocidad.
+function contarPlanes(finalizadas, catalogo) {
+  const creados = catalogo.map((p) => ({ id: p.id, nombre: p.nombre, clave: claveDePlan(p.nombre), velocidad: planDe({ planNombre: p.nombre }), cantidad: 0 }));
+  const sueltas = new Map();
+  let otros = 0;
   for (const t of finalizadas) {
-    const plan = planDe(t);
-    if (PLANES.includes(plan)) planes[plan] += 1;
-    else planes.otros += 1;
+    const velocidad = planDe(t);
+    const clave = claveDePlan(t.planNombre);
+    const plan = creados.find((p) => p.id === t.planId) || creados.find((p) => p.clave === clave) || creados.find((p) => p.velocidad === velocidad);
+    if (plan) plan.cantidad += 1;
+    else if (VELOCIDAD.test(velocidad)) sueltas.set(velocidad, (sueltas.get(velocidad) || 0) + 1);
+    else otros += 1;
   }
+  const extras = [...sueltas].sort(([a], [b]) => a.localeCompare(b, 'es', { numeric: true })).map(([velocidad, cantidad]) => ({ nombre: `Plan ${velocidad}`, cantidad }));
+  return { planes: [...creados.map(({ nombre, cantidad }) => ({ nombre, cantidad })), ...extras], otros };
+}
+
+// { f, nr, total, planes: [{ nombre, cantidad }], otros, materiales } de una lista de instalaciones. `catalogo`: los planes creados en Ventas.
+export function estadisticaInstalaciones(instalaciones, catalogo = []) {
+  const finalizadas = instalaciones.filter((t) => procesoDeInstalacion(t) === 'F');
   const nr = instalaciones.filter((t) => procesoDeInstalacion(t) === 'NR').length;
-  return { f: finalizadas.length, nr, total: finalizadas.length + nr, planes, materiales: sumarMateriales(finalizadas) };
+  return { f: finalizadas.length, nr, total: finalizadas.length + nr, ...contarPlanes(finalizadas, catalogo), materiales: sumarMateriales(finalizadas) };
 }
 
 // --- Textos (los usan la pantalla, el PDF, el Word y el CSV) ---
@@ -387,8 +400,8 @@ export function filasEstadisticaInstalaciones(e) {
     ['F', 'Finalizadas', String(e.f)],
     ['NR', 'No realizadas', String(e.nr)],
     ['', 'TOTAL', String(e.total)],
-    ...PLANES.map((plan) => ['', `Plan ${plan}`, String(e.planes[plan])]),
-    ...(e.planes.otros ? [['', 'Otro plan o sin plan', String(e.planes.otros)]] : []),
+    ...e.planes.map((plan) => ['', plan.nombre, String(plan.cantidad)]),
+    ...(e.otros ? [['', 'Otro plan o sin plan', String(e.otros)]] : []),
   ];
 }
 
@@ -412,7 +425,7 @@ export const HOJAS = [
 
 // Todo lo que se muestra de una hoja armada con órdenes en el periodo (no sirve para la de VN y TA, que es manual): la lista de órdenes, las cifras, el cuadro de estadística, los materiales, las
 // columnas y filas de la lista (completa y resumida) y su nota. `hoja`: 'VISITAS', 'AVERIAS' o 'INSTALACIONES'.
-export function armarHoja(hoja, ordenes, rango, { tecnico } = {}) {
+export function armarHoja(hoja, ordenes, rango, { tecnico, planes = [] } = {}) {
   const lista = ordenesDeHoja(ordenes, hoja, rango, { tecnico });
   const comun = { hoja, nombre: HOJAS.find((h) => h.id === hoja).nombre, lista, noRealizadas: ordenesNoRealizadas(lista) };
   if (hoja === 'AVERIAS') {
@@ -424,7 +437,7 @@ export function armarHoja(hoja, ordenes, rango, { tecnico } = {}) {
     };
   }
   if (hoja === 'INSTALACIONES') {
-    const e = estadisticaInstalaciones(lista);
+    const e = estadisticaInstalaciones(lista, planes);
     return {
       ...comun, singular: 'las instalaciones', tituloEstadistica: 'Estadística de instalaciones', estadistica: e, cifras: cifrasInstalaciones(e), filasEstadistica: filasEstadisticaInstalaciones(e),
       columnasEstadistica: columnasEstadisticaInstalaciones(), columnasLista: columnasInstalaciones(), filaLista: filaInstalacion,

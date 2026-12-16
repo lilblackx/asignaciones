@@ -352,8 +352,6 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const [newTech, setNewTech] = useState({ name: '', color: null });
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingTicket, setEditingTicket] = useState(null);
-  // El tabulador de planes: solo la oficina (el técnico no puede leerlo) y solo mientras hay un formulario de orden abierto.
-  const catalogoPlanes = usePlanes(firebaseUser, canEditTickets && (isCreateModalOpen || Boolean(editingTicket)), currentUser);
   // La orden tal como estaba al abrir Editar: al guardar solo se escribe lo que
   // cambió respecto a ella, sin pisar lo que otro usuario guardó mientras tanto.
   const [edicionBase, setEdicionBase] = useState(null);
@@ -368,6 +366,8 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [isReportesOpen, setIsReportesOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // El tabulador de planes: solo la oficina (el técnico no puede leerlo) y solo mientras hay un formulario de orden o Reportes abierto.
+  const catalogoPlanes = usePlanes(firebaseUser, (canEditTickets && (isCreateModalOpen || Boolean(editingTicket))) || isReportesOpen || moduloActivo === 'REPORTES', currentUser);
   // El registro de técnicos se lee solo desde el primer día que pide Reportes (el inicio del periodo elegido): lo avisa el propio modal (necesitaBitacora) al abrirse y al cambiar de periodo.
   const [bitacoraDesde, setBitacoraDesde] = useState(null);
   const logTecnicos = useLogTecnicos(firebaseUser, isReportesOpen || moduloActivo === 'REPORTES', bitacoraDesde);
@@ -1132,6 +1132,7 @@ export default function App({ auth, moduloActivo = null, onAbrirModulo, renderMo
             esAdmin={isAdmin}
             firebaseUser={firebaseUser}
             enPagina={isAdmin}
+            planes={catalogoPlanes.planes}
             onClose={cerrarVentana(setIsReportesOpen)}
           />
         ))}
