@@ -9,6 +9,7 @@ import { codigosAnteriores } from '../utils/correlativo';
 import { fechaDeOrden } from '../utils/fechaOrden';
 import { buscaEnCerradas, buscarCerradas, esCerrada } from '../utils/ordenesCerradas';
 import { esPendienteDelTecnico, pendientesDelTecnicoPrimero } from '../utils/pendientesTecnico';
+import { trabajandoYDevueltasPrimero } from '../utils/ordenTecnico';
 
 const PAGE_SIZE = 50;
 
@@ -89,6 +90,8 @@ export function useFilteredTickets(tickets, { ocultarProgramadasFuturas = false,
     if (!['TECNICO', 'TIPO_TRABAJO', 'PROGRAMADA'].includes(sortBy)) {
       result = prioritariasPrimero(result);
       if (preFinalizadasArriba) result = preFinalizadasPrimero(result);
+      // El técnico ve primero lo que tiene en marcha (en camino o en sitio) y luego lo que le devolvieron.
+      if (incluirPendientesDelTecnico) result = trabajandoYDevueltasPrimero(result, ahora);
       if (incluirPendientesDelTecnico && statusFilter === 'TODOS') result = pendientesDelTecnicoPrimero(result);
     }
 

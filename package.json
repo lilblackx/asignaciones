@@ -119,6 +119,7 @@
     "test:consumofotos": "node scripts/test-consumo-fotos.mjs",
     "test:temporada": "node scripts/test-temporada-logo.mjs",
     "test:pendientes": "node scripts/test-pendientes-tecnico.mjs",
+    "test:ordentecnico": "node scripts/test-orden-tecnico.mjs",
     "test:encabezado": "node scripts/test-tabla-encabezado.mjs",
     "test:filarevision": "node scripts/test-fila-revision.mjs",
     "test:usuarios": "node scripts/test-usuarios.mjs",
